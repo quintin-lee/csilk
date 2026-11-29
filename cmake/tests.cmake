@@ -436,7 +436,7 @@ endif()
 
 set(CSILK_CSV_TESTS)
 if(CSILK_ENABLE_CSV)
-  set(CSILK_CSV_TESTS test_csv)
+  set(CSILK_CSV_TESTS test_csv test_csv_ext)
 endif()
 
 # -- Extra / integration tests --

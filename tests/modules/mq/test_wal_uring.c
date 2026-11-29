@@ -66,7 +66,7 @@ test_wal_uring_batch_writev_and_fsync(void)
     assert(csilk_wal_ring_submit_fsync(ring, fd, 1) == 0);
 
     /* Flush submissions */
-    assert(csilk_wal_ring_flush(ring, 1) >= 0);
+    assert(csilk_wal_ring_flush(ring, 3) >= 0);
 
     /* Verify file contents */
     lseek(fd, 0, SEEK_SET);
@@ -103,7 +103,7 @@ test_wal_uring_linked_writev_fsync(void)
     iov[1].iov_len = strlen(data);
 
     assert(csilk_wal_ring_submit_writev_fsync(ring, fd, iov, 2, -1, 1) == 0);
-    assert(csilk_wal_ring_flush(ring, 1) >= 0);
+    assert(csilk_wal_ring_flush(ring, 2) >= 0);
 
     lseek(fd, 0, SEEK_SET);
     char    buf[128];

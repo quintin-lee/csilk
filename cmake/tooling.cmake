@@ -113,9 +113,13 @@ if(USE_COVERAGE)
                 --xml ${CMAKE_BINARY_DIR}/coverage/coverage.xml
                 --print-summary
                 --fail-under-line 74
+            COMMAND ${CMAKE_COMMAND} -E env bash
+                ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_tier_gates.sh
+                --coverage-xml ${CMAKE_BINARY_DIR}/coverage/coverage.xml
+                --exclude-live-db-drivers
             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
             DEPENDS run_tests
-            COMMENT "Generating code coverage report (74% gate, v1.1.0 baseline)"
+            COMMENT "Generating code coverage report (74% global + per-tier gates)"
         )
         add_custom_target(coverage_summary
             COMMAND ${GCOVR_EXECUTABLE} --root ${CMAKE_SOURCE_DIR}
@@ -151,6 +155,13 @@ add_custom_target(check-doc-paths
         ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_docs_paths.py
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     COMMENT "Scanning documentation for stale src/ and include/ references"
+)
+
+add_custom_target(check-tier-gates
+    COMMAND ${CMAKE_COMMAND} -E env bash
+        ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_tier_gates.sh
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    COMMENT "Validating per-tier minimum test counts against cmake/modules.manifest"
 )
 
 # ── Mermaid diagram validation ────────────────────────────────────────────

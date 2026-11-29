@@ -43,6 +43,15 @@ mock_tool_fn(const char* args_json, void* user_data)
     return strdup("{\"result\":\"ok\"}");
 }
 
+static char*
+mock_dyn_res_read(const char* uri, void* user_data)
+{
+    (void)user_data;
+    char buf[128];
+    snprintf(buf, sizeof(buf), "dyn:%s", uri);
+    return strdup(buf);
+}
+
 static void
 test_mcp_sse_stream_boundary(void)
 {
@@ -133,9 +142,27 @@ run_sse_server(void* arg)
         .fn = mock_tool_fn,
         .user_data = NULL,
     };
+    csilk_wf_tool_entry_t tool_bad_schema = {
+        .name = "bad_schema",
+        .description = NULL,
+        .parameters_json = "{not-json",
+        .fn = mock_tool_fn,
+        .user_data = NULL,
+    };
+    csilk_wf_tool_entry_t tool_null_schema = {
+        .name = "null_schema",
+        .description = "no schema",
+        .parameters_json = NULL,
+        .fn = mock_tool_fn,
+        .user_data = NULL,
+    };
     assert(csilk_mcp_server_register_tool(sse_mcp_srv, &tool) == 0);
+    assert(csilk_mcp_server_register_tool(sse_mcp_srv, &tool_bad_schema) == 0);
+    assert(csilk_mcp_server_register_tool(sse_mcp_srv, &tool_null_schema) == 0);
     assert(csilk_mcp_server_register_resource(
                sse_mcp_srv, "csilk://readme", "Readme", "text/plain", "MCP Docs", NULL, NULL) == 0);
+    assert(csilk_mcp_server_register_resource(
+               sse_mcp_srv, "csilk://dyn", "Dynamic", NULL, NULL, mock_dyn_res_read, NULL) == 0);
     assert(csilk_mcp_server_register_prompt(sse_mcp_srv, "greeting", "Greeting", "Hi {{name}}") ==
            0);
     /* Bind registers POST /mcp/message, GET /mcp/sse, GET /mcp/ws.  The MCP
@@ -292,6 +319,69 @@ test_mcp_sse_post_integration(void)
         int         n = sse_send_and_read(body, buf, sizeof(buf));
         assert(n > 0);
         assert(strstr(buf, "Hi {{name}}") != NULL);
+    }
+    /* ping, tools/list, resources/list, prompts/list, resources/read dynamic */
+    {
+        const char* cases[] = {
+            "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"ping\"}",
+            "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"tools/list\"}",
+            "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"resources/list\"}",
+            "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"prompts/list\"}",
+            "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"resources/"
+            "read\",\"params\":{\"uri\":\"csilk://dyn\"}}",
+        };
+        const char* expect[] = {
+            "\"id\":5", "null_schema", "csilk://dyn", "greeting", "dyn:csilk://dyn"};
+        for (size_t i = 0; i < 5; i++) {
+            char buf[8192] = {0};
+            int  n = sse_send_and_read(cases[i], buf, sizeof(buf));
+            assert(n > 0);
+            assert(strstr(buf, expect[i]) != NULL);
+        }
+    }
+    /* Error & edge dispatch branches: missing params, missing names/uris, unknown targets, bad JSON */
+    {
+        const char* err_cases[] = {
+            "{\"jsonrpc\":\"2.0\",\"id\":10}",
+            "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"tools/call\"}",
+            "{\"jsonrpc\":\"2.0\",\"id\":12,\"method\":\"tools/call\",\"params\":{}}",
+            "{\"jsonrpc\":\"2.0\",\"id\":13,\"method\":\"tools/"
+            "call\",\"params\":{\"name\":\"missing\"}}",
+            "{\"jsonrpc\":\"2.0\",\"id\":14,\"method\":\"resources/read\"}",
+            "{\"jsonrpc\":\"2.0\",\"id\":15,\"method\":\"resources/read\",\"params\":{}}",
+            "{\"jsonrpc\":\"2.0\",\"id\":16,\"method\":\"resources/"
+            "read\",\"params\":{\"uri\":\"csilk://missing\"}}",
+            "{\"jsonrpc\":\"2.0\",\"id\":17,\"method\":\"prompts/get\"}",
+            "{\"jsonrpc\":\"2.0\",\"id\":18,\"method\":\"prompts/get\",\"params\":{}}",
+            "{\"jsonrpc\":\"2.0\",\"id\":19,\"method\":\"prompts/"
+            "get\",\"params\":{\"name\":\"missing\"}}",
+            "{\"jsonrpc\":\"2.0\",\"id\":20,\"method\":\"no/such/method\"}",
+            "{invalid json body",
+            "",
+        };
+        for (size_t i = 0; i < sizeof(err_cases) / sizeof(err_cases[0]); i++) {
+            char buf[8192] = {0};
+            int  n = sse_send_and_read(err_cases[i], buf, sizeof(buf));
+            assert(n > 0);
+            assert(strstr(buf, "error") != NULL);
+        }
+    }
+    /* GET /mcp/sse endpoint event */
+    {
+        int sock = sse_connect_server();
+        assert(sock >= 0);
+        char req[256];
+        snprintf(req,
+                 sizeof(req),
+                 "GET /mcp/sse HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nConnection: close\r\n\r\n",
+                 MCP_SSE_TEST_PORT);
+        assert(send(sock, req, strlen(req), 0) > 0);
+        char    buf[4096] = {0};
+        ssize_t n = recv(sock, buf, sizeof(buf) - 1, 0);
+        assert(n > 0);
+        buf[n] = '\0';
+        assert(strstr(buf, "event: endpoint") != NULL || strstr(buf, "text/event-stream") != NULL);
+        close(sock);
     }
 
     /* Stop the server so the run thread's csilk_app_run returns, then join.

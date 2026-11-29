@@ -8,6 +8,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include "csilk/protocols/mcp.h"
 
@@ -240,6 +242,108 @@ test_mcp_server_resources_and_prompts(void)
     printf("  passed\n");
 }
 
+static void
+test_mcp_server_stdio_protocol_dispatch(void)
+{
+    printf("Testing csilk_mcp_server_start_stdio protocol dispatch...\n");
+    assert(csilk_mcp_server_start_stdio(NULL) == -1);
+
+    csilk_mcp_server_t* server = csilk_mcp_server_new("stdio-srv", "1.0.0");
+    assert(server != NULL);
+
+    csilk_wf_tool_entry_t t1 = {.name = "echo",
+                                .description = "Echo tool",
+                                .parameters_json = "{\"type\":\"object\"}",
+                                .fn = mock_tool_fn,
+                                .user_data = NULL};
+    csilk_wf_tool_entry_t t2 = {.name = "bad_schema",
+                                .description = NULL,
+                                .parameters_json = "{broken",
+                                .fn = mock_tool_fn,
+                                .user_data = NULL};
+    csilk_wf_tool_entry_t t3 = {.name = "null_schema",
+                                .description = "No schema",
+                                .parameters_json = NULL,
+                                .fn = mock_tool_fn};
+    assert(csilk_mcp_server_register_tool(server, &t1) == 0);
+    assert(csilk_mcp_server_register_tool(server, &t2) == 0);
+    assert(csilk_mcp_server_register_tool(server, &t3) == 0);
+    assert(csilk_mcp_server_register_resource(
+               server, "csilk://static", "Static", NULL, "static text", NULL, NULL) == 0);
+    assert(csilk_mcp_server_register_resource(
+               server, "csilk://dyn", "Dynamic", "text/plain", NULL, mock_resource_read, NULL) ==
+           0);
+    assert(csilk_mcp_server_register_prompt(server, "p1", NULL, "Hello {{who}}") == 0);
+
+    int in_pipe[2] = {-1, -1};
+    int out_pipe[2] = {-1, -1};
+    assert(pipe(in_pipe) == 0);
+    assert(pipe(out_pipe) == 0);
+
+    pid_t pid = fork();
+    assert(pid >= 0);
+    if (pid == 0) {
+        close(in_pipe[1]);
+        close(out_pipe[0]);
+        dup2(in_pipe[0], STDIN_FILENO);
+        dup2(out_pipe[1], STDOUT_FILENO);
+        close(in_pipe[0]);
+        close(out_pipe[1]);
+        int rc = csilk_mcp_server_start_stdio(server);
+        csilk_mcp_server_free(server);
+        exit(rc == 0 ? 0 : 1);
+    }
+
+    close(in_pipe[0]);
+    close(out_pipe[1]);
+
+    const char* reqs =
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}\n"
+        "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}\n"
+        "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\"}\n"
+        "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/"
+        "call\",\"params\":{\"name\":\"echo\",\"arguments\":{}}}\n"
+        "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"resources/list\"}\n"
+        "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"resources/read\",\"params\":{\"uri\":\"csilk://"
+        "dyn\"}}\n"
+        "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"prompts/list\"}\n"
+        "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"prompts/get\",\"params\":{\"name\":\"p1\"}}\n"
+        "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"unknown/op\"}\n"
+        "not json\n";
+    size_t req_len = strlen(reqs);
+    size_t written = 0;
+    while (written < req_len) {
+        ssize_t n = write(in_pipe[1], reqs + written, req_len - written);
+        assert(n > 0);
+        written += (size_t)n;
+    }
+    close(in_pipe[1]);
+
+    char   resp[16384];
+    size_t total = 0;
+    while (total < sizeof(resp) - 1) {
+        ssize_t n = read(out_pipe[0], resp + total, sizeof(resp) - 1 - total);
+        if (n <= 0) {
+            break;
+        }
+        total += (size_t)n;
+    }
+    resp[total] = '\0';
+    close(out_pipe[0]);
+
+    int status = 0;
+    assert(waitpid(pid, &status, 0) == pid);
+    assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+
+    assert(strstr(resp, "stdio-srv") != NULL);
+    assert(strstr(resp, "content for csilk://dyn") != NULL);
+    assert(strstr(resp, "Hello {{who}}") != NULL);
+    assert(strstr(resp, "-32601") != NULL);
+
+    csilk_mcp_server_free(server);
+    printf("  passed\n");
+}
+
 int
 main(void)
 {
@@ -255,6 +359,7 @@ main(void)
     test_mcp_server_register_wasm_tool_null();
     test_mcp_server_bind_app_null();
     test_mcp_server_resources_and_prompts();
+    test_mcp_server_stdio_protocol_dispatch();
 
     printf("All test_mcp_server_core tests passed successfully!\n");
     return 0;

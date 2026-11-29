@@ -73,7 +73,7 @@ jobs:
           libbson-dev libsqlite3-dev libuv1-dev lcov gcovr
 
     - name: Configure CMake with coverage
-      run: cmake -B build -S . -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Debug -DCSILK_BUILD_FULL=ON -DUSE_COVERAGE=ON -DENABLE_OOM_TEST=OFF
+      run: cmake -B build -S . -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Debug -DCSILK_BUILD_STABLE=ON -DUSE_COVERAGE=ON -DENABLE_OOM_TEST=OFF
 
     - name: Build
       run: cmake --build build -j$(nproc)
@@ -115,23 +115,18 @@ jobs:
           --exclude 'src/modules/workflow/workflow_debug.c' \
           --html-details build/coverage/index.html --xml build/coverage/coverage.xml --print-summary
 
-    - name: Check coverage threshold (72%)
-      # Calibrated to the post-concurrency-fixes baseline: the actual line
-      # coverage of src/ (after the driver real-connection tests run in this
-      # job) is ~73%. The Sprint 3 additions (real Linux AF_XDP driver, Raft
-      # Joint Consensus, non-blocking PostgreSQL/MySQL drivers) expanded the
-      # codebase by ~1500 net lines whose hardware/kernel-bypass and network
-      # branches require dedicated physical environments, setting the current
-      # tested baseline at ~72.8%.
-      # As with earlier calibrations (80% -> 74% -> 73%), the gate tracks the
-      # current tested baseline and is raised as new tests land.
+    - name: Check coverage threshold (74%) & per-tier gates
+      # Global line coverage gate aligned to 74% (matching cmake/tooling.cmake)
+      # plus per-tier gates (T1 Core >= 75%, T2 Supported >= 70% per module,
+      # and >= 2 test files per T2 module) via scripts/check_tier_gates.sh.
       # gcovr >= 8 uses --fail-under-line (the older --threshold/
       # --fail-under-threshold pair is a no-op under gcovr 8.x).
       run: |
         gcovr -r . build/ --filter src/ --gcov-ignore-parse-errors=negative_hits.warn \
           --exclude 'src/modules/observability/flamegraph.c' --exclude 'src/modules/db/redis_storage.c' \
           --exclude 'src/modules/workflow/workflow_debug.c' \
-          --fail-under-line 72
+          --fail-under-line 74
+        bash ./scripts/check_tier_gates.sh --coverage-xml build/coverage/coverage.xml
       if: always()
 
     - name: Upload coverage report

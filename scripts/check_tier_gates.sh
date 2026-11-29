@@ -1,0 +1,235 @@
+#!/usr/bin/env bash
+# check_tier_gates.sh — enforce per-tier minimum test counts and line-coverage gates.
+#
+# Reads module tiers directly from cmake/modules.manifest:
+#   - T1 (core)         : always built, ABI-locked; >= 100 tests, >= 75% line coverage
+#   - T2 (supported)    : CSILK_BUILD_STABLE=ON; >= 2 test files per module, >= 70% line coverage
+#   - T3 (experimental) : CSILK_BUILD_EXPERIMENTAL=ON; >= 1 test file (informational)
+#   - Global src/       : >= 74% line coverage (aligned with cmake/tooling.cmake & coverage.yml)
+#
+# Usage:
+#   scripts/check_tier_gates.sh [options]
+#
+# Options:
+#   --min-t2-tests N           Minimum test_*.c files per T2 module (default: 2)
+#   --min-global PCT           Minimum global src/ line coverage % (default: 74)
+#   --min-core PCT             Minimum T1 Core line coverage % (default: 75)
+#   --min-t2-cov PCT           Minimum per-module T2 line coverage % (default: 70)
+#   --coverage-xml PATH        Cobertura XML from gcovr --xml (enables coverage gates)
+#   --exclude-live-db-drivers  Exclude postgres/mysql/redis/mongodb.c (for local runs without DB containers)
+#   -h, --help                 Show this help
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$ROOT"
+
+MIN_T2_TESTS=2
+MIN_GLOBAL=74
+MIN_CORE=75
+MIN_T2_COV=70
+COVERAGE_XML=""
+EXCLUDE_LIVE_DB=0
+
+usage() {
+    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+while (( $# > 0 )); do
+    case "$1" in
+        --min-t2-tests) MIN_T2_TESTS="${2:?}"; shift 2 ;;
+        --min-global)   MIN_GLOBAL="${2:?}"; shift 2 ;;
+        --min-core)     MIN_CORE="${2:?}"; shift 2 ;;
+        --min-t2-cov)   MIN_T2_COV="${2:?}"; shift 2 ;;
+        --coverage-xml) COVERAGE_XML="${2:?}"; shift 2 ;;
+        --exclude-live-db-drivers) EXCLUDE_LIVE_DB=1; shift ;;
+        -h|--help)      usage; exit 0 ;;
+        *)
+            echo "❌ Unknown option: $1" >&2
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+exec python3 - "$ROOT" "$MIN_T2_TESTS" "$MIN_GLOBAL" "$MIN_CORE" "$MIN_T2_COV" "$COVERAGE_XML" "$EXCLUDE_LIVE_DB" <<'PYEOF'
+import glob
+import os
+import pathlib
+import sys
+import xml.etree.ElementTree as ET
+
+root = pathlib.Path(sys.argv[1])
+min_t2_tests = int(sys.argv[2])
+min_global = float(sys.argv[3])
+min_core = float(sys.argv[4])
+min_t2_cov = float(sys.argv[5])
+coverage_xml = sys.argv[6]
+exclude_live_db = int(sys.argv[7]) != 0
+
+manifest_path = root / "cmake/modules.manifest"
+tests_cmake = (root / "cmake/tests.cmake").read_text()
+cmakelists = (root / "CMakeLists.txt").read_text()
+all_test_reg = tests_cmake + "\n" + cmakelists
+
+modules = []
+for raw in manifest_path.read_text().splitlines():
+    line = raw.strip()
+    if not line or line.startswith("#") or "|" not in line:
+        continue
+    fields = line.split("|")
+    if len(fields) != 8:
+        print(f"❌ Malformed manifest row: {line}", file=sys.stderr)
+        sys.exit(1)
+    modules.append({
+        "option": fields[0],
+        "target": fields[1],
+        "short": fields[2],
+        "pc": fields[3],
+        "guard": fields[4],
+        "header": fields[5],
+        "sources_var": fields[6],
+        "tier": fields[7],
+    })
+
+failures = 0
+
+def fail(msg):
+    global failures
+    print(f"  ❌ {msg}", file=sys.stderr)
+    failures += 1
+
+def test_dir_for_short(short):
+    if short == "h3":
+        return "http3"
+    return short
+
+def src_prefixes_for_short(short):
+    if short == "h3":
+        return ["src/modules/http3/"]
+    if short == "mq":
+        return ["src/modules/mq/", "src/modules/common/"]
+    return [f"src/modules/{short}/"]
+
+# 1. Test count & CMake registration gate
+print("🔍 Checking per-tier test counts against cmake/modules.manifest ...")
+
+core_dirs = ["core", "app", "middleware", "protocols", "security", "crypto", "reflection"]
+core_test_files = []
+for d in core_dirs:
+    core_test_files.extend(sorted(glob.glob(str(root / f"tests/{d}/test_*.c"))))
+core_test_count = len(core_test_files)
+print(f"  T1 core ({', '.join(core_dirs)}): {core_test_count} test files")
+if core_test_count < 100:
+    fail(f"T1 core test count {core_test_count} < 100")
+
+for m in modules:
+    if m["tier"] == "core":
+        continue
+    tdir = test_dir_for_short(m["short"])
+    files = sorted(glob.glob(str(root / f"tests/modules/{tdir}/test_*.c")))
+    unregistered = []
+    for f in files:
+        stem = pathlib.Path(f).stem
+        if stem not in all_test_reg:
+            unregistered.append(stem)
+    if unregistered:
+        fail(f"{m['short']} ({m['tier']}): unregistered tests in cmake/tests.cmake: {unregistered}")
+
+    cnt = len(files)
+    if m["tier"] == "supported":
+        status = "✔" if cnt >= min_t2_tests else "✖"
+        print(f"  {status} T2 supported   {m['short']:15s}: {cnt:2d} test file(s) (min {min_t2_tests})")
+        if cnt < min_t2_tests:
+            fail(f"T2 module '{m['short']}' has {cnt} test file(s), minimum required is {min_t2_tests}")
+    elif m["tier"] == "experimental":
+        status = "✔" if cnt >= 1 else "✖"
+        print(f"  {status} T3 experimental {m['short']:15s}: {cnt:2d} test file(s) (informational)")
+        if cnt < 1:
+            fail(f"T3 module '{m['short']}' has 0 test files")
+
+# 2. Optional Cobertura XML coverage gate
+if coverage_xml:
+    xml_path = pathlib.Path(coverage_xml)
+    if not xml_path.is_file():
+        print(f"❌ Coverage XML not found: {xml_path}", file=sys.stderr)
+        sys.exit(1)
+
+    print(f"\n🔍 Checking per-tier line coverage gates from {xml_path} ...")
+    canonical_excludes = {
+        "src/modules/observability/flamegraph.c",
+        "src/modules/db/redis_storage.c",
+        "src/modules/workflow/workflow_debug.c",
+    }
+    live_db_excludes = {
+        "src/modules/db/postgres.c",
+        "src/modules/db/mysql.c",
+        "src/modules/db/redis.c",
+        "src/modules/db/mongodb.c",
+    }
+
+    tree = ET.parse(xml_path)
+    xml_root = tree.getroot()
+
+    # Aggregate line hits per source file path (normalized relative to repo root)
+    file_lines = {}
+    for cls in xml_root.findall(".//class"):
+        fname = cls.attrib.get("filename", "").replace("\\", "/")
+        if not fname.startswith("src/"):
+            idx = fname.find("src/")
+            if idx >= 0:
+                fname = fname[idx:]
+            else:
+                continue
+        if fname in canonical_excludes:
+            continue
+        if exclude_live_db and fname in live_db_excludes:
+            continue
+        lines_map = file_lines.setdefault(fname, {})
+        for ln in cls.findall("./lines/line"):
+            num = int(ln.attrib["number"])
+            hits = int(ln.attrib.get("hits", "0"))
+            lines_map[num] = max(lines_map.get(num, 0), hits)
+
+    def calc_cov(prefixes):
+        total = 0
+        covered = 0
+        matched_files = 0
+        for fname, lmap in file_lines.items():
+            if any(fname.startswith(p) for p in prefixes):
+                matched_files += 1
+                total += len(lmap)
+                covered += sum(1 for h in lmap.values() if h > 0)
+        pct = (100.0 * covered / total) if total > 0 else 0.0
+        return pct, covered, total, matched_files
+
+    g_pct, g_cov, g_tot, g_files = calc_cov(["src/"])
+    print(f"  Global src/        : {g_pct:6.2f}% ({g_cov}/{g_tot} lines across {g_files} files, gate >= {min_global:.0f}%)")
+    if g_tot == 0 or g_pct < min_global:
+        fail(f"Global src/ line coverage {g_pct:.2f}% < {min_global:.0f}%")
+
+    c_prefixes = ["src/core/", "src/app/", "src/middleware/", "src/protocols/", "src/crypto/", "src/reflection/"]
+    c_pct, c_cov, c_tot, c_files = calc_cov(c_prefixes)
+    print(f"  T1 Core            : {c_pct:6.2f}% ({c_cov}/{c_tot} lines across {c_files} files, gate >= {min_core:.0f}%)")
+    if c_tot == 0 or c_pct < min_core:
+        fail(f"T1 Core line coverage {c_pct:.2f}% < {min_core:.0f}%")
+
+    for m in modules:
+        if m["tier"] != "supported":
+            continue
+        prefixes = src_prefixes_for_short(m["short"])
+        m_pct, m_cov, m_tot, m_files = calc_cov(prefixes)
+        mark = "✔" if (m_tot > 0 and m_pct >= min_t2_cov) else "✖"
+        print(f"  {mark} T2 {m['short']:14s}: {m_pct:6.2f}% ({m_cov}/{m_tot} lines, {m_files} files, gate >= {min_t2_cov:.0f}%)")
+        if m_tot == 0:
+            fail(f"T2 module '{m['short']}' has 0 instrumented lines in {xml_path}")
+        elif m_pct < min_t2_cov:
+            fail(f"T2 module '{m['short']}' line coverage {m_pct:.2f}% < {min_t2_cov:.0f}%")
+
+if failures > 0:
+    print(f"\n❌ Tier gate check FAILED with {failures} problem(s).", file=sys.stderr)
+    sys.exit(1)
+
+print("\n✅ All tier gates PASSED.")
+PYEOF
