@@ -99,6 +99,11 @@ if(CSILK_ENABLE_HTTP3)
     add_compile_definitions(CSILK_HAS_NGTCP2=1)
   else()
     message(STATUS "System ngtcp2/nghttp3 not found — fetching from source")
+    set(ENABLE_LIB_ONLY ON CACHE BOOL "" FORCE)
+    set(ENABLE_SHARED_LIB OFF CACHE BOOL "" FORCE)
+    set(ENABLE_STATIC_LIB ON CACHE BOOL "" FORCE)
+    set(ENABLE_OPENSSL ON CACHE BOOL "" FORCE)
+    set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
     FetchContent_Declare(
       ngtcp2
       GIT_REPOSITORY https://github.com/ngtcp2/ngtcp2.git
@@ -117,6 +122,28 @@ if(CSILK_ENABLE_HTTP3)
     if(ngtcp2_SOURCE_DIR)
       set(CSILK_HAS_NGTCP2 TRUE)
       add_compile_definitions(CSILK_HAS_NGTCP2=1)
+      if(NOT TARGET csilk::ngtcp2 AND TARGET ngtcp2_static)
+        add_library(csilk::ngtcp2 INTERFACE IMPORTED)
+        set(_csilk_ngtcp2_libs ngtcp2_static)
+        if(TARGET ngtcp2_crypto_ossl_static)
+          list(APPEND _csilk_ngtcp2_libs ngtcp2_crypto_ossl_static)
+        endif()
+        list(APPEND _csilk_ngtcp2_libs OpenSSL::SSL OpenSSL::Crypto)
+        target_include_directories(csilk::ngtcp2 INTERFACE
+          "${ngtcp2_SOURCE_DIR}/lib/includes"
+          "${ngtcp2_BINARY_DIR}/lib/includes"
+          "${ngtcp2_SOURCE_DIR}/crypto/includes"
+        )
+        target_link_libraries(csilk::ngtcp2 INTERFACE ${_csilk_ngtcp2_libs})
+      endif()
+    endif()
+    if(nghttp3_SOURCE_DIR AND NOT TARGET csilk::nghttp3 AND TARGET nghttp3_static)
+      add_library(csilk::nghttp3 INTERFACE IMPORTED)
+      target_include_directories(csilk::nghttp3 INTERFACE
+        "${nghttp3_SOURCE_DIR}/lib/includes"
+        "${nghttp3_BINARY_DIR}/lib/includes"
+      )
+      target_link_libraries(csilk::nghttp3 INTERFACE nghttp3_static)
     endif()
   endif()
 endif()

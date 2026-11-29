@@ -54,7 +54,7 @@ class CsilkConan(ConanFile):
         tc.variables["CSILK_BUILD_SHARED"] = bool(self.options.shared)
         tc.variables["CSILK_BUILD_TESTS"] = False
         tc.variables["CSILK_BUILD_EXAMPLES"] = False
-        tc.variables["CSILK_BUILD_FULL"] = bool(self.options.with_full)
+        tc.variables["CSILK_BUILD_STABLE"] = bool(self.options.with_full)
         if self.options.with_db:
             tc.variables["CSILK_ENABLE_DB"] = True
         if self.options.with_ai:

@@ -27,9 +27,9 @@ class Csilk < Formula
     ]
 
     if build.with? "full"
-      args << "-DCSILK_BUILD_FULL=ON"
+      args << "-DCSILK_BUILD_STABLE=ON"
     else
-      args << "-DCSILK_BUILD_FULL=OFF"
+      args << "-DCSILK_BUILD_STABLE=OFF"
       args << "-DCSILK_ENABLE_DB=ON" if build.with?("db") || build.with?("sqlite")
       args << "-DCSILK_ENABLE_AI=ON" if build.with?("ai") || build.with?("curl")
     end

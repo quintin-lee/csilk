@@ -1,13 +1,17 @@
 # cmake/manifest.cmake — parse cmake/modules.manifest into parallel CMake lists.
 #
 # Included by cmake/options.cmake. cmake/modules.manifest is the single source
-# of truth for the optional domain module set; this file only exposes it to the
-# CMake build so cmake/install.cmake can derive generated artifacts from it.
+# of truth for the module set; this file exposes it to the CMake build so
+# cmake/install.cmake can derive generated artifacts from it without maintaining
+# a second list.
 #
-# Exposed variables:
+# Exposed variables (optional modules: supported + experimental):
 #   CSILK_MANIFEST_COUNT / CSILK_MANIFEST_LAST (count and last index)
 #   CSILK_MANIFEST_OPTIONS, _TARGETS, _SHORTS, _PCS, _GUARDS, _HEADERS,
-#   _SOURCE_VARS, _IN_FULL (parallel lists, index 0..LAST)
+#   _SOURCE_VARS, _TIERS (parallel lists, index 0..LAST)
+#
+# Exposed variables (core Web Core layers: tier == core):
+#   CSILK_MANIFEST_CORE_TARGETS, _CORE_SHORTS, _CORE_PCS, _CORE_SOURCE_VARS
 
 set(CSILK_MANIFEST_FILE "${CMAKE_CURRENT_SOURCE_DIR}/cmake/modules.manifest")
 if(NOT EXISTS "${CSILK_MANIFEST_FILE}")
@@ -21,7 +25,12 @@ set(CSILK_MANIFEST_PCS "")
 set(CSILK_MANIFEST_GUARDS "")
 set(CSILK_MANIFEST_HEADERS "")
 set(CSILK_MANIFEST_SOURCE_VARS "")
-set(CSILK_MANIFEST_IN_FULL "")
+set(CSILK_MANIFEST_TIERS "")
+
+set(CSILK_MANIFEST_CORE_TARGETS "")
+set(CSILK_MANIFEST_CORE_SHORTS "")
+set(CSILK_MANIFEST_CORE_PCS "")
+set(CSILK_MANIFEST_CORE_SOURCE_VARS "")
 
 file(STRINGS "${CSILK_MANIFEST_FILE}" _csilk_manifest_lines)
 foreach(_line IN LISTS _csilk_manifest_lines)
@@ -45,24 +54,31 @@ foreach(_line IN LISTS _csilk_manifest_lines)
     list(GET _fields 4 _guard)
     list(GET _fields 5 _header)
     list(GET _fields 6 _sources_var)
-    list(GET _fields 7 _in_full)
-    list(APPEND CSILK_MANIFEST_OPTIONS "${_option}")
-    list(APPEND CSILK_MANIFEST_TARGETS "${_target}")
-    list(APPEND CSILK_MANIFEST_SHORTS "${_short}")
-    list(APPEND CSILK_MANIFEST_PCS "${_pc}")
-    list(APPEND CSILK_MANIFEST_GUARDS "${_guard}")
-    list(APPEND CSILK_MANIFEST_HEADERS "${_header}")
-    list(APPEND CSILK_MANIFEST_SOURCE_VARS "${_sources_var}")
-    list(APPEND CSILK_MANIFEST_IN_FULL "${_in_full}")
+    list(GET _fields 7 _tier)
+    if(NOT (_tier STREQUAL "core" OR _tier STREQUAL "supported" OR _tier STREQUAL "experimental"))
+        message(FATAL_ERROR
+            "Malformed csilk module manifest tier '${_tier}' (expected core|supported|experimental): ${_line}")
+    endif()
+    if(_tier STREQUAL "core")
+        list(APPEND CSILK_MANIFEST_CORE_TARGETS "${_target}")
+        list(APPEND CSILK_MANIFEST_CORE_SHORTS "${_short}")
+        list(APPEND CSILK_MANIFEST_CORE_PCS "${_pc}")
+        list(APPEND CSILK_MANIFEST_CORE_SOURCE_VARS "${_sources_var}")
+    else()
+        list(APPEND CSILK_MANIFEST_OPTIONS "${_option}")
+        list(APPEND CSILK_MANIFEST_TARGETS "${_target}")
+        list(APPEND CSILK_MANIFEST_SHORTS "${_short}")
+        list(APPEND CSILK_MANIFEST_PCS "${_pc}")
+        list(APPEND CSILK_MANIFEST_GUARDS "${_guard}")
+        list(APPEND CSILK_MANIFEST_HEADERS "${_header}")
+        list(APPEND CSILK_MANIFEST_SOURCE_VARS "${_sources_var}")
+        list(APPEND CSILK_MANIFEST_TIERS "${_tier}")
+    endif()
 endforeach()
 unset(_csilk_manifest_lines)
 
 list(LENGTH CSILK_MANIFEST_OPTIONS CSILK_MANIFEST_COUNT)
 if(CSILK_MANIFEST_COUNT EQUAL 0)
-    message(FATAL_ERROR "csilk module manifest is empty: ${CSILK_MANIFEST_FILE}")
+    message(FATAL_ERROR "csilk module manifest has no optional records: ${CSILK_MANIFEST_FILE}")
 endif()
 math(EXPR CSILK_MANIFEST_LAST "${CSILK_MANIFEST_COUNT} - 1")
-
-# Convenience helper: iterate manifest records in lock-step.
-# Usage: csilk_foreach_manifest(_i _opt _tgt _short _pc _guard _hdr _src _full) ... endforeach()
-# (Left as a documented pattern for callers; install.cmake uses explicit indexes.)

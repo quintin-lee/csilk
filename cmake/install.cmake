@@ -40,6 +40,15 @@ endif()
 if(TARGET nghttp2_static)
     list(APPEND CSILK_INSTALL_TARGETS nghttp2_static)
 endif()
+if(TARGET ngtcp2_static)
+    list(APPEND CSILK_INSTALL_TARGETS ngtcp2_static)
+endif()
+if(TARGET ngtcp2_crypto_ossl_static)
+    list(APPEND CSILK_INSTALL_TARGETS ngtcp2_crypto_ossl_static)
+endif()
+if(TARGET nghttp3_static)
+    list(APPEND CSILK_INSTALL_TARGETS nghttp3_static)
+endif()
 
 install(TARGETS ${CSILK_INSTALL_TARGETS}
     EXPORT csilk-targets

@@ -46,7 +46,7 @@ done
 
 if [ "$BUILTIN" -eq 1 ]; then
     echo "=== Running built-in Release microbenchmark suite ==="
-    cmake -B "$BUILD_DIR" -S "$PROJECT_DIR" -DCMAKE_BUILD_TYPE=Release -DCSILK_BUILD_FULL=OFF -DCSILK_ENABLE_NATIVE_ARCH=ON
+    cmake -B "$BUILD_DIR" -S "$PROJECT_DIR" -DCMAKE_BUILD_TYPE=Release -DCSILK_BUILD_STABLE=OFF -DCSILK_ENABLE_NATIVE_ARCH=ON
     cmake --build "$BUILD_DIR" --target \
         test_http1_e2e_bench test_http1_pipeline_bench test_h2_stream_bench \
         test_router_bench test_json_accessor_bench test_arena_bench \

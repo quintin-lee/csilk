@@ -243,7 +243,7 @@ csilk_add_module(csilk_runtime CSILK_RUNTIME_LAYER_SOURCES "csilk-runtime")
 csilk_add_module(csilk_http CSILK_HTTP_LAYER_SOURCES "csilk-http")
 csilk_add_module(csilk_app CSILK_APP_LAYER_SOURCES "csilk-app")
 
-# ── Optional Feature Modules (Controlled via CSILK_ENABLE_* / CSILK_BUILD_FULL) ──
+# ── Optional Feature Modules (Controlled via CSILK_ENABLE_* / CSILK_BUILD_STABLE / CSILK_BUILD_EXPERIMENTAL) ──
 if(CSILK_ENABLE_HTTP3)
   csilk_add_module(csilk_h3 CSILK_HTTP3_SOURCES "csilk-h3")
 endif()

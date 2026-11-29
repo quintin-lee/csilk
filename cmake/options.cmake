@@ -51,9 +51,6 @@ option(DEBUG_ARENA "Enable arena redzone guards for buffer overflow detection" O
 option(CSILK_BUILD_SHARED "Build shared library (in addition to static)" ON)
 option(CSILK_DEPRECATE_CTX_TYPES "Enable compiler deprecation warnings for direct internal context struct access" ON)
 
-# HTTP/3 (QUIC) — ngtcp2/nghttp3 FetchContent or system libraries
-option(CSILK_ENABLE_HTTP3 "Enable ngtcp2/nghttp3 HTTP/3 QUIC transport" OFF)
-
 # Linux seccomp/namespaces micro-sandbox for Agent Skills (v1.2)
 option(CSILK_ENABLE_SECCOMP_SANDBOX "Enable Linux seccomp/namespaces isolation for Agent Skills" ON)
 if(CSILK_ENABLE_SECCOMP_SANDBOX)
@@ -61,22 +58,31 @@ if(CSILK_ENABLE_SECCOMP_SANDBOX)
 endif()
 
 # ── Modular domain feature toggles ─────────────────────────────────────────
-# By default, csilk builds only the lightweight HTTP Web Core (zero SQLite3 or
-# libcurl hard dependencies). Enable individual domain modules or set
-# -DCSILK_BUILD_FULL=ON to build the full feature set.
-option(CSILK_BUILD_FULL "Enable all optional domain modules (DB, MQ, AI, Vector, MCP, Workflow, gRPC, Perm, Observability, CSV)" OFF)
+# By default, csilk builds only the T1 Web Core (zero SQLite3 or libcurl hard
+# dependencies). Enable individual domain modules, -DCSILK_BUILD_STABLE=ON for
+# all T2 supported modules, or -DCSILK_BUILD_EXPERIMENTAL=ON for T3 modules.
+option(CSILK_BUILD_STABLE "Enable all T2 supported optional domain modules (DB, MQ, AI, Vector, MCP, Workflow, gRPC, Perm, Observability, CSV)" OFF)
+option(CSILK_BUILD_EXPERIMENTAL "Enable T3 experimental optional domain modules requiring external runtimes (HTTP/3, WASM)" OFF)
 
-option(CSILK_ENABLE_DB            "Build database drivers, migrations, and connection pools (requires SQLite3)" ${CSILK_BUILD_FULL})
-option(CSILK_ENABLE_MQ            "Build message queue, PubSub, WAL, and Raft consensus" ${CSILK_BUILD_FULL})
-option(CSILK_ENABLE_AI            "Build LLM client drivers, AI trace, and tool registry (requires libcurl)" ${CSILK_BUILD_FULL})
-option(CSILK_ENABLE_VECTOR        "Build embedded HNSW and Milvus/Qdrant vector drivers (requires libcurl)" ${CSILK_BUILD_FULL})
-option(CSILK_ENABLE_MCP           "Build Model Context Protocol server/client/stdio pool (requires AI + libcurl)" ${CSILK_BUILD_FULL})
-option(CSILK_ENABLE_WORKFLOW      "Build AI workflow DAG engine, DSL, grid, and skill sandbox (requires AI + MQ)" ${CSILK_BUILD_FULL})
-option(CSILK_ENABLE_GRPC          "Build gRPC wire codec and HTTP/JSON transcoding gateway" ${CSILK_BUILD_FULL})
-option(CSILK_ENABLE_WASM          "Build WASM plugin module with WAMR runtime" OFF)
-option(CSILK_ENABLE_PERM          "Build RBAC permission module" ${CSILK_BUILD_FULL})
-option(CSILK_ENABLE_OBSERVABILITY "Build OTLP tracing, CPU flamegraph profiler, and Admin/APM dashboard" ${CSILK_BUILD_FULL})
-option(CSILK_ENABLE_CSV           "Build RFC 4180 CSV parser/serializer utility" ${CSILK_BUILD_FULL})
+if(DEFINED CSILK_BUILD_FULL)
+    message(DEPRECATION "CSILK_BUILD_FULL is deprecated; use CSILK_BUILD_STABLE (and optionally CSILK_BUILD_EXPERIMENTAL) instead.")
+    if(CSILK_BUILD_FULL AND NOT CSILK_BUILD_STABLE)
+        set(CSILK_BUILD_STABLE ON CACHE BOOL "Enable all T2 supported optional domain modules (deprecated CSILK_BUILD_FULL alias)" FORCE)
+    endif()
+endif()
+
+option(CSILK_ENABLE_DB            "Build database drivers, migrations, and connection pools (requires SQLite3)" ${CSILK_BUILD_STABLE})
+option(CSILK_ENABLE_MQ            "Build message queue, PubSub, WAL, and Raft consensus" ${CSILK_BUILD_STABLE})
+option(CSILK_ENABLE_AI            "Build LLM client drivers, AI trace, and tool registry (requires libcurl)" ${CSILK_BUILD_STABLE})
+option(CSILK_ENABLE_VECTOR        "Build embedded HNSW and Milvus/Qdrant vector drivers (requires libcurl)" ${CSILK_BUILD_STABLE})
+option(CSILK_ENABLE_MCP           "Build Model Context Protocol server/client/stdio pool (requires AI + libcurl)" ${CSILK_BUILD_STABLE})
+option(CSILK_ENABLE_WORKFLOW      "Build AI workflow DAG engine, DSL, grid, and skill sandbox (requires AI + MQ)" ${CSILK_BUILD_STABLE})
+option(CSILK_ENABLE_GRPC          "Build gRPC wire codec and HTTP/JSON transcoding gateway" ${CSILK_BUILD_STABLE})
+option(CSILK_ENABLE_PERM          "Build RBAC permission module" ${CSILK_BUILD_STABLE})
+option(CSILK_ENABLE_OBSERVABILITY "Build OTLP tracing, CPU flamegraph profiler, and Admin/APM dashboard" ${CSILK_BUILD_STABLE})
+option(CSILK_ENABLE_CSV           "Build RFC 4180 CSV parser/serializer utility" ${CSILK_BUILD_STABLE})
+option(CSILK_ENABLE_HTTP3         "Build ngtcp2/nghttp3 HTTP/3 QUIC transport (T3 experimental)" ${CSILK_BUILD_EXPERIMENTAL})
+option(CSILK_ENABLE_WASM          "Build WASM plugin module with WAMR runtime (T3 experimental)" ${CSILK_BUILD_EXPERIMENTAL})
 
 # Enforce transitive feature dependencies
 if(CSILK_ENABLE_MCP AND NOT CSILK_ENABLE_AI)

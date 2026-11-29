@@ -662,7 +662,7 @@ _TEST_SUPPORT_SYMBOL_SPECS = (
     ("csilk_test_ctx_free", None, [CsilkCtxPtr]),
 )
 
-# Optional module symbol bindings (CSILK_ENABLE_* / CSILK_BUILD_FULL=ON).
+# Optional module symbol bindings (CSILK_ENABLE_* / CSILK_BUILD_STABLE=ON).
 _OPTIONAL_SYMBOL_GROUPS = {
     "db": (
         ("csilk_db_init", None, []),

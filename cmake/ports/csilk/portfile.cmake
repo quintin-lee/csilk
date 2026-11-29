@@ -15,9 +15,9 @@ else()
 endif()
 
 if("full" IN_LIST FEATURES)
-    list(APPEND OPTIONS -DCSILK_BUILD_FULL=ON)
+    list(APPEND OPTIONS -DCSILK_BUILD_STABLE=ON)
 else()
-    list(APPEND OPTIONS -DCSILK_BUILD_FULL=OFF)
+    list(APPEND OPTIONS -DCSILK_BUILD_STABLE=OFF)
 endif()
 
 # Handle optional domain modules and database drivers via features
