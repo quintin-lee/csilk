@@ -98,52 +98,67 @@ if(CSILK_ENABLE_HTTP3)
     set(CSILK_HAS_NGTCP2 TRUE)
     add_compile_definitions(CSILK_HAS_NGTCP2=1)
   else()
-    message(STATUS "System ngtcp2/nghttp3 not found — fetching from source")
-    set(ENABLE_LIB_ONLY ON CACHE BOOL "" FORCE)
-    set(ENABLE_SHARED_LIB OFF CACHE BOOL "" FORCE)
-    set(ENABLE_STATIC_LIB ON CACHE BOOL "" FORCE)
-    set(ENABLE_OPENSSL ON CACHE BOOL "" FORCE)
-    set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
-    FetchContent_Declare(
-      ngtcp2
-      GIT_REPOSITORY https://github.com/ngtcp2/ngtcp2.git
-      GIT_TAG        v1.25.0
-      GIT_SHALLOW    TRUE
-    )
-    FetchContent_Declare(
-      nghttp3
-      GIT_REPOSITORY https://github.com/ngtcp2/nghttp3.git
-      GIT_TAG        v1.18.0
-      GIT_SHALLOW    TRUE
-    )
-    # ngtcp2 requires nghttp3 headers
-    FetchContent_MakeAvailable(ngtcp2)
-    FetchContent_MakeAvailable(nghttp3)
-    if(ngtcp2_SOURCE_DIR)
-      set(CSILK_HAS_NGTCP2 TRUE)
-      add_compile_definitions(CSILK_HAS_NGTCP2=1)
-      if(NOT TARGET csilk::ngtcp2 AND TARGET ngtcp2_static)
-        add_library(csilk::ngtcp2 INTERFACE IMPORTED)
-        set(_csilk_ngtcp2_libs ngtcp2_static)
-        if(TARGET ngtcp2_crypto_ossl_static)
-          list(APPEND _csilk_ngtcp2_libs ngtcp2_crypto_ossl_static)
-        endif()
-        list(APPEND _csilk_ngtcp2_libs OpenSSL::SSL OpenSSL::Crypto)
-        target_include_directories(csilk::ngtcp2 INTERFACE
-          "${ngtcp2_SOURCE_DIR}/lib/includes"
-          "${ngtcp2_BINARY_DIR}/lib/includes"
-          "${ngtcp2_SOURCE_DIR}/crypto/includes"
-        )
-        target_link_libraries(csilk::ngtcp2 INTERFACE ${_csilk_ngtcp2_libs})
-      endif()
+    find_package(OpenSSL 1.1.1 REQUIRED)
+    if(NOT DEFINED CSILK_OPENSSL_HAS_QUIC_CBS)
+      include(CheckSymbolExists)
+      include(CMakePushCheckState)
+      cmake_push_check_state(RESET)
+      set(CMAKE_REQUIRED_INCLUDES "${OPENSSL_INCLUDE_DIR}")
+      set(CMAKE_REQUIRED_LIBRARIES OpenSSL::SSL OpenSSL::Crypto)
+      check_symbol_exists(SSL_set_quic_tls_cbs "openssl/ssl.h" CSILK_OPENSSL_HAS_QUIC_CBS)
+      cmake_pop_check_state()
     endif()
-    if(nghttp3_SOURCE_DIR AND NOT TARGET csilk::nghttp3 AND TARGET nghttp3_static)
-      add_library(csilk::nghttp3 INTERFACE IMPORTED)
-      target_include_directories(csilk::nghttp3 INTERFACE
-        "${nghttp3_SOURCE_DIR}/lib/includes"
-        "${nghttp3_BINARY_DIR}/lib/includes"
+
+    if(CSILK_OPENSSL_HAS_QUIC_CBS)
+      message(STATUS "System ngtcp2/nghttp3 not found — fetching from source")
+      set(ENABLE_LIB_ONLY ON CACHE BOOL "" FORCE)
+      set(ENABLE_SHARED_LIB OFF CACHE BOOL "" FORCE)
+      set(ENABLE_STATIC_LIB ON CACHE BOOL "" FORCE)
+      set(ENABLE_OPENSSL ON CACHE BOOL "" FORCE)
+      set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+      FetchContent_Declare(
+        ngtcp2
+        GIT_REPOSITORY https://github.com/ngtcp2/ngtcp2.git
+        GIT_TAG        v1.25.0
+        GIT_SHALLOW    TRUE
       )
-      target_link_libraries(csilk::nghttp3 INTERFACE nghttp3_static)
+      FetchContent_Declare(
+        nghttp3
+        GIT_REPOSITORY https://github.com/ngtcp2/nghttp3.git
+        GIT_TAG        v1.18.0
+        GIT_SHALLOW    TRUE
+      )
+      # ngtcp2 requires nghttp3 headers
+      FetchContent_MakeAvailable(ngtcp2)
+      FetchContent_MakeAvailable(nghttp3)
+      if(ngtcp2_SOURCE_DIR)
+        set(CSILK_HAS_NGTCP2 TRUE)
+        add_compile_definitions(CSILK_HAS_NGTCP2=1)
+        if(NOT TARGET csilk::ngtcp2 AND TARGET ngtcp2_static)
+          add_library(csilk::ngtcp2 INTERFACE IMPORTED)
+          set(_csilk_ngtcp2_libs ngtcp2_static)
+          if(TARGET ngtcp2_crypto_ossl_static)
+            list(APPEND _csilk_ngtcp2_libs ngtcp2_crypto_ossl_static)
+          endif()
+          list(APPEND _csilk_ngtcp2_libs OpenSSL::SSL OpenSSL::Crypto)
+          target_include_directories(csilk::ngtcp2 INTERFACE
+            "${ngtcp2_SOURCE_DIR}/lib/includes"
+            "${ngtcp2_BINARY_DIR}/lib/includes"
+            "${ngtcp2_SOURCE_DIR}/crypto/includes"
+          )
+          target_link_libraries(csilk::ngtcp2 INTERFACE ${_csilk_ngtcp2_libs})
+        endif()
+      endif()
+      if(nghttp3_SOURCE_DIR AND NOT TARGET csilk::nghttp3 AND TARGET nghttp3_static)
+        add_library(csilk::nghttp3 INTERFACE IMPORTED)
+        target_include_directories(csilk::nghttp3 INTERFACE
+          "${nghttp3_SOURCE_DIR}/lib/includes"
+          "${nghttp3_BINARY_DIR}/lib/includes"
+        )
+        target_link_libraries(csilk::nghttp3 INTERFACE nghttp3_static)
+      endif()
+    else()
+      message(STATUS "HTTP/3: OpenSSL ${OPENSSL_VERSION} lacks SSL_set_quic_tls_cbs (requires OpenSSL >= 3.5) — building csilk_h3 fail-closed without ngtcp2")
     endif()
   endif()
 endif()

@@ -164,6 +164,55 @@ test_mysql_real_connection(void)
     assert(csilk_json_array_size(ghost_res) == 0);
     csilk_json_free(ghost_res);
 
+    /* 6b. Transaction scope commit & rollback */
+    csilk_db_tx_scope_t scope = {0};
+    assert(csilk_db_tx_scope_begin(pool, "mysql_sp_ok", &scope) == 0);
+    assert(csilk_db_exec(pool,
+                         "INSERT INTO test_mysql_items (name, score) VALUES ('Scoped', 77)") == 0);
+    assert(csilk_db_tx_scope_commit(pool, &scope) == 0);
+
+    assert(csilk_db_tx_scope_begin(pool, "mysql_sp_rb", &scope) == 0);
+    assert(csilk_db_exec(
+               pool, "INSERT INTO test_mysql_items (name, score) VALUES ('ScopedGhost', 78)") == 0);
+    assert(csilk_db_tx_scope_rollback(pool, &scope) == 0);
+
+    /* 6c. Prepared statements with typed bindings */
+    csilk_db_exec(pool, "DROP TABLE IF EXISTS test_mysql_stmt");
+    assert(csilk_db_exec(pool,
+                         "CREATE TABLE test_mysql_stmt ("
+                         "  name VARCHAR(64),"
+                         "  score INT,"
+                         "  weight DOUBLE,"
+                         "  note VARCHAR(64)"
+                         ")") == 0);
+    csilk_stmt_t* stmt = nullptr;
+    assert(csilk_stmt_prepare(
+               pool,
+               "INSERT INTO test_mysql_stmt (name, score, weight, note) VALUES (?, ?, ?, ?)",
+               &stmt) == 0);
+    assert(csilk_stmt_bind_text(stmt, 1, "PrepAlice") == 0);
+    assert(csilk_stmt_bind_int64(stmt, 2, 77) == 0);
+    assert(csilk_stmt_bind_double(stmt, 3, 3.14) == 0);
+    assert(csilk_stmt_bind_null(stmt, 4) == 0);
+    int64_t affected = -1;
+    assert(csilk_stmt_execute(stmt, &affected) == 0);
+    assert(affected == 1);
+    csilk_stmt_close(stmt);
+
+    stmt = nullptr;
+    assert(
+        csilk_stmt_prepare(pool,
+                           "SELECT name, score, weight, note FROM test_mysql_stmt WHERE score = ?",
+                           &stmt) == 0);
+    assert(csilk_stmt_bind_int64(stmt, 1, 77) == 0);
+    csilk_json_t* srows = csilk_stmt_query_json(stmt);
+    assert(srows != nullptr && csilk_json_array_size(srows) == 1);
+    csilk_json_t* srow0 = csilk_json_array_get(srows, 0);
+    assert(strcmp(csilk_json_string_value(csilk_json_get(srow0, "name")), "PrepAlice") == 0);
+    csilk_json_free(srows);
+    csilk_stmt_close(stmt);
+    assert(csilk_db_exec(pool, "DROP TABLE test_mysql_stmt") == 0);
+
     /* 7. Non-blocking mode check */
     rc = csilk_db_set_nonblocking(pool, 1);
     if (rc == 0) {

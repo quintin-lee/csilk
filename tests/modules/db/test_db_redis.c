@@ -68,6 +68,43 @@ test_redis_real_connection(void)
     rc = csilk_db_exec(pool, "DEL csilk_test_redis_key");
     assert(rc == 0);
 
+    /* 5b. Integer, array, hash, nil, and error replies */
+    csilk_db_exec(pool, "DEL csilk_test_redis_cnt csilk_test_redis_list csilk_test_redis_hash");
+    csilk_json_t* int_rows = csilk_db_query_json(pool, "INCR csilk_test_redis_cnt");
+    assert(int_rows != nullptr && csilk_json_array_size(int_rows) == 1);
+    assert(
+        strcmp(csilk_json_string_value(csilk_json_get(csilk_json_array_get(int_rows, 0), "value")),
+               "1") == 0);
+    csilk_json_free(int_rows);
+
+    assert(csilk_db_exec(pool, "RPUSH csilk_test_redis_list alpha beta") == 0);
+    csilk_json_t* arr_rows = csilk_db_query_json(pool, "LRANGE csilk_test_redis_list 0 -1");
+    assert(arr_rows != nullptr && csilk_json_array_size(arr_rows) == 2);
+    csilk_json_free(arr_rows);
+
+    assert(csilk_db_exec(pool, "HSET csilk_test_redis_hash f1 v1 f2 v2") == 0);
+    csilk_json_t* hash_rows = csilk_db_query_json(pool, "HGETALL csilk_test_redis_hash");
+    assert(hash_rows != nullptr && csilk_json_array_size(hash_rows) == 2);
+    csilk_json_free(hash_rows);
+
+    csilk_json_t* nil_rows = csilk_db_query_json(pool, "GET csilk_test_redis_missing_xyz");
+    assert(nil_rows != nullptr && csilk_json_array_size(nil_rows) == 0);
+    csilk_json_free(nil_rows);
+
+    assert(csilk_db_exec(pool, "NOSUCHREDISCMD_XYZ") == -1);
+
+    /* 5c. Redis MULTI/EXEC and MULTI/DISCARD transaction paths */
+    assert(csilk_db_exec(pool, "MULTI") == 0);
+    assert(csilk_db_exec(pool, "SET csilk_test_redis_tx ok") == 0);
+    assert(csilk_db_exec(pool, "EXEC") == 0);
+    assert(csilk_db_exec(pool, "MULTI") == 0);
+    assert(csilk_db_exec(pool, "SET csilk_test_redis_tx2 nope") == 0);
+    assert(csilk_db_exec(pool, "DISCARD") == 0);
+    csilk_db_exec(
+        pool,
+        "DEL csilk_test_redis_cnt csilk_test_redis_list csilk_test_redis_hash csilk_test_redis_tx "
+        "csilk_test_redis_tx2");
+
     /* 6. Clean up */
     csilk_db_pool_free(pool);
     printf("test_db_redis: PASS\n");

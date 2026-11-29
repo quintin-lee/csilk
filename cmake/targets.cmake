@@ -347,11 +347,12 @@ if(CSILK_ENABLE_HTTP3)
   csilk_link_module(csilk_h3
       csilk_runtime
       csilk_http
-      csilk::ngtcp2
-      csilk::nghttp3
       OpenSSL::SSL
       OpenSSL::Crypto
   )
+  if(TARGET csilk::ngtcp2 AND TARGET csilk::nghttp3)
+    csilk_link_module(csilk_h3 csilk::ngtcp2 csilk::nghttp3)
+  endif()
 endif()
 if(CSILK_ENABLE_WASM)
   csilk_link_module(csilk_wasm csilk_app csilk_runtime)
@@ -534,7 +535,7 @@ if(CSILK_BUILD_SHARED)
   if(CSILK_ENABLE_WASM AND TARGET vmlib)
     target_link_libraries(csilk_shared PRIVATE vmlib)
   endif()
-  if(CSILK_ENABLE_HTTP3)
+  if(CSILK_ENABLE_HTTP3 AND TARGET csilk::ngtcp2 AND TARGET csilk::nghttp3)
     target_link_libraries(csilk_shared PRIVATE csilk::ngtcp2 csilk::nghttp3)
   endif()
   if(TARGET csilk::yaml)

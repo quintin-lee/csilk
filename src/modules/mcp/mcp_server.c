@@ -673,14 +673,12 @@ mcp_sse_get_handler(csilk_ctx_t* c)
         prefix = "/mcp";
     }
 
-    csilk_set_status(c, 200);
+    char endpoint_ev[384];
+    snprintf(endpoint_ev, sizeof(endpoint_ev), "event: endpoint\ndata: %s/message\n\n", prefix);
+    csilk_string(c, 200, endpoint_ev);
     csilk_set_header(c, "Content-Type", "text/event-stream");
     csilk_set_header(c, "Cache-Control", "no-cache");
     csilk_set_header(c, "Connection", "keep-alive");
-
-    char endpoint_ev[384];
-    snprintf(endpoint_ev, sizeof(endpoint_ev), "event: endpoint\ndata: %s/message\n\n", prefix);
-    csilk_set_response_body(c, endpoint_ev, strlen(endpoint_ev), 0);
 }
 
 static void
