@@ -38,6 +38,7 @@
 #include "csilk/csilk.h"
 #include "csilk/core/sync.h"
 #include "csilk/core/internal.h"
+#include "core/internal/json_ops.h"
 #include "core/internal/obs_registry.h"
 
 #include <stdatomic.h>
@@ -2212,13 +2213,11 @@ _csilk_db_detect_json_columns(csilk_json_t* result, const char* const* json_colu
             csilk_json_t* parsed = csilk_json_parse(s);
             if (parsed) {
                 /*
-                 * Re-add under the same key: yyjson's mutable object add replaces
-                 * the existing key in place (the old string node is dropped by the
-                 * doc), and json_add_to_obj() handles the cross-document copy of the
-                 * immutable parsed node, freeing its owning doc.  The original string
-                 * value is therefore consumed by this call — no separate free needed.
+                 * Replace the existing key in place (removing the original scalar
+                 * entry via yyjson_mut_obj_put) while copying/re-binding the
+                 * immutable parsed node onto the row document.
                  */
-                (void)csilk_json_add_object(row, col, parsed);
+                (void)_csilk_json_replace_object(row, col, parsed);
             }
         }
     }

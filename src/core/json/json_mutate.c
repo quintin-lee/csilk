@@ -3,6 +3,7 @@
  * @brief JSON mutation helpers: set_string, object add_*, and array append.
  */
 
+#include "core/internal/json_ops.h"
 #include "json_internal.h"
 
 bool
@@ -85,8 +86,8 @@ json_rebind_copied_item(csilk_json_t* item, yyjson_mut_doc* target_mdoc, yyjson_
     }
 }
 
-bool
-json_add_to_obj(csilk_json_t* obj, const char* key, csilk_json_t* item)
+static bool
+json_put_or_add_obj(csilk_json_t* obj, const char* key, csilk_json_t* item, bool replace)
 {
     if (!obj || !key || !item) {
         return false;
@@ -96,10 +97,16 @@ json_add_to_obj(csilk_json_t* obj, const char* key, csilk_json_t* item)
     }
 
     yyjson_mut_doc* target_mdoc = (yyjson_mut_doc*)obj->doc.mdoc;
+    yyjson_mut_val* k = yyjson_mut_strcpy(target_mdoc, key);
+    if (!k) {
+        return false;
+    }
+
     if (json_is_mutable(item) && item->doc.mdoc == obj->doc.mdoc) {
-        return yyjson_mut_obj_add((yyjson_mut_val*)obj->u.mval,
-                                  yyjson_mut_strcpy(target_mdoc, key),
-                                  (yyjson_mut_val*)item->u.mval);
+        return replace ? yyjson_mut_obj_put(
+                             (yyjson_mut_val*)obj->u.mval, k, (yyjson_mut_val*)item->u.mval)
+                       : yyjson_mut_obj_add(
+                             (yyjson_mut_val*)obj->u.mval, k, (yyjson_mut_val*)item->u.mval);
     }
 
     yyjson_mut_val* mval = json_is_mutable(item)
@@ -108,12 +115,25 @@ json_add_to_obj(csilk_json_t* obj, const char* key, csilk_json_t* item)
     if (!mval) {
         return false;
     }
-    if (!yyjson_mut_obj_add(
-            (yyjson_mut_val*)obj->u.mval, yyjson_mut_strcpy(target_mdoc, key), mval)) {
+    bool ok = replace ? yyjson_mut_obj_put((yyjson_mut_val*)obj->u.mval, k, mval)
+                      : yyjson_mut_obj_add((yyjson_mut_val*)obj->u.mval, k, mval);
+    if (!ok) {
         return false;
     }
     json_rebind_copied_item(item, target_mdoc, mval);
     return true;
+}
+
+bool
+json_add_to_obj(csilk_json_t* obj, const char* key, csilk_json_t* item)
+{
+    return json_put_or_add_obj(obj, key, item, false);
+}
+
+bool
+_csilk_json_replace_object(csilk_json_t* obj, const char* key, csilk_json_t* item)
+{
+    return json_put_or_add_obj(obj, key, item, true);
 }
 
 bool
