@@ -92,16 +92,9 @@ raft_write_wal_record_fd(csilk_wal_ring_t* ring,
     iovcnt++;
 
     if (ring) {
-        if (csilk_wal_ring_submit_writev(ring, fd, iov, iovcnt, offset) != 0) {
-            return -1;
-        }
-        return (csilk_wal_ring_flush(ring, 1) >= 0) ? 0 : -1;
+        return _csilk_wal_append_iov_fd(ring, fd, offset, iov, iovcnt);
     }
-
-    if (offset >= 0 && lseek(fd, offset, SEEK_SET) < 0) {
-        return -1;
-    }
-    return _csilk_wal_writev_all(fd, iov, iovcnt);
+    return _csilk_wal_append_iov_fd(NULL, fd, offset, iov, iovcnt);
 }
 
 static int
@@ -204,6 +197,70 @@ _raft_wal_save_meta_locked(csilk_raft_node_t* node)
     return _csilk_wal_write_atomic(node->meta_path, &disk, sizeof(disk));
 }
 
+typedef struct {
+    csilk_raft_node_t* node;
+} raft_wal_recover_ctx_t;
+
+static int
+raft_wal_recover_record_cb(int fd, uint64_t offset, uint64_t* next_offset, void* user_ctx)
+{
+    raft_wal_recover_ctx_t* rctx = (raft_wal_recover_ctx_t*)user_ctx;
+    csilk_raft_node_t*      node = rctx->node;
+
+    csilk_raft_wal_rec_hdr_t hdr;
+    int                      rrc = _csilk_wal_read_all(fd, &hdr, sizeof(hdr));
+    if (rrc == 1) {
+        return 1;
+    }
+    if (rrc != 0) {
+        return -1;
+    }
+
+    if (hdr.magic != CSILK_RAFT_LOG_MAGIC || hdr.data_len > CSILK_RAFT_MAX_FRAME_DATA ||
+        hdr.hdr_crc32 != raft_wal_hdr_crc32(&hdr)) {
+        return -1;
+    }
+
+    uint8_t* payload = NULL;
+    if (hdr.data_len > 0) {
+        payload = malloc(hdr.data_len);
+        if (!payload) {
+            return -2;
+        }
+        if (_csilk_wal_read_all(fd, payload, hdr.data_len) != 0) {
+            free(payload);
+            return -1;
+        }
+    }
+
+    uint32_t payload_crc = 0;
+    if (_csilk_wal_read_all(fd, &payload_crc, sizeof(payload_crc)) != 0) {
+        free(payload);
+        return -1;
+    }
+
+    if (payload_crc != _csilk_wal_crc32(0, payload, hdr.data_len)) {
+        free(payload);
+        return -1;
+    }
+
+    if (hdr.index > node->log_base_index) {
+        if (hdr.index != node->last_log_index + 1ULL) {
+            free(payload);
+            return -1;
+        }
+        if (raft_entries_push_mem(node, hdr.index, hdr.term, payload, hdr.data_len, offset) != 0) {
+            free(payload);
+            return -2;
+        }
+        node->last_log_index = hdr.index;
+    }
+
+    free(payload);
+    *next_offset = offset + sizeof(hdr) + (uint64_t)hdr.data_len + sizeof(payload_crc);
+    return 0;
+}
+
 int
 _raft_wal_open_and_recover(csilk_raft_node_t* node)
 {
@@ -237,91 +294,30 @@ _raft_wal_open_and_recover(csilk_raft_node_t* node)
         return -1;
     }
 
-    int fd = open(node->wal_path, O_RDWR | O_CREAT, 0644);
-    if (fd < 0) {
+    if (_csilk_wal_open(&node->wal_store, node->wal_path, 1) != 0) {
         return -1;
     }
-    node->wal_fd = fd;
 
-    uint64_t valid_offset = 0;
-    int      need_truncate = 0;
-
-    for (;;) {
-        csilk_raft_wal_rec_hdr_t hdr;
-        int                      rrc = _csilk_wal_read_all(fd, &hdr, sizeof(hdr));
-        if (rrc == 1) {
-            break; /* Clean EOF at record boundary */
-        }
-        if (rrc != 0) {
-            need_truncate = 1;
-            break;
-        }
-
-        if (hdr.magic != CSILK_RAFT_LOG_MAGIC || hdr.data_len > CSILK_RAFT_MAX_FRAME_DATA ||
-            hdr.hdr_crc32 != raft_wal_hdr_crc32(&hdr)) {
-            need_truncate = 1;
-            break;
-        }
-
-        uint8_t* payload = NULL;
-        if (hdr.data_len > 0) {
-            payload = malloc(hdr.data_len);
-            if (!payload) {
-                return -1;
-            }
-            if (_csilk_wal_read_all(fd, payload, hdr.data_len) != 0) {
-                free(payload);
-                need_truncate = 1;
-                break;
-            }
-        }
-
-        uint32_t payload_crc = 0;
-        if (_csilk_wal_read_all(fd, &payload_crc, sizeof(payload_crc)) != 0) {
-            free(payload);
-            need_truncate = 1;
-            break;
-        }
-
-        if (payload_crc != _csilk_wal_crc32(0, payload, hdr.data_len)) {
-            free(payload);
-            need_truncate = 1;
-            break;
-        }
-
-        uint64_t rec_offset = valid_offset;
-        valid_offset += sizeof(hdr) + (uint64_t)hdr.data_len + sizeof(payload_crc);
-
-        if (hdr.index > node->log_base_index) {
-            if (hdr.index != node->last_log_index + 1ULL) {
-                free(payload);
-                valid_offset = rec_offset;
-                need_truncate = 1;
-                break;
-            }
-            if (raft_entries_push_mem(
-                    node, hdr.index, hdr.term, payload, hdr.data_len, rec_offset) != 0) {
-                free(payload);
-                return -1;
-            }
-            node->last_log_index = hdr.index;
-        }
-
-        free(payload);
+    uint64_t               valid_offset = 0;
+    int                    need_truncate = 0;
+    raft_wal_recover_ctx_t rctx = {.node = node};
+    if (_csilk_wal_scan_fd(
+            node->wal_store.fd, &valid_offset, &need_truncate, raft_wal_recover_record_cb, &rctx) !=
+        0) {
+        return -1;
     }
 
     if (need_truncate) {
-        if (ftruncate(fd, (off_t)valid_offset) != 0) {
+        if (_csilk_wal_truncate(&node->wal_store, valid_offset) != 0) {
             return -1;
         }
-        (void)_csilk_wal_fsync_fd(fd);
+    } else {
+        if (lseek(node->wal_store.fd, (off_t)valid_offset, SEEK_SET) < 0) {
+            return -1;
+        }
+        node->wal_store.file_size = valid_offset;
     }
 
-    if (lseek(fd, (off_t)valid_offset, SEEK_SET) < 0) {
-        return -1;
-    }
-    node->wal_file_size = valid_offset;
-    node->wal_ring = csilk_wal_ring_create(128);
     return 0;
 }
 
@@ -331,14 +327,7 @@ _raft_wal_close(csilk_raft_node_t* node)
     if (!node) {
         return;
     }
-    if (node->wal_ring) {
-        csilk_wal_ring_destroy(node->wal_ring);
-        node->wal_ring = NULL;
-    }
-    if (node->wal_fd >= 0) {
-        close(node->wal_fd);
-        node->wal_fd = -1;
-    }
+    _csilk_wal_close(&node->wal_store);
 }
 
 int
@@ -347,27 +336,7 @@ _raft_wal_flush_locked(csilk_raft_node_t* node)
     if (!node) {
         return -1;
     }
-    if (node->wal_fd < 0) {
-        node->pending_sync_entries = 0;
-        return 0;
-    }
-    if (node->pending_sync_entries == 0) {
-        return 0;
-    }
-    if (node->wal_ring) {
-        if (csilk_wal_ring_submit_fsync(node->wal_ring, node->wal_fd, 1) != 0 ||
-            csilk_wal_ring_flush(node->wal_ring, 1) < 0) {
-            return -1;
-        }
-    } else {
-        if (_csilk_wal_fsync_fd(node->wal_fd) != 0) {
-            return -1;
-        }
-    }
-    node->sync_count++;
-    node->pending_sync_entries = 0;
-    node->last_sync_ms = _csilk_raft_now_ms();
-    return 0;
+    return _csilk_wal_sync(&node->wal_store);
 }
 
 int
@@ -379,28 +348,46 @@ _raft_wal_append_locked(
     }
 
     uint64_t next_index = node->last_log_index + 1ULL;
-    uint64_t wal_offset = node->wal_file_size;
+    uint64_t wal_offset = node->wal_store.file_size;
 
-    if (node->wal_fd >= 0) {
-        if (raft_write_wal_record_fd(
-                node->wal_ring, node->wal_fd, next_index, term, data, len, (off_t)wal_offset) !=
-            0) {
-            (void)ftruncate(node->wal_fd, (off_t)wal_offset);
-            (void)lseek(node->wal_fd, (off_t)wal_offset, SEEK_SET);
+    if (node->wal_store.fd >= 0) {
+        csilk_raft_wal_rec_hdr_t hdr;
+        memset(&hdr, 0, sizeof(hdr));
+        hdr.magic = CSILK_RAFT_LOG_MAGIC;
+        hdr.index = next_index;
+        hdr.term = term;
+        hdr.data_len = (uint32_t)len;
+        hdr.hdr_crc32 = raft_wal_hdr_crc32(&hdr);
+
+        uint32_t payload_crc = _csilk_wal_crc32(0, data, len);
+
+        struct iovec iov[3];
+        int          iovcnt = 0;
+        iov[iovcnt].iov_base = &hdr;
+        iov[iovcnt].iov_len = sizeof(hdr);
+        iovcnt++;
+        if (len > 0) {
+            iov[iovcnt].iov_base = (void*)data;
+            iov[iovcnt].iov_len = len;
+            iovcnt++;
+        }
+        iov[iovcnt].iov_base = &payload_crc;
+        iov[iovcnt].iov_len = sizeof(payload_crc);
+        iovcnt++;
+
+        size_t frame_bytes = sizeof(hdr) + len + sizeof(payload_crc);
+        if (_csilk_wal_append_iov(&node->wal_store, iov, iovcnt, frame_bytes, &wal_offset) != 0) {
             return -1;
         }
-        node->wal_file_size =
-            wal_offset + sizeof(csilk_raft_wal_rec_hdr_t) + (uint64_t)len + sizeof(uint32_t);
-        node->pending_sync_entries++;
     }
 
     if (raft_entries_push_mem(node, next_index, term, data, len, wal_offset) != 0) {
-        if (node->wal_fd >= 0) {
-            (void)ftruncate(node->wal_fd, (off_t)wal_offset);
-            (void)lseek(node->wal_fd, (off_t)wal_offset, SEEK_SET);
-            node->wal_file_size = wal_offset;
-            if (node->pending_sync_entries > 0) {
-                node->pending_sync_entries--;
+        if (node->wal_store.fd >= 0) {
+            (void)ftruncate(node->wal_store.fd, (off_t)wal_offset);
+            (void)lseek(node->wal_store.fd, (off_t)wal_offset, SEEK_SET);
+            node->wal_store.file_size = wal_offset;
+            if (node->wal_store.pending_sync_entries > 0) {
+                node->wal_store.pending_sync_entries--;
             }
         }
         return -1;
@@ -408,33 +395,8 @@ _raft_wal_append_locked(
 
     node->last_log_index = next_index;
 
-    if (node->wal_fd >= 0) {
-        int need_sync = 0;
-        switch (node->config.sync_policy) {
-        case CSILK_RAFT_SYNC_ALWAYS:
-            need_sync = 1;
-            break;
-        case CSILK_RAFT_SYNC_BATCH:
-            if (node->pending_sync_entries >= node->config.sync_batch_size) {
-                need_sync = 1;
-            }
-            break;
-        case CSILK_RAFT_SYNC_INTERVAL_MS: {
-            uint64_t now = _csilk_raft_now_ms();
-            if (now >= node->last_sync_ms &&
-                (now - node->last_sync_ms) >= (uint64_t)node->config.sync_interval_ms) {
-                need_sync = 1;
-            }
-            break;
-        }
-        default:
-            need_sync = 1;
-            break;
-        }
-
-        if (need_sync && _raft_wal_flush_locked(node) != 0) {
-            return -1;
-        }
+    if (_csilk_wal_maybe_sync(&node->wal_store, 0) != 0) {
+        return -1;
     }
 
     if (out_index) {
@@ -472,19 +434,10 @@ _raft_wal_truncate_from_locked(csilk_raft_node_t* node, uint64_t from_index)
 
     _raft_membership_on_truncate_locked(node, from_index);
 
-    if (node->wal_fd >= 0) {
-        if (ftruncate(node->wal_fd, (off_t)new_wal_size) != 0) {
+    if (node->wal_store.fd >= 0) {
+        if (_csilk_wal_truncate(&node->wal_store, new_wal_size) != 0) {
             return -1;
         }
-        if (lseek(node->wal_fd, (off_t)new_wal_size, SEEK_SET) < 0) {
-            return -1;
-        }
-        if (_csilk_wal_fsync_fd(node->wal_fd) != 0) {
-            return -1;
-        }
-        node->wal_file_size = new_wal_size;
-        node->pending_sync_entries = 0;
-        node->sync_count++;
     }
     return 0;
 }
@@ -508,7 +461,7 @@ _raft_wal_compact_prefix_locked(csilk_raft_node_t* node,
     }
     size_t remain = node->entry_count - drop_count;
 
-    if (node->wal_fd >= 0 && node->wal_path) {
+    if (node->wal_store.fd >= 0 && node->wal_path) {
         uint64_t* new_offsets = remain > 0 ? malloc(remain * sizeof(uint64_t)) : NULL;
         if (remain > 0 && !new_offsets) {
             return -1;
@@ -532,7 +485,7 @@ _raft_wal_compact_prefix_locked(csilk_raft_node_t* node,
         uint64_t offset = 0;
         for (size_t i = 0; i < remain; i++) {
             const csilk_raft_log_entry_t* ent = &node->entries[drop_count + i];
-            if (raft_write_wal_record_fd(node->wal_ring,
+            if (raft_write_wal_record_fd(node->wal_store.ring,
                                          tmp_fd,
                                          ent->index,
                                          ent->term,
@@ -558,21 +511,22 @@ _raft_wal_compact_prefix_locked(csilk_raft_node_t* node,
         }
         close(tmp_fd);
 
-        close(node->wal_fd);
-        node->wal_fd = -1;
+        close(node->wal_store.fd);
+        node->wal_store.fd = -1;
 
         if (rename(tmp_path, node->wal_path) != 0) {
             unlink(tmp_path);
             free(tmp_path);
             free(new_offsets);
-            node->wal_fd = open(node->wal_path, O_RDWR | O_CREAT, 0644);
+            node->wal_store.fd = open(node->wal_path, O_RDWR | O_CREAT, 0644);
             return -1;
         }
         (void)_csilk_wal_fsync_dir(node->wal_path);
         free(tmp_path);
 
-        node->wal_fd = open(node->wal_path, O_RDWR | O_CREAT, 0644);
-        int fd_ok = (node->wal_fd >= 0 && lseek(node->wal_fd, (off_t)offset, SEEK_SET) >= 0);
+        node->wal_store.fd = open(node->wal_path, O_RDWR | O_CREAT, 0644);
+        int fd_ok =
+            (node->wal_store.fd >= 0 && lseek(node->wal_store.fd, (off_t)offset, SEEK_SET) >= 0);
 
         for (size_t i = 0; i < drop_count; i++) {
             free(node->entries[i].data);
@@ -599,9 +553,9 @@ _raft_wal_compact_prefix_locked(csilk_raft_node_t* node,
         if (node->commit_index < last_included_index) {
             node->commit_index = last_included_index;
         }
-        node->wal_file_size = offset;
-        node->pending_sync_entries = 0;
-        node->sync_count++;
+        node->wal_store.file_size = offset;
+        node->wal_store.pending_sync_entries = 0;
+        node->wal_store.sync_count++;
         if (!fd_ok) {
             return -1;
         }
@@ -697,14 +651,16 @@ csilk_raft_node_new(const csilk_raft_config_t* config)
 
     node->role = CSILK_RAFT_ROLE_FOLLOWER;
     node->current_term = 1;
-    node->wal_fd = -1;
+    _csilk_wal_handle_init(&node->wal_store,
+                           (_csilk_wal_sync_policy_t)node->config.sync_policy,
+                           node->config.sync_batch_size,
+                           node->config.sync_interval_ms);
     node->listen_fd = -1;
     csilk_mutex_init(&node->mutex);
     csilk_cond_init(&node->commit_cond);
 
-    uint64_t now = _csilk_raft_now_ms();
+    uint64_t now = _csilk_wal_now_ms();
     node->last_heartbeat_time = now;
-    node->last_sync_ms = now;
     node->rng_state =
         (uint32_t)(config->node_id * 2654435761U) ^ (uint32_t)now ^ (uint32_t)(uintptr_t)node;
     if (node->rng_state == 0) {
@@ -738,7 +694,7 @@ csilk_raft_node_free(csilk_raft_node_t* node)
     (void)csilk_raft_node_stop(node);
 
     csilk_mutex_lock(&node->mutex);
-    if (node->wal_fd >= 0 && node->pending_sync_entries > 0) {
+    if (node->wal_store.fd >= 0 && node->wal_store.pending_sync_entries > 0) {
         (void)_raft_wal_flush_locked(node);
     }
     _raft_wal_close(node);
@@ -821,7 +777,7 @@ csilk_raft_wal_sync_count(const csilk_raft_node_t* node)
     }
     csilk_raft_node_t* mutable_node = (csilk_raft_node_t*)node;
     csilk_mutex_lock(&mutable_node->mutex);
-    uint64_t cnt = node->sync_count;
+    uint64_t cnt = node->wal_store.sync_count;
     csilk_mutex_unlock(&mutable_node->mutex);
     return cnt;
 }
@@ -958,10 +914,10 @@ csilk_raft_get_log_entry(const csilk_raft_node_t* node,
 int
 csilk_raft_wal_is_uring_active(const csilk_raft_node_t* node)
 {
-    if (!node || !node->wal_ring) {
+    if (!node || !node->wal_store.ring) {
         return 0;
     }
-    return csilk_wal_ring_is_real_uring(node->wal_ring);
+    return csilk_wal_ring_is_real_uring(node->wal_store.ring);
 }
 
 size_t
@@ -995,8 +951,8 @@ csilk_raft_append_log_batch(csilk_raft_node_t*    node,
         appended++;
     }
 
-    if (node->wal_ring && node->wal_fd >= 0 && appended > 0) {
-        (void)csilk_wal_ring_flush(node->wal_ring, 0);
+    if (node->wal_store.ring && node->wal_store.fd >= 0 && appended > 0) {
+        (void)csilk_wal_ring_flush(node->wal_store.ring, 0);
     }
 
     if (appended > 0 && out_first_index) {

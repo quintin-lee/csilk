@@ -157,6 +157,7 @@ set(CSILK_CORE_TESTS
     test_hot_update_atomic
     test_lazy_arena
     test_io_poll
+    test_ext_registry
 )
 if(CSILK_USE_URING)
   list(APPEND CSILK_CORE_TESTS

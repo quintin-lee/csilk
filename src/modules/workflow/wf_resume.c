@@ -1,63 +1,133 @@
 /**
  * @file wf_resume.c
- * @brief Workflow resumption: replaying the Write-Ahead Log to restore
- *        execution state and re-trigger unfinished or paused nodes.
+ * @brief Workflow resumption: replaying the Write-Ahead Log via shared
+ *        _csilk_wal_scan_path() to restore execution state and re-trigger
+ *        unfinished or paused nodes.
  *
  * @copyright MIT License
  */
 
 #include "workflow_internal.h"
-#include "csilk/csilk.h"
 #include "csilk/core/sync.h"
+#include "csilk/csilk.h"
+#include "modules/common/wal.h"
+
+#include <stdlib.h>
+#include <string.h>
 
 #define CSILK_WF_MAX_WAL_PAYLOAD (16U * 1024U * 1024U)
 
-/**
- * @brief Resumes a paused or interrupted workflow execution from its WAL.
- *
- * Flushes the WAL, drops any stale active context for exec_id, and replays the
- * workflow's .wal file to reconstruct node outputs, input counts, pause and
- * end state. Finished nodes are skipped; unfinished (started-but-not-finished
- * or not-yet-started) nodes are re-executed with their reconstructed inputs.
- * If the WAL records an end, the callback is invoked with NULL and the context
- * is freed; if paused, the context is discarded.
- *
- * @param wf        The workflow definition (must have wal_dir configured).
- * @param exec_id   The unique execution ID whose WAL should be replayed.
- * @param callback  Completion callback receiving the final result (NULL for
- *                  paused/ended executions).
- * @note No-op if wf, exec_id, or wf->wal_dir is NULL. Not thread-safe with
- *       respect to concurrent execution of the same exec_id.
- */
-void
-csilk_wf_resume(csilk_wf_t* wf, const char* exec_id, void (*callback)(csilk_data_t* result))
+typedef struct {
+    csilk_wf_t*     wf;
+    csilk_wf_ctx_t* ctx;
+    size_t          ncnt;
+    int*            node_started;
+    int*            node_finished;
+    int             wf_ended;
+    char*           paused_node_id;
+} wf_wal_replay_state_t;
+
+static int
+wf_wal_replay_record(int fd, uint64_t offset, uint64_t* next_offset, void* user_ctx)
 {
-    if (!wf || !exec_id || !wf->wal_dir || !_wf_is_safe_exec_id(exec_id)) {
-        return;
+    wf_wal_replay_state_t* st = (wf_wal_replay_state_t*)user_ctx;
+    csilk_wf_wal_header_t  header;
+    int                    rrc = _csilk_wal_read_all(fd, &header, sizeof(header));
+    if (rrc == 1) {
+        return 1;
+    }
+    if (rrc != 0 || header.magic != CSILK_WF_MAGIC ||
+        header.payload_len > CSILK_WF_MAX_WAL_PAYLOAD) {
+        return -1;
     }
 
-    _wf_wal_flush();
+    char* payload = NULL;
+    if (header.payload_len > 0) {
+        payload = calloc((size_t)header.payload_len + 1U, 1U);
+        if (!payload) {
+            return -2;
+        }
+        if (_csilk_wal_read_all(fd, payload, header.payload_len) != 0) {
+            free(payload);
+            return -1;
+        }
+    }
 
-    _wf_cleanup_stale_ctx(wf, exec_id);
+    switch (header.type) {
+    case WF_EV_NODE_START:
+        if (payload && st->node_started) {
+            for (size_t i = 0; i < st->ncnt; i++) {
+                if (strcmp(st->wf->nodes[i]->id, payload) == 0) {
+                    st->node_started[i] = 1;
+                    break;
+                }
+            }
+        }
+        break;
+    case WF_EV_NODE_FINISH:
+        if (payload) {
+            char*  node_id = payload;
+            size_t nid_len = strlen(node_id);
+            if (nid_len + 1 < header.payload_len) {
+                char*  data_type = node_id + nid_len + 1;
+                size_t dtype_len = strlen(data_type);
+                if (nid_len + 1 + dtype_len + 1 < header.payload_len) {
+                    char* data_val = data_type + dtype_len + 1;
+                    for (size_t i = 0; i < st->wf->node_count; i++) {
+                        if (strcmp(st->wf->nodes[i]->id, node_id) == 0) {
+                            if (st->node_finished && i < st->ncnt) {
+                                st->node_finished[i] = 1;
+                            }
+                            st->ctx->node_outputs[i] = csilk_wf_data_new(
+                                st->ctx, data_type, csilk_wf_strdup(st->ctx, data_val));
+                            csilk_wf_node_t* n = st->wf->nodes[i];
+                            for (size_t j = 0; j < n->edge_count; j++) {
+                                st->ctx->node_input_counts[n->edges[j].target->index]++;
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        break;
+    case WF_EV_PAUSE:
+        if (payload) {
+            if (st->node_started != NULL) {
+                for (size_t i = 0; i < st->wf->node_count; i++) {
+                    if (strcmp(st->wf->nodes[i]->id, payload) == 0) {
+                        st->ctx->is_paused = 1;
+                        break;
+                    }
+                }
+            } else {
+                free(st->paused_node_id);
+                st->paused_node_id = strdup(payload);
+            }
+        }
+        break;
+    case WF_EV_END:
+        st->wf_ended = 1;
+        break;
+    default:
+        break;
+    }
 
-    char wal_path[512];
-    int  wlen = snprintf(wal_path, sizeof(wal_path), "%s/%s.wal", wf->wal_dir, exec_id);
-    if (wlen <= 0 || (size_t)wlen >= sizeof(wal_path)) {
-        return;
-    }
-    FILE* f = fopen(wal_path, "rb");
-    if (!f) {
-        return;
-    }
-    size_t ncnt = wf->node_count;
-    if (ncnt == 0) {
-        fclose(f);
-        return;
-    }
+    free(payload);
+    *next_offset = offset + sizeof(header) + (uint64_t)header.payload_len;
+    return 0;
+}
+
+static csilk_wf_ctx_t*
+wf_resume_alloc_ctx(csilk_wf_t* wf,
+                    const char* exec_id,
+                    const char* wal_path,
+                    void (*callback)(csilk_data_t* result))
+{
+    size_t          ncnt = wf->node_count;
     csilk_wf_ctx_t* ctx = calloc(1, sizeof(csilk_wf_ctx_t));
     if (!ctx) {
-        fclose(f);
-        return;
+        return NULL;
     }
     atomic_init(&ctx->nodes_active, 0);
     ctx->wf = wf;
@@ -67,13 +137,8 @@ csilk_wf_resume(csilk_wf_t* wf, const char* exec_id, void (*callback)(csilk_data
     ctx->node_outputs = calloc(ncnt, sizeof(csilk_data_t*));
     ctx->arena = csilk_arena_new(0);
     ctx->wal_path = strdup(wal_path);
-    int* node_started = calloc(ncnt, sizeof(int));
-    int* node_finished = calloc(ncnt, sizeof(int));
     if (!ctx->node_input_counts || !ctx->node_approved || !ctx->node_outputs || !ctx->arena ||
-        !ctx->wal_path || !node_started || !node_finished) {
-        fclose(f);
-        free(node_started);
-        free(node_finished);
+        !ctx->wal_path) {
         free(ctx->node_input_counts);
         free(ctx->node_approved);
         free(ctx->node_outputs);
@@ -82,91 +147,65 @@ csilk_wf_resume(csilk_wf_t* wf, const char* exec_id, void (*callback)(csilk_data
         }
         free(ctx->wal_path);
         free(ctx);
-        return;
+        return NULL;
     }
     csilk_mutex_init(&ctx->mutex);
     csilk_mutex_init(&ctx->arena_mutex);
     csilk_mutex_init(&ctx->trace_mutex);
     snprintf(ctx->exec_id, sizeof(ctx->exec_id), "%s", exec_id);
-    int                   wf_ended = 0;
-    csilk_wf_wal_header_t header;
-    while (fread(&header, sizeof(header), 1, f) == 1) {
-        if (header.magic != CSILK_WF_MAGIC || header.payload_len > CSILK_WF_MAX_WAL_PAYLOAD) {
-            break;
-        }
-        char* payload = NULL;
-        if (header.payload_len > 0) {
-            payload = calloc((size_t)header.payload_len + 1U, 1U);
-            if (!payload) {
-                break;
-            }
-            if (fread(payload, header.payload_len, 1, f) != 1) {
-                free(payload);
-                break;
-            }
-        }
-        switch (header.type) {
-        case WF_EV_NODE_START:
-            if (!payload) {
-                break;
-            }
-            for (size_t i = 0; i < ncnt; i++) {
-                if (strcmp(wf->nodes[i]->id, payload) == 0) {
-                    node_started[i] = 1;
-                    break;
-                }
-            }
-            break;
-        case WF_EV_NODE_FINISH: {
-            if (!payload) {
-                break;
-            }
-            char*  node_id = payload;
-            size_t nid_len = strlen(node_id);
-            if (nid_len + 1 >= header.payload_len) {
-                break;
-            }
-            char*  data_type = node_id + nid_len + 1;
-            size_t dtype_len = strlen(data_type);
-            if (nid_len + 1 + dtype_len + 1 >= header.payload_len) {
-                break;
-            }
-            char* data_val = data_type + dtype_len + 1;
+    return ctx;
+}
 
-            for (size_t i = 0; i < ncnt; i++) {
-                if (strcmp(wf->nodes[i]->id, node_id) == 0) {
-                    node_finished[i] = 1;
-                    ctx->node_outputs[i] =
-                        csilk_wf_data_new(ctx, data_type, csilk_wf_strdup(ctx, data_val));
-                    csilk_wf_node_t* n = wf->nodes[i];
-                    for (size_t j = 0; j < n->edge_count; j++) {
-                        ctx->node_input_counts[n->edges[j].target->index]++;
-                    }
-                    break;
-                }
-            }
-            break;
-        }
-        case WF_EV_PAUSE: {
-            if (!payload) {
-                break;
-            }
-            for (size_t i = 0; i < wf->node_count; i++) {
-                if (strcmp(wf->nodes[i]->id, payload) == 0) {
-                    ctx->is_paused = 1;
-                    break;
-                }
-            }
-            break;
-        }
-        case WF_EV_END:
-            wf_ended = 1;
-            break;
-        }
-        free(payload);
+void
+csilk_wf_resume(csilk_wf_t* wf, const char* exec_id, void (*callback)(csilk_data_t* result))
+{
+    if (!wf || !exec_id || !wf->wal_dir || !_wf_is_safe_exec_id(exec_id)) {
+        return;
     }
-    fclose(f);
-    if (wf_ended) {
+
+    _wf_wal_flush();
+    _wf_cleanup_stale_ctx(wf, exec_id);
+
+    char wal_path[512];
+    int  wlen = snprintf(wal_path, sizeof(wal_path), "%s/%s.wal", wf->wal_dir, exec_id);
+    if (wlen <= 0 || (size_t)wlen >= sizeof(wal_path) || wf->node_count == 0) {
+        return;
+    }
+
+    size_t ncnt = wf->node_count;
+    int*   node_started = calloc(ncnt, sizeof(int));
+    int*   node_finished = calloc(ncnt, sizeof(int));
+    if (!node_started || !node_finished) {
+        free(node_started);
+        free(node_finished);
+        return;
+    }
+
+    csilk_wf_ctx_t* ctx = wf_resume_alloc_ctx(wf, exec_id, wal_path, callback);
+    if (!ctx) {
+        free(node_started);
+        free(node_finished);
+        return;
+    }
+
+    wf_wal_replay_state_t st = {
+        .wf = wf,
+        .ctx = ctx,
+        .ncnt = ncnt,
+        .node_started = node_started,
+        .node_finished = node_finished,
+        .wf_ended = 0,
+        .paused_node_id = NULL,
+    };
+
+    if (_csilk_wal_scan_path(wal_path, wf_wal_replay_record, &st) != 0) {
+        _wf_cleanup_ctx(ctx);
+        free(node_started);
+        free(node_finished);
+        return;
+    }
+
+    if (st.wf_ended) {
         if (callback) {
             callback(NULL);
         }
@@ -208,20 +247,6 @@ csilk_wf_resume(csilk_wf_t* wf, const char* exec_id, void (*callback)(csilk_data
     free(node_finished);
 }
 
-/**
- * @brief Continues a paused workflow execution after a human/remote result.
- *
- * Flushes the WAL and replays it to find the node at which execution paused
- * (WF_EV_PAUSE). Marks that node as approved and re-executes it with the
- * supplied input (the human/remote-provided result). If no paused node is
- * found the reconstructed context is freed without executing further.
- *
- * @param wf        The workflow definition (must have wal_dir configured).
- * @param exec_id   The unique execution ID to continue.
- * @param input     The result data delivered to the paused node.
- * @param callback  Completion callback receiving the final result.
- * @note No-op if wf, exec_id, or wf->wal_dir is NULL.
- */
 void
 csilk_wf_signal_continue(csilk_wf_t*   wf,
                          const char*   exec_id,
@@ -233,124 +258,42 @@ csilk_wf_signal_continue(csilk_wf_t*   wf,
     }
 
     _wf_wal_flush();
-
     _wf_cleanup_stale_ctx(wf, exec_id);
 
     char wal_path[512];
     int  wlen = snprintf(wal_path, sizeof(wal_path), "%s/%s.wal", wf->wal_dir, exec_id);
-    if (wlen <= 0 || (size_t)wlen >= sizeof(wal_path)) {
-        return;
-    }
-    FILE* f = fopen(wal_path, "rb");
-    if (!f) {
+    if (wlen <= 0 || (size_t)wlen >= sizeof(wal_path) || wf->node_count == 0) {
         return;
     }
 
-    size_t ncnt = wf->node_count;
-    if (ncnt == 0) {
-        fclose(f);
-        return;
-    }
-    csilk_wf_ctx_t* ctx = calloc(1, sizeof(csilk_wf_ctx_t));
+    csilk_wf_ctx_t* ctx = wf_resume_alloc_ctx(wf, exec_id, wal_path, callback);
     if (!ctx) {
-        fclose(f);
         return;
     }
-    atomic_init(&ctx->nodes_active, 0);
-    ctx->wf = wf;
-    ctx->callback = callback;
-    ctx->node_input_counts = calloc(ncnt, sizeof(int));
-    ctx->node_approved = calloc(ncnt, sizeof(int));
-    ctx->node_outputs = calloc(ncnt, sizeof(csilk_data_t*));
-    ctx->arena = csilk_arena_new(0);
-    ctx->wal_path = strdup(wal_path);
-    if (!ctx->node_input_counts || !ctx->node_approved || !ctx->node_outputs || !ctx->arena ||
-        !ctx->wal_path) {
-        fclose(f);
-        free(ctx->node_input_counts);
-        free(ctx->node_approved);
-        free(ctx->node_outputs);
-        if (ctx->arena) {
-            csilk_arena_free(ctx->arena);
-        }
-        free(ctx->wal_path);
-        free(ctx);
+
+    wf_wal_replay_state_t st = {
+        .wf = wf,
+        .ctx = ctx,
+        .ncnt = wf->node_count,
+        .node_started = NULL,
+        .node_finished = NULL,
+        .wf_ended = 0,
+        .paused_node_id = NULL,
+    };
+
+    if (_csilk_wal_scan_path(wal_path, wf_wal_replay_record, &st) != 0) {
+        free(st.paused_node_id);
+        _wf_cleanup_ctx(ctx);
         return;
     }
-    csilk_mutex_init(&ctx->mutex);
-    csilk_mutex_init(&ctx->arena_mutex);
-    csilk_mutex_init(&ctx->trace_mutex);
-    snprintf(ctx->exec_id, sizeof(ctx->exec_id), "%s", exec_id);
 
-    char* paused_node_id = NULL;
-
-    csilk_wf_wal_header_t header;
-    while (fread(&header, sizeof(header), 1, f) == 1) {
-        if (header.magic != CSILK_WF_MAGIC || header.payload_len > CSILK_WF_MAX_WAL_PAYLOAD) {
-            break;
-        }
-        char* payload = NULL;
-        if (header.payload_len > 0) {
-            payload = calloc((size_t)header.payload_len + 1U, 1U);
-            if (!payload) {
-                break;
-            }
-            if (fread(payload, header.payload_len, 1, f) != 1) {
-                free(payload);
-                break;
-            }
-        }
-        switch (header.type) {
-        case WF_EV_NODE_FINISH: {
-            if (!payload) {
-                break;
-            }
-            char*  node_id = payload;
-            size_t nid_len = strlen(node_id);
-            if (nid_len + 1 >= header.payload_len) {
-                break;
-            }
-            char*  data_type = node_id + nid_len + 1;
-            size_t dtype_len = strlen(data_type);
-            if (nid_len + 1 + dtype_len + 1 >= header.payload_len) {
-                break;
-            }
-            char* data_val = data_type + dtype_len + 1;
-
-            for (size_t i = 0; i < wf->node_count; i++) {
-                if (strcmp(wf->nodes[i]->id, node_id) == 0) {
-                    ctx->node_outputs[i] =
-                        csilk_wf_data_new(ctx, data_type, csilk_wf_strdup(ctx, data_val));
-                    csilk_wf_node_t* n = wf->nodes[i];
-                    for (size_t j = 0; j < n->edge_count; j++) {
-                        ctx->node_input_counts[n->edges[j].target->index]++;
-                    }
-                    break;
-                }
-            }
-            break;
-        }
-        case WF_EV_PAUSE:
-            if (!payload) {
-                break;
-            }
-            free(paused_node_id);
-            paused_node_id = strdup(payload);
-            break;
-        case WF_EV_END:
-            break;
-        }
-        free(payload);
-    }
-    fclose(f);
-
-    if (paused_node_id) {
-        csilk_wf_node_t* n = csilk_wf_get_node(wf, paused_node_id);
+    if (st.paused_node_id) {
+        csilk_wf_node_t* n = csilk_wf_get_node(wf, st.paused_node_id);
         if (n) {
             ctx->node_approved[n->index] = 1;
             _wf_execute_node(ctx, n, input);
         }
-        free(paused_node_id);
+        free(st.paused_node_id);
     } else {
         _wf_cleanup_ctx(ctx);
     }

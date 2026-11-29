@@ -386,11 +386,11 @@ raft_send_install_snapshot_to_peer_locked(csilk_raft_node_t* node,
     if (plen < 0) {
         return;
     }
-    if (csilk_raft_rpc_encode_hdr(CSILK_RAFT_MSG_INSTALL_SNAPSHOT_REQ,
-                                  node->current_term,
-                                  (uint32_t)plen,
-                                  tx_buf,
-                                  tx_cap) < 0) {
+    if (_csilk_raft_rpc_encode_hdr(CSILK_RAFT_MSG_INSTALL_SNAPSHOT_REQ,
+                                   node->current_term,
+                                   (uint32_t)plen,
+                                   tx_buf,
+                                   tx_cap) < 0) {
         return;
     }
     raft_send_packet_locked(node, peer, tx_buf, sizeof(csilk_raft_hdr_t) + (size_t)plen);
@@ -469,11 +469,11 @@ _raft_broadcast_append_entries_locked(csilk_raft_node_t* node)
         if (plen < 0) {
             continue;
         }
-        if (csilk_raft_rpc_encode_hdr(CSILK_RAFT_MSG_APPEND_ENTRIES_REQ,
-                                      node->current_term,
-                                      (uint32_t)plen,
-                                      tx_buf,
-                                      CSILK_RAFT_RPC_MAX_PACKET) < 0) {
+        if (_csilk_raft_rpc_encode_hdr(CSILK_RAFT_MSG_APPEND_ENTRIES_REQ,
+                                       node->current_term,
+                                       (uint32_t)plen,
+                                       tx_buf,
+                                       CSILK_RAFT_RPC_MAX_PACKET) < 0) {
             continue;
         }
         raft_send_packet_locked(node, peer, tx_buf, sizeof(csilk_raft_hdr_t) + (size_t)plen);
@@ -532,7 +532,7 @@ raft_start_election_locked(csilk_raft_node_t* node, uint64_t now_ms)
     if (plen < 0) {
         return;
     }
-    if (csilk_raft_rpc_encode_hdr(
+    if (_csilk_raft_rpc_encode_hdr(
             CSILK_RAFT_MSG_REQUEST_VOTE_REQ, node->current_term, (uint32_t)plen, pkt, sizeof(pkt)) <
         0) {
         return;
@@ -559,7 +559,7 @@ raft_encode_reply(csilk_raft_msg_type_t msg_type,
     if (out_cap < sizeof(csilk_raft_hdr_t) + (size_t)payload_len) {
         return -1;
     }
-    if (csilk_raft_rpc_encode_hdr(msg_type, term, (uint32_t)payload_len, out_reply, out_cap) < 0) {
+    if (_csilk_raft_rpc_encode_hdr(msg_type, term, (uint32_t)payload_len, out_reply, out_cap) < 0) {
         return -1;
     }
     if (payload_len > 0) {
@@ -981,7 +981,7 @@ _raft_handle_rpc_packet(csilk_raft_node_t*        node,
     }
 
     csilk_raft_hdr_t hdr;
-    if (csilk_raft_rpc_decode_hdr(pkt, pkt_len, &hdr) != 0) {
+    if (_csilk_raft_rpc_decode_hdr(pkt, pkt_len, &hdr) != 0) {
         return -1;
     }
     if ((size_t)hdr.payload_len > pkt_len - sizeof(csilk_raft_hdr_t)) {
@@ -1327,14 +1327,12 @@ csilk_raft_node_tick(csilk_raft_node_t* node, uint64_t now_ms)
         return -1;
     }
 
-    uint64_t now = (now_ms > 0) ? now_ms : _csilk_raft_now_ms();
+    uint64_t now = (now_ms > 0) ? now_ms : _csilk_wal_now_ms();
 
     csilk_mutex_lock(&node->mutex);
-    if (node->config.sync_policy == CSILK_RAFT_SYNC_INTERVAL_MS && node->pending_sync_entries > 0) {
-        if (now >= node->last_sync_ms &&
-            (now - node->last_sync_ms) >= (uint64_t)node->config.sync_interval_ms) {
-            (void)_raft_wal_flush_locked(node);
-        }
+    if (node->config.sync_policy == CSILK_RAFT_SYNC_INTERVAL_MS &&
+        node->wal_store.pending_sync_entries > 0) {
+        (void)_csilk_wal_maybe_sync(&node->wal_store, now);
     }
 
     if (node->role == CSILK_RAFT_ROLE_LEADER) {

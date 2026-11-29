@@ -11,6 +11,7 @@ set(CSILK_BASE_SOURCES
     src/core/primitives/header_map.c
     src/core/primitives/url.c
     src/core/primitives/ssrf.c
+    src/core/primitives/ext_registry.c
 )
 
 # ── Crypto and cipher implementations ────────────────────────────────────
@@ -236,7 +237,7 @@ set(CSILK_MQ_SOURCES
     src/modules/mq/mq/mq_offload.c
     src/modules/mq/mq/mq_pubsub.c
     src/modules/mq/mq/mq_wal.c
-    src/modules/common/wal_common.c
+    src/modules/common/wal.c
     src/modules/common/wal_uring.c
     src/modules/mq/raft/raft_wal.c
     src/modules/mq/raft/raft_consensus.c

@@ -13,7 +13,9 @@
 #include "csilk/core/sync.h"
 #include "csilk/messaging/raft.h"
 #include "csilk/messaging/wal_uring.h"
-#include "modules/common/wal_common.h"
+#include "modules/common/wal.h"
+
+#define _csilk_raft_now_ms _csilk_wal_now_ms
 
 #define CSILK_RAFT_MAGIC 0x52414654       /* "RAFT" RPC Magic Header */
 #define CSILK_RAFT_META_MAGIC 0x524D4554  /* "RMET" Metadata Magic */
@@ -159,17 +161,12 @@ struct csilk_raft_node_s {
     char     voted_for[64];
     void*    wal;
 
-    /* Persistence paths and WAL file state */
-    char*             wal_dir;
-    char*             meta_path;
-    char*             wal_path;
-    char*             snap_path;
-    int               wal_fd;
-    uint64_t          wal_file_size;
-    size_t            pending_sync_entries;
-    uint64_t          last_sync_ms;
-    uint64_t          sync_count;
-    csilk_wal_ring_t* wal_ring;
+    /* Persistence paths and shared WAL store */
+    char*        wal_dir;
+    char*        meta_path;
+    char*        wal_path;
+    char*        snap_path;
+    _csilk_wal_t wal_store;
 
     /* In-memory log suffix (indices > log_base_index) */
     csilk_raft_log_entry_t* entries;
@@ -251,12 +248,13 @@ int _raft_snapshot_install_locked(csilk_raft_node_t* node,
                                   size_t             len);
 
 /* --- Raft RPC framing (raft_rpc.c) --- */
-int csilk_raft_rpc_encode_hdr(csilk_raft_msg_type_t msg_type,
-                              uint64_t              term,
-                              uint32_t              payload_len,
-                              uint8_t*              out_buf,
-                              size_t                out_cap);
-int csilk_raft_rpc_decode_hdr(const uint8_t* buf, size_t len, csilk_raft_hdr_t* out_hdr);
+CSILK_INTERNAL int _csilk_raft_rpc_encode_hdr(csilk_raft_msg_type_t msg_type,
+                                              uint64_t              term,
+                                              uint32_t              payload_len,
+                                              uint8_t*              out_buf,
+                                              size_t                out_cap);
+CSILK_INTERNAL int
+_csilk_raft_rpc_decode_hdr(const uint8_t* buf, size_t len, csilk_raft_hdr_t* out_hdr);
 
 int _raft_rpc_encode_rv_req(const csilk_raft_rv_req_t* req, uint8_t* out_buf, size_t out_cap);
 int _raft_rpc_decode_rv_req(const uint8_t* buf, size_t len, csilk_raft_rv_req_t* out_req);

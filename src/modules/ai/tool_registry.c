@@ -1,32 +1,89 @@
 /**
  * @file tool_registry.c
- * @brief Unified AI tool registry with JSON Schema validation and dispatch.
+ * @brief Unified AI tool registry backed by csilk_ext_registry_t with JSON Schema
+ *        parameter validation and dispatch.
  *
  * @copyright MIT License
  */
 
 #include "csilk/drivers/ai/tool_registry.h"
-#include "csilk/core/sync.h"
+#include "core/internal/ext_registry.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#define CSILK_EXT_NS_AI_TOOL "ai.tool"
+
 typedef struct {
-    char*                 name;
     char*                 description;
-    char*                 schema_json_str;
     csilk_json_t*         schema_obj;
     csilk_ai_tool_exec_fn fn;
     void*                 user_data;
 } tool_item_t;
 
 struct csilk_ai_tool_registry_s {
-    tool_item_t*  items;
-    size_t        count;
-    size_t        capacity;
-    csilk_mutex_t mutex;
+    csilk_ext_registry_t* ext;
 };
+
+typedef struct {
+    csilk_ai_tool_t* tools;
+    size_t           idx;
+    size_t           cap;
+} tool_export_ctx_t;
+
+typedef struct {
+    csilk_ai_tool_exec_fn fn;
+    void*                 user_data;
+    csilk_json_t*         schema_copy;
+} tool_dispatch_snap_t;
+
+static void
+tool_item_dtor(const void* value, void* user_data)
+{
+    (void)user_data;
+    tool_item_t* item = (tool_item_t*)value;
+    if (!item) {
+        return;
+    }
+    free(item->description);
+    if (item->schema_obj) {
+        csilk_json_free(item->schema_obj);
+    }
+    free(item);
+}
+
+static void
+tool_export_visit(const char* name, const void* value, void* user_data, void* ctx)
+{
+    (void)user_data;
+    tool_export_ctx_t* ect = (tool_export_ctx_t*)ctx;
+    const tool_item_t* item = (const tool_item_t*)value;
+    if (!ect || !item || ect->idx >= ect->cap) {
+        return;
+    }
+    csilk_ai_tool_t* dst = &ect->tools[ect->idx++];
+    dst->type = "function";
+    dst->function.name = strdup(name);
+    dst->function.description = item->description ? strdup(item->description) : NULL;
+    dst->function.parameters_json =
+        item->schema_obj ? csilk_json_copy(item->schema_obj) : csilk_json_object();
+}
+
+static int
+tool_dispatch_read(const void* value, void* user_data, void* ctx)
+{
+    (void)user_data;
+    const tool_item_t*    item = (const tool_item_t*)value;
+    tool_dispatch_snap_t* snap = (tool_dispatch_snap_t*)ctx;
+    if (!item || !item->fn) {
+        return -1;
+    }
+    snap->fn = item->fn;
+    snap->user_data = item->user_data;
+    snap->schema_copy = item->schema_obj ? csilk_json_copy(item->schema_obj) : NULL;
+    return 0;
+}
 
 csilk_ai_tool_registry_t*
 csilk_ai_tool_registry_new(void)
@@ -35,22 +92,12 @@ csilk_ai_tool_registry_new(void)
     if (!reg) {
         return NULL;
     }
-    csilk_mutex_init(&reg->mutex);
+    reg->ext = _csilk_ext_registry_new();
+    if (!reg->ext) {
+        free(reg);
+        return NULL;
+    }
     return reg;
-}
-
-static void
-free_tool_item(tool_item_t* item)
-{
-    if (!item) {
-        return;
-    }
-    free(item->name);
-    free(item->description);
-    free(item->schema_json_str);
-    if (item->schema_obj) {
-        csilk_json_free(item->schema_obj);
-    }
 }
 
 void
@@ -59,13 +106,7 @@ csilk_ai_tool_registry_free(csilk_ai_tool_registry_t* reg)
     if (!reg) {
         return;
     }
-    csilk_mutex_lock(&reg->mutex);
-    for (size_t i = 0; i < reg->count; i++) {
-        free_tool_item(&reg->items[i]);
-    }
-    free(reg->items);
-    csilk_mutex_unlock(&reg->mutex);
-    csilk_mutex_destroy(&reg->mutex);
+    _csilk_ext_registry_free(reg->ext);
     free(reg);
 }
 
@@ -77,62 +118,38 @@ csilk_ai_tool_registry_register(csilk_ai_tool_registry_t* reg,
                                 csilk_ai_tool_exec_fn     fn,
                                 void*                     user_data)
 {
-    if (!reg || !name || !fn) {
+    if (!reg || !name || !name[0] || !fn) {
         return -1;
     }
 
-    csilk_mutex_lock(&reg->mutex);
-
-    /* Check for duplicate name */
-    for (size_t i = 0; i < reg->count; i++) {
-        if (strcmp(reg->items[i].name, name) == 0) {
-            csilk_mutex_unlock(&reg->mutex);
-            return -1;
-        }
+    tool_item_t* item = calloc(1, sizeof(tool_item_t));
+    if (!item) {
+        return -1;
     }
-
-    if (reg->count >= reg->capacity) {
-        size_t       new_cap = reg->capacity == 0 ? 8 : reg->capacity * 2;
-        tool_item_t* new_items = realloc(reg->items, sizeof(tool_item_t) * new_cap);
-        if (!new_items) {
-            csilk_mutex_unlock(&reg->mutex);
-            return -1;
-        }
-        reg->items = new_items;
-        reg->capacity = new_cap;
+    item->description = description ? strdup(description) : NULL;
+    if (description && !item->description) {
+        free(item);
+        return -1;
     }
+    item->schema_obj = parameters_schema_json ? csilk_json_parse(parameters_schema_json) : NULL;
+    item->fn = fn;
+    item->user_data = user_data;
 
-    tool_item_t* cur = &reg->items[reg->count];
-    cur->name = strdup(name);
-    cur->description = description ? strdup(description) : NULL;
-    cur->schema_json_str = parameters_schema_json ? strdup(parameters_schema_json) : NULL;
-    cur->schema_obj = parameters_schema_json ? csilk_json_parse(parameters_schema_json) : NULL;
-    cur->fn = fn;
-    cur->user_data = user_data;
-    reg->count++;
-
-    csilk_mutex_unlock(&reg->mutex);
+    if (_csilk_ext_registry_register(
+            reg->ext, reg, CSILK_EXT_NS_AI_TOOL, name, item, NULL, tool_item_dtor, false) != 0) {
+        tool_item_dtor(item, NULL);
+        return -1;
+    }
     return 0;
 }
 
 int
 csilk_ai_tool_registry_unregister(csilk_ai_tool_registry_t* reg, const char* name)
 {
-    if (!reg || !name) {
+    if (!reg || !name || !name[0]) {
         return -1;
     }
-
-    csilk_mutex_lock(&reg->mutex);
-    for (size_t i = 0; i < reg->count; i++) {
-        if (strcmp(reg->items[i].name, name) == 0) {
-            free_tool_item(&reg->items[i]);
-            reg->items[i] = reg->items[--reg->count];
-            csilk_mutex_unlock(&reg->mutex);
-            return 0;
-        }
-    }
-    csilk_mutex_unlock(&reg->mutex);
-    return -1;
+    return _csilk_ext_registry_unregister(reg->ext, reg, CSILK_EXT_NS_AI_TOOL, name);
 }
 
 csilk_ai_tool_t*
@@ -142,34 +159,21 @@ csilk_ai_tool_registry_export_tools(csilk_ai_tool_registry_t* reg, size_t* out_c
         return NULL;
     }
 
-    csilk_mutex_lock(&reg->mutex);
-    if (reg->count == 0) {
+    size_t count = _csilk_ext_registry_count(reg->ext, reg, CSILK_EXT_NS_AI_TOOL);
+    if (count == 0) {
         *out_count = 0;
-        csilk_mutex_unlock(&reg->mutex);
         return NULL;
     }
 
-    csilk_ai_tool_t* tools = calloc(reg->count, sizeof(csilk_ai_tool_t));
+    csilk_ai_tool_t* tools = calloc(count, sizeof(csilk_ai_tool_t));
     if (!tools) {
         *out_count = 0;
-        csilk_mutex_unlock(&reg->mutex);
         return NULL;
     }
 
-    for (size_t i = 0; i < reg->count; i++) {
-        tools[i].type = "function";
-        tools[i].function.name = strdup(reg->items[i].name);
-        tools[i].function.description =
-            reg->items[i].description ? strdup(reg->items[i].description) : NULL;
-        if (reg->items[i].schema_obj) {
-            tools[i].function.parameters_json = csilk_json_copy(reg->items[i].schema_obj);
-        } else {
-            tools[i].function.parameters_json = csilk_json_object();
-        }
-    }
-
-    *out_count = reg->count;
-    csilk_mutex_unlock(&reg->mutex);
+    tool_export_ctx_t ect = {.tools = tools, .idx = 0, .cap = count};
+    _csilk_ext_registry_foreach(reg->ext, reg, CSILK_EXT_NS_AI_TOOL, tool_export_visit, &ect);
+    *out_count = ect.idx;
     return tools;
 }
 
@@ -196,39 +200,22 @@ csilk_ai_tool_dispatch(csilk_ai_tool_registry_t* reg, const char* name, const ch
         return NULL;
     }
 
-    csilk_mutex_lock(&reg->mutex);
-    tool_item_t   item = {0};
-    csilk_json_t* schema_copy = NULL;
-    bool          found = false;
-
-    for (size_t i = 0; i < reg->count; i++) {
-        if (strcmp(reg->items[i].name, name) == 0) {
-            item = reg->items[i];
-            if (item.schema_obj) {
-                schema_copy = csilk_json_copy(item.schema_obj);
-            }
-            found = true;
-            break;
-        }
-    }
-    csilk_mutex_unlock(&reg->mutex);
-
-    if (!found || !item.fn) {
-        if (schema_copy) {
-            csilk_json_free(schema_copy);
-        }
+    tool_dispatch_snap_t snap = {0};
+    if (!name[0] ||
+        _csilk_ext_registry_read(
+            reg->ext, reg, CSILK_EXT_NS_AI_TOOL, name, tool_dispatch_read, &snap) != 0) {
         return strdup("{\"error\":\"tool not found\"}");
     }
 
     /* JSON Schema validation if schema is present */
-    if (schema_copy) {
+    if (snap.schema_copy) {
         csilk_json_t* args = csilk_json_parse(args_json ? args_json : "{}");
         if (!args) {
-            csilk_json_free(schema_copy);
+            csilk_json_free(snap.schema_copy);
             return strdup("{\"error\":\"invalid JSON arguments\"}");
         }
 
-        csilk_json_t* required = csilk_json_get(schema_copy, "required");
+        csilk_json_t* required = csilk_json_get(snap.schema_copy, "required");
         if (required && csilk_json_is_array(required)) {
             size_t n_req = csilk_json_array_size(required);
             for (size_t r = 0; r < n_req; r++) {
@@ -241,16 +228,16 @@ csilk_ai_tool_dispatch(csilk_ai_tool_registry_t* reg, const char* name, const ch
                              "{\"error\":\"missing required parameter: %s\"}",
                              fname);
                     csilk_json_free(args);
-                    csilk_json_free(schema_copy);
+                    csilk_json_free(snap.schema_copy);
                     return strdup(err_msg);
                 }
             }
         }
         csilk_json_free(args);
-        csilk_json_free(schema_copy);
+        csilk_json_free(snap.schema_copy);
     }
 
-    return item.fn(args_json ? args_json : "{}", item.user_data);
+    return snap.fn(args_json ? args_json : "{}", snap.user_data);
 }
 
 size_t
@@ -259,8 +246,5 @@ csilk_ai_tool_registry_get_count(csilk_ai_tool_registry_t* reg)
     if (!reg) {
         return 0;
     }
-    csilk_mutex_lock(&reg->mutex);
-    size_t count = reg->count;
-    csilk_mutex_unlock(&reg->mutex);
-    return count;
+    return _csilk_ext_registry_count(reg->ext, reg, CSILK_EXT_NS_AI_TOOL);
 }

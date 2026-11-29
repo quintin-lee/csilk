@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/internal/ext_registry.h"
 #include "csilk/core/plugin.h"
 #include "csilk/core/service_locator.h"
 #include "csilk/core/server/server.h"
@@ -27,9 +28,10 @@
 #include "csilk/core/internal.h"
 #include "../internal/srv_impl.h"
 
+#define CSILK_EXT_NS_SERVICE "service"
+
 enum {
     CSILK_MAX_PLUGINS = 32,
-    CSILK_MAX_SERVICES = 64,
     CSILK_MAX_PLUGIN_PATH = 512,
 };
 
@@ -46,33 +48,21 @@ typedef struct {
     void*                 handle;
 } csilk_plugin_registry_entry_t;
 
-typedef struct {
-    int             active;
-    csilk_server_t* server;
-    char*           name;
-    void*           service;
-} csilk_service_registry_entry_t;
-
 typedef union {
     void*                ptr;
     csilk_plugin_init_fn fn;
 } plugin_dlsym_u;
 
-static void                            plugin_registry_init(void);
-static bool                            plugin_is_safe_path(const char* path);
-static int                             plugin_find_empty_slot_locked(void);
-static csilk_plugin_registry_entry_t*  plugin_find_by_name_locked(csilk_server_t* server,
-                                                                  const char*     name);
-static int                             service_find_empty_slot_locked(void);
-static csilk_service_registry_entry_t* service_find_by_name_locked(csilk_server_t* server,
-                                                                   const char*     name);
+static void                           plugin_registry_init(void);
+static bool                           plugin_is_safe_path(const char* path);
+static int                            plugin_find_empty_slot_locked(void);
+static csilk_plugin_registry_entry_t* plugin_find_by_name_locked(csilk_server_t* server,
+                                                                 const char*     name);
 
-static csilk_once_t                   g_registry_once = CSILK_ONCE_INIT;
-static csilk_mutex_t                  g_registry_mutex;
-static csilk_plugin_registry_entry_t  g_plugin_registry[CSILK_MAX_PLUGINS];
-static int                            g_plugin_count = 0;
-static csilk_service_registry_entry_t g_service_registry[CSILK_MAX_SERVICES];
-static int                            g_service_count = 0;
+static csilk_once_t                  g_registry_once = CSILK_ONCE_INIT;
+static csilk_mutex_t                 g_registry_mutex;
+static csilk_plugin_registry_entry_t g_plugin_registry[CSILK_MAX_PLUGINS];
+static int                           g_plugin_count = 0;
 
 static void
 plugin_registry_init(void)
@@ -84,14 +74,7 @@ plugin_registry_init(void)
         g_plugin_registry[i].plugin = NULL;
         g_plugin_registry[i].handle = NULL;
     }
-    for (int i = 0; i < CSILK_MAX_SERVICES; i++) {
-        g_service_registry[i].active = 0;
-        g_service_registry[i].server = NULL;
-        g_service_registry[i].name = NULL;
-        g_service_registry[i].service = NULL;
-    }
     g_plugin_count = 0;
-    g_service_count = 0;
 }
 
 static bool
@@ -142,32 +125,6 @@ plugin_find_by_name_locked(csilk_server_t* server, const char* name)
             g_plugin_registry[i].plugin->info.name != NULL &&
             strcmp(g_plugin_registry[i].plugin->info.name, name) == 0) {
             return &g_plugin_registry[i];
-        }
-    }
-    return NULL;
-}
-
-static int
-service_find_empty_slot_locked(void)
-{
-    for (int i = 0; i < CSILK_MAX_SERVICES; i++) {
-        if (!g_service_registry[i].active) {
-            return i;
-        }
-    }
-    return -1;
-}
-
-static csilk_service_registry_entry_t*
-service_find_by_name_locked(csilk_server_t* server, const char* name)
-{
-    if (!name) {
-        return NULL;
-    }
-    for (int i = 0; i < CSILK_MAX_SERVICES; i++) {
-        if (g_service_registry[i].active && g_service_registry[i].server == server &&
-            g_service_registry[i].name != NULL && strcmp(g_service_registry[i].name, name) == 0) {
-            return &g_service_registry[i];
         }
     }
     return NULL;
@@ -358,35 +315,14 @@ csilk_core_service_register(csilk_server_t* server, const char* name, void* serv
     if (!server || !name || name[0] == '\0' || !service) {
         return -1;
     }
-
-    csilk_once(&g_registry_once, plugin_registry_init);
-
-    csilk_mutex_lock(&g_registry_mutex);
-    if (service_find_by_name_locked(server, name) != NULL) {
-        csilk_mutex_unlock(&g_registry_mutex);
-        return -1;
-    }
-
-    int slot = service_find_empty_slot_locked();
-    if (slot < 0) {
-        csilk_mutex_unlock(&g_registry_mutex);
-        return -1;
-    }
-
-    char* name_copy = strdup(name);
-    if (!name_copy) {
-        csilk_mutex_unlock(&g_registry_mutex);
-        return -1;
-    }
-
-    g_service_registry[slot].active = 1;
-    g_service_registry[slot].server = server;
-    g_service_registry[slot].name = name_copy;
-    g_service_registry[slot].service = service;
-    g_service_count++;
-    csilk_mutex_unlock(&g_registry_mutex);
-
-    return 0;
+    return _csilk_ext_registry_register(_csilk_ext_registry_global(),
+                                        server,
+                                        CSILK_EXT_NS_SERVICE,
+                                        name,
+                                        service,
+                                        NULL,
+                                        NULL,
+                                        false);
 }
 
 void*
@@ -395,14 +331,12 @@ csilk_core_service_get(csilk_server_t* server, const char* name)
     if (!server || !name || name[0] == '\0') {
         return NULL;
     }
-
-    csilk_once(&g_registry_once, plugin_registry_init);
-
-    csilk_mutex_lock(&g_registry_mutex);
-    csilk_service_registry_entry_t* entry = service_find_by_name_locked(server, name);
-    void*                           svc = entry ? entry->service : NULL;
-    csilk_mutex_unlock(&g_registry_mutex);
-    return svc;
+    const void* svc = NULL;
+    if (_csilk_ext_registry_get(
+            _csilk_ext_registry_global(), server, CSILK_EXT_NS_SERVICE, name, &svc, NULL) != 0) {
+        return NULL;
+    }
+    return (void*)svc;
 }
 
 CSILK_INTERNAL void
@@ -414,21 +348,13 @@ _csilk_plugin_cleanup_server(csilk_server_t* server)
 
     csilk_once(&g_registry_once, plugin_registry_init);
 
+    _csilk_ext_registry_clear_scope(_csilk_ext_registry_global(), server);
+
     csilk_plugin_cleanup_fn cleanups[CSILK_MAX_PLUGINS];
     void*                   handles[CSILK_MAX_PLUGINS];
     int                     unload_count = 0;
 
     csilk_mutex_lock(&g_registry_mutex);
-    for (int i = 0; i < CSILK_MAX_SERVICES; i++) {
-        if (g_service_registry[i].active && g_service_registry[i].server == server) {
-            free(g_service_registry[i].name);
-            g_service_registry[i].name = NULL;
-            g_service_registry[i].service = NULL;
-            g_service_registry[i].server = NULL;
-            g_service_registry[i].active = 0;
-            g_service_count--;
-        }
-    }
 
     for (int i = CSILK_MAX_PLUGINS - 1; i >= 0; i--) {
         if (g_plugin_registry[i].state == PLUGIN_SLOT_ACTIVE &&
