@@ -1,6 +1,6 @@
-# csilk Roadmap (v1.3.0 → next LTS)
+# csilk Roadmap (v1.4.0 → next LTS)
 
-> **Current version**: `1.3.0` | **SOVERSION**: `3` | **Status**: post-v1.3.0 architecture convergence complete; next LTS in planning
+> **Current version**: `1.4.0` | **SOVERSION**: `3` | **Status**: architecture convergence released in v1.4.0; next LTS in planning
 >
 > [English](ROADMAP.md) | [中文](../../zh-CN/meta/ROADMAP.md)
 
@@ -36,10 +36,11 @@ by `scripts/check_version_sync.sh` and `scripts/check_module_manifest.sh`.
 | v1.1.x | Real HTTP/3 QUIC transport, JWT constant-time compare, secret cache, sliding limiter saturation fix, Redis/Session hardening |
 | v1.2.0 | HTTP/3 data plane, pluggable session store, gRPC codec + gateway, WAMR real runtime, AF_XDP kernel bypass, production hardening, "strategic feature convergence" milestone |
 | **v1.3.0** | **Top-down feature convergence + bottom-up architecture hardening**: 4-layer Web Core, `obs_registry` runtime decoupling, deduplicated subsystems, removal of simulated stubs and hollow plugin wrappers, real WASM/HTTP3 runtimes, security hardening |
+| **v1.4.0** | **Architecture convergence release**: SOVERSION 3 ABI freeze (834 stable symbols), module manifest tiers, per-tier coverage gates, hardened T2 DB tests, and fixes for MCP SSE stack-UAF, HTTP/3 OpenSSL compatibility and MySQL 8.0 transactions |
 
-### v1.3.0 post-release convergence (Unreleased)
+### v1.4.0 architectural convergence (released)
 
-13 commits after the `v1.3.0` tag completed the structural convergence:
+The `v1.4.0` release consolidates 26 commits after the `v1.3.0` tag, covering the structural convergence and subsequent hardening:
 
 - Optional modules consolidated under `src/modules/`; public headers, tests and docs aligned.
 - Workflow decoupled from `csilk_app` via `obs_registry`; `csilk.h` conditional module includes; legacy forwarding headers and compatibility target aliases removed.

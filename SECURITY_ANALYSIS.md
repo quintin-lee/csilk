@@ -1,12 +1,12 @@
 # csilk Security Vulnerability Analysis Report
 
-**Date**: 2026-08-25 (Status synced: 2026-11-29 against v1.3.0 / SOVERSION 3)
+**Date**: 2026-08-25 (Status synced: 2026-11-29 against v1.4.0 / SOVERSION 3)
 **Scope**: Full source code audit across cryptographic, memory safety, input validation, and concurrency subsystems
 **Method**: Static analysis of 40+ source files across 6 vulnerability categories
 **Severity Distribution**: 1 Critical, 7 High, 9 Medium, 5 Low, 11 Informational
 
 > **Note**: This document is a historical audit snapshot, not a re-audit. The
-> status markers below were last reconciled with the post-v1.3.0 convergence
+> status markers below were last reconciled with the post-v1.4.0 convergence
 > tree (4-layer Web Core + `src/modules/` layout). Open items are tracked in the
 > canonical [Roadmap](docs/en/meta/ROADMAP.md).
 

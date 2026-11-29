@@ -1,6 +1,6 @@
 # 安全中间件深度解析
 
-> **Version**: 1.3.0 | **Last updated**: 2026-11-28
+> **Version**: 1.4.0 | **Last updated**: 2026-11-29
 
 本文档深入解析 csilk 的安全中间件实现：熔断器、限流器、WAF 和 eBPF XDP 防火墙。
 

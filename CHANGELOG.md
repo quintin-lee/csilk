@@ -7,29 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> 13 post-`v1.3.0` architecture-convergence commits, not yet released. Grouped by theme; short hashes in parentheses.
+## [1.4.0] - 2026-11-29
+
+> Theme: **architecture convergence release** — 26 commits after `v1.3.0`. Promotes the post-`v1.3.0` convergence work to an official release, freezes the SOVERSION 3 ABI baseline, adds per-tier CI gates, and hardens T2 database tests. Grouped by theme; short hashes in parentheses.
 
 ### Changed — architecture convergence
 
-- **Layout consolidation**: isolate optional modules out of Web Core directories and consolidate them under `src/modules/`; align public headers, tests, and docs with the new layout (`121529a5`, `6aad4872`, `0a4fcbee`).
-- **Decouple Web Core from optional modules**: workflow no longer links against `csilk_app` (routes register via `obs_registry`); WASM nodes unified; `csilk.h` conditionally includes optional module headers behind `CSILK_HAS_*` and drops the legacy per-module forwarding headers; the single root `include/csilk.h` → `csilk/csilk.h` umbrella shim is intentionally retained (`0f73b3dd`, `95e7230e`).
-- **Unified per-server extension slots**: `session`, `ws_room`, `otlp`, `mcp`, `mq`, and `h3` state now goes through `_csilk_server_set_ext()` / `ensure_ext()` / `register_teardown()`; OTLP state init fixed (`51f1059e`).
-- **Deduplicated implementations**: shared thread-safe libcurl init + streaming line parser in `curl_common.h`; unified workflow pointer registries; MQ publish routed through runtime ops; dead helpers removed (`c983b841`, `2d201345`).
-- **ABI / module split**: shared-library `SOVERSION` bumped 2 → **3**; CSV split into a standalone `csilk_csv` optional module; legacy compatibility target aliases dropped (`ed390d56`).
+- **Layout consolidation**: optional modules isolated out of Web Core directories and consolidated under `src/modules/`; public headers, tests and docs aligned with the new layout; `csilk.h` conditionally includes optional module headers behind `CSILK_HAS_*` and the legacy per-module forwarding headers are removed, with only the root `include/csilk.h` -> `csilk/csilk.h` umbrella shim retained (`121529a5`, `6aad4872`, `0a4fcbee`, `95e7230e`).
+- **Web Core decoupling**: workflow no longer links against `csilk_app` (routes register via `obs_registry`); WASM nodes unified; per-server extension slots for `session`, `ws_room`, `otlp`, `mcp`, `mq` and `h3` now go through `_csilk_server_set_ext()` / `ensure_ext()` / `register_teardown()`, with OTLP state init fixed (`0f73b3dd`, `51f1059e`).
+- **Shared primitives**: thread-safe libcurl init + streaming line parser in `curl_common.h`, a common WAL primitive in `src/modules/common/wal.*`, a unified name-to-vtable registry (`ext_registry`) backing `obs_registry` / `service_locator` / `tool_registry`, unified workflow pointer registries, and MQ publish routed through runtime ops; dead helpers dropped (`c983b841`, `9a45b9e4`, `2d201345`).
+- **SOVERSION 3 and module tiers**: shared-library `SOVERSION` bumped 2 -> **3**; CSV split into a standalone `csilk_csv` optional module; compatibility target aliases dropped; `cmake/modules.manifest` introduced as the single source of truth for optional modules, with `CSILK_BUILD_STABLE` / `CSILK_BUILD_EXPERIMENTAL` split and derived `install.cmake` enumerations (`ed390d56`, `6d047fb8`, `3c4300e6`).
+
+### Changed — ABI governance
+
+- **Frozen SOVERSION 3 baseline**: `cmake/abi_baseline_symbols.txt` now records **834** stable exported symbols (plus one `TEST_OOM`-only hook in `cmake/abi_variant_symbols.txt`); 46 previously undeclared exports were privatized (`a91ec3a2`, `346ee2a6`).
+- **Bidirectional gate**: `scripts/check_abi_compatibility.sh` rejects both removed baseline symbols and unregistered new exports, and can regenerate the baseline via `--update-baseline` (`5cd05124`).
+
+### Changed — build & CI
+
+- **Manifest & docs gates**: `scripts/check_module_manifest.sh`, `scripts/check_docs_paths.py` (with `docs/legacy_paths.map`), Mermaid validation and version-sync checks wired into CI; roadmaps merged and stale source paths refreshed (`e2ce60ac`, `e0c3f880`, `3c4300e6`).
+- **Per-tier coverage gates & 3-variant CI**: per-tier line-coverage thresholds (global >=74%, T1 core >=75%, T2 modules >=70%), three build variants, and hardened T2 tests (`9ae16bd1`).
 
 ### Fixed
 
-- **Real io_uring `fs_event`**: replaced the placeholder with Linux `inotify` and closed related security gaps (`4718daa5`).
-- **CI / HTTP / io_uring**: fixed the ABI-baseline leak under `TEST_OOM` builds and deferred `close_after_write` to a safe point (`1f95d8d4`).
-- **Logger TSan ABA race**: free-pool slab indices are now version-tagged (`2b44c3d2`).
+- **MCP SSE stack-use-after-return**: `mcp_sse_get_handler()` no longer retains a stack-local event across the async response path, fixing the ASan `stack-use-after-return` in `test_mcp_sse_ext` (`cd2f97d3`).
+- **HTTP/3 fail-closed**: experimental HTTP/3 now fails closed when the system OpenSSL lacks QUIC support (< 3.5), instead of failing at ngtcp2 configure time (`cd2f97d3`).
+- **Database**: `csilk_db_tx_scope_begin()` uses a portable `BEGIN` for MySQL 8.0 compatibility; JSON columns are replaced in place (`ce57d62f`, `4ff49e08`).
+- **io_uring / HTTP / logger**: real Linux `inotify`-backed `fs_event` closing related security gaps; ABI-baseline leak under `TEST_OOM` builds fixed and `close_after_write` deferred to a safe point; version-tagged free-pool slab indices fix the logger TSan ABA race (`4718daa5`, `1f95d8d4`, `2b44c3d2`).
+
+### Tests
+
+- Expanded DB coverage tests (`test_db_mysql`, `test_db_postgres`, `test_db_redis`, `test_db_abstraction`), raising **T2 db** line coverage from 61.52% to **72.37%** so all per-tier gates pass; Core-Only 161/161 and Full 264/264 `ctest` suites pass (`cd2f97d3`, `4ff49e08`).
 
 ### Docs
 
-- Synced `AGENTS.md`, the ABI report, and security status with SOVERSION 3 (`4ddcb6ea`).
+- Synced `AGENTS.md`, the ABI report / symbol review, security status, roadmaps and both changelogs with SOVERSION 3 and the tiered module model (`4ddcb6ea`, `346ee2a6`, `e0c3f880`, `5df26814`).
 
 ### Compatibility notes
 
-- `SOVERSION` moves 2 → 3 and compatibility target aliases / legacy forwarding headers are removed; downstream consumers should re-check `csilk::*` target names when relinking. The exported `csilk_*` symbol set stays backward compatible: the baseline grew 877 → 880 (3 optional DB driver entrypoints) and the `TEST_OOM`-only hook is tracked separately in `cmake/abi_variant_symbols.txt`. `scripts/check_abi_compatibility.sh` is now bidirectional and rejects unregistered new exports.
+- `SOVERSION` moves 2 -> 3; compatibility target aliases and legacy per-module forwarding headers are removed. **Downstream consumers must re-check `csilk::*` target names and relink.** The exported `csilk_*` symbol set is frozen at 834 stable symbols and `scripts/check_abi_compatibility.sh` is bidirectional.
+- Because the SOVERSION change is a breaking ABI/layout change, this is a **minor** release (`1.4.0`), not a patch release.
 
 ## [1.3.0] - 2026-11-28
 

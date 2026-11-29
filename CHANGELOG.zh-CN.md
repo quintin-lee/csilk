@@ -7,29 +7,46 @@
 
 ## [Unreleased]
 
-> `v1.3.0` 标签之后尚未发版的 13 个架构收敛提交，按主题分组，括号内为短哈希。
+## [1.4.0] - 2026-11-29
+
+> 主题：**架构收敛发布** —— `v1.3.0` 之后的 26 个提交。将收敛工作正式发版，冻结 SOVERSION 3 ABI 基线，新增分层 CI 门禁，并加固 T2 数据库测试。按主题分组，括号内为短哈希。
 
 ### 变更 — 架构收敛
 
-- **目录布局统一**：将可选模块从 Web Core 目录隔离并集中到 `src/modules/`，同步对齐公开头、测试与文档路径（`121529a5`、`6aad4872`、`0a4fcbee`）。
-- **Web Core 与可选模块解耦**：workflow 经 `obs_registry` 注册路由，不再直接链接 `csilk_app`；WASM 节点统一注册；`csilk.h` 按 `CSILK_HAS_*` 条件包含可选模块头，并移除各模块的遗留转发头；仅保留根级 `include/csilk.h` → `csilk/csilk.h` 伞头转发（`0f73b3dd`、`95e7230e`）。
-- **服务端扩展槽统一**：`session`、`ws_room`、`otlp`、`mcp`、`mq`、`h3` 状态统一走 `_csilk_server_set_ext()` / `ensure_ext()` / `register_teardown()`，修正 OTLP 状态初始化（`51f1059e`）。
-- **重复实现合并**：`curl_common.h` 统一线程安全 libcurl 初始化与流式行解析；workflow 统一指针注册表并把 MQ 发布改走运行时 ops；删除死 helper（`c983b841`、`2d201345`）。
-- **ABI 与模块拆分**：共享库 `SOVERSION` 由 2 升至 **3**；CSV 拆为独立 `csilk_csv` 可选模块；移除历史兼容目标别名（`ed390d56`）。
+- **目录布局统一**：将可选模块从 Web Core 目录隔离并集中到 `src/modules/`，公开头、测试与文档路径同步对齐；`csilk.h` 按 `CSILK_HAS_*` 条件包含可选模块头并移除各模块遗留转发头，仅保留根级 `include/csilk.h` → `csilk/csilk.h` 伞头转发（`121529a5`、`6aad4872`、`0a4fcbee`、`95e7230e`）。
+- **Web Core 解耦**：workflow 经 `obs_registry` 注册路由，不再直接链接 `csilk_app`；WASM 节点统一注册；`session`、`ws_room`、`otlp`、`mcp`、`mq`、`h3` 状态统一走 `_csilk_server_set_ext()` / `ensure_ext()` / `register_teardown()`，并修正 OTLP 状态初始化（`0f73b3dd`、`51f1059e`）。
+- **共享原语**：`curl_common.h` 统一线程安全 libcurl 初始化与流式行解析；`src/modules/common/wal.*` 抽出共享 WAL 原语；统一 name→vtable 扩展注册表 `ext_registry`（支撑 `obs_registry` / `service_locator` / `tool_registry`）；workflow 指针注册表统一，MQ 发布改走运行时 ops；删除死 helper（`c983b841`、`9a45b9e4`、`2d201345`）。
+- **SOVERSION 3 与模块分层**：共享库 `SOVERSION` 由 2 升至 **3**；CSV 拆为独立 `csilk_csv` 可选模块；移除历史兼容目标别名；引入 `cmake/modules.manifest` 作为可选模块唯一真源，拆分 `CSILK_BUILD_STABLE` / `CSILK_BUILD_EXPERIMENTAL` 并派生 `install.cmake` 枚举（`ed390d56`、`6d047fb8`、`3c4300e6`）。
+
+### 变更 — ABI 治理
+
+- **冻结 SOVERSION 3 基线**：`cmake/abi_baseline_symbols.txt` 记录 **834** 个稳定导出符号（另有 1 个 `TEST_OOM` 专用钩子记录于 `cmake/abi_variant_symbols.txt`）；私有化 46 个此前未声明的导出符号（`a91ec3a2`、`346ee2a6`）。
+- **双向门禁**：`scripts/check_abi_compatibility.sh` 同时拒绝移除基线符号与未登记的新增导出，并支持 `--update-baseline` 重生成基线（`5cd05124`）。
+
+### 变更 — 构建与 CI
+
+- **清单与文档门禁**：`scripts/check_module_manifest.sh`、`scripts/check_docs_paths.py`（配合 `docs/legacy_paths.map`）、Mermaid 校验与版本同步检查接入 CI；路线图合并、失效源码路径刷新（`e2ce60ac`、`e0c3f880`、`3c4300e6`）。
+- **分层覆盖率门禁与 3 变体 CI**：分层行覆盖率门槛（全局 ≥74%、T1 Core ≥75%、T2 模块 ≥70%）、三种构建变体与 T2 测试加固（`9ae16bd1`）。
 
 ### 修复
 
-- **io_uring `fs_event` 真实实现**：以 Linux `inotify` 替换占位逻辑并关闭相关安全缺口（`4718daa5`）。
-- **CI / HTTP / io_uring**：修复 `TEST_OOM` 构建下 ABI 基线泄漏，并将 `close_after_write` 延迟到安全点（`1f95d8d4`）。
-- **Logger TSan ABA 竞态**：free pool 改用带版本标签的 slab 索引（`2b44c3d2`）。
+- **MCP SSE 栈 use-after-return**：`mcp_sse_get_handler()` 不再跨异步响应路径留存栈上局部事件对象，修复 `test_mcp_sse_ext` 的 ASan `stack-use-after-return`（`cd2f97d3`）。
+- **HTTP/3 fail-closed**：实验性 HTTP/3 在系统 OpenSSL 缺少 QUIC 支持（< 3.5）时改为直接失败，不再在 ngtcp2 configure 阶段报错（`cd2f97d3`）。
+- **数据库**：`csilk_db_tx_scope_begin()` 改用可移植的 `BEGIN` 以兼容 MySQL 8.0；JSON 列原地替换（`ce57d62f`、`4ff49e08`）。
+- **io_uring / HTTP / logger**：以真实 Linux `inotify` 实现 `fs_event` 并关闭相关安全缺口；修复 `TEST_OOM` 构建下的 ABI 基线泄漏并将 `close_after_write` 延迟到安全点；free pool 改用带版本标签的 slab 索引修复 logger TSan ABA 竞态（`4718daa5`、`1f95d8d4`、`2b44c3d2`）。
+
+### 测试
+
+- 扩充 DB 覆盖率测试（`test_db_mysql`、`test_db_postgres`、`test_db_redis`、`test_db_abstraction`），将 **T2 db** 行覆盖率由 61.52% 提升至 **72.37%**，所有分层门禁通过；Core-Only 161/161 与 Full 264/264 `ctest` 全量通过（`cd2f97d3`、`4ff49e08`）。
 
 ### 文档
 
-- 同步 `AGENTS.md`、ABI 报告与安全状态至 SOVERSION 3（`4ddcb6ea`）。
+- 同步 `AGENTS.md`、ABI 报告 / 符号审查、安全状态、路线图与两份 changelog 至 SOVERSION 3 与分层模块模型（`4ddcb6ea`、`346ee2a6`、`e0c3f880`、`5df26814`）。
 
 ### 兼容性说明
 
-- `SOVERSION` 由 2 升至 3，并移除兼容目标别名与遗留转发头；下游重新链接时需确认 `csilk::*` 目标名。导出 `csilk_*` 符号集保持向后兼容：基线由 877 增至 880（3 个可选 DB 驱动入口），`TEST_OOM` 专用钩子单独记录于 `cmake/abi_variant_symbols.txt`。`scripts/check_abi_compatibility.sh` 现为双向校验，会拒绝未登记的新增导出符号。
+- `SOVERSION` 由 2 升至 3，移除历史兼容目标别名与各模块遗留转发头。**下游需重新确认 `csilk::*` 目标名并重新链接。** 导出 `csilk_*` 符号集冻结为 834 个稳定符号，`scripts/check_abi_compatibility.sh` 现为双向校验。
+- 由于 SOVERSION 变更属于破坏性 ABI / 布局变更，本次为 **minor** 版本（`1.4.0`），而非 patch 版本。
 
 ## [1.3.0] - 2026-11-28
 
@@ -296,7 +313,8 @@
 - **开放重定向与各类伪协议绕过 (CWE-601)**: 增强 `csilk_redirect`，拦截 `//`、大小写混淆及 `javascript:/data:` 等伪协议。
 - **CSRF 恒定时间比对与 Cookie 标志 (CWE-208, CWE-352)**: 使用 `CRYPTO_memcmp()` 防止时序攻击，并将 CSRF Cookie 设置为 `http_only = 0` 以适配单页应用。
 - **Multipart 二进制上传截断 (CWE-125)**: 替换 `strstr` 为二进制安全 `_csilk_memmem`，安全支持包含 `\0` 字节的文件上传。
-- **HTTP 响应头 CRLF 注入 / 响应拆分 (CWE-113)**: 在响应头写入底层自动过滤 `` 和 `
+- **HTTP 响应头 CRLF 注入 / 响应拆分 (CWE-113)**: 在响应头写入底层自动过滤 `
+` 和 `
 ` 控制字符。
 - **MQ WAL 恢复帧长度整型溢出 (CWE-190, CWE-122)**: WAL 恢复增加 `topic_len`（64 KB）和 `payload_len`（64 MB）上限检查。
 

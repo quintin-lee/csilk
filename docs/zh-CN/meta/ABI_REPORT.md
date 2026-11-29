@@ -1,7 +1,7 @@
 # ABI 稳定性与架构边界评估报告
 
 > **更新日期**: 2026-11-29 | 评估 csilk 3 层 ABI 架构与不透明句柄封装
-> 当前基线：v1.3.0 / SOVERSION 3 — 834 个稳定导出符号（另有 1 个 `TEST_OOM` 变体钩子记录于 `cmake/abi_variant_symbols.txt`）。
+> 当前基线：v1.4.0 / SOVERSION 3 — 834 个稳定导出符号（另有 1 个 `TEST_OOM` 变体钩子记录于 `cmake/abi_variant_symbols.txt`）。
 > 详见 [SOVERSION 3 公开符号审查与外移清单](ABI_SYMBOL_REVIEW.md) 与权威 [演进路线图](ROADMAP.md)。
 
 ## 概述
@@ -65,7 +65,7 @@ src/modules/db/db_internal.h          — csilk_db_pool_s 驱动句柄与连接�
 ## 质量验证
 
 - [x] 所有内置中间件完全基于公共访问器 API 实现。
-- [x] Core-Only 161/161 与 Full 264/264 `ctest` 全量通过（v1.3.0 基线）。
+- [x] Core-Only 161/161 与 Full 264/264 `ctest` 全量通过（v1.4.0 基线）。
 - [x] 示例代码已完全迁移至干净的公共 API。
 - [x] CI 矩阵（Ubuntu/macOS/ARM64/ASAN/TSAN/Fuzzing/Clang-tidy）全量绿灯通过，并新增版本同步、模块清单与双向 ABI 门禁。
 - [x] `scripts/check_abi_compatibility.sh` 现同时拒绝"删除基线符号"与"新增未登记符号"；`--update-baseline` 用于有意更新冻结基线。
