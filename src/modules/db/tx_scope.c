@@ -97,7 +97,7 @@ csilk_db_tx_scope_begin(csilk_db_pool_t* pool, const char* name, csilk_db_tx_sco
     } else {
         scope->is_savepoint = false;
         snprintf(scope->name, sizeof(scope->name), "%s", name);
-        if (csilk_db_exec(pool, "BEGIN TRANSACTION;") != 0) {
+        if (csilk_db_exec(pool, "BEGIN;") != 0) {
             return -1;
         }
     }

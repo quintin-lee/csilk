@@ -213,6 +213,10 @@ test_mysql_real_connection(void)
     csilk_stmt_close(stmt);
     assert(csilk_db_exec(pool, "DROP TABLE test_mysql_stmt") == 0);
 
+    /* 6d. last_error mapping check */
+    assert(csilk_db_exec(pool, "SELECT * FROM nonexistent_mysql_err_tbl") == -1);
+    assert(csilk_db_last_error(pool) == CSILK_DB_ERR_SQL);
+
     /* 7. Non-blocking mode check */
     rc = csilk_db_set_nonblocking(pool, 1);
     if (rc == 0) {
