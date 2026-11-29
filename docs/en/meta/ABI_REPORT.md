@@ -1,6 +1,8 @@
 # ABI Stability Assessment Report
 
-> Updated: 2026-08-18 | Assessment of csilk 3-Tier ABI Architecture & Opaque Type Conversion
+> Updated: 2026-11-29 | Assessment of csilk 3-Tier ABI Architecture & Opaque Type Conversion
+> Current baseline: v1.3.0 / SOVERSION 3 — 880 stable exported symbols (+ 1 `TEST_OOM` variant hook in `cmake/abi_variant_symbols.txt`).
+> See the canonical [Roadmap](ROADMAP.md) for the ongoing feature convergence plan.
 
 ## Summary
 
@@ -36,7 +38,7 @@ typedef struct csilk_group_s      csilk_group_t;      // include/csilk/core/grou
 typedef struct csilk_mq_s         csilk_mq_t;         // include/csilk/messaging/mq.h
 typedef struct csilk_mq_ctx_s     csilk_mq_ctx_t;     // include/csilk/messaging/mq.h
 typedef struct csilk_raft_s       csilk_raft_t;       // include/csilk/messaging/raft.h
-typedef struct csilk_wf_s         csilk_wf_t;         // include/csilk/app/workflow.h
+typedef struct csilk_wf_s         csilk_wf_t;         // include/csilk/workflow/workflow.h
 typedef struct csilk_mcp_server_s csilk_mcp_server_t; // include/csilk/protocols/mcp.h
 typedef struct csilk_db_pool_s    csilk_db_pool_t;    // include/csilk/drivers/db.h
 ```
@@ -44,34 +46,35 @@ typedef struct csilk_db_pool_s    csilk_db_pool_t;    // include/csilk/drivers/d
 ### Internal Implementation Headers (hidden from public `include/`)
 ```
 src/core/ctx/ctx_internal.h           — csilk_ctx_s, arena, header_map, request_id, sequence counter
-src/core/server/server_internal.h     — csilk_server_s, worker pools, connection lists
+src/core/internal/srv_internal.h     — csilk_server_s, worker pools, connection lists
 src/core/primitives/router_internal.h — csilk_router_s, trie nodes, SIMD lookup tables
-src/messaging/mq_internal.h           — csilk_mq_s, csilk_mq_ctx_s ring buffers & WAL
-src/messaging/raft_internal.h         — csilk_raft_s consensus state & channels
-src/workflow/wf_internal.h            — csilk_wf_s DAG execution graphs
-src/protocols/mcp/mcp_internal.h      — csilk_mcp_server_s tools & JSON-RPC dispatchers
-src/drivers/db/db_internal.h          — csilk_db_pool_s backend connections
+src/modules/mq/mq/mq_internal.h           — csilk_mq_s, csilk_mq_ctx_s ring buffers & WAL
+src/modules/mq/raft/raft_internal.h         — csilk_raft_s consensus state & channels
+src/modules/workflow/workflow_internal.h            — csilk_wf_s DAG execution graphs
+src/modules/mcp/mcp_internal.h      — csilk_mcp_server_s tools & JSON-RPC dispatchers
+src/modules/db/db_internal.h          — csilk_db_pool_s backend connections
 ```
 
 ### Third-Party & Backend Decoupling
-1. **OpenSSL Headers Decoupled**: `include/csilk/core/hash.h` defines `csilk_sha1_ctx` and `csilk_sha256_ctx` using 64-bit aligned opaque memory buffers (128 bytes), removing `<openssl/sha.h>` from all public headers.
-2. **Backend I/O Handles Decoupled**: `include/csilk/core/context.h` no longer includes `csilk/core/sys_io.h`. Internal worker request hooks (`csilk_get_work_req`) are relocated to `src/core/ctx/ctx_internal.h`.
+1. **OpenSSL Headers Decoupled**: `include/csilk/core/primitives/hash.h` defines `csilk_sha1_ctx` and `csilk_sha256_ctx` using 64-bit aligned opaque memory buffers (128 bytes), removing `<openssl/sha.h>` from all public headers.
+2. **Backend I/O Handles Decoupled**: `include/csilk/core/ctx/context.h` no longer includes `csilk/core/sys_io.h`. Internal worker request hooks (`csilk_get_work_req`) are relocated to `src/core/ctx/ctx_internal.h`.
 3. **Router Struct Encapsulated**: `struct csilk_router_s` moved to `router_internal.h`, preventing external callers from binding to trie node offsets or static middleware array limits.
 
 ---
 
 ## Migration & Quality Assurance
 
-- [x] All 15 built-in middleware use public accessor APIs exclusively.
-- [x] All 172 unit test suites and 170 io_uring test suites pass 100% against opaque handles.
+- [x] All built-in middleware use public accessor APIs exclusively.
+- [x] Core-Only 161/161 and Full 264/264 `ctest` suites pass 100% (v1.3.0 baseline).
 - [x] Examples updated to use clean public APIs and opaque handles.
-- [x] Full clang-format and clang-tidy verification in CI matrix.
+- [x] Full clang-format, clang-tidy, version-sync, module-manifest and bidirectional ABI verification in CI matrix.
+- [x] `scripts/check_abi_compatibility.sh` now rejects both removed **and** unregistered new exported symbols; `--update-baseline` regenerates the frozen table intentionally.
 
 ---
 
 ## SOVERSION 3 Consolidation
 
-- Consolidated Web Core into 4 physical layer libraries (`csilk_base`, `csilk_runtime`, `csilk_http`, `csilk_app`) and removed legacy compatibility target aliases and deprecated root `include/csilk.h` forwarding headers.
+- Consolidated Web Core into 4 physical layer libraries (`csilk_base`, `csilk_runtime`, `csilk_http`, `csilk_app`) and removed legacy compatibility target aliases plus all per-module forwarding headers. The single root umbrella shim `include/csilk.h` (forwarding to `csilk/csilk.h`) is intentionally retained for `#include <csilk.h>` consumers and the installed `PUBLIC_HEADER`.
 - Extracted CSV utilities into the standalone optional `csilk_csv` module (`CSILK_ENABLE_CSV`).
 - Decoupled `csilk_workflow` HTTP route binding from `csilk_app` via `obs_registry` route registration (`_csilk_obs_register_route`).
 - Consolidated per-server subsystem pointers into the keyed extension table on `csilk_server_s` (`_csilk_server_get_ext` / `_set_ext` / `_ensure_ext`).

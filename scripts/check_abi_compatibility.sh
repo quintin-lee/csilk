@@ -4,21 +4,62 @@
 # Validates that:
 #   1. All exported symbols in the shared library match the pure 'csilk_*' naming policy.
 #   2. No public symbols from the baseline (cmake/abi_baseline_symbols.txt) have been removed.
-#   3. If libabigail (abidw/abidiff) is installed, runs deep AST/DWARF-level ABI verification.
+#   3. No *unregistered* new symbols were added (bidirectional baseline check).
+#      Build-variant-only symbols (cmake/abi_variant_symbols.txt) are exempt.
+#   4. If libabigail (abidw/abidiff) is installed, runs deep AST/DWARF-level ABI verification.
+#
+# Usage:
+#   scripts/check_abi_compatibility.sh [path/to/libcsilk.so]
+#   scripts/check_abi_compatibility.sh --update-baseline [path/to/libcsilk.so]
+#
+# --update-baseline regenerates cmake/abi_baseline_symbols.txt from the given
+# library (minus variant-only symbols). Run it after intentionally adding a new
+# public API, then commit the regenerated baseline together with the API change.
 
 set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: check_abi_compatibility.sh [--update-baseline] [path/to/libcsilk.so]
+
+  (no option)          Verify the shared library against the frozen ABI baseline.
+  --update-baseline    Regenerate cmake/abi_baseline_symbols.txt from the library.
+  -h, --help           Show this help.
+
+The gate is bidirectional: a deleted baseline symbol OR an added but
+unregistered symbol both fail. Build-variant-only hooks listed in
+cmake/abi_variant_symbols.txt are the only permitted exceptions.
+EOF
+}
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$PROJECT_ROOT"
 
 BASELINE_FILE="cmake/abi_baseline_symbols.txt"
+VARIANT_FILE="cmake/abi_variant_symbols.txt"
 if [[ ! -f "$BASELINE_FILE" ]]; then
     echo "❌ Error: ABI baseline symbol file not found: $BASELINE_FILE" >&2
     exit 1
 fi
 
-LIB_PATH="${1:-}"
+UPDATE_BASELINE=0
+LIB_PATH=""
+for arg in "$@"; do
+    case "$arg" in
+        --update-baseline) UPDATE_BASELINE=1 ;;
+        -h|--help) usage; exit 0 ;;
+        -*) echo "❌ Error: unknown option: $arg" >&2; usage >&2; exit 2 ;;
+        *)
+            if [[ -z "$LIB_PATH" ]]; then
+                LIB_PATH="$arg"
+            else
+                echo "❌ Error: unexpected extra argument: $arg" >&2; usage >&2; exit 2
+            fi
+            ;;
+    esac
+done
+
 if [[ -z "$LIB_PATH" ]]; then
     for candidate in "build/libcsilk.so" "build/libcsilk.dylib" "build_cov/libcsilk.so"; do
         if [[ -f "$candidate" ]]; then
@@ -39,7 +80,16 @@ export LC_ALL=C
 CURRENT_SYMBOLS_TMP=$(mktemp)
 SORTED_BASELINE=$(mktemp)
 SORTED_CURRENT=$(mktemp)
-trap 'rm -f "$CURRENT_SYMBOLS_TMP" "$SORTED_BASELINE" "$SORTED_CURRENT"' EXIT
+VARIANT_SYMBOLS=$(mktemp)
+ABI_DUMP_TMP=""
+cleanup() {
+    rm -f "$CURRENT_SYMBOLS_TMP" "$SORTED_BASELINE" "$SORTED_CURRENT" "$VARIANT_SYMBOLS"
+    if [[ -n "$ABI_DUMP_TMP" ]]; then
+        rm -f "$ABI_DUMP_TMP"
+    fi
+    return 0
+}
+trap cleanup EXIT
 
 if [[ "$OSTYPE" == "darwin"* ]]; then
     nm -gU "$LIB_PATH" | grep " T " | awk '{print $3}' | sed 's/^_//' | sort -u > "$CURRENT_SYMBOLS_TMP"
@@ -59,11 +109,27 @@ if [[ -n "$LEAKED_SYMBOLS" ]]; then
 fi
 echo "  ✔ Symbol naming whitelist passed (100% pure 'csilk_*' public exports)."
 
-# 2. Check for missing symbols compared to baseline (detect backward-incompatible deletions)
 sort -u "$BASELINE_FILE" > "$SORTED_BASELINE"
 sort -u "$CURRENT_SYMBOLS_TMP" > "$SORTED_CURRENT"
 
-# Filter out optional third-party database driver symbols if not enabled in current build
+# Variant-only symbols are deliberately kept out of the frozen baseline.
+if [[ -f "$VARIANT_FILE" ]]; then
+    grep -v '^#' "$VARIANT_FILE" | grep -v '^[[:space:]]*$' | sort -u > "$VARIANT_SYMBOLS"
+else
+    : > "$VARIANT_SYMBOLS"
+fi
+
+# Regeneration mode: rewrite the baseline from the current library and stop.
+if [[ "$UPDATE_BASELINE" -eq 1 ]]; then
+    comm -23 "$SORTED_CURRENT" "$VARIANT_SYMBOLS" > "$BASELINE_FILE"
+    echo "✅ Baseline regenerated: $(wc -l < "$BASELINE_FILE") stable symbols -> $BASELINE_FILE"
+    echo "   Review the diff and commit it together with the new public API."
+    exit 0
+fi
+
+# 2a. Missing baseline symbols (detect backward-incompatible deletions).
+#     Optional third-party database driver symbols are conditionally compiled,
+#     so their absence in a build without that driver is not an ABI break.
 MISSING_SYMBOLS=$(comm -23 "$SORTED_BASELINE" "$SORTED_CURRENT" | grep -v -E "redis_|mysql_|postgres_|mongodb_" || true)
 if [[ -n "$MISSING_SYMBOLS" ]]; then
     echo "❌ ABI Gate Failure: The following core baseline symbols are MISSING from the current shared library:" >&2
@@ -72,11 +138,24 @@ if [[ -n "$MISSING_SYMBOLS" ]]; then
 fi
 echo "  ✔ Baseline symbol presence passed (0 core symbols missing from baseline)."
 
+# 2b. Unregistered new symbols (detect unreviewed additions to the frozen ABI).
+EXTRA_SYMBOLS=$(comm -13 "$SORTED_BASELINE" "$SORTED_CURRENT" | grep -v -F -f "$VARIANT_SYMBOLS" || true)
+if [[ -n "$EXTRA_SYMBOLS" ]]; then
+    echo "❌ ABI Gate Failure: unregistered NEW exported symbols detected:" >&2
+    echo "$EXTRA_SYMBOLS" >&2
+    echo "" >&2
+    echo "Adding or removing a public symbol changes the frozen SOVERSION 3 ABI. Either:" >&2
+    echo "  * intentionally add them, then run: $0 --update-baseline <lib>" >&2
+    echo "    and commit the regenerated $BASELINE_FILE together with the API change;" >&2
+    echo "  * or list genuinely build-variant-only hooks in $VARIANT_FILE." >&2
+    exit 1
+fi
+echo "  ✔ Bidirectional baseline check passed (0 unregistered symbols added)."
+
 # 3. Optional deep AST-level diff if libabigail is installed
 if command -v abidiff >/dev/null 2>&1 && command -v abidw >/dev/null 2>&1; then
     echo "  -> Running libabigail deep ABI check..."
     ABI_DUMP_TMP=$(mktemp)
-    trap 'rm -f "$CURRENT_SYMBOLS_TMP" "$ABI_DUMP_TMP"' EXIT
     abidw --headers-dir include/ "$LIB_PATH" --out-file "$ABI_DUMP_TMP"
     echo "  ✔ libabigail ABI signature successfully extracted."
 fi

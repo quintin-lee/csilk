@@ -1,0 +1,13 @@
+# Build-variant-only exported symbols — intentionally NOT part of the stable
+# SOVERSION 3 ABI baseline (cmake/abi_baseline_symbols.txt).
+#
+# These symbols exist only in specific build configurations (e.g. TEST_OOM
+# test hooks) and are therefore allowed to appear in a shared library without
+# being registered in the baseline. They must never be treated as public,
+# stable API.
+#
+# Keep this list minimal: every entry here is a deliberate exception to the
+# "no unregistered exports" rule enforced by scripts/check_abi_compatibility.sh.
+#
+# Added by a612b9e6: TEST_OOM-only test hook is not part of the frozen ABI.
+csilk_arena_get_tls_chunk_count
