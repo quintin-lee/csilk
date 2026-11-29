@@ -1,5 +1,11 @@
 # cmake/options.cmake — project options, version, sanitizers, compile-time constants
 
+# Optional domain module metadata lives in cmake/modules.manifest (the single
+# source of truth). Parse it once so cmake/install.cmake can derive generated
+# pkg-config files and CSILK_HAS_* CFLAGS without maintaining a second list.
+# scripts/check_module_manifest.sh verifies every other derived site.
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/manifest.cmake")
+
 # Version — single source of truth.
 # FORCE: always re-derive from this file on every configure, so a stale
 # CMakeCache.txt can never pin an old version after a release bump.

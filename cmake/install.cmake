@@ -334,23 +334,11 @@ else()
   string(APPEND CSILK_PC_LIBS_PRIVATE " -lcsilk-llhttp")
 endif()
 
-foreach(_opt_def IN ITEMS
-    CSILK_ENABLE_DB:CSILK_HAS_DB
-    CSILK_ENABLE_MQ:CSILK_HAS_MQ
-    CSILK_ENABLE_AI:CSILK_HAS_AI
-    CSILK_ENABLE_VECTOR:CSILK_HAS_VECTOR
-    CSILK_ENABLE_MCP:CSILK_HAS_MCP
-    CSILK_ENABLE_WORKFLOW:CSILK_HAS_WORKFLOW
-    CSILK_ENABLE_GRPC:CSILK_HAS_GRPC
-    CSILK_ENABLE_WASM:CSILK_HAS_WASM
-    CSILK_ENABLE_PERM:CSILK_HAS_PERM
-    CSILK_ENABLE_HTTP3:CSILK_HAS_HTTP3
-    CSILK_ENABLE_OBSERVABILITY:CSILK_HAS_OBSERVABILITY
-    CSILK_ENABLE_CSV:CSILK_HAS_CSV
-)
-  string(REPLACE ":" ";" _pair "${_opt_def}")
-  list(GET _pair 0 _opt_var)
-  list(GET _pair 1 _macro_name)
+# Derived from cmake/modules.manifest (single source of truth) — do not add
+# per-module entries here; edit the manifest and re-run the validator instead.
+foreach(_i RANGE 0 ${CSILK_MANIFEST_LAST})
+  list(GET CSILK_MANIFEST_OPTIONS ${_i} _opt_var)
+  list(GET CSILK_MANIFEST_GUARDS  ${_i} _macro_name)
   if(${_opt_var})
     string(APPEND CSILK_PC_CFLAGS " -D${_macro_name}=1")
   endif()
@@ -363,42 +351,14 @@ set(CSILK_PC_FILES
     csilk-app
     csilk
 )
-if(CSILK_ENABLE_HTTP3)
-  list(APPEND CSILK_PC_FILES csilk-h3)
-endif()
-if(CSILK_ENABLE_MCP)
-  list(APPEND CSILK_PC_FILES csilk-mcp)
-endif()
-if(CSILK_ENABLE_GRPC)
-  list(APPEND CSILK_PC_FILES csilk-grpc)
-endif()
-if(CSILK_ENABLE_WASM)
-  list(APPEND CSILK_PC_FILES csilk-wasm)
-endif()
-if(CSILK_ENABLE_MQ)
-  list(APPEND CSILK_PC_FILES csilk-mq)
-endif()
-if(CSILK_ENABLE_PERM)
-  list(APPEND CSILK_PC_FILES csilk-permission)
-endif()
-if(CSILK_ENABLE_DB)
-  list(APPEND CSILK_PC_FILES csilk-db)
-endif()
-if(CSILK_ENABLE_VECTOR)
-  list(APPEND CSILK_PC_FILES csilk-vector)
-endif()
-if(CSILK_ENABLE_AI)
-  list(APPEND CSILK_PC_FILES csilk-ai)
-endif()
-if(CSILK_ENABLE_WORKFLOW)
-  list(APPEND CSILK_PC_FILES csilk-workflow)
-endif()
-if(CSILK_ENABLE_OBSERVABILITY)
-  list(APPEND CSILK_PC_FILES csilk-observability)
-endif()
-if(CSILK_ENABLE_CSV)
-  list(APPEND CSILK_PC_FILES csilk-csv)
-endif()
+# Derived from cmake/modules.manifest (single source of truth).
+foreach(_i RANGE 0 ${CSILK_MANIFEST_LAST})
+  list(GET CSILK_MANIFEST_OPTIONS ${_i} _opt_var)
+  list(GET CSILK_MANIFEST_PCS      ${_i} _pc_name)
+  if(${_opt_var})
+    list(APPEND CSILK_PC_FILES ${_pc_name})
+  endif()
+endforeach()
 
 set(CSILK_GENERATED_PC_FILES "")
 foreach(pc_mod ${CSILK_PC_FILES})

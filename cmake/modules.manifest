@@ -1,0 +1,55 @@
+# csilk optional domain module manifest - SINGLE SOURCE OF TRUTH
+#
+# This file enumerates every optional domain module. It is the authoritative
+# list used by:
+#   * cmake/manifest.cmake        (parses it into CMake lists)
+#   * cmake/options.cmake         (option() definitions - checked, not generated)
+#   * cmake/targets.cmake         (csilk_add_module + umbrella appends - checked)
+#   * cmake/sources.cmake         (CSILK_*_SOURCES lists - checked)
+#   * cmake/install.cmake         (generated .pc files + CSILK_HAS_* CFLAGS - driven)
+#   * cmake/csilk-config.cmake.in (set(CSILK_ENABLE_*) + csilk::<short> aliases)
+#   * tests/cmake/test_package.cmake (package smoke test expectations)
+#   * CMakeLists.txt              (package smoke -D flag forwarding)
+#   * include/csilk/csilk.h        (#ifdef guard + umbrella header)
+#   * cmake/pkgconfig/<pc>.pc.in  (per-module pkg-config template)
+#   * README.md / README.zh-CN.md (documented -DCSILK_ENABLE_* block)
+#
+# After adding or removing a module, run:
+#   scripts/check_module_manifest.sh
+# It reports every derived site that still needs to be updated, and fails CI
+# on any drift (missing entry, stale entry, or mismatched default).
+#
+# IMPORTANT: keep this file ASCII-only. CMake file(STRINGS) splits lines on
+# some multi-byte UTF-8 characters, which would corrupt the parsed records.
+#
+# Columns (pipe-separated, NO spaces around '|'):
+#   option | target | short | pkgconfig | guard | umbrella_header | sources_var | in_full
+#
+#   option           - CMake option name declared in cmake/options.cmake
+#   target           - static library target name in cmake/targets.cmake
+#   short            - csilk::<short> alias suffix (derived from target)
+#   pkgconfig        - .pc basename; template is cmake/pkgconfig/<pkgconfig>.pc.in
+#   guard            - public CSILK_HAS_* macro used in include/csilk/csilk.h
+#   umbrella_header  - primary public header included behind the guard
+#   sources_var      - source list variable declared in cmake/sources.cmake
+#   in_full          - "full"   -> option default is ${CSILK_BUILD_FULL}
+#                      "optin"  -> option default is OFF (needs an external
+#                                  runtime: ngtcp2/nghttp3 or WAMR)
+#
+# NOTE on "optin": CSILK_ENABLE_HTTP3 and CSILK_ENABLE_WASM are deliberately
+# NOT enabled by -DCSILK_BUILD_FULL=ON. They require a system/FetchContent
+# QUIC or WASM runtime and are therefore excluded from the default Full build
+# and its CI matrix. Keep this distinction explicit.
+
+CSILK_ENABLE_DB|csilk_db|db|csilk-db|CSILK_HAS_DB|csilk/drivers/db.h|CSILK_DB_SOURCES|full
+CSILK_ENABLE_MQ|csilk_mq|mq|csilk-mq|CSILK_HAS_MQ|csilk/messaging/mq.h|CSILK_MQ_SOURCES|full
+CSILK_ENABLE_AI|csilk_ai|ai|csilk-ai|CSILK_HAS_AI|csilk/drivers/ai.h|CSILK_AI_SOURCES|full
+CSILK_ENABLE_VECTOR|csilk_vector|vector|csilk-vector|CSILK_HAS_VECTOR|csilk/drivers/vector.h|CSILK_VECTOR_SOURCES|full
+CSILK_ENABLE_MCP|csilk_mcp|mcp|csilk-mcp|CSILK_HAS_MCP|csilk/protocols/mcp.h|CSILK_MCP_SOURCES|full
+CSILK_ENABLE_WORKFLOW|csilk_workflow|workflow|csilk-workflow|CSILK_HAS_WORKFLOW|csilk/workflow/workflow.h|CSILK_WORKFLOW_SOURCES|full
+CSILK_ENABLE_GRPC|csilk_grpc|grpc|csilk-grpc|CSILK_HAS_GRPC|csilk/protocols/grpc.h|CSILK_GRPC_SOURCES|full
+CSILK_ENABLE_PERM|csilk_permission|permission|csilk-permission|CSILK_HAS_PERM|csilk/permission/perm.h|CSILK_PERMISSION_SOURCES|full
+CSILK_ENABLE_OBSERVABILITY|csilk_observability|observability|csilk-observability|CSILK_HAS_OBSERVABILITY|csilk/observability/admin.h|CSILK_OBSERVABILITY_SOURCES|full
+CSILK_ENABLE_CSV|csilk_csv|csv|csilk-csv|CSILK_HAS_CSV|csilk/util/csv.h|CSILK_CSV_SOURCES|full
+CSILK_ENABLE_HTTP3|csilk_h3|h3|csilk-h3|CSILK_HAS_HTTP3|csilk/protocols/h3.h|CSILK_HTTP3_SOURCES|optin
+CSILK_ENABLE_WASM|csilk_wasm|wasm|csilk-wasm|CSILK_HAS_WASM|csilk/wasm/wasm.h|CSILK_WASM_SOURCES|optin

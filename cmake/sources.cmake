@@ -25,9 +25,6 @@ set(CSILK_CRYPTO_SOURCES
     src/crypto/cipher_openssl.c
 )
 
-# Compatibility source list.  csilk_core is an interface compatibility target.
-set(CSILK_CORE_SOURCES)
-
 # ── Runtime: context, router, server, config and backend glue ─────────────
 set(CSILK_RUNTIME_SOURCES
     src/core/config/config.c
@@ -59,8 +56,6 @@ set(CSILK_RUNTIME_SOURCES
     src/core/server/server_worker.c
     src/core/plugin/loader.c
 )
-
-set(CSILK_CORE_SOURCES)
 
 if(CSILK_USE_URING)
     list(APPEND CSILK_RUNTIME_SOURCES
