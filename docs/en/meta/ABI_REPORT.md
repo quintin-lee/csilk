@@ -1,8 +1,8 @@
 # ABI Stability Assessment Report
 
 > Updated: 2026-11-29 | Assessment of csilk 3-Tier ABI Architecture & Opaque Type Conversion
-> Current baseline: v1.3.0 / SOVERSION 3 — 880 stable exported symbols (+ 1 `TEST_OOM` variant hook in `cmake/abi_variant_symbols.txt`).
-> See the canonical [Roadmap](ROADMAP.md) for the ongoing feature convergence plan.
+> Current baseline: v1.3.0 / SOVERSION 3 — 834 stable exported symbols (+ 1 `TEST_OOM` variant hook in `cmake/abi_variant_symbols.txt`).
+> See [SOVERSION 3 Public Symbol Review](ABI_SYMBOL_REVIEW.md) and the canonical [Roadmap](ROADMAP.md) for the ongoing feature convergence plan.
 
 ## Summary
 
@@ -57,7 +57,7 @@ src/modules/db/db_internal.h          — csilk_db_pool_s backend connections
 
 ### Third-Party & Backend Decoupling
 1. **OpenSSL Headers Decoupled**: `include/csilk/core/primitives/hash.h` defines `csilk_sha1_ctx` and `csilk_sha256_ctx` using 64-bit aligned opaque memory buffers (128 bytes), removing `<openssl/sha.h>` from all public headers.
-2. **Backend I/O Handles Decoupled**: `include/csilk/core/ctx/context.h` no longer includes `csilk/core/sys_io.h`. Internal worker request hooks (`csilk_get_work_req`) are relocated to `src/core/ctx/ctx_internal.h`.
+2. **Backend I/O Handles Decoupled**: `include/csilk/core/ctx/context.h` no longer includes `csilk/core/sys_io.h`. Internal worker request hooks (`_csilk_get_work_req`) are relocated to `src/core/ctx/ctx_internal.h`.
 3. **Router Struct Encapsulated**: `struct csilk_router_s` moved to `router_internal.h`, preventing external callers from binding to trie node offsets or static middleware array limits.
 
 ---

@@ -1,8 +1,8 @@
 # ABI 稳定性与架构边界评估报告
 
 > **更新日期**: 2026-11-29 | 评估 csilk 3 层 ABI 架构与不透明句柄封装
-> 当前基线：v1.3.0 / SOVERSION 3 — 880 个稳定导出符号（另有 1 个 `TEST_OOM` 变体钩子记录于 `cmake/abi_variant_symbols.txt`）。
-> 正在进行的功能收敛计划见权威 [演进路线图](ROADMAP.md)。
+> 当前基线：v1.3.0 / SOVERSION 3 — 834 个稳定导出符号（另有 1 个 `TEST_OOM` 变体钩子记录于 `cmake/abi_variant_symbols.txt`）。
+> 详见 [SOVERSION 3 公开符号审查与外移清单](ABI_SYMBOL_REVIEW.md) 与权威 [演进路线图](ROADMAP.md)。
 
 ## 概述
 
@@ -57,7 +57,7 @@ src/modules/db/db_internal.h          — csilk_db_pool_s 驱动句柄与连接�
 
 ### 第三方库与底层后端解耦
 1. **OpenSSL 头文件解耦**：`include/csilk/core/primitives/hash.h` 采用 64-bit 内存对齐的 128 字节不透明缓存定义 `csilk_sha1_ctx` 与 `csilk_sha256_ctx`，公共头文件不再直接依赖 `<openssl/sha.h>`。
-2. **底层 I/O 后端句柄解耦**：`include/csilk/core/ctx/context.h` 移除 `csilk/core/sys_io.h` 包含，内部 worker 请求钩子（`csilk_get_work_req`）下沉至 `src/core/ctx/ctx_internal.h`。
+2. **底层 I/O 后端句柄解耦**：`include/csilk/core/ctx/context.h` 移除 `csilk/core/sys_io.h` 包含，内部 worker 请求钩子（`_csilk_get_work_req`）下沉至 `src/core/ctx/ctx_internal.h`。
 3. **Router 结构体完全封装**：`struct csilk_router_s` 定义下沉至 `router_internal.h`，防止外部调用者耦合 Trie 树结构与中间件数组容量。
 
 ---

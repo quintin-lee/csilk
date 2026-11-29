@@ -58,7 +58,7 @@
 - ⚡ **Circuit Breaker 熔断器中间件** — 支持 CLOSED/OPEN/HALF_OPEN 三态健康防护 (`csilk_circuit_breaker_middleware`)
 - ⏳ **Sliding Window 滑动窗口限流器** — 加权平滑计算，防范窗口边界突发流量 (`csilk_sliding_rate_limit_middleware`)
 - 🌐 **HTTP/JSON <-> gRPC 零拷贝转码网关** — 5-Byte 大端帧编码器 (`csilk_grpc_frame_encode`) 与 JSON 到 gRPC 二进制转码 (`csilk_grpc_gateway_middleware`)
-- 🚀 **SWAR/SIMD 向量化公共前缀匹配** — 64 位并行比较 (`csilk_common_prefix_len_fast`) 与 64-Byte Cache-Line 对齐 Arena 内存池
+- 🚀 **SWAR/SIMD 向量化公共前缀匹配** — 64 位并行比较 (`_csilk_common_prefix_len_fast`) 与 64-Byte Cache-Line 对齐 Arena 内存池
 - 🐍 **Python CFFI/ctypes 绑定封装** — 原生 Python 封装类 (`CircuitBreaker`, `SlidingLimiter`, `trace_middleware`)，支持原生 `async def` 协程路由
 - **WAF（Web 应用防火墙）** 中间件
 - 🧬 **原生内嵌式 SIMD 向量检索索引引擎** — 32 字节内存对齐 AVX2 SIMD 距离算子（Cosine / L2 / 向量点积）与多层 HNSW 跳表图索引 (`csilk_hnsw_index_t`)，实现 $O(\log N)$ ANN 近似最近邻向量检索与全零依赖内嵌驱动 (`csilk_vector_db_new_embedded`)
@@ -177,7 +177,7 @@ graph TB
 - [libcurl](https://curl.se/libcurl/) — HTTP 客户端 *（仅可选 AI / Vector / MCP 模块需要）*
 - [sqlite3](https://www.sqlite.org/) — 嵌入式 SQL 数据库 *（仅可选 DB 模块需要）*
 
-yyjson（以及 `-DCSILK_USE_URING=ON` 时的 liburing，或系统未安装时的 llhttp/nghttp2）会在构建时通过 CMake 的 FetchContent 自动获取。Web Core 默认构建仅需 libuv（默认 I/O 后端）、libyaml、OpenSSL、zlib、llhttp 与 nghttp2；仅在开启 `-DCSILK_BUILD_FULL=ON` 或对应 `-DCSILK_ENABLE_{DB,AI,VECTOR,MCP}=ON` 时才需要 sqlite3 与 libcurl。
+yyjson（以及 `-DCSILK_USE_URING=ON` 时的 liburing，或系统未安装时的 llhttp/nghttp2）会在构建时通过 CMake 的 FetchContent 自动获取。Web Core 默认构建仅需 libuv（默认 I/O 后端）、libyaml、OpenSSL、zlib、llhttp 与 nghttp2；仅在开启 `-DCSILK_BUILD_STABLE=ON` 或对应 `-DCSILK_ENABLE_{DB,AI,VECTOR,MCP}=ON` 时才需要 sqlite3 与 libcurl。
 
 在 C/C++ 依赖管理中，`csilk` 已提供主流的全球包管理生态支持：
 
@@ -190,7 +190,7 @@ yyjson（以及 `-DCSILK_USE_URING=ON` 时的 liburing，或系统未安装时�
 # Web Core 最小系统依赖（零 SQLite3 / libcurl）
 sudo apt install libyaml-dev libssl-dev zlib1g-dev libuv1-dev
 
-# 如需 -DCSILK_BUILD_FULL=ON（AI / Vector / MCP / DB）可额外安装：
+# 如需 -DCSILK_BUILD_STABLE=ON（AI / Vector / MCP / DB）可额外安装：
 sudo apt install libcurl4-openssl-dev libsqlite3-dev
 ```
 
@@ -260,7 +260,8 @@ make
 # cmake .. -DCSILK_USE_URING=ON
 
 # 可用 CMake 选项：
-#   -DCSILK_BUILD_FULL=OFF                仅构建轻量 Web Core（默认 OFF）或开启全部可选领域模块（ON）
+#   -DCSILK_BUILD_STABLE=OFF              仅构建 T1 轻量 Web Core（默认 OFF）或开启全部 T2 受支持领域模块（ON）
+#   -DCSILK_BUILD_EXPERIMENTAL=OFF        开启依赖外部运行时的 T3 实验模块（HTTP/3、WASM，默认 OFF）
 #   -DCSILK_ENABLE_DB=OFF                 可选数据库抽象层与迁移引擎
 #   -DCSILK_ENABLE_AI=OFF                 可选 AI LLM 驱动与追踪（需要 libcurl）
 #   -DCSILK_ENABLE_VECTOR=OFF             可选 HNSW 向量索引与 Qdrant/Milvus 驱动（需要 libcurl）
@@ -285,7 +286,7 @@ ctest --output-on-failure
 
 ## 模块化子库与集成方式
 
-> **Web Core 与可选模块分层边界**：默认配置（`-DCSILK_BUILD_FULL=OFF`）仅构建轻量 **Web Core** —— 4 个分层核心库（`base`、`runtime`、`http`、`app`），对 `sqlite3` 与 `libcurl` 零依赖。SOVERSION 3 已移除 8 个历史兼容目标别名。可选模块集合由 `cmake/modules.manifest` 单一声明，并由 `scripts/check_module_manifest.sh` 强制校验。`-DCSILK_BUILD_FULL=ON` 启用 10 个 `full` 模块；`csilk_wasm`（WAMR 2.4.4）与 `csilk_h3`（`ngtcp2`/`nghttp3`）因依赖外部运行时而保持 `optin`，当底层运行时缺席时二者均 fail-closed（返回 `ENOTSUP`/`NULL`）。
+> **Web Core 与可选模块分层边界**：默认配置（`-DCSILK_BUILD_STABLE=OFF`）仅构建轻量 **T1 Web Core** —— 4 个分层核心库（`base`、`runtime`、`http`、`app`），对 `sqlite3` 与 `libcurl` 零依赖。SOVERSION 3 已移除 8 个历史兼容目标别名。模块分层（`core` / `supported` / `experimental`）由 `cmake/modules.manifest` 单一声明，并由 `scripts/check_module_manifest.sh` 强制校验。`-DCSILK_BUILD_STABLE=ON`（历史别名 `-DCSILK_BUILD_FULL=ON` 已弃用）启用 10 个 T2 `supported` 模块；`csilk_wasm`（WAMR 2.4.4）与 `csilk_h3`（`ngtcp2`/`nghttp3`）因依赖外部运行时而归属 T3 `experimental`（`-DCSILK_BUILD_EXPERIMENTAL=ON`），当底层运行时缺席时二者均 fail-closed（返回 `ENOTSUP`/`NULL`）。
 
 csilk 由 4 个始终构建的分层 Web Core 库、12 个可选领域模块及 `csilk::csilk` 伞库组成，同时提供静态库（`.a`）与动态共享库（`.so`）：
 
@@ -296,7 +297,7 @@ csilk 由 4 个始终构建的分层 Web Core 库、12 个可选领域模块及 
 | `csilk::http` | `csilk::http_shared` | `libcsilk-http.a` | `libcsilk-http.so` | *（核心）* HTTP/1.1、HTTP/2、WebSocket/房间、OpenAPI/Swagger |
 | `csilk::app` | `csilk::app_shared` | `libcsilk-app.a` | `libcsilk-app.so` | *（核心）* 高层 `csilk_app_t` 构建器、路由组与全部内置中间件 |
 | `csilk::observability` | `csilk::observability_shared` | `libcsilk-observability.a` | `libcsilk-observability.so` | *（可选 `-DCSILK_ENABLE_OBSERVABILITY`）* OTLP 追踪与导出、CPU 火焰图、Admin 管理后台 |
-| `csilk::h3` | `csilk::h3_shared` | `libcsilk-h3.a` | `libcsilk-h3.so` | *（可选 `optin` `-DCSILK_ENABLE_HTTP3`）* HTTP/3 QUIC（`ngtcp2`/`nghttp3`）传输引擎 |
+| `csilk::h3` | `csilk::h3_shared` | `libcsilk-h3.a` | `libcsilk-h3.so` | *（可选 `experimental` `-DCSILK_ENABLE_HTTP3`）* HTTP/3 QUIC（`ngtcp2`/`nghttp3`）传输引擎 |
 | `csilk::mcp` | `csilk::mcp_shared` | `libcsilk-mcp.a` | `libcsilk-mcp.so` | *（可选 `-DCSILK_ENABLE_MCP`）* Model Context Protocol（JSON-RPC / stdio 池 / SSE / WS） |
 | `csilk::grpc` | `csilk::grpc_shared` | `libcsilk-grpc.a` | `libcsilk-grpc.so` | *（可选 `-DCSILK_ENABLE_GRPC`）* gRPC 帧编解码与 HTTP/JSON 转码网关 |
 | `csilk::permission` | `csilk::permission_shared` | `libcsilk-permission.a` | `libcsilk-permission.so` | *（可选 `-DCSILK_ENABLE_PERM`）* 可插拔 RBAC 权限控制引擎 |
@@ -305,7 +306,7 @@ csilk 由 4 个始终构建的分层 Web Core 库、12 个可选领域模块及 
 | `csilk::ai` | `csilk::ai_shared` | `libcsilk-ai.a` | `libcsilk-ai.so` | *（可选 `-DCSILK_ENABLE_AI`）* AI 大模型客户端驱动（OpenAI、Ollama、Anthropic）、工具注册中心与追踪 |
 | `csilk::mq` | `csilk::mq_shared` | `libcsilk-mq.a` | `libcsilk-mq.so` | *（可选 `-DCSILK_ENABLE_MQ`）* 异步消息队列、PubSub、WAL 持久化与 Raft 共识引擎 |
 | `csilk::workflow` | `csilk::workflow_shared` | `libcsilk-workflow.a` | `libcsilk-workflow.so` | *（可选 `-DCSILK_ENABLE_WORKFLOW`）* Workflow DAG 调度引擎、WAL 恢复、YAML DSL、ReAct Agent 循环与 Skill 沙箱 |
-| `csilk::wasm` | `csilk::wasm_shared` | `libcsilk-wasm.a` | `libcsilk-wasm.so` | *（可选 `optin` `-DCSILK_ENABLE_WASM`）* WebAssembly 插件沙箱（集成 WAMR 2.4.4 运行时） |
+| `csilk::wasm` | `csilk::wasm_shared` | `libcsilk-wasm.a` | `libcsilk-wasm.so` | *（可选 `experimental` `-DCSILK_ENABLE_WASM`）* WebAssembly 插件沙箱（集成 WAMR 2.4.4 运行时） |
 | `csilk::csv` | `csilk::csv_shared` | `libcsilk-csv.a` | `libcsilk-csv.so` | *（可选 `-DCSILK_ENABLE_CSV`）* RFC 4180 CSV 解析与序列化 |
 | `csilk::csilk` | `csilk::shared` | `libcsilk.a` | `libcsilk.so` | 聚合 Web Core 与全部已启用可选模块的伞库目标 |
 

@@ -65,4 +65,6 @@ src/middleware/xdp_waf.c | src/middleware/waf.c
 # MCP transport helpers folded into the server / stdio pool
 src/protocols/mcp/mcp_sse.c | src/modules/mcp/mcp_server.c
 src/protocols/mcp/mcp_stdio.c | src/modules/mcp/mcp_stdio_pool.c
+src/modules/common/wal_common.c | src/modules/common/wal.c
+src/modules/common/wal_common.h | src/modules/common/wal.h
 src/protocols/mcp/mcp_tools.c | src/modules/mcp/mcp_server.c

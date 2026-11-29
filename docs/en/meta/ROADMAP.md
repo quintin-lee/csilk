@@ -17,10 +17,10 @@ by `scripts/check_version_sync.sh` and `scripts/check_module_manifest.sh`.
 | Language / standard | C23 (GCC 13+ / Clang 19+) |
 | Build layout | 4 layered Web Core libraries (`base`, `runtime`, `http`, `app`) + 12 optional domain modules |
 | Module single source of truth | `cmake/modules.manifest` (parsed by `cmake/manifest.cmake`) |
-| Default build | `CSILK_BUILD_FULL=OFF` — Web Core only, zero `sqlite3` / `libcurl` linkage |
-| Full build | 10 of 12 modules; `HTTP3` and `WASM` stay `optin` (external runtimes) |
-| Tests | Core-Only 161/161, Full 264/264 (`ctest`, 100% pass) |
-| ABI | SOVERSION 3, 880 stable exported symbols + 1 `TEST_OOM` variant hook |
+| Default build | `CSILK_BUILD_STABLE=OFF` — T1 Web Core only, zero `sqlite3` / `libcurl` linkage |
+| Stable / Experimental | `CSILK_BUILD_STABLE=ON` enables 10 T2 `supported` modules; `CSILK_BUILD_EXPERIMENTAL=ON` enables T3 `HTTP3` + `WASM` (`CSILK_BUILD_FULL` retained as deprecated alias) |
+| Tests | Core-Only 165+, Stable 265+ (`ctest`, 100% pass; enforced per tier via `scripts/check_tier_gates.sh`) |
+| ABI | SOVERSION 3, 834 stable exported symbols + 1 `TEST_OOM` variant hook (46 undeclared internals privatized; see [Public Symbol Review](ABI_SYMBOL_REVIEW.md)) |
 | Implementation policy | fail-closed (`ENOTSUP`) on missing runtimes; no simulated stubs |
 
 ---
@@ -66,18 +66,18 @@ than the HTTP/1.1 core (2.9k), and several modules have very thin test coverage.
 - [x] Refresh document versions and paths; add `scripts/check_docs_paths.py` (with `docs/legacy_paths.map`) to CI.
 - [x] Remove residual duplicate `set()` calls and stale references.
 
-### Phase 1 — Define a tiered module contract (core decision)
+### Phase 1 — Define a tiered module contract (core decision) ✅ Done
 
-- [ ] Split the 12 modules into three declared tiers: **T1 Core** (always built, ABI-locked), **T2 Supported** (in Full, real tests required), **T3 External-runtime** (HTTP/3, WASM — opt-in, excluded from the default Full build and ABI promise).
-- [ ] Resolve the `CSILK_BUILD_FULL` semantic mismatch: either make it truly enable all 12 modules (with CI coverage for ngtcp2/WAMR), or rename it and add an explicit experimental variant.
-- [ ] Record the tier for each module in `cmake/modules.manifest` and enforce it in `check_module_manifest.sh`.
+- [x] Split the modules into three declared tiers: **T1 Core** (`core`, always built, ABI-locked), **T2 Supported** (`supported`, in Stable, real tests required), **T3 Experimental** (`experimental`, HTTP/3 & WASM — opt-in, excluded from Stable and ABI promise).
+- [x] Resolve the `CSILK_BUILD_FULL` semantic mismatch: renamed to `CSILK_BUILD_STABLE` (with deprecated compat alias) + added `CSILK_BUILD_EXPERIMENTAL`, expanding CI to 3 variants (`core-minimal`, `stable`, `experimental`).
+- [x] Record the tier for each module in `cmake/modules.manifest` and enforce it in `check_module_manifest.sh`.
 
 ### Phase 2 — Soft consolidation (no public API removal)
 
-- [ ] Collapse the five WAL implementations into a single `csilk_wal` primitive used by MQ / Raft / Workflow policy layers.
-- [ ] Unify `obs_registry`, `service_locator` and `tool_registry` into one name→vtable extension registry.
+- [x] Collapse the WAL implementations into a single `_csilk_wal` primitive (`src/modules/common/wal.{h,c}`) used by MQ / Raft / Workflow policy layers.
+- [x] Unify `obs_registry`, `service_locator` and `tool_registry` onto one name→vtable extension registry (`src/core/primitives/ext_registry.c`).
 - [ ] Deduplicate overlapping middleware (`csrf` / `security_headers` / `waf`, `metrics` / `request_id` / `otlp_trace`, `auth` / `jwt`).
-- [ ] Set a minimum test-count and coverage gate per tier (the current global `--fail-under-line 72/74` hides grpc/perm/csv/reflection thin spots).
+- [x] Set a minimum test-count and coverage gate per tier via `scripts/check_tier_gates.sh` and align global coverage gate to `74%` across `cmake/tooling.cmake` and `.github/workflows/coverage.yml`.
 
 ### Phase 3 — Hard consolidation (next major, SOVERSION 4)
 
@@ -108,6 +108,7 @@ than the HTTP/1.1 core (2.9k), and several modules have very thin test coverage.
 ## 5. Related Documents
 
 - [ABI Report](ABI_REPORT.md) — opaque handle / 3-layer ABI architecture.
+- [SOVERSION 3 Public Symbol Review](ABI_SYMBOL_REVIEW.md) — extraction inventory & leak cleanup.
 - `docs/zh-CN/architecture/csilk-codebase-deep-dive-report.md` — module deep dive.
 - `SECURITY_ANALYSIS.md` — vulnerability audit snapshot.
 - `README.md` — public feature and package inventory.

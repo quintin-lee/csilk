@@ -17,10 +17,10 @@
 | 语言 / 标准 | C23（GCC 13+ / Clang 19+） |
 | 构建布局 | 4 层 Web Core（`base`、`runtime`、`http`、`app`）+ 12 个可选领域模块 |
 | 模块单源清单 | `cmake/modules.manifest`（由 `cmake/manifest.cmake` 解析） |
-| 默认构建 | `CSILK_BUILD_FULL=OFF` — 仅 Web Core，对 `sqlite3` / `libcurl` 零依赖 |
-| Full 构建 | 12 个模块中启用 10 个；`HTTP3` 与 `WASM` 保持 `optin`（需外部运行时） |
-| 测试 | Core-Only 161/161、Full 264/264（`ctest` 100% 通过） |
-| ABI | SOVERSION 3，880 个稳定导出符号 + 1 个 `TEST_OOM` 变体钩子 |
+| 默认构建 | `CSILK_BUILD_STABLE=OFF` — 仅 T1 Web Core，对 `sqlite3` / `libcurl` 零依赖 |
+| Stable / Experimental | `CSILK_BUILD_STABLE=ON` 启用 10 个 T2 `supported` 模块；`CSILK_BUILD_EXPERIMENTAL=ON` 启用 T3 `HTTP3` + `WASM`（保留 `CSILK_BUILD_FULL` 弃用别名） |
+| 测试 | Core-Only 165+、Stable 265+（`ctest` 100% 通过；由 `scripts/check_tier_gates.sh` 分层校验） |
+| ABI | SOVERSION 3，834 个稳定导出符号 + 1 个 `TEST_OOM` 变体钩子（已清理 46 个未声明内部泄漏符号，见 [公开符号审查](ABI_SYMBOL_REVIEW.md)） |
 | 实现纪律 | 运行时缺失时 fail-closed（`ENOTSUP`）；无模拟 stub |
 
 ---
@@ -65,18 +65,18 @@ MQ/Raft 6k）数倍于 HTTP/1.1 核心（2.9k），且部分模块测试覆盖�
 - [x] 刷新文档版本与路径；新增 `scripts/check_docs_paths.py`（配合 `docs/legacy_paths.map`）并接入 CI。
 - [x] 清理残留的重复 `set()` 与失效引用。
 
-### 阶段 1 — 定义模块分级契约（核心决策）
+### 阶段 1 — 定义模块分级契约（核心决策）✅ 已完成
 
-- [ ] 将 12 个模块划分为三级：**T1 Core**（始终构建、ABI 锁定）、**T2 Supported**（进入 Full、需真实测试）、**T3 External-runtime**（HTTP/3、WASM — 显式 opt-in，不纳入默认 Full 与 ABI 承诺）。
-- [ ] 解决 `CSILK_BUILD_FULL` 语义不一致：要么使其真正启用全部 12 个模块（并补齐 ngtcp2/WAMR 的 CI），要么改名并新增显式实验变体。
-- [ ] 在 `cmake/modules.manifest` 中记录每个模块的 tier，并由 `check_module_manifest.sh` 强制校验。
+- [x] 将模块划分为三级：**T1 Core**（`core`，始终构建、ABI 锁定）、**T2 Supported**（`supported`，进入 Stable、需真实测试）、**T3 Experimental**（`experimental`，HTTP/3、WASM — 显式启用，不纳入 Stable 与 ABI 承诺）。
+- [x] 解决 `CSILK_BUILD_FULL` 语义不一致：重命名为 `CSILK_BUILD_STABLE`（保留弃用兼容别名）并新增 `CSILK_BUILD_EXPERIMENTAL`，CI 扩为三变体（`core-minimal`、`stable`、`experimental`）。
+- [x] 在 `cmake/modules.manifest` 中记录每个模块的 tier，并由 `check_module_manifest.sh` 强制校验。
 
 ### 阶段 2 — 软合并（不删除公开 API）
 
-- [ ] 将 5 处 WAL 实现收敛为单一 `csilk_wal` 原语，MQ / Raft / Workflow 仅保留策略层。
-- [ ] 将 `obs_registry`、`service_locator`、`tool_registry` 统一为一套 name→vtable 扩展注册表。
+- [x] 将多处 WAL 实现收敛为单一 `_csilk_wal` 原语（`src/modules/common/wal.{h,c}`），MQ / Raft / Workflow 仅保留策略层。
+- [x] 将 `obs_registry`、`service_locator`、`tool_registry` 统一为一套 name→vtable 扩展注册表（`src/core/primitives/ext_registry.c`）。
 - [ ] 合并职责重叠的中间件（`csrf` / `security_headers` / `waf`、`metrics` / `request_id` / `otlp_trace`、`auth` / `jwt`）。
-- [ ] 按 tier 设定最低测试数与覆盖率门禁（当前全局 `--fail-under-line 72/74` 掩盖了 grpc/perm/csv/reflection 的薄弱点）。
+- [x] 通过 `scripts/check_tier_gates.sh` 强制执行各 tier 最低测试数与覆盖率门禁，并将 `cmake/tooling.cmake` 与 `.github/workflows/coverage.yml` 全局门禁统一为 `74%`。
 
 ### 阶段 3 — 硬收敛（下一个 major，SOVERSION 4）
 
@@ -106,6 +106,7 @@ MQ/Raft 6k）数倍于 HTTP/1.1 核心（2.9k），且部分模块测试覆盖�
 ## 5. 相关文档
 
 - [ABI 报告](ABI_REPORT.md) — 不透明句柄 / 3 层 ABI 架构。
+- [SOVERSION 3 公开符号审查](ABI_SYMBOL_REVIEW.md) — 外移候选清单与泄漏符号清理。
 - `docs/zh-CN/architecture/csilk-codebase-deep-dive-report.md` — 模块深度剖析。
 - `SECURITY_ANALYSIS.md` — 漏洞审计快照。
 - `README.md` — 公开特性与包清单。
