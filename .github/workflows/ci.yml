@@ -175,6 +175,12 @@ jobs:
     - name: Check sync primitive abstraction (no raw pthread in src/)
       run: bash ./scripts/check_sync_primitives.sh
 
+    - name: Check module manifest consistency (single source of truth)
+      run: bash ./scripts/check_module_manifest.sh
+
+    - name: Check documentation source paths (no stale src/ references)
+      run: python3 scripts/check_docs_paths.py
+
     - name: Build shared library for ABI gate
       run: cmake --build build --target csilk_shared -j$(nproc)
 

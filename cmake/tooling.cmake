@@ -138,6 +138,21 @@ if(USE_COVERAGE)
     endif()
 endif()
 
+# ── Module manifest consistency gate (single source of truth) ─────────────
+add_custom_target(check-module-manifest
+    COMMAND ${CMAKE_COMMAND} -E env bash
+        ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_module_manifest.sh
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    COMMENT "Validating all derived module sites against cmake/modules.manifest"
+)
+
+add_custom_target(check-doc-paths
+    COMMAND ${CMAKE_COMMAND} -E env python3
+        ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_docs_paths.py
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    COMMENT "Scanning documentation for stale src/ and include/ references"
+)
+
 # ── Mermaid diagram validation ────────────────────────────────────────────
 find_program(PYTHON3_EXECUTABLE python3)
 if(PYTHON3_EXECUTABLE)
