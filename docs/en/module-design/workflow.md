@@ -356,7 +356,7 @@ The scheduler in `execute_node()` runs each handler via `uv_queue_work()` on lib
 
 ### Agent Loop
 
-The `ai_node_handler()` at `src/app/workflow.c:505` implements:
+The `ai_node_handler()` at `src/modules/workflow/wf_graph.c:505` implements:
 
 1. Resolve template placeholders via `resolve_templates()`.
 2. Build message array (system + user).
@@ -376,13 +376,13 @@ The `_wf_wal_append()` function in `workflow_wal.c` uses raw POSIX I/O (`open`/`
 
 | File | Purpose |
 |------|---------|
-| `include/csilk/app/workflow.h` | Public API (355 lines) |
-| `include/csilk/app/workflow_wal.h` | WAL types and header format |
+| `include/csilk/workflow/workflow.h` | Public API (355 lines) |
+| `include/csilk/workflow/wal.h` | WAL types and header format |
 | `include/csilk/drivers/ai/skill.h` | Agent Skill public API (`csilk_ai_skill_t`, L1/L2/L3, local/remote) |
-| `src/app/workflow.c` | Core engine (1163 lines) |
-| `src/app/workflow_wal.c` | WAL implementation (44 lines) |
-| `src/app/workflow_loader.c` | Declarative loader (268 lines) |
-| `src/workflow/skill.c` | Agent Skill registry + L1/L2/L3 dispatch + bounded local L3 executor (fork/execvpe) |
+| `src/modules/workflow/wf_graph.c` | Core engine (1163 lines) |
+| `src/modules/workflow/workflow_wal.c` | WAL implementation (44 lines) |
+| `src/modules/workflow/workflow_loader.c` | Declarative loader (268 lines) |
+| `src/modules/workflow/skill.c` | Agent Skill registry + L1/L2/L3 dispatch + bounded local L3 executor (fork/execvpe) |
 | `tests/workflow/test_workflow_agentic.c` | Agentic loop test |
 | `tests/workflow/test_workflow_monitor.c` | Monitor integration test |
 | `tests/drivers/test_ai_skill.c` | Agent Skill unit tests |

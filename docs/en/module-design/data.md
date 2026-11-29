@@ -4,7 +4,7 @@
 
 The Data layer provides a **pluggable, driver-based database abstraction** inspired by Go's `database/sql`. It separates the unified query/exec API from backend-specific wire protocols, enabling SQLite, MySQL, PostgreSQL, MongoDB, and Redis to be used interchangeably through a single interface. All DB drivers **MUST** implement the `csilk_db_driver_t` vtable. Connection pool operations **MUST** be thread-safe. Query results **MUST** be returned as `csilk_db_result_t` with arena-managed rows — callers **MUST NOT** free individual cells. Connection acquisition from pool **SHOULD** complete in ≤ 100ns (lock-free linked list pop).
 
-**Files**: `src/drivers/db/db.c`, `src/drivers/db/db_internal.h`, `include/csilk/drivers/db.h`
+**Files**: `src/modules/db/db.c`, `src/modules/db/db_internal.h`, `include/csilk/drivers/db.h`
 
 ---
 
@@ -55,7 +55,7 @@ The Data layer provides a **pluggable, driver-based database abstraction** inspi
 ### 3.1 `csilk_db_pool_t` (opaque)
 
 ```c
-// src/drivers/db/db_internal.h
+// src/modules/db/db_internal.h
 struct csilk_db_pool_s {
     csilk_db_driver_t* driver;   // Points into global registry
     void* connection;             // Driver-specific handle
@@ -190,11 +190,11 @@ csilk_db_pool_free(pool)
 
 | Driver | C Module | Requires | Connection |
 |---|---|---|---|
-| **sqlite3** | `src/drivers/sqlite.c` | Always built | File path (DSN = `/path/to/db.sqlite`) |
-| **mysql** | `src/drivers/mysql.c` | `libmysqlclient`, `HAS_MYSQL` | MySQL connection string |
-| **postgres** | `src/drivers/postgres.c` | `libpq`, `HAS_POSTGRES` | PostgreSQL connection string |
-| **mongodb** | `src/drivers/mongodb.c` | `libmongoc`, `HAS_MONGODB` | MongoDB URI |
-| **redis** | `src/drivers/redis.c` | `hiredis`, `HAS_REDIS` | Redis host:port |
+| **sqlite3** | `src/modules/db/sqlite.c` | Always built | File path (DSN = `/path/to/db.sqlite`) |
+| **mysql** | `src/modules/db/mysql.c` | `libmysqlclient`, `HAS_MYSQL` | MySQL connection string |
+| **postgres** | `src/modules/db/postgres.c` | `libpq`, `HAS_POSTGRES` | PostgreSQL connection string |
+| **mongodb** | `src/modules/db/mongodb.c` | `libmongoc`, `HAS_MONGODB` | MongoDB URI |
+| **redis** | `src/modules/db/redis.c` | `hiredis`, `HAS_REDIS` | Redis host:port |
 
 ### 6.1 Redis Dual Role
 
@@ -218,7 +218,7 @@ MongoDB does **not** implement multi-document ACID transactions (`mongoc_client_
 
 In addition to the SQL/NoSQL drivers, csilk has a separate **vector database** plug-in system:
 
-**File**: `src/drivers/vector/vector.c`, `include/csilk/drivers/vector.h`
+**File**: `src/modules/vector/vector.c`, `include/csilk/drivers/vector.h`
 
 | Function | Role |
 |---|---|
@@ -311,15 +311,15 @@ csilk_db_pool_free(db);
 
 | File | Role |
 |---|---|
-| `src/drivers/db/db.c` | Pool lifecycle, query/exec, driver registry, metrics |
-| `src/drivers/db/db_internal.h` | Internal pool struct definition |
+| `src/modules/db/db.c` | Pool lifecycle, query/exec, driver registry, metrics |
+| `src/modules/db/db_internal.h` | Internal pool struct definition |
 | `include/csilk/drivers/db.h` | Public API — driver vtable, pool functions, registration |
-| `src/drivers/sqlite.c` | SQLite3 driver implementation |
-| `src/drivers/mysql.c` | MySQL driver (conditional) |
-| `src/drivers/postgres.c` | PostgreSQL driver (conditional) |
-| `src/drivers/mongodb.c` | MongoDB driver (conditional) |
-| `src/drivers/redis.c` | Redis driver + storage driver (conditional) |
-| `src/drivers/vector/vector.c` | Vector DB plug-in system (separate registry) |
+| `src/modules/db/sqlite.c` | SQLite3 driver implementation |
+| `src/modules/db/mysql.c` | MySQL driver (conditional) |
+| `src/modules/db/postgres.c` | PostgreSQL driver (conditional) |
+| `src/modules/db/mongodb.c` | MongoDB driver (conditional) |
+| `src/modules/db/redis.c` | Redis driver + storage driver (conditional) |
+| `src/modules/vector/vector.c` | Vector DB plug-in system (separate registry) |
 | `include/csilk/drivers/vector.h` | Vector DB public API |
 | `examples/advanced/example_custom_driver.c` | Custom driver registration example + test |
 | `python/csilk/db.py` | Python ctypes bindings for the DB layer |

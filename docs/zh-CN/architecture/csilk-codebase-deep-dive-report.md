@@ -50,24 +50,27 @@ Csilk (`csilk`) 是基于 C23 标准开发的高性能网络服务运行时与�
    - 核心内部数据结构对外部调用者完全不透明（如 [`csilk_ctx_t`](file:///home/quintin/Data/source/c_cpp/server-c/include/csilk/core/types.h#L85-L93)），所有字段读写均通过访问器函数进行，严格隔离公共头文件与内部实现头文件，杜绝内存跨模块破坏并保障动态链接库的 ABI 向后兼容。
 4. **单线程局域约束 (Thread Confinement) 与无锁/低锁调度**：
    - 活跃连接表 `wp->active_clients` 严格局限于所属 Worker 线程内部，禁止多线程并发读写。跨 Worker 广播或异步回调统一通过 `csilk_dispatch` 投递至目标 Worker 的事件循环处理，消除多线程竞争死锁。
-5. **全栈模块化与分层解耦**：
-   - 体系化划分为 9 大独立子库，支持以 CMake 细粒度按需链接（如仅链接 `csilk::http` + `csilk::tls`），兼顾轻量级微服务与全功能分布式运行时的多样化需求。
+5. **全栈模块化与分层解耦（SOVERSION 3 收敛后）**：
+   - Web Core 收敛为 **4 个物理分层库**（`csilk::base` / `csilk::runtime` / `csilk::http` / `csilk::app`），可选领域能力收敛为 **12 个 `CSILK_ENABLE_*` 模块**，统一放在 `src/modules/` 下；历史兼容目标别名与转发头已移除。模块集合由 `cmake/modules.manifest` 单一声明，支持以 CMake 细粒度按需链接（如仅链接 `csilk::app` 或 `csilk::http`）。
 
 ---
 
-### 1.2 9 大模块化子库拓扑矩阵
+### 1.2 Web Core 4 层 + 12 可选模块拓扑矩阵
+
+> 本矩阵反映 v1.3.0 / SOVERSION 3 的实际目标名；早期版本的 9 子库划分（`csilk::core`/`tls`/`http2`/`protocols`/`middleware` 等）已合并进下列 4 层。
 
 | 目标名称 (Alias) | 静态库 / 动态库 | 关键源目录 | 核心职责说明 |
 |---|---|---|---|
-| `csilk::core` / `csilk::core_shared` | `libcsilk-core.a` / `.so` | `src/core/` | 基础 Arena 内存池、上下文、SIMD/Trie 路由、Sys_IO 抽象、加密原语 |
-| `csilk::http` / `csilk::http_shared` | `libcsilk-http.a` / `.so` | `src/core/http/`, `src/middleware/` | HTTP/1.1 解析与状态机、连接池、应用层流水线、全套中间件 |
-| `csilk::tls` / `csilk::tls_shared` | `libcsilk-tls.a` / `.so` | `src/core/http/tls.c` | TLS 1.3 传输加密、OpenSSL BIO 桥接、ALPN 多协议握手协商 |
-| `csilk::http2` / `csilk::http2_shared` | `libcsilk-http2.a` / `.so` | `src/core/http/h2*.c`, `src/protocols/h3.c` | HTTP/2 多路复用 (nghttp2)、HPACK 头部压缩与 HTTP/3/QUIC 原型 |
-| `csilk::db` / `csilk::db_shared` | `libcsilk-db.a` / `.so` | `src/drivers/db/`, `src/drivers/vector/` | 数据库抽象 (SQLite/PG/MySQL/Redis) 与纯 C HNSW 向量检索 |
-| `csilk::ai` / `csilk::ai_shared` | `libcsilk-ai.a` / `.so` | `src/drivers/ai/` | 统一 AI LLM 客户端 (OpenAI/Ollama/DeepSeek) 与 SSE 流式转发 |
-| `csilk::mq` / `csilk::mq_shared` | `libcsilk-mq.a` / `.so` | `src/messaging/` | 高性能消息队列、Pub/Sub、无锁队列 (LFQueue)、WAL 日志与 Raft 共识 |
-| `csilk::workflow` / `csilk::workflow_shared` | `libcsilk-workflow.a` / `.so` | `src/workflow/`, `src/protocols/mcp/` | 声明式 DSL、DAG 拓扑调度引擎、MCP 协议与 WAL 崩溃断点恢复 |
-| `csilk::csilk` / `csilk::csilk_shared` | `libcsilk.a` / `.so` | `src/` 全量 | 包含上述全部功能的一体化综合库 |
+| `csilk::base` / `_shared` | `libcsilk-base.a` / `.so` | `src/core/primitives/`, `src/core/json/`, `src/crypto/`, `src/reflection/` | Arena、HeaderMap、URL/SSRF、JSON、加密原语、反射 |
+| `csilk::runtime` / `_shared` | `libcsilk-runtime.a` / `.so` | `src/core/ctx/`, `src/core/config/`, `src/core/server/`, `src/core/uring/`, `src/core/http/tls.c` | Context、SIMD/Trie 路由、多 Worker 服务、RCU 热重载、配置/Secret、TLS 引擎、io_uring 后端 |
+| `csilk::http` / `_shared` | `libcsilk-http.a` / `.so` | `src/core/http/`, `src/protocols/` | HTTP/1.1 解析与零拷贝写出、HTTP/2 (nghttp2)、WebSocket/Room、OpenAPI/Swagger |
+| `csilk::app` / `_shared` | `libcsilk-app.a` / `.so` | `src/app/`, `src/middleware/` | 高层 `csilk_app_t`、路由组、全套内置中间件 |
+| `csilk::db` / `csilk::vector` | `libcsilk-db.a` / `libcsilk-vector.a` | `src/modules/db/`, `src/modules/vector/` | 数据库抽象与迁移、HNSW 向量检索（可选 `-DCSILK_ENABLE_DB` / `VECTOR`） |
+| `csilk::ai` / `csilk::mcp` | `libcsilk-ai.a` / `libcsilk-mcp.a` | `src/modules/ai/`, `src/modules/mcp/` | LLM 客户端、工具注册表、MCP 协议栈（可选 `-DCSILK_ENABLE_AI` / `MCP`） |
+| `csilk::mq` / `csilk::workflow` | `libcsilk-mq.a` / `libcsilk-workflow.a` | `src/modules/mq/`, `src/modules/workflow/` | MQ/PubSub/WAL/Raft、DAG 调度、DSL、ReAct、WAL 恢复（可选 `-DCSILK_ENABLE_MQ` / `WORKFLOW`） |
+| `csilk::grpc` / `csilk::h3` / `csilk::wasm` / `csilk::permission` | `libcsilk-*.a` | `src/modules/{grpc,http3,wasm,permission}/` | gRPC 转码、HTTP/3 QUIC、WASM 沙箱、RBAC（后两者为 `optin`） |
+| `csilk::observability` / `csilk::csv` | `libcsilk-*.a` | `src/modules/{observability,csv}/` | OTLP/火焰图/Admin、RFC 4180 CSV |
+| `csilk::csilk` / `csilk::shared` | `libcsilk.a` / `.so` | 全部已启用模块 | 聚合 Web Core 与全部已启用可选模块的一体化伞库 |
 
 ---
 
@@ -90,7 +93,7 @@ graph TD
         RAFT_WAL["WAL 预写日志 & Raft 共识 (mq_wal.c / raft_consensus.c)"]
     end
 
-    subgraph L2_ProtocolsMW ["L2: 协议栈与中间件层 (csilk::http & csilk::http2 & csilk::tls)"]
+    subgraph L2_ProtocolsMW ["L2: 协议栈与中间件层 (csilk::http / csilk::app)"]
         H1_PARSER["HTTP/1.1 SWAR 解析 & 零拷贝 (http1_parse.c / swar_http.c)"]
         H2_H3["HTTP/2 多流复用 (nghttp2) & HTTP/3 原型 (h2_callbacks.c / h3.c)"]
         TLS_ENGINE["TLS 1.3 引擎 & ALPN 协商 (tls.c)"]
@@ -99,7 +102,7 @@ graph TD
         BP_CTRL["出站高水位背压 (response.c & csilk_on_drain)"]
     end
 
-    subgraph L1_CoreRuntime ["L1: 核心运行时底层 (csilk::core)"]
+    subgraph L1_CoreRuntime ["L1: 核心运行时底层 (csilk::base / csilk::runtime)"]
         SYS_IO["Sys_IO 跨平台抽象 (sys_io.h)"]
         IO_URING["io_uring / SQPOLL / 固定缓冲环 (uring_run.c)"]
         LIBUV_LOOP["libuv 事件驱动循环 (server_lifecycle.c)"]
@@ -164,7 +167,7 @@ graph LR
 ---
 
 ### 2.2 上下文生命周期与异步租约保护 (Async Lease)
-- **源文件位置**：[`src/core/ctx/context.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/ctx/context.c), [`src/core/ctx/ctx_internal.h`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/ctx/ctx_internal.h), [`include/csilk/core/context.h`](file:///home/quintin/Data/source/c_cpp/server-c/include/csilk/core/context.h)
+- **源文件位置**：[`src/core/ctx/context.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/ctx/context.c), [`src/core/ctx/ctx_internal.h`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/ctx/ctx_internal.h), [`include/csilk/core/ctx/context.h`](file:///home/quintin/Data/source/c_cpp/server-c/include/csilk/core/ctx/context.h)
 - **严格不透明封装 (Opaque Handle)**：
   - 外部仅持有 `csilk_ctx_t*` 句柄指针，内部结构体 `struct csilk_ctx_s` 隐藏在 `ctx_internal.h` 中，集中包含请求行、Header 字典、Response 缓冲区、Storage 槽位、Arena 句柄与租约计数器；
   - 外部调用者只能通过 `csilk_req_header()`、`csilk_param()`、`csilk_get()` 等接口访问，杜绝非受控破坏。
@@ -267,7 +270,7 @@ graph TD
 ---
 
 ### 3.2 HTTP/2 多路复用与 HTTP/3 演进
-- **源文件位置**：[`src/core/http/h2_callbacks.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/http/h2_callbacks.c), [`src/core/http/h2_session.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/http/h2_session.c), [`src/protocols/h3.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/protocols/h3.c), [`src/core/http/tls.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/http/tls.c)
+- **源文件位置**：[`src/core/http/h2_callbacks.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/http/h2_callbacks.c), [`src/core/http/h2_session.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/http/h2_session.c), [`src/modules/http3/h3.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/http3/h3.c), [`src/core/http/tls.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/http/tls.c)
 - **HTTP/2 状态机 (nghttp2)**：
   - 基于 `nghttp2` 库封装事件回调，支持单物理 TCP 连接上的多 Stream 并发传输；
   - 动态维护 HPACK 头部压缩表，支持流优先级与窗口流量控制（Flow Control Windows）。
@@ -343,7 +346,7 @@ graph TD
 ```
 
 ### 4.1 统一数据库抽象与通用连接池
-- **源文件位置**：[`src/drivers/db/db.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/drivers/db/db.c), [`src/drivers/db/sqlite.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/drivers/db/sqlite.c), [`src/drivers/db/postgres.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/drivers/db/postgres.c), [`src/drivers/db/mysql.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/drivers/db/mysql.c), [`src/drivers/db/redis.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/drivers/db/redis.c)
+- **源文件位置**：[`src/modules/db/db.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/db/db.c), [`src/modules/db/sqlite.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/db/sqlite.c), [`src/modules/db/postgres.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/db/postgres.c), [`src/modules/db/mysql.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/db/mysql.c), [`src/modules/db/redis.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/db/redis.c)
 - **统一驱动适配层 (Driver SPI)**：
   - 定义标准操作接口：`open`、`close`、`query`、`exec`、`begin`、`commit`、`rollback`；
   - 业务层通过统一句柄操作，可在 SQLite 与分布式关系型数据库间无缝平替。
@@ -354,7 +357,7 @@ graph TD
 ---
 
 ### 4.2 SIMD 加速向量检索与嵌入式 HNSW 图索引
-- **源文件位置**：[`src/drivers/vector/vector_hnsw.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/drivers/vector/vector_hnsw.c), [`src/drivers/vector/vector_simd.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/drivers/vector/vector_simd.c), [`src/drivers/vector/qdrant.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/drivers/vector/qdrant.c), [`src/drivers/vector/milvus.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/drivers/vector/milvus.c)
+- **源文件位置**：[`src/modules/vector/vector_hnsw.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/vector/vector_hnsw.c), [`src/modules/vector/vector_simd.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/vector/vector_simd.c), [`src/modules/vector/qdrant.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/vector/qdrant.c), [`src/modules/vector/milvus.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/vector/milvus.c)
 - **纯 C 原生 HNSW 引擎**：
   - 完全由纯 C23 实现，内存布局紧凑，支持在多层图结构中快速进行启发式贪心最近邻搜索（ANN）；
   - 零外部依赖，极适合边缘端或嵌入式微服务环境。
@@ -365,7 +368,7 @@ graph TD
 ---
 
 ### 4.3 异步消息队列与 Pub/Sub 架构
-- **源文件位置**：[`src/messaging/mq_core.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/messaging/mq_core.c), [`src/messaging/mq_pubsub.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/messaging/mq_pubsub.c), [`src/messaging/mq_dispatch.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/messaging/mq_dispatch.c), [`src/core/primitives/lfqueue.h`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/primitives/lfqueue.h)
+- **源文件位置**：[`src/modules/mq/mq/mq_core.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/mq/mq_core.c), [`src/modules/mq/mq/mq_pubsub.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/mq/mq_pubsub.c), [`src/modules/mq/mq/mq_dispatch.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/mq/mq_dispatch.c), [`src/core/primitives/lfqueue.h`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/primitives/lfqueue.h)
 - **无锁化消息流转**：
   - 生产者与消费者之间通过单生产者/单消费者或多生产者/单消费者无锁环形队列（LFQueue）交互，消除临界区互斥锁竞争。
 - **主题通配符与扇出分发**：
@@ -377,7 +380,7 @@ graph TD
 ---
 
 ### 4.4 WAL 预写日志与 Raft 分布式一致性引擎
-- **源文件位置**：[`src/messaging/mq_wal.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/messaging/mq_wal.c), [`src/messaging/raft_wal.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/messaging/raft_wal.c), [`src/messaging/raft_consensus.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/messaging/raft_consensus.c), [`src/messaging/raft_rpc.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/messaging/raft_rpc.c), [`src/messaging/raft_snapshot.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/messaging/raft_snapshot.c)
+- **源文件位置**：[`src/modules/mq/mq/mq_wal.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/mq/mq_wal.c), [`src/modules/mq/raft/raft_wal.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/raft/raft_wal.c), [`src/modules/mq/raft/raft_consensus.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/raft/raft_consensus.c), [`src/modules/mq/raft/raft_rpc.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/raft/raft_rpc.c), [`src/modules/mq/raft/raft_snapshot.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/raft/raft_snapshot.c)
 - **WAL 引擎核心机制**：
   - 顺序追加写（Append-Only Segment File），保障机械硬盘或 SSD 的极限顺序写入带宽；
   - 帧结构包含 `Magic (4B) | Term (8B) | Index (8B) | Type (4B) | DataLen (4B) | Payload (N B) | CRC32 (4B)`；
@@ -429,7 +432,7 @@ graph TD
 ```
 
 ### 5.1 原生 C 语言 AI LLM 驱动体系
-- **源文件位置**：[`src/drivers/ai/ai.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/drivers/ai/ai.c), [`src/drivers/ai/openai.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/drivers/ai/openai.c), [`src/drivers/ai/ollama.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/drivers/ai/ollama.c)
+- **源文件位置**：[`src/modules/ai/ai.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/ai/ai.c), [`src/modules/ai/openai.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/ai/openai.c), [`src/modules/ai/ollama.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/ai/ollama.c)
 - **统一模型操作接口**：
   - 抽象 `csilk_ai_chat_complete`、`csilk_ai_embed` 与 `csilk_ai_tool_call`；
   - 消除不同 LLM 提供商间的接口差异。
@@ -441,7 +444,7 @@ graph TD
 ---
 
 ### 5.2 MCP (Model Context Protocol) 协议栈实现
-- **源文件位置**：[`src/protocols/mcp/mcp_server.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/protocols/mcp/mcp_server.c), [`src/protocols/mcp/mcp_client.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/protocols/mcp/mcp_client.c), [`src/protocols/mcp/mcp_jsonrpc.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/protocols/mcp/mcp_jsonrpc.c)
+- **源文件位置**：[`src/modules/mcp/mcp_server.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mcp/mcp_server.c), [`src/modules/mcp/mcp_client.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mcp/mcp_client.c), [`src/modules/mcp/mcp_jsonrpc.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mcp/mcp_jsonrpc.c)
 - **JSON-RPC 2.0 异步双向传输**：
   - 支持通过标准输入输出（StdIO）或 HTTP/SSE 作为通信信道；
   - 封装请求、响应、通知与错误码的标准映射。
@@ -452,7 +455,7 @@ graph TD
 ---
 
 ### 5.3 Workflow DAG 拓扑图与调度引擎
-- **源文件位置**：[`src/workflow/wf_graph.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/workflow/wf_graph.c), [`src/workflow/wf_node.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/workflow/wf_node.c), [`src/workflow/wf_run.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/workflow/wf_run.c), [`src/workflow/wf_tools.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/workflow/wf_tools.c)
+- **源文件位置**：[`src/modules/workflow/wf_graph.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/wf_graph.c), [`src/modules/workflow/wf_node.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/wf_node.c), [`src/modules/workflow/wf_run.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/wf_run.c), [`src/modules/workflow/wf_tools.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/wf_tools.c)
 - **图构建与 Kahn 拓扑排序**：
   - 在加载期计算各节点的入度（In-degree）并进行拓扑排序，严格检测是否存在循环引用；
   - 校验失败时快速返回清晰的语法与结构错误。
@@ -467,7 +470,7 @@ graph TD
 ---
 
 ### 5.4 声明式 DSL 解析与崩溃断点恢复机制
-- **源文件位置**：[`src/workflow/workflow_dsl.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/workflow/workflow_dsl.c), [`src/workflow/workflow_loader.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/workflow/workflow_loader.c), [`src/workflow/wf_wal.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/workflow/wf_wal.c), [`src/workflow/wf_resume.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/workflow/wf_resume.c)
+- **源文件位置**：[`src/modules/workflow/workflow_dsl.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/workflow_dsl.c), [`src/modules/workflow/workflow_loader.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/workflow_loader.c), [`src/modules/workflow/workflow_wal.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/workflow_wal.c), [`src/modules/workflow/wf_resume.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/wf_resume.c)
 - **声明式 DSL**：
   - 允许开发者通过结构清晰的 JSON/YAML 配置定义节点输入输出依赖、超时重试策略与回滚机制。
 - **节点级 WAL Checkpoint**：

@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-`csilk_ctx_s` 内部布局隐藏在 `src/core/ctx_types.h` 中。所有公共 API 通过访问器函数使用不透明的 `csilk_ctx_t*` 句柄。
+`csilk_ctx_s` 内部布局隐藏在 `src/core/ctx/ctx_internal.h` 中。所有公共 API 通过访问器函数使用不透明的 `csilk_ctx_t*` 句柄。
 
 以下所有阶段已在 v0.3.0 开发周期中完成：
 
@@ -14,7 +14,7 @@
 
 ### 阶段 A：访问器 API 扩展（v0.3.0）✅
 
-在 `include/csilk/context.h` 中实现了访问器/修改器 API：
+在 `include/csilk/core/ctx/context.h` 中实现了访问器/修改器 API：
 
 ```c
 const char* csilk_get_method(csilk_ctx_t* c);       // （原计划中为 csilk_ctx_get_method）

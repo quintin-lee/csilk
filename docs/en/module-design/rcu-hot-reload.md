@@ -261,5 +261,5 @@ static _Thread_local tls_rcu_t g_tls_rcu = {NULL, NULL, 0};
 | File | Purpose |
 |------|---------|
 | `src/core/server/server_rcu.c` | `csilk_server_router_acquire`, `csilk_server_router_release`, `csilk_server_set_router_full`, `_csilk_reload_try_reclaim`, `_csilk_reload_mgr_free` |
-| `include/csilk/core/hot_reload.h` | Dynamic hot reload public API |
+| `include/csilk/core/server/hot_reload.h` | Dynamic hot reload public API |
 | `tests/core/test_rcu_lifecycle_stress.c` | 7-scenario formal stress & lifetime suite (512 readers, 10k short-lived threads, 10k reloads, active readers, shutdown, reader storm, stuck-reader teardown) |

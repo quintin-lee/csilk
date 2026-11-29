@@ -64,7 +64,7 @@
 - 🧬 **原生内嵌式 SIMD 向量检索索引引擎** — 32 字节内存对齐 AVX2 SIMD 距离算子（Cosine / L2 / 向量点积）与多层 HNSW 跳表图索引 (`csilk_hnsw_index_t`)，实现 $O(\log N)$ ANN 近似最近邻向量检索与全零依赖内嵌驱动 (`csilk_vector_db_new_embedded`)
 - 🛡️ **动态规则 WAF 过滤器与 OTLP 全链路追踪 Web 仪表盘** — 动态正则与 CIDR IP 过滤引擎 (`csilk_waf_filter_*`) 与 2048-Span W3C 链路追踪无锁环形缓冲区 (`csilk_otlp_tracer_start_span`)，搭配单页嵌入式 Web APM Dashboard (`/admin/apm`)
 
-### 📐 ABI 稳定性与模块化架构 (v1.2 Web Core + 可选域模块)
+### 📐 ABI 稳定性与模块化架构 (v1.3.0 / SOVERSION 3 — Web Core + 可选域模块)
 
 - 🔒 **不透明 ABI 与 SOVERSION 3** — Web Core 与可选领域模块解耦，配合 `cmake/libcsilk.map`（`csilk_*` 符号白名单）与自动化 ABI 兼容检查 (`check_abi_compatibility.sh`)。
 - 🧩 **WASM 沙箱插件引擎** — 原生 WebAssembly 插件沙箱 (`csilk_wasm_plugin_*`)，支持 LEB128 段校验、Fuel 预算熔断及零拷贝 Host ABI 接口。
@@ -285,34 +285,28 @@ ctest --output-on-failure
 
 ## 模块化子库与集成方式
 
-> **Web Core 与可选模块分层边界**：默认配置（`-DCSILK_BUILD_FULL=OFF`）仅构建轻量 **Web Core**（4 个分层核心库：`base`、`runtime`、`http`、`app`，并提供 `json`、`crypto`、`reflection`、`core`、`tls`、`http2`、`protocols`、`middleware` 兼容别名），对 `sqlite3` 与 `libcurl` 零依赖。通过 `-DCSILK_BUILD_FULL=ON` 或单个 `-DCSILK_ENABLE_*` 可按需启用各领域扩展模块。`csilk_wasm` 在开启 `-DCSILK_ENABLE_WASM=ON` 时集成真实 WAMR 2.4.4 运行时，`csilk_h3` 在开启 `-DCSILK_ENABLE_HTTP3=ON` 时提供基于 `ngtcp2` + `nghttp3` 的 HTTP/3 QUIC 传输；当底层运行时缺席时均 fail-closed（返回 `ENOTSUP`/`NULL`）。
+> **Web Core 与可选模块分层边界**：默认配置（`-DCSILK_BUILD_FULL=OFF`）仅构建轻量 **Web Core** —— 4 个分层核心库（`base`、`runtime`、`http`、`app`），对 `sqlite3` 与 `libcurl` 零依赖。SOVERSION 3 已移除 8 个历史兼容目标别名。可选模块集合由 `cmake/modules.manifest` 单一声明，并由 `scripts/check_module_manifest.sh` 强制校验。`-DCSILK_BUILD_FULL=ON` 启用 10 个 `full` 模块；`csilk_wasm`（WAMR 2.4.4）与 `csilk_h3`（`ngtcp2`/`nghttp3`）因依赖外部运行时而保持 `optin`，当底层运行时缺席时二者均 fail-closed（返回 `ENOTSUP`/`NULL`）。
 
-csilk 由 4 个始终构建的分层 Web Core 模块（外加 8 个兼容别名覆盖全部 11 个逻辑核心模块）与 11 个可选领域模块及 `csilk::csilk` 伞库组成，同时提供静态库（`.a`）与动态共享库（`.so`）：
+csilk 由 4 个始终构建的分层 Web Core 库、12 个可选领域模块及 `csilk::csilk` 伞库组成，同时提供静态库（`.a`）与动态共享库（`.so`）：
 
 | 模块 Target | 动态库 Target | 静态库归档 | 动态共享库 | 说明 |
 |:---|:---|:---|:---|:---|
-| `csilk::base` | `csilk::base_shared` | `libcsilk-base.a` | `libcsilk-base.so` | *（核心）* 基础原语：Arena、HeaderMap、有界缓冲、KV 存储、URL |
-| `csilk::json` | `csilk::json_shared` | `libcsilk-json.a` | `libcsilk-json.so` | *（核心）* 基于 yyjson 的高性能 JSON 解析与序列化引擎 |
-| `csilk::crypto` | `csilk::crypto_shared` | `libcsilk-crypto.a` | `libcsilk-crypto.so` | *（核心）* 密码学原语（bcrypt、TOTP、SHA-1、Base64、UUID）与 OpenSSL 加密驱动 |
-| `csilk::reflection` | `csilk::reflection_shared` | `libcsilk-reflection.a` | `libcsilk-reflection.so` | *（核心）* C 结构体与 JSON 自动序列化/反序列化反射引擎 |
-| `csilk::runtime` (`csilk::core`) | `csilk::runtime_shared` (`csilk::core_shared`) | `libcsilk-runtime.a` | `libcsilk-runtime.so` | *（核心）* Context、Query、SIMD 字典树路由、多 Worker 服务、RCU 热重载、配置、Secret（及可选 `io_uring`/CSV） |
-| `csilk::tls` | `csilk::tls_shared` | `libcsilk-tls.a` | `libcsilk-tls.so` | *（核心）* OpenSSL TLS 1.3 加密传输引擎 |
-| `csilk::http2` | `csilk::http2_shared` | `libcsilk-http2.a` | `libcsilk-http2.so` | *（核心）* HTTP/2（`nghttp2`）会话与流池 |
-| `csilk::http` | `csilk::http_shared` | `libcsilk-http.a` | `libcsilk-http.so` | *（核心）* HTTP/1.1 解析（`llhttp`）、流水线、SWAR 加速与零拷贝响应写出 |
-| `csilk::protocols` | `csilk::protocols_shared` | `libcsilk-protocols.a` | `libcsilk-protocols.so` | *（核心）* WebSocket 与房间广播、OpenAPI 3.0 与 Swagger UI |
-| `csilk::middleware` | `csilk::middleware_shared` | `libcsilk-middleware.a` | `libcsilk-middleware.so` | *（核心）* 内置中间件（Auth、JWT、CORS、CSRF、WAF 过滤器、限流/滑动窗口限流、熔断、Gzip、SSE、Static 等） |
-| `csilk::app` | `csilk::app_shared` | `libcsilk-app.a` | `libcsilk-app.so` | *（核心）* 高层 `csilk_app_t` 应用构建器与路由组 |
-| `csilk::observability` | `csilk::observability_shared` | `libcsilk-observability.a` | `libcsilk-observability.so` | *（可选 `-DCSILK_ENABLE_OBSERVABILITY`）* OpenTelemetry W3C 追踪与 OTLP 导出器、CPU 火焰图与 Admin 管理后台 |
-| `csilk::h3` | `csilk::h3_shared` | `libcsilk-h3.a` | `libcsilk-h3.so` | *（可选 `-DCSILK_ENABLE_HTTP3`）* HTTP/3 QUIC（`ngtcp2`/`nghttp3`）协议引擎 |
+| `csilk::base` | `csilk::base_shared` | `libcsilk-base.a` | `libcsilk-base.so` | *（核心）* 基础原语（Arena、HeaderMap、KV 存储、URL/SSRF）+ JSON、crypto、reflection |
+| `csilk::runtime` | `csilk::runtime_shared` | `libcsilk-runtime.a` | `libcsilk-runtime.so` | *（核心）* Context、路由、多 Worker 服务、RCU 热重载、配置、Secret、TLS 引擎、io_uring 后端 |
+| `csilk::http` | `csilk::http_shared` | `libcsilk-http.a` | `libcsilk-http.so` | *（核心）* HTTP/1.1、HTTP/2、WebSocket/房间、OpenAPI/Swagger |
+| `csilk::app` | `csilk::app_shared` | `libcsilk-app.a` | `libcsilk-app.so` | *（核心）* 高层 `csilk_app_t` 构建器、路由组与全部内置中间件 |
+| `csilk::observability` | `csilk::observability_shared` | `libcsilk-observability.a` | `libcsilk-observability.so` | *（可选 `-DCSILK_ENABLE_OBSERVABILITY`）* OTLP 追踪与导出、CPU 火焰图、Admin 管理后台 |
+| `csilk::h3` | `csilk::h3_shared` | `libcsilk-h3.a` | `libcsilk-h3.so` | *（可选 `optin` `-DCSILK_ENABLE_HTTP3`）* HTTP/3 QUIC（`ngtcp2`/`nghttp3`）传输引擎 |
 | `csilk::mcp` | `csilk::mcp_shared` | `libcsilk-mcp.a` | `libcsilk-mcp.so` | *（可选 `-DCSILK_ENABLE_MCP`）* Model Context Protocol（JSON-RPC / stdio 池 / SSE / WS） |
 | `csilk::grpc` | `csilk::grpc_shared` | `libcsilk-grpc.a` | `libcsilk-grpc.so` | *（可选 `-DCSILK_ENABLE_GRPC`）* gRPC 帧编解码与 HTTP/JSON 转码网关 |
 | `csilk::permission` | `csilk::permission_shared` | `libcsilk-permission.a` | `libcsilk-permission.so` | *（可选 `-DCSILK_ENABLE_PERM`）* 可插拔 RBAC 权限控制引擎 |
-| `csilk::db` | `csilk::db_shared` | `libcsilk-db.a` | `libcsilk-db.so` | *（可选 `-DCSILK_ENABLE_DB`）* 数据库抽象层（SQLite/MySQL/PG/Redis/MongoDB）、预编译语句、保存点与迁移引擎 |
+| `csilk::db` | `csilk::db_shared` | `libcsilk-db.a` | `libcsilk-db.so` | *（可选 `-DCSILK_ENABLE_DB`）* 数据库抽象层（SQLite/MySQL/PG/Redis/MongoDB）、预编译语句与迁移引擎 |
 | `csilk::vector` | `csilk::vector_shared` | `libcsilk-vector.a` | `libcsilk-vector.so` | *（可选 `-DCSILK_ENABLE_VECTOR`）* 内嵌式 AVX2 SIMD HNSW 向量索引与 Milvus/Qdrant 驱动 |
 | `csilk::ai` | `csilk::ai_shared` | `libcsilk-ai.a` | `libcsilk-ai.so` | *（可选 `-DCSILK_ENABLE_AI`）* AI 大模型客户端驱动（OpenAI、Ollama、Anthropic）、工具注册中心与追踪 |
 | `csilk::mq` | `csilk::mq_shared` | `libcsilk-mq.a` | `libcsilk-mq.so` | *（可选 `-DCSILK_ENABLE_MQ`）* 异步消息队列、PubSub、WAL 持久化与 Raft 共识引擎 |
 | `csilk::workflow` | `csilk::workflow_shared` | `libcsilk-workflow.a` | `libcsilk-workflow.so` | *（可选 `-DCSILK_ENABLE_WORKFLOW`）* Workflow DAG 调度引擎、WAL 恢复、YAML DSL、ReAct Agent 循环与 Skill 沙箱 |
-| `csilk::wasm` | `csilk::wasm_shared` | `libcsilk-wasm.a` | `libcsilk-wasm.so` | *（可选 `-DCSILK_ENABLE_WASM`）* WebAssembly 插件沙箱（集成 WAMR 2.4.4 运行时） |
+| `csilk::wasm` | `csilk::wasm_shared` | `libcsilk-wasm.a` | `libcsilk-wasm.so` | *（可选 `optin` `-DCSILK_ENABLE_WASM`）* WebAssembly 插件沙箱（集成 WAMR 2.4.4 运行时） |
+| `csilk::csv` | `csilk::csv_shared` | `libcsilk-csv.a` | `libcsilk-csv.so` | *（可选 `-DCSILK_ENABLE_CSV`）* RFC 4180 CSV 解析与序列化 |
 | `csilk::csilk` | `csilk::shared` | `libcsilk.a` | `libcsilk.so` | 聚合 Web Core 与全部已启用可选模块的伞库目标 |
 
 ### CMake 业务应用链接
@@ -320,9 +314,9 @@ csilk 由 4 个始终构建的分层 Web Core 模块（外加 8 个兼容别名�
 ```cmake
 find_package(csilk REQUIRED)
 
-# 业务应用仅需链接所需的模块子库：
+# 可链接伞库，或按需链接单个分层（如 csilk::app / csilk::http）：
 add_executable(my_app main.c)
-target_link_libraries(my_app PRIVATE csilk::http csilk::tls)
+target_link_libraries(my_app PRIVATE csilk::csilk)
 ```
 
 ### pkg-config 集成

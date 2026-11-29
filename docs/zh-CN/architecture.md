@@ -267,7 +267,7 @@ flowchart LR
 
 ### 2.4 不透明上下文 & ABI 稳定性
 
-从 v0.3.0 开始，`csilk_ctx_t` 定义为**不透明指针**。内部结构布局隐藏在 `include/csilk/core/ctx_types.h` 中。第三方中间件**不得**直接访问 `csilk_ctx_t` 内部 — 所有访问都通过公共 API（`csilk_get`/`csilk_set`/`csilk_string`）进行。这保证了在次版本更新之间的二进制兼容性（ABI 稳定性）。
+从 v0.3.0 开始，`csilk_ctx_t` 定义为**不透明指针**。内部结构布局隐藏在 `include/csilk/core/ctx/context.h` 中。第三方中间件**不得**直接访问 `csilk_ctx_t` 内部 — 所有访问都通过公共 API（`csilk_get`/`csilk_set`/`csilk_string`）进行。这保证了在次版本更新之间的二进制兼容性（ABI 稳定性）。
 
 ### 2.5 可插拔驱动
 

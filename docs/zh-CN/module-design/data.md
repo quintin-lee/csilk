@@ -4,7 +4,7 @@
 
 数据层提供了一种 **可插拔、基于驱动的数据库抽象**，灵感来自 Go 的 `database/sql`。它将统一的查询/执行 API 与后端特定的线路协议分离，使得 SQLite、MySQL、PostgreSQL、MongoDB 和 Redis 可以通过单一接口互换使用。所有数据库驱动 **MUST** 实现 `csilk_db_driver_t` vtable。连接池操作 **MUST** 是线程安全的。查询结果 **MUST** 以 arena 管理的行形式返回 `csilk_db_result_t` — 调用者 **MUST NOT** 释放单个单元格。从池中获取连接 **SHOULD** 在 ≤ 100ns 内完成（无锁链表弹出）。
 
-**文件**: `src/drivers/db/db.c`, `src/drivers/db/db_internal.h`, `include/csilk/drivers/db.h`
+**文件**: `src/modules/db/db.c`, `src/modules/db/db_internal.h`, `include/csilk/drivers/db.h`
 
 ---
 
@@ -56,7 +56,7 @@
 ### 3.1 `csilk_db_pool_t` (不透明)
 
 ```c
-// src/drivers/db/db_internal.h
+// src/modules/db/db_internal.h
 struct csilk_db_pool_s {
     csilk_db_driver_t* driver;   // 指向全局注册表
     void* connection;             // 驱动特定句柄
@@ -191,11 +191,11 @@ csilk_db_pool_free(pool)
 
 | 驱动 | C 模块 | 要求 | 连接 |
 |---|---|---|---|
-| **sqlite3** | `src/drivers/sqlite.c` | 始终构建 | 文件路径 (DSN = `/path/to/db.sqlite`) |
-| **mysql** | `src/drivers/mysql.c` | `libmysqlclient`, `HAS_MYSQL` | MySQL 连接字符串 |
-| **postgres** | `src/drivers/postgres.c` | `libpq`, `HAS_POSTGRES` | PostgreSQL 连接字符串 |
-| **mongodb** | `src/drivers/mongodb.c` | `libmongoc`, `HAS_MONGODB` | MongoDB URI |
-| **redis** | `src/drivers/redis.c` | `hiredis`, `HAS_REDIS` | Redis host:port |
+| **sqlite3** | `src/modules/db/sqlite.c` | 始终构建 | 文件路径 (DSN = `/path/to/db.sqlite`) |
+| **mysql** | `src/modules/db/mysql.c` | `libmysqlclient`, `HAS_MYSQL` | MySQL 连接字符串 |
+| **postgres** | `src/modules/db/postgres.c` | `libpq`, `HAS_POSTGRES` | PostgreSQL 连接字符串 |
+| **mongodb** | `src/modules/db/mongodb.c` | `libmongoc`, `HAS_MONGODB` | MongoDB URI |
+| **redis** | `src/modules/db/redis.c` | `hiredis`, `HAS_REDIS` | Redis host:port |
 
 ### 6.1 Redis 双重角色
 
@@ -219,7 +219,7 @@ MongoDB 驱动**未**实现多文档 ACID 事务（未接入 `mongoc_client_sess
 
 除了 SQL/NoSQL 驱动外，csilk 还有单独的 **向量数据库** 插件系统：
 
-**文件**: `src/drivers/vector/vector.c`, `include/csilk/drivers/vector.h`
+**文件**: `src/modules/vector/vector.c`, `include/csilk/drivers/vector.h`
 
 | 函数 | 角色 |
 |---|---|
@@ -318,15 +318,15 @@ csilk_db_pool_free(db);
 
 | 文件 | 角色 |
 |---|---|
-| `src/drivers/db/db.c` | 池生命周期，查询/exec，驱动注册，指标 |
-| `src/drivers/db/db_internal.h` | 内部池结构定义 |
+| `src/modules/db/db.c` | 池生命周期，查询/exec，驱动注册，指标 |
+| `src/modules/db/db_internal.h` | 内部池结构定义 |
 | `include/csilk/drivers/db.h` | 公共 API — 驱动 vtable，池函数，注册 |
-| `src/drivers/sqlite.c` | SQLite3 驱动实现 |
-| `src/drivers/mysql.c` | MySQL 驱动（条件性） |
-| `src/drivers/postgres.c` | PostgreSQL 驱动（条件性） |
-| `src/drivers/mongodb.c` | MongoDB 驱动（条件性） |
-| `src/drivers/redis.c` | Redis 驱动 + 存储驱动（条件性） |
-| `src/drivers/vector/vector.c` | 向量 DB 插件系统（单独注册表） |
+| `src/modules/db/sqlite.c` | SQLite3 驱动实现 |
+| `src/modules/db/mysql.c` | MySQL 驱动（条件性） |
+| `src/modules/db/postgres.c` | PostgreSQL 驱动（条件性） |
+| `src/modules/db/mongodb.c` | MongoDB 驱动（条件性） |
+| `src/modules/db/redis.c` | Redis 驱动 + 存储驱动（条件性） |
+| `src/modules/vector/vector.c` | 向量 DB 插件系统（单独注册表） |
 | `include/csilk/drivers/vector.h` | 向量 DB 公共 API |
 | `examples/advanced/example_custom_driver.c` | 自定义驱动注册示例 + 测试 |
 | `python/csilk/db.py` | Python ctypes 绑定的 DB 层 |

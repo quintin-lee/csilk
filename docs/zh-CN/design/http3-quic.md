@@ -27,7 +27,7 @@ HTTP/3（QUIC）集成**可行但工作量大**。主要障碍是缺乏一个稳
 ### 步骤 1: QUIC 传输层（ngtcp2）
 
 - 将 `ngtcp2` 和 `ngtcp2_crypto_quictls` 添加为 FetchContent 依赖
-- 创建连接到 libuv UDP 套接字的 `src/protocols/quic.c`
+- 创建连接到 libuv UDP 套接字的 `src/modules/http3/http3.c`
 - 处理 QUIC 握手、连接迁移、0-RTT
 - 预估约 2,000 行代码
 

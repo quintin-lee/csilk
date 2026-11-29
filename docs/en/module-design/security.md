@@ -4,7 +4,7 @@
 
 The Security module provides a **layered security architecture** spanning authentication (JWT), authorization (pluggable permission/ACL drivers), request validation (WAF, CSRF), and transport-level protections (CORS, rate limiting). Each layer is implemented as middleware and can be independently enabled, configured, or replaced. Security middleware **MUST** be evaluated in the documented order: CORS → Rate Limiter → WAF → CSRF → JWT → Permission. Rate limiter **MUST** use sliding-window counters with atomic increments. JWT verification **MUST NOT** allocate on the hot path for valid tokens. WAF rules **SHOULD** be compiled to a deterministic finite automaton (DFA) for O(n) scanning with input length n. Sensitive buffers (CSRF tokens, JWT signatures, session keys) **MUST** be zeroed after use to prevent data leakage.
 
-**Files**: `src/drivers/perm/perm.c`, `src/middleware/jwt.c`, `src/middleware/waf.c`, `src/middleware/csrf.c`, `src/middleware/cors.c`, `include/csilk/drivers/perm.h`
+**Files**: `src/modules/permission/perm.c`, `src/middleware/jwt.c`, `src/middleware/waf.c`, `src/middleware/csrf.c`, `src/middleware/cors.c`, `include/csilk/permission/perm.h`
 
 ---
 
@@ -77,7 +77,7 @@ graph TB
 ### 3.1 Driver Interface
 
 ```c
-// include/csilk/drivers/perm.h
+// include/csilk/permission/perm.h
 struct csilk_perm_driver_s {
     const char* name;
     int (*check)(csilk_ctx_t* c, const char* permission, const char* resource);
@@ -113,7 +113,7 @@ The first registered driver automatically becomes the default. `csilk_perm_set_d
 
 ### 3.4 Built-in "simple" RBAC Driver
 
-**File**: `src/drivers/perm/simple.c`
+**File**: `src/modules/permission/simple.c`
 
 The "simple" driver implements in-memory role-based access control with a fixed-size rule table (max 128 rules).
 
@@ -336,9 +336,9 @@ csilk_app_add_route_extended_perm(app, "POST", "/orders",
 
 | File | Role |
 |---|---|
-| `src/drivers/perm/perm.c` | Permission subsystem: driver registry, check, require, auto-middleware |
-| `include/csilk/drivers/perm.h` | Public API: perm_driver_t, registration, check/require |
-| `src/drivers/perm/simple.c` | Built-in in-memory RBAC driver with wildcard pattern matching |
+| `src/modules/permission/perm.c` | Permission subsystem: driver registry, check, require, auto-middleware |
+| `include/csilk/permission/perm.h` | Public API: perm_driver_t, registration, check/require |
+| `src/modules/permission/simple.c` | Built-in in-memory RBAC driver with wildcard pattern matching |
 | `src/middleware/jwt.c` | JWT HS256 authentication middleware + token generation |
 | `src/middleware/waf.c` | WAF middleware: SQLi/XSS/traversal pattern detection |
 | `src/middleware/csrf.c` | CSRF double-submit cookie protection |

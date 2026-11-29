@@ -444,6 +444,6 @@ TEST_CASE("waf_sql_injection") {
 |------|------|
 | `src/middleware/circuit_breaker.c` | 熔断器实现 |
 | `src/middleware/ratelimit.c` | 固定窗口限流 |
-| `src/middleware/sliding_ratelimit.c` | 滑动窗口限流 |
+| `src/middleware/ratelimit.c` | 滑动窗口限流 |
 | `src/middleware/waf.c` | 正则 WAF |
-| `src/middleware/xdp_waf.c` | eBPF XDP WAF |
+| `src/middleware/waf.c` | eBPF XDP WAF |

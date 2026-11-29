@@ -1,4 +1,4 @@
-# 形式化正确性分析 — src/core/arena.c
+# 形式化正确性分析 — src/core/primitives/arena.c
 
 > **日期**: 2026-05-30 | **方法**: Hoare 逻辑前置/后置条件与不变式验证
 

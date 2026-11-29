@@ -48,7 +48,7 @@ sequenceDiagram
 ## 3. 关键数据结构
 
 ```c
-// include/csilk/core/hot_reload.h
+// include/csilk/core/server/hot_reload.h
 int csilk_dev_hot_reload_start(csilk_server_t* server,
                                const char*     lib_path,
                                const char*     init_sym);
@@ -131,5 +131,5 @@ typedef struct {
 |:----|:-----|
 | [用户手册 — 热重载](../user-manual/hot-reload.md) | 使用指南、开发工作流、Makefile |
 | [模块设计 — 服务器](../module-design/server.md) | 服务器生命周期中的路由交换机制 |
-| [源码 — hot_reload.c](../../src/core/hot_reload.c) | 实现 |
+| [源码 — hot_reload.c](../../src/core/config/hot_reload.c) | 实现 |
 | [示例 — hot_reload_app.c](../../examples/advanced/hot_reload_app.c) | 可热重载模块模板 |

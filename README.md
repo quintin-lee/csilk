@@ -64,7 +64,7 @@ A lightweight (~150KB static binary, < 2 MB RSS per 10K keep-alive connections) 
 - 🧬 **Embedded SIMD Vector Index Engine** — Native 32-byte aligned AVX2 SIMD vector distance kernels (`csilk_simd_vector_cosine`, `csilk_simd_vector_l2`, `csilk_simd_vector_dot`) and multi-layer HNSW skip-graph index (`csilk_hnsw_index_t`) supporting $O(\log N)$ ANN vector similarity search (`csilk_vector_db_new_embedded`).
 - 🛡️ **Dynamic Rule WAF Filter & OTLP APM Dashboard** — Dynamic regex & CIDR IP WAF filtering (`csilk_waf_filter_*`) and lock-free 2048-span W3C trace context ring buffer (`csilk_otlp_tracer_start_span`) with single-page embedded Web APM Dashboard (`/admin/apm`).
 
-### 📐 ABI Stability & Modularity (v1.2 Web Core + Optional Modules)
+### 📐 ABI Stability & Modularity (v1.3.0 / SOVERSION 3 — Web Core + Optional Modules)
 
 - 🔒 **Opaque ABI & SOVERSION 3** — Clean Core vs Optional Module boundaries with `libcsilk.map` (`csilk_*` whitelist) and automated ABI symbol checks (`check_abi_compatibility.sh`).
 - 🧩 **WASM Sandbox Plugin Engine** — Native WebAssembly plugin sandbox (`csilk_wasm_plugin_*`) with LEB128 section validation, fuel-budget circuit breakers, and zero-copy Host ABI access.
@@ -291,34 +291,28 @@ gcovr -r build_cov --filter src/  # 69% line coverage
 
 ## Modular Sub-Libraries & Integration
 
-> **Core vs Optional Module Architecture**: By default (`-DCSILK_BUILD_FULL=OFF`), csilk builds only the **Web Core** (4 layered libraries: `base`, `runtime`, `http`, `app`, plus 8 compatibility aliases for `json`, `crypto`, `reflection`, `core`, `tls`, `http2`, `protocols`, `middleware`) with zero `sqlite3` or `libcurl` dependencies. Enable all domain subsystems with `-DCSILK_BUILD_FULL=ON` or selectively via `-DCSILK_ENABLE_*`. `csilk_wasm` supports real WebAssembly execution via WAMR 2.4.4 (`-DCSILK_ENABLE_WASM=ON`), and `csilk_h3` provides real `ngtcp2` + `nghttp3` HTTP/3 QUIC adapters (`-DCSILK_ENABLE_HTTP3=ON`); both fail closed (`ENOTSUP`/`NULL`) when their underlying runtime library is absent.
+> **Core vs Optional Module Architecture**: By default (`-DCSILK_BUILD_FULL=OFF`), csilk builds only the **Web Core** — 4 layered libraries (`base`, `runtime`, `http`, `app`) — with zero `sqlite3` / `libcurl` dependencies. SOVERSION 3 removed the 8 legacy compatibility target aliases. The optional module set is declared once in `cmake/modules.manifest` and enforced by `scripts/check_module_manifest.sh`. `-DCSILK_BUILD_FULL=ON` enables the 10 `full` modules; `csilk_wasm` (WAMR 2.4.4) and `csilk_h3` (`ngtcp2`/`nghttp3`) are `optin` because they require an external runtime, and both fail closed (`ENOTSUP`/`NULL`) when it is absent.
 
-csilk is decomposed into 4 layered Web Core libraries (with 8 compatibility aliases covering all 11 logical Core modules) plus 11 optional domain modules (alongside the `csilk::csilk` umbrella), available as static (`.a`) and shared (`.so`) libraries:
+csilk is decomposed into 4 layered Web Core libraries plus 12 optional domain modules (alongside the `csilk::csilk` umbrella), available as static (`.a`) and shared (`.so`) libraries:
 
 | Module Target | Shared Target | Static Archive | Dynamic Library | Description |
 |:---|:---|:---|:---|:---|
-| `csilk::base` | `csilk::base_shared` | `libcsilk-base.a` | `libcsilk-base.so` | *(Core)* Foundation primitives: arena, header map, bounded buffer, KV store, URL |
-| `csilk::json` | `csilk::json_shared` | `libcsilk-json.a` | `libcsilk-json.so` | *(Core)* High-performance JSON engine wrapping yyjson |
-| `csilk::crypto` | `csilk::crypto_shared` | `libcsilk-crypto.a` | `libcsilk-crypto.so` | *(Core)* Cryptographic primitives (bcrypt, TOTP, SHA-1, Base64, UUID) and OpenSSL cipher driver |
-| `csilk::reflection` | `csilk::reflection_shared` | `libcsilk-reflection.a` | `libcsilk-reflection.so` | *(Core)* C struct-to-JSON marshal/unmarshal reflection engine |
-| `csilk::runtime` (`csilk::core`) | `csilk::runtime_shared` (`csilk::core_shared`) | `libcsilk-runtime.a` | `libcsilk-runtime.so` | *(Core)* Context, query, SIMD trie router, multi-worker server, RCU hot reload, config, secret (and optional `io_uring`/CSV) |
-| `csilk::tls` | `csilk::tls_shared` | `libcsilk-tls.a` | `libcsilk-tls.so` | *(Core)* OpenSSL TLS 1.3 encryption engine |
-| `csilk::http2` | `csilk::http2_shared` | `libcsilk-http2.a` | `libcsilk-http2.so` | *(Core)* HTTP/2 (`nghttp2`) session and stream pool |
-| `csilk::http` | `csilk::http_shared` | `libcsilk-http.a` | `libcsilk-http.so` | *(Core)* HTTP/1.1 parser (`llhttp`), pipeline, SWAR fast paths, zero-copy response writer |
-| `csilk::protocols` | `csilk::protocols_shared` | `libcsilk-protocols.a` | `libcsilk-protocols.so` | *(Core)* WebSocket & rooms, OpenAPI 3.0 & Swagger UI |
-| `csilk::middleware` | `csilk::middleware_shared` | `libcsilk-middleware.a` | `libcsilk-middleware.so` | *(Core)* Built-in middlewares (Auth, JWT, CORS, CSRF, WAF filter, RateLimit + Sliding Window, CircuitBreaker, Gzip, SSE, Static) |
-| `csilk::app` | `csilk::app_shared` | `libcsilk-app.a` | `libcsilk-app.so` | *(Core)* High-level `csilk_app_t` builder and route groups |
-| `csilk::observability` | `csilk::observability_shared` | `libcsilk-observability.a` | `libcsilk-observability.so` | *(Optional `-DCSILK_ENABLE_OBSERVABILITY`)* OpenTelemetry W3C tracing & OTLP exporter, CPU flamegraph, Admin Dashboard |
-| `csilk::h3` | `csilk::h3_shared` | `libcsilk-h3.a` | `libcsilk-h3.so` | *(Optional `-DCSILK_ENABLE_HTTP3`)* HTTP/3 QUIC (`ngtcp2`/`nghttp3`) transport engine |
+| `csilk::base` | `csilk::base_shared` | `libcsilk-base.a` | `libcsilk-base.so` | *(Core)* Foundation primitives (arena, header map, KV store, URL/SSRF) + JSON, crypto and reflection |
+| `csilk::runtime` | `csilk::runtime_shared` | `libcsilk-runtime.a` | `libcsilk-runtime.so` | *(Core)* Context, router, multi-worker server, RCU hot reload, config, secret, TLS engine, io_uring backend |
+| `csilk::http` | `csilk::http_shared` | `libcsilk-http.a` | `libcsilk-http.so` | *(Core)* HTTP/1.1, HTTP/2, WebSocket/rooms, OpenAPI/Swagger |
+| `csilk::app` | `csilk::app_shared` | `libcsilk-app.a` | `libcsilk-app.so` | *(Core)* High-level `csilk_app_t` builder, route groups and all built-in middleware |
+| `csilk::observability` | `csilk::observability_shared` | `libcsilk-observability.a` | `libcsilk-observability.so` | *(Optional `-DCSILK_ENABLE_OBSERVABILITY`)* OTLP tracing/exporter, CPU flamegraph, Admin Dashboard |
+| `csilk::h3` | `csilk::h3_shared` | `libcsilk-h3.a` | `libcsilk-h3.so` | *(Optional `optin` `-DCSILK_ENABLE_HTTP3`)* HTTP/3 QUIC (`ngtcp2`/`nghttp3`) transport |
 | `csilk::mcp` | `csilk::mcp_shared` | `libcsilk-mcp.a` | `libcsilk-mcp.so` | *(Optional `-DCSILK_ENABLE_MCP`)* Model Context Protocol (JSON-RPC, stdio pool, SSE/WS adapters) |
 | `csilk::grpc` | `csilk::grpc_shared` | `libcsilk-grpc.a` | `libcsilk-grpc.so` | *(Optional `-DCSILK_ENABLE_GRPC`)* gRPC framing & HTTP/JSON transcoding gateway |
 | `csilk::permission` | `csilk::permission_shared` | `libcsilk-permission.a` | `libcsilk-permission.so` | *(Optional `-DCSILK_ENABLE_PERM`)* Pluggable RBAC permission engine |
-| `csilk::db` | `csilk::db_shared` | `libcsilk-db.a` | `libcsilk-db.so` | *(Optional `-DCSILK_ENABLE_DB`)* Database abstraction, SQLite/MySQL/PG/Redis/MongoDB, prepared statements, savepoints, migrations |
+| `csilk::db` | `csilk::db_shared` | `libcsilk-db.a` | `libcsilk-db.so` | *(Optional `-DCSILK_ENABLE_DB`)* Database abstraction, SQLite/MySQL/PG/Redis/MongoDB, prepared statements, migrations |
 | `csilk::vector` | `csilk::vector_shared` | `libcsilk-vector.a` | `libcsilk-vector.so` | *(Optional `-DCSILK_ENABLE_VECTOR`)* Embedded AVX2 SIMD HNSW vector index and Milvus/Qdrant drivers |
 | `csilk::ai` | `csilk::ai_shared` | `libcsilk-ai.a` | `libcsilk-ai.so` | *(Optional `-DCSILK_ENABLE_AI`)* LLM client drivers (OpenAI, Ollama, Anthropic), tool registry, AI tracing |
 | `csilk::mq` | `csilk::mq_shared` | `libcsilk-mq.a` | `libcsilk-mq.so` | *(Optional `-DCSILK_ENABLE_MQ`)* Internal event bus, PubSub, WAL persistence, Raft consensus |
 | `csilk::workflow` | `csilk::workflow_shared` | `libcsilk-workflow.a` | `libcsilk-workflow.so` | *(Optional `-DCSILK_ENABLE_WORKFLOW`)* Workflow DAG scheduler, WAL resume, YAML DSL, ReAct agent loop, Agent Skills |
-| `csilk::wasm` | `csilk::wasm_shared` | `libcsilk-wasm.a` | `libcsilk-wasm.so` | *(Optional `-DCSILK_ENABLE_WASM`)* WebAssembly plugin sandbox (WAMR 2.4.4 runtime) |
+| `csilk::wasm` | `csilk::wasm_shared` | `libcsilk-wasm.a` | `libcsilk-wasm.so` | *(Optional `optin` `-DCSILK_ENABLE_WASM`)* WebAssembly plugin sandbox (WAMR 2.4.4 runtime) |
+| `csilk::csv` | `csilk::csv_shared` | `libcsilk-csv.a` | `libcsilk-csv.so` | *(Optional `-DCSILK_ENABLE_CSV`)* RFC 4180 CSV parser and serializer |
 | `csilk::csilk` | `csilk::shared` | `libcsilk.a` | `libcsilk.so` | Umbrella target aggregating Web Core plus all currently enabled optional modules |
 
 ### CMake Integration
@@ -326,9 +320,9 @@ csilk is decomposed into 4 layered Web Core libraries (with 8 compatibility alia
 ```cmake
 find_package(csilk REQUIRED)
 
-# Link only what your application needs:
+# Link the umbrella target, or a single layer such as csilk::app / csilk::http:
 add_executable(my_app main.c)
-target_link_libraries(my_app PRIVATE csilk::http csilk::tls)
+target_link_libraries(my_app PRIVATE csilk::csilk)
 ```
 
 ### pkg-config Integration

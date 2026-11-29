@@ -13,7 +13,7 @@ All internal structure layouts (`csilk_ctx_s`, `csilk_server_s`, `csilk_router_s
 ## Completed Phases
 
 ### Phase A: Accessor API Expansion ✅
-Implemented comprehensive accessor/mutator API in `include/csilk/core/context.h`, covering request, response, routing parameters, key-value storage, and streaming flags.
+Implemented comprehensive accessor/mutator API in `include/csilk/core/ctx/context.h`, covering request, response, routing parameters, key-value storage, and streaming flags.
 
 ### Phase B: Middleware & Framework Migration ✅
 - Updated all internal modules (`src/`) to use accessor APIs.
@@ -30,6 +30,6 @@ Implemented comprehensive accessor/mutator API in `include/csilk/core/context.h`
 - Formally locked `SOVERSION = 1` in `cmake/targets.cmake` and delivered automated ABI check script (`scripts/check_abi_compatibility.sh`).
 
 ### Phase E: 3rd-Party & Backend Decoupling ✅
-- Decoupled OpenSSL from public headers: `include/csilk/core/hash.h` uses 64-bit aligned opaque memory buffers (`csilk_sha1_ctx`, `csilk_sha256_ctx`).
+- Decoupled OpenSSL from public headers: `include/csilk/core/primitives/hash.h` uses 64-bit aligned opaque memory buffers (`csilk_sha1_ctx`, `csilk_sha256_ctx`).
 - Decoupled Backend I/O headers from `context.h`: `sys_io.h` and `csilk_get_work_req` relocated to internal headers.
 - Unified 6-tier memory ownership model (`BORROWED`, `ARENA`, `OWNED`, `TRANSFER`, `POOL`, `TLS_CACHE`).

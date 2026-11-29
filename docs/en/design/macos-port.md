@@ -43,7 +43,7 @@ macOS SDK deprecates `sprintf` — cJSON uses it. Promoted to error with
 ### 4. `pthread_barrier_t` Not Available (BLOCKER)
 
 macOS does not implement `pthread_barrier_t` (POSIX optional feature).
-csilk uses it in `src/core/server.c` for multi-worker thread synchronization.
+csilk uses it in `src/core/server/server_lifecycle.c` for multi-worker thread synchronization.
 
 **Impact**: Multi-worker mode (`worker_threads > 1`) cannot work on macOS.
 
@@ -68,7 +68,7 @@ most portable and maintainable solution.
 3. Replace `pthread_barrier_wait` → `uv_barrier_wait`
 4. Replace `pthread_barrier_destroy` → `uv_barrier_destroy`
 
-**Files affected**: `src/core/server.c` (3 locations around line 589, 670, 800)
+**Files affected**: `src/core/server/server_lifecycle.c` (3 locations around line 589, 670, 800)
 
 ## Other Considerations
 

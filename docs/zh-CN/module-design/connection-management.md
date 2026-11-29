@@ -143,7 +143,7 @@ stateDiagram-v2
 
 | 文件 | 作用 |
 |------|------|
-| `src/core/server/connection.c` | 连接接受与生命周期核心 |
+| `src/core/server/connection_state.c` | 连接接受与生命周期核心 |
 | `src/core/server/connection_io.c` | 数据读取、写入与超时控制 |
 | `src/core/server/connection_close.c` | 状态机流转、引用计数与跨线程回收派发 |
 | `src/core/server/connection_pool.c` | Worker 局部零锁连接池与 Arena 复用 |

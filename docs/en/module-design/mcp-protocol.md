@@ -62,7 +62,7 @@ typedef struct csilk_mcp_tool_s {
 
 | File | Purpose |
 |------|---------|
-| `src/protocols/mcp/mcp_client.c` | MCP client implementation |
-| `src/protocols/mcp/mcp_server.c` | MCP server implementation |
-| `src/protocols/mcp/mcp_tools.c` | Tool registry and schema validation |
+| `src/modules/mcp/mcp_client.c` | MCP client implementation |
+| `src/modules/mcp/mcp_server.c` | MCP server implementation |
+| `src/modules/mcp/mcp_server.c` | Tool registry and schema validation |
 | `examples/mcp/example_mcp.c` | Working MCP server example |

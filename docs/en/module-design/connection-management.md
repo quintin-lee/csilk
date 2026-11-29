@@ -143,7 +143,7 @@ stateDiagram-v2
 
 | File | Purpose |
 |------|---------|
-| `src/core/server/connection.c` | Connection acceptance and lifecycle core |
+| `src/core/server/connection_state.c` | Connection acceptance and lifecycle core |
 | `src/core/server/connection_io.c` | TCP read, write, and timeout controls |
 | `src/core/server/connection_close.c` | State machine transitions, ref counts, and cross-thread recycling |
 | `src/core/server/connection_pool.c` | Worker-local lock-free connection pool and arena recycling |

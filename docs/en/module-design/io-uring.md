@@ -116,7 +116,7 @@ To guard against stale completions on recycled handles, each submitted SQE carri
 
 | File | Purpose |
 |------|---------|
-| `src/core/uring/uring_io.c` | Unified single-track io_uring driver |
+| `src/core/uring/uring_run.c` | Unified single-track io_uring driver |
 | `src/core/uring/uring_thread_pool.c` | Non-blocking background thread pool |
 | `src/core/uring/uring_internal.h` | Internal structures, operation pool, SQE helpers |
 | `docs/design/io_uring.md` | Architecture design specification |

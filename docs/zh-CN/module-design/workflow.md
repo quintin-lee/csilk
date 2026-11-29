@@ -370,7 +370,7 @@ csilk_wf_t* wf = csilk_wf_load_yaml("workflow.yaml");
 
 ### 代理循环
 
-`src/app/workflow.c:505` 的 `ai_node_handler()` 实现：
+`src/modules/workflow/wf_graph.c:505` 的 `ai_node_handler()` 实现：
 
 1. 通过 `resolve_templates()` 解析模板占位符。
 2. 构建消息数组（系统 + 用户）。
@@ -392,13 +392,13 @@ csilk_wf_t* wf = csilk_wf_load_yaml("workflow.yaml");
 
 | 文件 | 目的 |
 |------|------|
-| `include/csilk/app/workflow.h` | 公共 API (355 行) |
-| `include/csilk/app/workflow_wal.h` | WAL 类型和头格式 |
+| `include/csilk/workflow/workflow.h` | 公共 API (355 行) |
+| `include/csilk/workflow/wal.h` | WAL 类型和头格式 |
 | `include/csilk/drivers/ai/skill.h` | Agent Skill 公共 API（`csilk_ai_skill_t`，L1/L2/L3，本地/远端） |
-| `src/app/workflow.c` | 核心引擎 (1163 行) |
-| `src/app/workflow_wal.c` | WAL 实现 (44 行) |
-| `src/app/workflow_loader.c` | 声明式加载器 (268 行) |
-| `src/workflow/skill.c` | Agent Skill 注册表 + L1/L2/L3 分发 + 有界本地 L3 执行器 (fork/execvpe) |
+| `src/modules/workflow/wf_graph.c` | 核心引擎 (1163 行) |
+| `src/modules/workflow/workflow_wal.c` | WAL 实现 (44 行) |
+| `src/modules/workflow/workflow_loader.c` | 声明式加载器 (268 行) |
+| `src/modules/workflow/skill.c` | Agent Skill 注册表 + L1/L2/L3 分发 + 有界本地 L3 执行器 (fork/execvpe) |
 | `tests/workflow/test_workflow_agentic.c` | 代理循环测试 |
 | `tests/workflow/test_workflow_monitor.c` | 监控集成测试 |
 | `tests/drivers/test_ai_skill.c` | Agent Skill 单元测试 |

@@ -497,14 +497,14 @@ mq.publish("events.user.created", b"hello")
 
 | File | Role |
 |---|---|
-| `src/messaging/mq_core.c` | MQ creation, destruction, stats, monitor registration |
-| `src/messaging/mq_dispatch.c` | Message enqueue, publish, async dispatch, chain execution |
-| `src/messaging/mq_pubsub.c` | Subscribe, use (middleware), topic lazy-creation |
-| `src/messaging/mq_context.c` | Per-message context: next, abort, get_topic, get_payload |
-| `src/messaging/mq_offload.c` | Background thread-pool offload |
-| `src/messaging/mq_wal.c` | WAL append, recovery, set_persistence |
-| `src/messaging/mq_internal.h` | Internal struct definitions and cross-file helpers |
-| `include/csilk/mq.h` | Public API for pub/sub, offload, persistence, monitoring |
+| `src/modules/mq/mq/mq_core.c` | MQ creation, destruction, stats, monitor registration |
+| `src/modules/mq/mq/mq_dispatch.c` | Message enqueue, publish, async dispatch, chain execution |
+| `src/modules/mq/mq/mq_pubsub.c` | Subscribe, use (middleware), topic lazy-creation |
+| `src/modules/mq/mq/mq_context.c` | Per-message context: next, abort, get_topic, get_payload |
+| `src/modules/mq/mq/mq_offload.c` | Background thread-pool offload |
+| `src/modules/mq/mq/mq_wal.c` | WAL append, recovery, set_persistence |
+| `src/modules/mq/mq/mq_internal.h` | Internal struct definitions and cross-file helpers |
+| `include/csilk/messaging/mq.h` | Public API for pub/sub, offload, persistence, monitoring |
 | `src/messaging/internal/` | Additional internal helpers |
 | `python/csilk/app.py` | Python MqContext and MQ binding classes |
 

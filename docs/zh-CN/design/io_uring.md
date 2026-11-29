@@ -2,7 +2,7 @@
 
 > **日期**: 2026-06-05 | **版本**: 0.5.2 | **状态**: **已实现（统一跨后端 csilk_io 抽象层）**
 >
-> **更新（2026-08）**: 在 `<csilk/core/sys_io.h>` 与 `<csilk/core/sync.h>` 中规范实现了跨后端纯净 I/O 抽象（`csilk_io_*`、`csilk_thread_*`、`csilk_barrier_*`）。统一服务器核心（`src/core/server/`）无需维护冗余副本即可无缝驱动 `libuv`（默认）与原生 `io_uring`（`src/core/uring/uring_io.c`、`uring_thread_pool.c`、`uring_fs.c`）。使用 `-DCSILK_USE_URING=ON` 构建（仅 Linux）。当前用法请参见[构建指南](../contributing/how-to-build.md)和[架构白皮书](../architecture.md)。
+> **更新（2026-08）**: 在 `<csilk/core/sys_io.h>` 与 `<csilk/core/sync.h>` 中规范实现了跨后端纯净 I/O 抽象（`csilk_io_*`、`csilk_thread_*`、`csilk_barrier_*`）。统一服务器核心（`src/core/server/`）无需维护冗余副本即可无缝驱动 `libuv`（默认）与原生 `io_uring`（`src/core/uring/uring_run.c`、`uring_thread_pool.c`、`uring_fs.c`）。使用 `-DCSILK_USE_URING=ON` 构建（仅 Linux）。当前用法请参见[构建指南](../contributing/how-to-build.md)和[架构白皮书](../architecture.md)。
 
 
 ## 1. 问题陈述
@@ -80,7 +80,7 @@ export UV_USE_IO_URING=1
 
 ## 4. 实现范围（方案 B）
 
-### 核心 io_uring 封装（`src/io/uring.c` / `include/csilk/io/uring.h`）
+### 核心 io_uring 封装（`src/core/uring/uring_run.c` / `include/csilk/core/uring/uring_buf.h`）
 
 ```c
 typedef struct {

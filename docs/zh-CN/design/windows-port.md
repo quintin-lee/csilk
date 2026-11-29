@@ -33,12 +33,12 @@
 
 | 文件 | 问题 |
 |------|------|
-| `src/core/server.c` | `SO_REUSEPORT`、`pthread_barrier_t`、`fork()`、信号处理 |
-| `src/core/connection.c` | `accept()`、套接字选项、`sendfile()` |
-| `src/core/tls.c` | BIO 对、ALPN（通过 OpenSSL 工作） |
-| `src/core/http1.c` | `writev()` → `WSASend()` |
-| `src/core/logger.c` | ANSI 颜色转义码（Windows 终端） |
-| `src/core/config.c` | 文件路径处理、`realpath()` |
+| `src/core/server/server_lifecycle.c` | `SO_REUSEPORT`、`pthread_barrier_t`、`fork()`、信号处理 |
+| `src/core/server/connection_state.c` | `accept()`、套接字选项、`sendfile()` |
+| `src/core/http/tls.c` | BIO 对、ALPN（通过 OpenSSL 工作） |
+| `src/core/http/http1_parse.c` | `writev()` → `WSASend()` |
+| `src/core/config/logger.c` | ANSI 颜色转义码（Windows 终端） |
+| `src/core/config/config.c` | 文件路径处理、`realpath()` |
 | `src/middleware/static.c` | `sendfile()` → `TransmitFile()` |
 | `src/middleware/gzip.c` | zlib 正常工作，线程池通过 libuv |
 

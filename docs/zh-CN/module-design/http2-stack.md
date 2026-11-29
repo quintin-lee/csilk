@@ -471,7 +471,7 @@ HTTP/2 流多路复用通过 `tests/protocols/test_h2_stream_lifecycle.c` 进行
 
 | 文件 | 作用 |
 |------|------|
-| `include/csilk/http/h2.h` | 公共 HTTP/2 API 接口声明 (`csilk_h2_*`) |
+| `include/csilk/core/http/h2.h` | 公共 HTTP/2 API 接口声明 (`csilk_h2_*`) |
 | `src/core/internal/srv_internal.h` | `csilk_h2_stream_map_t` 内部结构体与流池常量 |
 | `src/core/http/h2_session.c` | 会话管理、流分配、自适应哈希表与流池回收 |
 | `src/core/http/h2_callbacks.c` | nghttp2 帧回调、零拷贝头部物化与尾部头解析 |

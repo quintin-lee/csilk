@@ -262,5 +262,5 @@ static _Thread_local tls_rcu_t g_tls_rcu = {NULL, NULL, 0};
 | 文件 | 关键函数 / 用途 |
 |------|-----------------|
 | `src/core/server/server_rcu.c` | `csilk_server_router_acquire`, `csilk_server_router_release`, `csilk_server_set_router_full`, `_csilk_reload_try_reclaim`, `_csilk_reload_mgr_free` |
-| `include/csilk/core/hot_reload.h` | 动态热重载公共 API |
+| `include/csilk/core/server/hot_reload.h` | 动态热重载公共 API |
 | `tests/core/test_rcu_lifecycle_stress.c` | 7 个场景的形式化验证套件 (512 读者, 10K 短命线程, 10K 重载, 活跃读者, 关机, reader storm, 卡住读者超时销毁) |

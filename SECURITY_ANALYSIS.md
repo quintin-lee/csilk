@@ -1,9 +1,14 @@
 # csilk Security Vulnerability Analysis Report
 
-**Date**: 2026-08-25 (Re-verified: 2026-11-27 for v1.2.0)
+**Date**: 2026-08-25 (Status synced: 2026-11-29 against v1.3.0 / SOVERSION 3)
 **Scope**: Full source code audit across cryptographic, memory safety, input validation, and concurrency subsystems
 **Method**: Static analysis of 40+ source files across 6 vulnerability categories
 **Severity Distribution**: 1 Critical, 7 High, 9 Medium, 5 Low, 11 Informational
+
+> **Note**: This document is a historical audit snapshot, not a re-audit. The
+> status markers below were last reconciled with the post-v1.3.0 convergence
+> tree (4-layer Web Core + `src/modules/` layout). Open items are tracked in the
+> canonical [Roadmap](docs/en/meta/ROADMAP.md).
 
 ---
 
@@ -143,7 +148,7 @@ While this prevents nonce *reuse* (good), the output is predictable across reboo
 **Fix**: Log fatal warning and abort; do not silently produce pseudo-random nonces.
 
 ### H4. Redis AUTH Format String Injection  ✅ **FIXED**
-**File**: `src/drivers/db/redis.c:148` (line numbers updated post-fix)
+**File**: `src/modules/db/redis.c:148` (line numbers updated post-fix)
 **Impact**: Arbitrary command execution on Redis server
 
 > **Status**: Fixed. `redisCommand(conn->c, "AUTH %s", password)` has been replaced
@@ -153,7 +158,7 @@ While this prevents nonce *reuse* (good), the output is predictable across reboo
 > remains by design — callers are expected to use parameterized commands.
 
 ### H5. All Database Drivers Accept Raw Unsanitized SQL  ✅ **MITIGATED**
-**Files**: `src/drivers/db/sqlite.c`, `src/drivers/db/postgres.c`, `src/drivers/db/mysql.c`, `src/drivers/db/db.c`
+**Files**: `src/modules/db/sqlite.c`, `src/modules/db/postgres.c`, `src/modules/db/mysql.c`, `src/modules/db/db.c`
 **Impact**: SQL injection if callers concatenate untrusted strings into raw query APIs
 
 > **Status**: Mitigated. Native prepared statements (`csilk_stmt_prepare`, `csilk_stmt_bind_*`, `csilk_stmt_step`) and parameterized query helpers (`csilk_db_query_param`, `csilk_db_exec_param`, `csilk_sql_rewrite_placeholders`, covered by `fuzz_sql_rewrite`) are now implemented across drivers. Raw `csilk_db_query` / `csilk_db_exec` remain available for static DDL/SQL by design.

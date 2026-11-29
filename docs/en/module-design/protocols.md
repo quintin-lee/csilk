@@ -4,7 +4,7 @@
 
 The Protocols module extends the HTTP/1.1 server with real-time, bidirectional, and interactive capabilities. It provides **WebSocket** (RFC 6455), **Server-Sent Events** (SSE, RFC 8895), **Swagger/OpenAPI UI**, and a **WebSocket Room** system for multi-client broadcast. WebSocket upgrade **MUST** complete within the request handler without blocking. SSE connections **MUST** use chunked transfer encoding and **MUST NOT** buffer. Swagger UI assets **SHOULD** be served from embedded static data. WebSocket Room broadcast **MUST** be O(n) over connected clients and **SHOULD NOT** block the publishing thread.
 
-**Files**: `src/protocols/websocket.c`, `src/protocols/swagger.c`, `src/protocols/ws_room.c`, `src/middleware/sse.c`
+**Files**: `src/protocols/websocket.c`, `src/protocols/swagger_serve.c`, `src/protocols/ws_room.c`, `src/middleware/sse.c`
 
 ---
 
@@ -263,7 +263,7 @@ if (client->ctx.is_sse) {
 
 ## 6. Swagger / OpenAPI UI
 
-**File**: `src/protocols/swagger.c`
+**File**: `src/protocols/swagger_serve.c`
 
 ### Implementation
 
@@ -322,11 +322,11 @@ When `ctx->is_websocket` is set (after handshake), incoming TCP data is routed d
 |---|---|
 | `src/protocols/websocket.c` | WebSocket handshake, frame send/parse/close |
 | `src/protocols/ws_room.c` | Room management with MQ-backed broadcast |
-| `src/protocols/swagger.c` | Embedded Swagger UI HTML serving |
+| `src/protocols/swagger_serve.c` | Embedded Swagger UI HTML serving |
 | `src/middleware/sse.c` | SSE init/send/close over raw libuv stream |
-| `src/core/connection.c` | on_read() routing to WS parser when is_websocket |
-| `src/core/server.c` | Graceful shutdown of WS/SSE connections |
-| `src/core/context.c` | ctx->is_websocket / is_sse flags and setters |
+| `src/core/server/connection_state.c` | on_read() routing to WS parser when is_websocket |
+| `src/core/server/server_lifecycle.c` | Graceful shutdown of WS/SSE connections |
+| `src/core/ctx/context.c` | ctx->is_websocket / is_sse flags and setters |
 | `include/csilk/csilk.h` | Public WS/SSE API declarations |
 | `python/csilk/context.py` | Python SSE bindings (sse_init, sse_send, sse_close) |
 

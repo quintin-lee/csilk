@@ -264,7 +264,7 @@ In addition to onion middleware, a hook system allows non-blocking observation o
 * `CSILK_HOOK_REQUEST_BEGIN` / `CSILK_HOOK_REQUEST_END`
 
 ### 2.4 Opaque Context & ABI Stability
-Starting from v0.3.0, `csilk_ctx_t` is defined as an **opaque pointer**. The internal structure layout is hidden in `include/csilk/core/ctx_types.h`. Third-party middleware **MUST NOT** directly access `csilk_ctx_t` internals — all access goes through the public API (`csilk_get`/`csilk_set`/`csilk_string`). This guarantees binary compatibility (ABI stability) across minor version bumps.
+Starting from v0.3.0, `csilk_ctx_t` is defined as an **opaque pointer**. The internal structure layout is hidden in `include/csilk/core/ctx/context.h`. Third-party middleware **MUST NOT** directly access `csilk_ctx_t` internals — all access goes through the public API (`csilk_get`/`csilk_set`/`csilk_string`). This guarantees binary compatibility (ABI stability) across minor version bumps.
 
 ### 2.5 Pluggable Drivers
 Services are pluggable through clean vtables. Each driver **MUST** implement the interface defined in `include/csilk/drivers/`. Drivers **MAY** be registered at runtime via `csilk_driver_register()`. Driver selection is resolved at build time; providers not selected **SHOULD NOT** be linked into the final binary:
@@ -365,7 +365,7 @@ To improve ownership safety and lifetime guarantees, csilk introduces an explici
 
 * **Owner binding**: every submitted operation records its owner and generation; completions reject stale callbacks before user code runs.
 * **Cancel safety**: cancellation is state-validated, so stop/close paths can retire operations without races.
-* **Backend adoption**: currently adopted in `src/core/uring/uring_timer.c`, `src/core/uring/uring_stream.c`, and `src/core/uring/uring_close.c`; public callers still use the existing `csilk_io_timer_start()` / `csilk_io_timer_stop()` / `csilk_io_read_start()` / `csilk_io_read_stop()` / `csilk_io_close()` APIs.
+* **Backend adoption**: currently adopted in `src/core/uring/uring_run.c`, `src/core/uring/uring_stream.c`, and `src/core/uring/uring_handle.c`; public callers still use the existing `csilk_io_timer_start()` / `csilk_io_timer_stop()` / `csilk_io_read_start()` / `csilk_io_read_stop()` / `csilk_io_close()` APIs.
 
 ### 2.9 Timer and Stream Lifetime Ownership
 
@@ -381,9 +381,9 @@ The I/O backend selection is centralized under `csilk::io`, an interface target 
 The current refactor track introduces explicit runtime boundaries without breaking existing behavior:
 
 1. `include/csilk/core/sys_io.h` now defines `csilk_io_op_t` and lifecycle helpers.
-2. `src/core/uring/uring_timer.c` submits timer work through the op model and routes completions/cancels through typed callbacks.
+2. `src/core/uring/uring_run.c` submits timer work through the op model and routes completions/cancels through typed callbacks.
 3. `src/core/uring/uring_stream.c` wraps read start in `csilk_io_read_op_t`, preserving the legacy `csilk_io_read_start()` API.
-4. `src/core/uring/uring_close.c` wraps close completion/cancel/retire in `csilk_io_close_op_t`.
+4. `src/core/uring/uring_handle.c` wraps close completion/cancel/retire in `csilk_io_close_op_t`.
 5. `src/core/http/h2_session.c` sets `csilk_ctx_t::h2_stream_owner` on stream creation and rejects removal from non-owners.
 6. `src/core/server/timer_lifetime.c` centralizes client timer shutdown in `_csilk_client_stop_timers()`.
 7. `cmake/targets.cmake` introduces `csilk::io` to centralize backend selection.

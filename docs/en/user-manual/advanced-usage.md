@@ -392,7 +392,7 @@ csilk_str_view_t role = csilk_get(c, "auth_role");
 WebSocket Rooms 实现跨连接的事件广播：
 
 ```c
-// include/websocket/rooms.h
+// include/csilk/core/http/ws_frame.h
 typedef struct {
     csilk_ws_t* ws;
     int client_fd;

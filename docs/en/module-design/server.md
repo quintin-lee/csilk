@@ -388,7 +388,7 @@ static void client_destroy(csilk_client_t* client) {
 
 ## 4. TLS/SSL 集成
 
-TLS 实现在 `src/core/tls.c` 中，基于 OpenSSL 的 **BIO pair**（内存 BIO）模式，无需阻塞网络调用。
+TLS 实现在 `src/core/http/tls.c` 中，基于 OpenSSL 的 **BIO pair**（内存 BIO）模式，无需阻塞网络调用。
 
 ### 4.1 初始化 (`ssl_server_init`)
 
@@ -456,7 +456,7 @@ SSL_write(client->ssl, data, len); // 加密到 write_bio
 
 ## 5. HTTP/2 支持
 
-HTTP/2 实现在 `src/core/h2.c`，基于 nghttp2 库。
+HTTP/2 实现在 `src/core/http/h2_session.c`，基于 nghttp2 库。
 
 ### 5.1 nghttp2 会话
 
@@ -590,7 +590,7 @@ int csilk_server_dispatch(csilk_server_t* server, int worker_index,
 
 ## 8. 热重载（Hot Reload）
 
-实现在 `src/core/hot_reload.c`，通过 `dlopen`/`dlsym` 技术实现运行中路由替换。
+实现在 `src/core/config/hot_reload.c`，通过 `dlopen`/`dlsym` 技术实现运行中路由替换。
 
 ```mermaid
 %%{init: {
@@ -638,7 +638,7 @@ flowchart TB
 
 ## 9. 钩子系统
 
-六种生命周期钩子（定义见 `src/core/hooks.c`）：
+六种生命周期钩子（定义见 `src/core/config/hooks.c`）：
 
 | 枚举值 | 触发时机 | 回调签名 |
 |--------|----------|----------|
@@ -695,14 +695,14 @@ typedef struct {
 | `src/core/server/server_lifecycle.c` | Server 生命周期：创建、配置、运行、驱动注入 |
 | `src/core/server/server_shutdown.c` | Server 优雅关闭、资源释放与 Worker 停止通知 |
 | `src/core/server/server_worker.c` | Worker 线程池管理、CPU 亲和性与跨线程 Dispatch |
-| `src/core/server/connection.c` | TCP 接受连接、连接池、动态读缓冲、超时定时器与流式背压排空 |
+| `src/core/server/connection_state.c` | TCP 接受连接、连接池、动态读缓冲、超时定时器与流式背压排空 |
 | `src/core/internal/srv_internal.h` | 内部类型：`csilk_server_t`、`csilk_client_t`、`worker_pool_t` |
 | `src/core/internal/srv_impl.h` | 内部函数声明与跨模块回调 |
-| `src/core/tls/tls.c` | TLS/SSL 初始化、ALPN 协商、BIO pair I/O |
+| `src/core/http/tls.c` | TLS/SSL 初始化、ALPN 协商、BIO pair I/O |
 | `src/core/http/http1_parse.c` | HTTP/1.1 llhttp 解析与请求分发 |
-| `src/core/http/http1_response.c` | HTTP/1.1 响应构建、分块传输与背压检测 |
-| `src/core/http/h2.c` | HTTP/2 会话、nghttp2 回调、流管理、服务器推送 |
-| `src/core/hooks.c` | 生命周期钩子注册与触发 |
-| `src/core/arena.c` | Arena 分配器（连接级 bump 分配器与多级 TLS 缓存） |
-| `src/core/uring/uring_io.c` | io_uring 后端统一 I/O 驱动实现 |
+| `src/core/http/http1_serialize.c` | HTTP/1.1 响应构建、分块传输与背压检测 |
+| `src/core/http/h2_session.c` | HTTP/2 会话、nghttp2 回调、流管理、服务器推送 |
+| `src/core/config/hooks.c` | 生命周期钩子注册与触发 |
+| `src/core/primitives/arena.c` | Arena 分配器（连接级 bump 分配器与多级 TLS 缓存） |
+| `src/core/uring/uring_run.c` | io_uring 后端统一 I/O 驱动实现 |
 

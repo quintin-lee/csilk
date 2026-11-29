@@ -42,7 +42,7 @@ macOS SDK 弃用了 `sprintf`—cJSON 使用了它。该问题被提升为 `-Wer
 ### 5. `pthread_barrier_t` 不可用（阻塞项）
 
 macOS 未实现 `pthread_barrier_t`（POSIX 可选功能）。
-csilk 在 `src/core/server.c` 中使用它进行多 worker 线程同步。
+csilk 在 `src/core/server/server_lifecycle.c` 中使用它进行多 worker 线程同步。
 
 **影响**：多 worker 模式（`worker_threads > 1`）在 macOS 上无法工作。
 
@@ -66,7 +66,7 @@ libuv 1.45+ 提供 `uv_barrier_t` / `uv_barrier_init` / `uv_barrier_wait` /
 3. 将 `pthread_barrier_wait` → `uv_barrier_wait`
 4. 将 `pthread_barrier_destroy` → `uv_barrier_destroy`
 
-**受影响文件**：`src/core/server.c`（第 589、670、800 行附近共 3 处）
+**受影响文件**：`src/core/server/server_lifecycle.c`（第 589、670、800 行附近共 3 处）
 
 ## 其他注意事项
 

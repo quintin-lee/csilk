@@ -394,13 +394,13 @@ csilk_app_free(app);
 | 文件 | 角色 |
 |------|------|
 | `include/csilk/app/app.h` | 公共 API 头文件 |
-| `include/csilk/app/admin.h` | Admin dashboard API |
+| `include/csilk/observability/admin.h` | Admin dashboard API |
 | `include/csilk/core/internal.h` | 内部头文件 |
 | `src/app/app.c` | App 门面实现（936 行） |
 | `src/app/group.c` | 路由组实现（middleware 链、前缀拼接） |
-| `src/app/admin.c` | Admin dashboard（stats、WebSocket、topology/flamegraph） |
+| `src/modules/observability/admin.c` | Admin dashboard（stats、WebSocket、topology/flamegraph） |
 | `src/workflow/` | Workflow 引擎（热重载、DAG 调度） |
-| `include/csilk/types.h` | `csilk_app_t` opaque 类型前向声明 |
+| `include/csilk/core/types.h` | `csilk_app_t` opaque 类型前向声明 |
 | `python/csilk/app.py` | Python CTypes 绑定 |
 
 ---

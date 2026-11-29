@@ -155,7 +155,7 @@ void csilk_ai_free(csilk_ai_t* ai) {
 
 ### 3.1 AI Driver
 
-**文件**: `include/csilk/drivers/ai.h` | `src/drivers/ai/ai.c` | `src/drivers/ai/`
+**文件**: `include/csilk/drivers/ai.h` | `src/modules/ai/ai.c` | `src/drivers/ai/`
 
 **虚表**:
 
@@ -176,7 +176,7 @@ typedef struct {
 
 **注册方式**: 懒加载——`csilk_ai_new()` 首次调用时自动注册两个默认驱动。
 
-**Agent Skill 抽象**: 除 provider vtable 外，`include/csilk/drivers/ai/skill.h` 定义 Anthropic 风格的 Agent Skill（`csilk_ai_skill_t`，L1/L2/L3 渐进式披露），其实现位于 `src/workflow/skill.c`（注册表 + 有界本地 L3 执行器 + `csilk_mq` 远端卸载）。
+**Agent Skill 抽象**: 除 provider vtable 外，`include/csilk/drivers/ai/skill.h` 定义 Anthropic 风格的 Agent Skill（`csilk_ai_skill_t`，L1/L2/L3 渐进式披露），其实现位于 `src/modules/workflow/skill.c`（注册表 + 有界本地 L3 执行器 + `csilk_mq` 远端卸载）。
 
 **数据流**:
 ```
@@ -215,7 +215,7 @@ csilk_server_set_cipher_driver(server, &my_cipher_driver);
 
 ### 3.3 DB Driver
 
-**文件**: `include/csilk/drivers/db.h` | `src/drivers/db/db.c` | `src/drivers/*.c`
+**文件**: `include/csilk/drivers/db.h` | `src/modules/db/db.c` | `src/drivers/*.c`
 
 **虚表**:
 
@@ -262,7 +262,7 @@ void csilk_db_init(void) {
 
 ### 3.4 Perm Driver
 
-**文件**: `include/csilk/drivers/perm.h` | `src/drivers/perm/perm.c`
+**文件**: `include/csilk/permission/perm.h` | `src/modules/permission/perm.c`
 
 **虚表**:
 
@@ -294,7 +294,7 @@ void csilk_perm_auto_middleware(csilk_ctx_t* c) {
 
 ### 3.5 Vector DB Driver
 
-**文件**: `include/csilk/drivers/vector.h` | `src/drivers/vector/vector.c`
+**文件**: `include/csilk/drivers/vector.h` | `src/modules/vector/vector.c`
 
 **虚表**:
 
@@ -319,7 +319,7 @@ typedef struct {
 
 ### 3.6 Crypto Driver
 
-**文件**: `include/csilk/types.h`
+**文件**: `include/csilk/core/types.h`
 
 **虚表**:
 
@@ -345,7 +345,7 @@ csilk_server_set_crypto_driver(server, &csilk_crypto_openssl_driver);
 
 ### 3.7 Storage Driver
 
-**文件**: `include/csilk/types.h`
+**文件**: `include/csilk/core/types.h`
 
 **虚表**:
 
@@ -394,13 +394,13 @@ DB 驱动使用条件编译以最小化二进制体积：
 # CMakeLists.txt
 option(HAS_MYSQL "Build with MySQL support" ON)
 if(HAS_MYSQL)
-    target_sources(csilk PRIVATE src/drivers/mysql.c)
+    target_sources(csilk PRIVATE src/modules/db/mysql.c)
     target_compile_definitions(csilk PRIVATE HAS_MYSQL)
 endif()
 ```
 
 ```c
-// src/drivers/db/db.c
+// src/modules/db/db.c
 void csilk_db_init(void) {
     csilk_db_sqlite_init();
 #ifdef HAS_MYSQL
@@ -463,25 +463,25 @@ sequenceDiagram
 | `include/csilk/drivers/ai.h` | AI 驱动虚表定义 |
 | `include/csilk/drivers/cipher.h` | Cipher 驱动虚表定义 |
 | `include/csilk/drivers/db.h` | DB 驱动虚表定义 + 连接池 API |
-| `include/csilk/drivers/perm.h` | Perm 驱动虚表定义 + RBAC API |
+| `include/csilk/permission/perm.h` | Perm 驱动虚表定义 + RBAC API |
 | `include/csilk/drivers/vector.h` | Vector DB 驱动虚表定义 |
-| `include/csilk/types.h` | Crypto 和 Storage 驱动虚表定义 |
-| `src/drivers/ai/ai.c` | AI 驱动注册表 + 工厂 + `chat`/`embeddings` 封装 |
-| `src/drivers/db/db.c` | DB 驱动注册表 + 连接池核心 + 结果转换 |
-| `src/drivers/perm/perm.c` | Perm 驱动注册表 + 简单 RBAC 实现 |
-| `src/drivers/ai/openai.c` | OpenAI 驱动实现 (libcurl) |
-| `src/drivers/ai/ollama.c` | Ollama 驱动实现 (libcurl) |
+| `include/csilk/core/types.h` | Crypto 和 Storage 驱动虚表定义 |
+| `src/modules/ai/ai.c` | AI 驱动注册表 + 工厂 + `chat`/`embeddings` 封装 |
+| `src/modules/db/db.c` | DB 驱动注册表 + 连接池核心 + 结果转换 |
+| `src/modules/permission/perm.c` | Perm 驱动注册表 + 简单 RBAC 实现 |
+| `src/modules/ai/openai.c` | OpenAI 驱动实现 (libcurl) |
+| `src/modules/ai/ollama.c` | Ollama 驱动实现 (libcurl) |
 | `include/csilk/drivers/ai/skill.h` | Agent Skill 抽象（`csilk_ai_skill_t` / `csilk_skill_meta_t` / `csilk_skill_exec_cfg_t`） |
-| `src/workflow/skill.c` | Skill 注册表 + L1/L2/L3 分发 + 有界本地 L3 执行器（fork/execvpe） |
-| `src/drivers/sqlite.c` | SQLite 驱动实现 |
-| `src/drivers/mysql.c` | MySQL 驱动实现 |
-| `src/drivers/postgres.c` | PostgreSQL 驱动实现 |
-| `src/drivers/mongodb.c` | MongoDB 驱动实现 |
-| `src/drivers/redis.c` | Redis 驱动实现 + Storage 驱动 |
-| `src/drivers/vector/vector.c` | Vector DB 注册表 + 工厂 |
-| `src/drivers/vector/qdrant.c` | Qdrant 驱动实现 |
-| `src/drivers/vector/milvus.c` | Milvus 驱动实现 |
-| `src/core/server.c` | Server setter 函数（crypto/cipher/storage） |
+| `src/modules/workflow/skill.c` | Skill 注册表 + L1/L2/L3 分发 + 有界本地 L3 执行器（fork/execvpe） |
+| `src/modules/db/sqlite.c` | SQLite 驱动实现 |
+| `src/modules/db/mysql.c` | MySQL 驱动实现 |
+| `src/modules/db/postgres.c` | PostgreSQL 驱动实现 |
+| `src/modules/db/mongodb.c` | MongoDB 驱动实现 |
+| `src/modules/db/redis.c` | Redis 驱动实现 + Storage 驱动 |
+| `src/modules/vector/vector.c` | Vector DB 注册表 + 工厂 |
+| `src/modules/vector/qdrant.c` | Qdrant 驱动实现 |
+| `src/modules/vector/milvus.c` | Milvus 驱动实现 |
+| `src/core/server/server_lifecycle.c` | Server setter 函数（crypto/cipher/storage） |
 | `docs/module-design/ai.md` | AI 引擎设计文档 |
 | `docs/module-design/data.md` | 数据库抽象层设计文档 |
 | `docs/module-design/security.md` | 安全/权限设计文档 |

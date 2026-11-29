@@ -26,7 +26,7 @@ graph TB
         WS_CLIENT["fa:fa-plug WebSocket Client (live updates)"]
     end
 
-    subgraph Backend["fa:fa-server Backend (src/app/admin.c)"]
+    subgraph Backend["fa:fa-server Backend (src/modules/observability/admin.c)"]
         UI["GET /admin/ui<br/>Serves HTML template"]
         STATS["GET /admin/stats<br/>Aggregated JSON metrics"]
         TOPO["GET /admin/topology<br/>Router route listing"]
@@ -130,7 +130,7 @@ The flame graph endpoint uses Linux `perf_event_open` to sample all threads:
 | Duration | 5 seconds |
 | Output format | SVG (via Brendan Gregg's FlameGraph) |
 | Concurrency | Single session (409 if already running) |
-| Implementation | `src/util/flamegraph.c` |
+| Implementation | `src/modules/observability/flamegraph.c` |
 
 ```
 1. Client sends GET /admin/flamegraph
@@ -178,6 +178,6 @@ void csilk_admin_serve_secure(csilk_app_t* app, const char* path,
 |:---------|:--------|
 | [User Manual — Admin Dashboard](../user-manual/admin.md) | Usage guide, custom endpoints, protecting admin |
 | [Module Design — App Layer](../module-design/app.md) | App layer bootstrap, admin integration |
-| [Source — admin.c](../../src/app/admin.c) | Implementation |
-| [Source — flamegraph.c](../../src/util/flamegraph.c) | perf_event_open profiling |
+| [Source — admin.c](../../src/modules/observability/admin.c) | Implementation |
+| [Source — flamegraph.c](../../src/modules/observability/flamegraph.c) | perf_event_open profiling |
 | [Admin UI HTML](../../share/csilk/admin_ui.html) | Frontend template |
