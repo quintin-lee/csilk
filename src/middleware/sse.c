@@ -44,7 +44,7 @@ on_sse_write(csilk_io_write_t* req, int status)
     if (client) {
         _csilk_check_and_trigger_drain(client);
         _csilk_client_pending_io_dec(client);
-        csilk_client_unref(client);
+        _csilk_client_unref(client);
     }
 }
 
@@ -118,17 +118,17 @@ csilk_sse_init(csilk_ctx_t* c)
     req->data = buf;
     req->cb = (void*)on_sse_write;
     csilk_client_t* cl = (csilk_client_t*)internal_client;
-    csilk_conn_set_state(cl, CSILK_CONN_STREAMING);
+    _csilk_conn_set_state(cl, CSILK_CONN_STREAMING);
     csilk_io_stream_t* stream = (csilk_io_stream_t*)&cl->handle;
 #ifndef CSILK_USE_URING
     req->handle = stream;
 #endif
-    csilk_client_ref(cl);
+    _csilk_client_ref(cl);
     _csilk_client_pending_io_inc(cl);
     int r = csilk_io_write(req, stream, &uv_buf, 1, on_sse_write);
     if (r < 0) {
         _csilk_client_pending_io_dec(cl);
-        csilk_client_unref(cl);
+        _csilk_client_unref(cl);
         free(buf);
         free(req);
     }
@@ -167,8 +167,8 @@ csilk_sse_send(csilk_ctx_t* c, const char* event, const char* data)
     }
 
     csilk_client_t* cl = (csilk_client_t*)internal_client;
-    if (csilk_conn_get_state(cl) == CSILK_CONN_CLOSING ||
-        csilk_conn_get_state(cl) == CSILK_CONN_CLOSED) {
+    if (_csilk_conn_get_state(cl) == CSILK_CONN_CLOSING ||
+        _csilk_conn_get_state(cl) == CSILK_CONN_CLOSED) {
         return -1;
     }
 
@@ -212,12 +212,12 @@ csilk_sse_send(csilk_ctx_t* c, const char* event, const char* data)
 #ifndef CSILK_USE_URING
     req->handle = stream;
 #endif
-    csilk_client_ref(cl);
+    _csilk_client_ref(cl);
     _csilk_client_pending_io_inc(cl);
     int r = csilk_io_write(req, stream, &uv_buf, 1, on_sse_write);
     if (r < 0) {
         _csilk_client_pending_io_dec(cl);
-        csilk_client_unref(cl);
+        _csilk_client_unref(cl);
         free(buf);
         free(req);
         return -1;

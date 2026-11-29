@@ -267,7 +267,7 @@ test_concurrent_middleware_and_router_setup(void)
 __attribute__((optimize("O0"))) int
 main(void)
 {
-    csilk_arena_init();
+    _csilk_arena_init();
     csilk_reflect_init();
     printf("=================================================================\n");
     printf("         CSILK SERVER CONFIG CONCURRENCY & RACE TEST             \n");

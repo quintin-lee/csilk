@@ -15,7 +15,7 @@ test_mysql_interpolate_params_unit(void)
     return;
 #else
     const char* p1[] = {"42", "Alice", nullptr};
-    char*       res = csilk_mysql_interpolate_params(
+    char*       res = _csilk_mysql_interpolate_params(
         nullptr, "SELECT * FROM users WHERE id = ? AND name = ?", p1);
     assert(res != nullptr);
     assert(strcmp(res, "SELECT * FROM users WHERE id = '42' AND name = 'Alice'") == 0);
@@ -23,14 +23,14 @@ test_mysql_interpolate_params_unit(void)
 
     /* Test quote escaping */
     const char* p2[] = {"O'Reilly", nullptr};
-    res = csilk_mysql_interpolate_params(nullptr, "SELECT * FROM users WHERE data = ?", p2);
+    res = _csilk_mysql_interpolate_params(nullptr, "SELECT * FROM users WHERE data = ?", p2);
     assert(res != nullptr);
     assert(strcmp(res, "SELECT * FROM users WHERE data = 'O\\'Reilly'") == 0);
     free(res);
 
     /* Test literal quote skipping */
     const char* p3[] = {"10", nullptr};
-    res = csilk_mysql_interpolate_params(
+    res = _csilk_mysql_interpolate_params(
         nullptr, "SELECT 'what?is?this' FROM users WHERE id = ?", p3);
     assert(res != nullptr);
     assert(strcmp(res, "SELECT 'what?is?this' FROM users WHERE id = '10'") == 0);
@@ -38,7 +38,7 @@ test_mysql_interpolate_params_unit(void)
 
     /* Test null param */
     const char* p4[] = {"1", nullptr, nullptr};
-    res = csilk_mysql_interpolate_params(
+    res = _csilk_mysql_interpolate_params(
         nullptr, "SELECT * FROM users WHERE id = ? AND desc = ?", p4);
     assert(res != nullptr);
     assert(strcmp(res, "SELECT * FROM users WHERE id = '1' AND desc = NULL") == 0);

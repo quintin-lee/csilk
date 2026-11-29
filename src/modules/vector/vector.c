@@ -35,8 +35,8 @@ csilk_vector_db_register_driver(const csilk_vector_db_driver_t* driver)
     }
 }
 
-extern void csilk_vector_qdrant_init(void);
-extern void csilk_vector_milvus_init(void);
+extern void _csilk_vector_qdrant_init(void);
+extern void _csilk_vector_milvus_init(void);
 
 /**
  * @brief Create an in-memory embedded vector DB backed by an HNSW index.
@@ -53,14 +53,14 @@ extern void csilk_vector_milvus_init(void);
 csilk_vector_db_t*
 csilk_vector_db_new_embedded(size_t dim, int metric)
 {
-    csilk_hnsw_index_t* index = csilk_hnsw_index_new(dim, metric);
+    csilk_hnsw_index_t* index = _csilk_hnsw_index_new(dim, metric);
     if (!index) {
         return NULL;
     }
 
     csilk_vector_db_t* db = calloc(1, sizeof(csilk_vector_db_t));
     if (!db) {
-        csilk_hnsw_index_free(index);
+        _csilk_hnsw_index_free(index);
         return NULL;
     }
 
@@ -80,14 +80,14 @@ csilk_vector_db_new_embedded_mmap(const char* filepath)
     if (!filepath) {
         return NULL;
     }
-    csilk_hnsw_index_t* index = csilk_hnsw_mmap_open(filepath);
+    csilk_hnsw_index_t* index = _csilk_hnsw_mmap_open(filepath);
     if (!index) {
         return NULL;
     }
 
     csilk_vector_db_t* db = calloc(1, sizeof(csilk_vector_db_t));
     if (!db) {
-        csilk_hnsw_index_free(index);
+        _csilk_hnsw_index_free(index);
         return NULL;
     }
 
@@ -108,7 +108,7 @@ csilk_vector_db_save_embedded(csilk_vector_db_t* db, const char* filepath)
     if (!db || !filepath || !db->state || db->driver != NULL) {
         return -1;
     }
-    return csilk_hnsw_save((const csilk_hnsw_index_t*)db->state, filepath);
+    return _csilk_hnsw_save((const csilk_hnsw_index_t*)db->state, filepath);
 }
 
 /**
@@ -138,8 +138,8 @@ csilk_vector_db_new(const char* driver_name, const char* endpoint, const char* a
 
     static int initialized = 0;
     if (!initialized) {
-        csilk_vector_qdrant_init();
-        csilk_vector_milvus_init();
+        _csilk_vector_qdrant_init();
+        _csilk_vector_milvus_init();
         initialized = 1;
     }
 
@@ -198,7 +198,7 @@ csilk_vector_db_upsert(csilk_vector_db_t*          db,
     } else if (db->state) {
         csilk_hnsw_index_t* idx = (csilk_hnsw_index_t*)db->state;
         for (size_t i = 0; i < count; i++) {
-            if (csilk_hnsw_insert(idx, points[i].id, points[i].vector) != 0) {
+            if (_csilk_hnsw_insert(idx, points[i].id, points[i].vector) != 0) {
                 return -1;
             }
         }
@@ -248,7 +248,7 @@ csilk_vector_db_search(csilk_vector_db_t*              db,
         char** doc_ids = NULL;
         float* scores = NULL;
         size_t count = 0;
-        if (csilk_hnsw_search(idx, vector, (size_t)limit, &doc_ids, &scores, &count) == 0) {
+        if (_csilk_hnsw_search(idx, vector, (size_t)limit, &doc_ids, &scores, &count) == 0) {
             if (count > 0) {
                 res->results = calloc(count, sizeof(csilk_vector_search_result_t));
                 if (!res->results) {
@@ -292,7 +292,7 @@ csilk_vector_db_free(csilk_vector_db_t* db)
     if (db->driver && db->driver->free) {
         db->driver->free(db->state);
     } else if (db->state) {
-        csilk_hnsw_index_free((csilk_hnsw_index_t*)db->state);
+        _csilk_hnsw_index_free((csilk_hnsw_index_t*)db->state);
     }
     free(db);
 }

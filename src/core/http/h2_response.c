@@ -68,7 +68,7 @@ csilk_h2_send_response(csilk_ctx_t* c)
         p_prd = &prd;
     }
 
-    csilk_client_ref(client);
+    _csilk_client_ref(client);
     _csilk_stream_ref(c);
     nghttp2_submit_response(client->h2_session, c->stream_id, nva, (size_t)header_count, p_prd);
     if (nva != stack_hdrs) {
@@ -79,7 +79,7 @@ csilk_h2_send_response(csilk_ctx_t* c)
 
     _csilk_trigger_hooks(client->server, c, CSILK_HOOK_REQUEST_END);
     _csilk_stream_unref(c);
-    csilk_client_unref(client);
+    _csilk_client_unref(client);
 }
 
 /* --- Server push --- */

@@ -281,7 +281,7 @@ _csilk_server_atomics_init(csilk_server_t* s, csilk_router_t* router)
 csilk_server_t*
 csilk_server_new(csilk_router_t* router)
 {
-    csilk_arena_init();
+    _csilk_arena_init();
     csilk_server_t* s = calloc(1, sizeof(csilk_server_t));
     if (!s) {
         return NULL;
@@ -587,7 +587,7 @@ spa_fallback_handler(csilk_ctx_t* c)
 
     csilk_ctx_set_async(c, 1);
     data->token = csilk_ctx_acquire_async(c);
-    csilk_io_work_t* req = csilk_get_work_req(c);
+    csilk_io_work_t* req = _csilk_get_work_req(c);
     req->data = data;
 
     int rc = csilk_io_queue_work(loop, req, spa_work_cb, spa_after_work_cb);
@@ -799,7 +799,7 @@ csilk_server_free(csilk_server_t* server)
     free(server->worker_pools);
     server->worker_pools = NULL;
 
-    csilk_arena_flush_free_list();
+    _csilk_arena_flush_free_list();
     csilk_body_pool_cleanup();
     free(server);
 }
@@ -1148,7 +1148,7 @@ csilk_server_run(csilk_server_t* server, int port)
 
     if (workers > 1) {
         CSILK_LOG_I("Server: spawning %d worker threads...", workers - 1);
-        if (csilk_spawn_workers(server, workers, port) != 0) {
+        if (_csilk_spawn_workers(server, workers, port) != 0) {
             csilk_io_close((csilk_io_handle_t*)&server->sig_handle, NULL);
             csilk_io_close((csilk_io_handle_t*)&server->async_handle, NULL);
             csilk_io_close((csilk_io_handle_t*)&server->server_handle, NULL);

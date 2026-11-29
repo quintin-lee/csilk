@@ -108,7 +108,7 @@ pool_get(worker_pool_t* wp)
         if (gen == 0) {
             gen = 1;
         }
-        csilk_conn_set_state(client, CSILK_CONN_INIT);
+        _csilk_conn_set_state(client, CSILK_CONN_INIT);
         client->generation = gen;
 
         atomic_store_explicit(&client->ref_count, 0, memory_order_relaxed);
@@ -154,7 +154,7 @@ reset_hot_state(csilk_client_t* client)
     client->h3_conn = NULL;
 
     /* Connection lifecycle and parser flags */
-    csilk_conn_set_state(client, CSILK_CONN_INIT);
+    _csilk_conn_set_state(client, CSILK_CONN_INIT);
     atomic_store(&client->ref_count, 0);
     atomic_store(&client->pending_io, 0);
     client->read_paused = 0;

@@ -4,9 +4,9 @@
  *
  * Contains AVX2/AVX-512/NEON optimized routines for:
  *  - URL path segment extraction (get_next_segment)
- *  - Fast memory comparison (csilk_memcmp_fast)
- *  - SIMD character search (csilk_simd_find_char)
- *  - Fast common prefix length (csilk_common_prefix_len_fast)
+ *  - Fast memory comparison (_csilk_memcmp_fast)
+ *  - SIMD character search (_csilk_simd_find_char)
+ *  - Fast common prefix length (_csilk_common_prefix_len_fast)
  *
  * All unaligned word loads strictly comply with ISO C23 alignment and strict aliasing
  * rules using memcpy or standard unaligned vector intrinsics.
@@ -324,14 +324,14 @@ get_next_segment(const char** p, size_t* len)
 }
 
 /* ---------------------------------------------------------------------------
- * csilk_memcmp_fast — SIMD-accelerated comparison variants
+ * _csilk_memcmp_fast — SIMD-accelerated comparison variants
  * -------------------------------------------------------------------------*/
 
 #if defined(__x86_64__)
 #if defined(CSILK_HAS_AVX512)
 __attribute__((target("avx512f,avx512bw"))) static inline int
 /** @brief AVX-512 variant: constant-time equality test for two byte buffers.
- * @see csilk_memcmp_fast */
+ * @see _csilk_memcmp_fast */
 csilk_memcmp_avx512(const char* s1, const char* s2, size_t n)
 {
     while (n >= 64) {
@@ -348,13 +348,13 @@ csilk_memcmp_avx512(const char* s1, const char* s2, size_t n)
     if (n == 0) {
         return 1;
     }
-    return csilk_memcmp_fast(s1, s2, n);
+    return _csilk_memcmp_fast(s1, s2, n);
 }
 #endif
 
 __attribute__((target("avx2"))) static inline int
 /** @brief AVX2 variant: constant-time equality test for two byte buffers.
- * @see csilk_memcmp_fast */
+ * @see _csilk_memcmp_fast */
 csilk_memcmp_avx2(const char* s1, const char* s2, size_t n)
 {
     while (n >= 32) {
@@ -372,14 +372,14 @@ csilk_memcmp_avx2(const char* s1, const char* s2, size_t n)
     if (n == 0) {
         return 1;
     }
-    return csilk_memcmp_fast(s1, s2, n);
+    return _csilk_memcmp_fast(s1, s2, n);
 }
 #endif
 
 #if defined(__ARM_NEON)
 static inline int
 /** @brief NEON variant: constant-time equality test for two byte buffers.
- * @see csilk_memcmp_fast */
+ * @see _csilk_memcmp_fast */
 csilk_memcmp_neon(const char* s1, const char* s2, size_t n)
 {
     while (n >= 16) {
@@ -398,7 +398,7 @@ csilk_memcmp_neon(const char* s1, const char* s2, size_t n)
     if (n == 0) {
         return 1;
     }
-    return csilk_memcmp_fast(s1, s2, n);
+    return _csilk_memcmp_fast(s1, s2, n);
 }
 #endif
 
@@ -415,7 +415,7 @@ csilk_memcmp_neon(const char* s1, const char* s2, size_t n)
  * @return 1 if equal, 0 otherwise (n == 0 is considered equal).
  */
 int
-csilk_memcmp_fast(const char* s1, const char* s2, size_t n)
+_csilk_memcmp_fast(const char* s1, const char* s2, size_t n)
 {
     if (n == 0) {
         return 1;
@@ -480,13 +480,13 @@ csilk_memcmp_fast(const char* s1, const char* s2, size_t n)
 }
 
 /* ---------------------------------------------------------------------------
- * csilk_simd_find_char — SIMD-accelerated character search
+ * _csilk_simd_find_char — SIMD-accelerated character search
  * -------------------------------------------------------------------------*/
 
 #if defined(CSILK_HAS_AVX512)
 __attribute__((target("avx512f,avx512bw"))) static inline const char*
 /** @brief AVX-512 variant: find the first occurrence of a byte in a range.
- * @see csilk_simd_find_char */
+ * @see _csilk_simd_find_char */
 csilk_simd_find_char_avx512(const char* curr, const char* end, char target)
 {
     __m512i target_vec = _mm512_set1_epi8(target);
@@ -506,7 +506,7 @@ csilk_simd_find_char_avx512(const char* curr, const char* end, char target)
 #if defined(__x86_64__)
 __attribute__((target("avx2"))) static inline const char*
 /** @brief AVX2 variant: find the first occurrence of a byte in a range.
- * @see csilk_simd_find_char */
+ * @see _csilk_simd_find_char */
 csilk_simd_find_char_avx2(const char* curr, const char* end, char target)
 {
     __m256i target_vec = _mm256_set1_epi8(target);
@@ -536,7 +536,7 @@ csilk_simd_find_char_avx2(const char* curr, const char* end, char target)
  * @return Pointer to the first match, or NULL if not found / invalid input.
  */
 const char*
-csilk_simd_find_char(const char* s, size_t len, char target)
+_csilk_simd_find_char(const char* s, size_t len, char target)
 {
     if (!s || len == 0) {
         return NULL;
@@ -592,7 +592,7 @@ csilk_simd_find_char(const char* s, size_t len, char target)
 }
 
 /* ---------------------------------------------------------------------------
- * csilk_common_prefix_len_fast — SIMD and word-at-a-time prefix comparison
+ * _csilk_common_prefix_len_fast — SIMD and word-at-a-time prefix comparison
  * -------------------------------------------------------------------------*/
 
 /**
@@ -607,7 +607,7 @@ csilk_simd_find_char(const char* s, size_t len, char target)
  * @return Number of leading equal bytes (capped at @p max_len).
  */
 size_t
-csilk_common_prefix_len_fast(const char* s1, const char* s2, size_t max_len)
+_csilk_common_prefix_len_fast(const char* s1, const char* s2, size_t max_len)
 {
     size_t i = 0;
 

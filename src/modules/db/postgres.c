@@ -63,7 +63,7 @@ typedef struct {
 static char*
 pg_rewrite_placeholders(const char* sql, int* out_param_count)
 {
-    return csilk_sql_rewrite_placeholders(sql, out_param_count);
+    return _csilk_sql_rewrite_placeholders(sql, out_param_count);
 }
 
 /* -----------------------------------------------------------------------

@@ -742,10 +742,10 @@ csilk_h3_dispatch_stream(csilk_client_t* client, csilk_h3_stream_data_t* sd)
     }
 
     /* Dispatch through the shared middleware/router pipeline */
-    if (csilk_conn_get_state(client) == CSILK_CONN_ACCEPTED) {
-        csilk_conn_set_state(client, CSILK_CONN_READING);
+    if (_csilk_conn_get_state(client) == CSILK_CONN_ACCEPTED) {
+        _csilk_conn_set_state(client, CSILK_CONN_READING);
     }
-    csilk_conn_set_state(client, CSILK_CONN_PROCESSING);
+    _csilk_conn_set_state(client, CSILK_CONN_PROCESSING);
     _csilk_dispatch_request(ctx);
 
     return 0;
@@ -827,8 +827,8 @@ csilk_h3_send_response_for_ctx(csilk_ctx_t* c)
         _csilk_trigger_hooks(client->server, c, CSILK_HOOK_REQUEST_END);
     }
 
-    if (csilk_conn_get_state(client) == CSILK_CONN_WRITING) {
-        csilk_conn_set_state(client, CSILK_CONN_READING);
+    if (_csilk_conn_get_state(client) == CSILK_CONN_WRITING) {
+        _csilk_conn_set_state(client, CSILK_CONN_READING);
     }
 #else
     (void)c;
@@ -843,8 +843,8 @@ csilk_h3_response_write(csilk_ctx_t* c, const uint8_t* data, size_t len)
     }
 
     csilk_client_t* client = (csilk_client_t*)c->_internal_client;
-    if (csilk_conn_get_state(client) == CSILK_CONN_CLOSING ||
-        csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
+    if (_csilk_conn_get_state(client) == CSILK_CONN_CLOSING ||
+        _csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
         return -1;
     }
 
@@ -860,7 +860,7 @@ csilk_h3_response_write(csilk_ctx_t* c, const uint8_t* data, size_t len)
         return -1;
     }
 
-    csilk_conn_set_state(client, CSILK_CONN_STREAMING);
+    _csilk_conn_set_state(client, CSILK_CONN_STREAMING);
 
     /* Enforce hard buffer limit */
     size_t q = sd->write_queue_size;
@@ -1008,8 +1008,8 @@ csilk_h3_response_end(csilk_ctx_t* c)
     }
 
     csilk_client_t* client = (csilk_client_t*)c->_internal_client;
-    if (csilk_conn_get_state(client) == CSILK_CONN_CLOSING ||
-        csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
+    if (_csilk_conn_get_state(client) == CSILK_CONN_CLOSING ||
+        _csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
         return;
     }
 

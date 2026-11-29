@@ -252,7 +252,7 @@ send_callback(
     (void)session;
     (void)flags;
     csilk_client_t* client = (csilk_client_t*)user_data;
-    csilk_client_write(client, data, length);
+    _csilk_client_write(client, data, length);
     return (ssize_t)length;
 }
 
@@ -262,8 +262,8 @@ send_callback(
  * @note Installs send, frame-recv, data-chunk-recv, stream-close, header, and
  *       begin-headers callbacks used by the HTTP/2 server session.
  */
-void
-csilk_h2_register_callbacks(nghttp2_session_callbacks* callbacks)
+CSILK_INTERNAL void
+_csilk_h2_register_callbacks(nghttp2_session_callbacks* callbacks)
 {
     nghttp2_session_callbacks_set_send_callback(callbacks, send_callback);
     nghttp2_session_callbacks_set_on_frame_recv_callback(callbacks, on_frame_recv_callback);

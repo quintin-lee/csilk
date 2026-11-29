@@ -282,7 +282,7 @@ milvus_search(void*                           state_ptr,
  * @note Idempotency is not enforced here; registering twice would add a
  *       second entry. */
 void
-csilk_vector_milvus_init(void)
+_csilk_vector_milvus_init(void)
 {
     static const csilk_vector_db_driver_t milvus_driver = {.name = "milvus",
                                                            .init = milvus_init,

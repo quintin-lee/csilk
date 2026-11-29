@@ -9,11 +9,12 @@ static void
 test_raft_rpc_framing(void)
 {
     uint8_t buf[128];
-    int res = csilk_raft_rpc_encode_hdr(CSILK_RAFT_MSG_REQUEST_VOTE_REQ, 42, 100, buf, sizeof(buf));
+    int     res =
+        _csilk_raft_rpc_encode_hdr(CSILK_RAFT_MSG_REQUEST_VOTE_REQ, 42, 100, buf, sizeof(buf));
     assert(res == (int)sizeof(csilk_raft_hdr_t));
 
     csilk_raft_hdr_t decoded;
-    res = csilk_raft_rpc_decode_hdr(buf, sizeof(buf), &decoded);
+    res = _csilk_raft_rpc_decode_hdr(buf, sizeof(buf), &decoded);
     assert(res == 0);
     assert(decoded.magic == CSILK_RAFT_MAGIC);
     assert(decoded.msg_type == CSILK_RAFT_MSG_REQUEST_VOTE_REQ);
@@ -21,7 +22,7 @@ test_raft_rpc_framing(void)
     assert(decoded.payload_len == 100);
 
     buf[0] ^= 0xFF;
-    assert(csilk_raft_rpc_decode_hdr(buf, sizeof(buf), &decoded) == -1);
+    assert(_csilk_raft_rpc_decode_hdr(buf, sizeof(buf), &decoded) == -1);
     printf("test_raft_rpc_framing passed\n");
 }
 

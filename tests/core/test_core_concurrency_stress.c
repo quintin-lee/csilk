@@ -104,41 +104,41 @@ test_scenario_connection_churn(void)
         csilk_client_t* client = pool_get(wp);
         ASSERT_TRUE("ConnChurn", client != NULL, "pool_get returned NULL");
         ASSERT_TRUE("ConnChurn",
-                    csilk_conn_get_state(client) == CSILK_CONN_INIT,
+                    _csilk_conn_get_state(client) == CSILK_CONN_INIT,
                     "Client initial state must be INIT");
         client->server = server;
         client->owner_pool = wp;
 
         /* Verify valid state transitions */
         ASSERT_TRUE("ConnChurn",
-                    csilk_conn_is_valid_transition(CSILK_CONN_INIT, CSILK_CONN_ACCEPTED),
+                    _csilk_conn_is_valid_transition(CSILK_CONN_INIT, CSILK_CONN_ACCEPTED),
                     "INIT->ACCEPTED transition must be valid");
-        csilk_conn_set_state(client, CSILK_CONN_ACCEPTED);
+        _csilk_conn_set_state(client, CSILK_CONN_ACCEPTED);
 
         ASSERT_TRUE("ConnChurn",
-                    csilk_conn_is_valid_transition(CSILK_CONN_ACCEPTED, CSILK_CONN_READING),
+                    _csilk_conn_is_valid_transition(CSILK_CONN_ACCEPTED, CSILK_CONN_READING),
                     "ACCEPTED->READING transition must be valid");
-        csilk_conn_set_state(client, CSILK_CONN_READING);
+        _csilk_conn_set_state(client, CSILK_CONN_READING);
 
         ASSERT_TRUE("ConnChurn",
-                    csilk_conn_is_valid_transition(CSILK_CONN_READING, CSILK_CONN_PROCESSING),
+                    _csilk_conn_is_valid_transition(CSILK_CONN_READING, CSILK_CONN_PROCESSING),
                     "READING->PROCESSING transition must be valid");
-        csilk_conn_set_state(client, CSILK_CONN_PROCESSING);
+        _csilk_conn_set_state(client, CSILK_CONN_PROCESSING);
 
         ASSERT_TRUE("ConnChurn",
-                    csilk_conn_is_valid_transition(CSILK_CONN_PROCESSING, CSILK_CONN_WRITING),
+                    _csilk_conn_is_valid_transition(CSILK_CONN_PROCESSING, CSILK_CONN_WRITING),
                     "PROCESSING->WRITING transition must be valid");
-        csilk_conn_set_state(client, CSILK_CONN_WRITING);
+        _csilk_conn_set_state(client, CSILK_CONN_WRITING);
 
         ASSERT_TRUE("ConnChurn",
-                    csilk_conn_is_valid_transition(CSILK_CONN_WRITING, CSILK_CONN_CLOSING),
+                    _csilk_conn_is_valid_transition(CSILK_CONN_WRITING, CSILK_CONN_CLOSING),
                     "WRITING->CLOSING transition must be valid");
-        csilk_conn_set_state(client, CSILK_CONN_CLOSING);
+        _csilk_conn_set_state(client, CSILK_CONN_CLOSING);
 
         ASSERT_TRUE("ConnChurn",
-                    csilk_conn_is_valid_transition(CSILK_CONN_CLOSING, CSILK_CONN_CLOSED),
+                    _csilk_conn_is_valid_transition(CSILK_CONN_CLOSING, CSILK_CONN_CLOSED),
                     "CLOSING->CLOSED transition must be valid");
-        csilk_conn_set_state(client, CSILK_CONN_CLOSED);
+        _csilk_conn_set_state(client, CSILK_CONN_CLOSED);
 
         uint64_t prev_gen = client->generation;
         pool_put(wp, client);
@@ -584,7 +584,7 @@ test_scenario_arena_and_body_pool_churn(void)
         csilk_arena_reset(arena);
     }
     csilk_arena_free(arena);
-    csilk_arena_flush_free_list();
+    _csilk_arena_flush_free_list();
 
     /* Test Body Pool multi-tier caching across 64KB -> 1MB */
     const size_t body_tiers[] = {64 * 1024, 128 * 1024, 256 * 1024, 512 * 1024, 1024 * 1024};

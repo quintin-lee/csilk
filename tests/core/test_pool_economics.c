@@ -268,7 +268,7 @@ main(int argc, char** argv)
      * use-after-free if another test in the same process later reads it. Also release the
      * arena chunk free-list cached on this thread. */
     _csilk_worker_set_current_pool(NULL);
-    csilk_arena_flush_free_list();
+    _csilk_arena_flush_free_list();
 #ifdef CSILK_POOL_STATS
     csilk_pool_stats_print(stdout);
 #endif

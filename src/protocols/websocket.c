@@ -106,7 +106,7 @@ csilk_ws_handshake(csilk_ctx_t* c)
     csilk_ctx_set_websocket(c, 1);
     csilk_client_t* client = (csilk_client_t*)c->_internal_client;
     if (client) {
-        csilk_conn_set_state(client, CSILK_CONN_STREAMING);
+        _csilk_conn_set_state(client, CSILK_CONN_STREAMING);
     }
     csilk_server_t* server = csilk_ctx_get_server(c);
     if (server) {
@@ -138,7 +138,7 @@ on_ws_write(csilk_io_write_t* req, int status)
     if (client) {
         _csilk_check_and_trigger_drain(client);
         _csilk_client_pending_io_dec(client);
-        csilk_client_unref(client);
+        _csilk_client_unref(client);
     }
 }
 
@@ -175,7 +175,7 @@ csilk_ws_send(csilk_ctx_t* c, const uint8_t* payload, size_t len, int opcode)
     }
 
     csilk_client_t* cl = (csilk_client_t*)internal_client;
-    csilk_conn_set_state(cl, CSILK_CONN_STREAMING);
+    _csilk_conn_set_state(cl, CSILK_CONN_STREAMING);
     size_t q = _csilk_client_get_write_queue_size(cl);
 
     size_t header_len = 2;
@@ -230,7 +230,7 @@ csilk_ws_send(csilk_ctx_t* c, const uint8_t* payload, size_t len, int opcode)
     }
     memcpy(frame + header_len, payload, len);
 
-    csilk_conn_set_state(cl, CSILK_CONN_STREAMING);
+    _csilk_conn_set_state(cl, CSILK_CONN_STREAMING);
     _csilk_send_data_owned(c, (char*)frame, frame_len);
 
     q = _csilk_client_get_write_queue_size(cl);
@@ -280,7 +280,7 @@ csilk_ws_close(csilk_ctx_t* c, uint16_t status_code, const char* reason)
     }
 
     csilk_client_t* cl = (csilk_client_t*)internal_client;
-    csilk_conn_set_state(cl, CSILK_CONN_STREAMING);
+    _csilk_conn_set_state(cl, CSILK_CONN_STREAMING);
     _csilk_send_data_owned(c, (char*)frame, frame_len);
 }
 
@@ -430,9 +430,9 @@ csilk_ws_parse_frame(csilk_ctx_t* c, const uint8_t* buf, size_t nread)
                 void* ping_client = _csilk_get_internal_client(c);
                 if (ping_client) {
                     csilk_client_t*    pcl = (csilk_client_t*)ping_client;
-                    csilk_conn_state_t pst = csilk_conn_get_state(pcl);
+                    csilk_conn_state_t pst = _csilk_conn_get_state(pcl);
                     if (pst != CSILK_CONN_CLOSING && pst != CSILK_CONN_CLOSED) {
-                        csilk_conn_set_state(pcl, CSILK_CONN_CLOSING);
+                        _csilk_conn_set_state(pcl, CSILK_CONN_CLOSING);
                         csilk_io_stream_t* pstream = (csilk_io_stream_t*)&pcl->handle;
                         if (!csilk_io_is_closing((csilk_io_handle_t*)pstream)) {
                             csilk_io_close((csilk_io_handle_t*)pstream, on_close);

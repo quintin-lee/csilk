@@ -231,7 +231,7 @@ match_node(csilk_router_node_t*     node,
                 if (child->segment_len == frame->seg_len && child->segment[0] == frame->seg[0]) {
                     int match = 0;
                     if (use_simd) {
-                        match = csilk_memcmp_fast(child->segment, frame->seg, frame->seg_len);
+                        match = _csilk_memcmp_fast(child->segment, frame->seg, frame->seg_len);
                     } else {
                         match = (memcmp(child->segment, frame->seg, frame->seg_len) == 0);
                     }

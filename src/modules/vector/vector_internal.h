@@ -11,20 +11,21 @@
 #include <stdint.h>
 
 #include "csilk/core/sync.h"
+#include "csilk/core/types.h"
 
 typedef float (*csilk_simd_dist_fn)(const float* a, const float* b, size_t dim);
 
-/** @brief Allocate an aligned buffer (see csilk_aligned_alloc()). */
-void* csilk_aligned_alloc(size_t alignment, size_t size);
-/** @brief Free an aligned buffer (see csilk_aligned_free()). */
-void csilk_aligned_free(void* ptr);
+/** @brief Allocate an aligned buffer (see _csilk_aligned_alloc()). */
+CSILK_INTERNAL void* _csilk_aligned_alloc(size_t alignment, size_t size);
+/** @brief Free an aligned buffer (see _csilk_aligned_free()). */
+CSILK_INTERNAL void _csilk_aligned_free(void* ptr);
 
 /** @brief Cosine distance kernel (1 - cos similarity). */
-float csilk_simd_cosine_distance(const float* a, const float* b, size_t dim);
+CSILK_INTERNAL float _csilk_simd_cosine_distance(const float* a, const float* b, size_t dim);
 /** @brief Squared L2 distance kernel. */
-float csilk_simd_l2_distance(const float* a, const float* b, size_t dim);
+CSILK_INTERNAL float _csilk_simd_l2_distance(const float* a, const float* b, size_t dim);
 /** @brief Negative dot-product kernel. */
-float csilk_simd_dot_product(const float* a, const float* b, size_t dim);
+CSILK_INTERNAL float _csilk_simd_dot_product(const float* a, const float* b, size_t dim);
 
 typedef struct csilk_hnsw_node_s {
     uint32_t   id;
@@ -55,33 +56,34 @@ typedef struct {
 } csilk_hnsw_index_t;
 
 /** @brief Create a new empty HNSW index. */
-csilk_hnsw_index_t* csilk_hnsw_index_new(size_t dim, int metric);
+CSILK_INTERNAL csilk_hnsw_index_t* _csilk_hnsw_index_new(size_t dim, int metric);
 /** @brief Free an HNSW index and all its nodes. */
-void csilk_hnsw_index_free(csilk_hnsw_index_t* index);
+CSILK_INTERNAL void _csilk_hnsw_index_free(csilk_hnsw_index_t* index);
 /** @brief Insert a vector into the index under a document id. */
-int csilk_hnsw_insert(csilk_hnsw_index_t* index, const char* doc_id, const float* vector);
+CSILK_INTERNAL int
+_csilk_hnsw_insert(csilk_hnsw_index_t* index, const char* doc_id, const float* vector);
 /** @brief Approximate nearest-neighbour search using the HNSW graph. */
-int csilk_hnsw_search(csilk_hnsw_index_t* index,
-                      const float*        query_vector,
-                      size_t              top_k,
-                      char***             out_doc_ids,
-                      float**             out_scores,
-                      size_t*             out_count);
+CSILK_INTERNAL int _csilk_hnsw_search(csilk_hnsw_index_t* index,
+                                      const float*        query_vector,
+                                      size_t              top_k,
+                                      char***             out_doc_ids,
+                                      float**             out_scores,
+                                      size_t*             out_count);
 
 /** @brief Save HNSW index to a binary snapshot file.
  * @param index Pointer to index to serialize.
  * @param filepath Path to destination file.
  * @return 0 on success, -1 on I/O or parameter error. */
-int csilk_hnsw_save(const csilk_hnsw_index_t* index, const char* filepath);
+CSILK_INTERNAL int _csilk_hnsw_save(const csilk_hnsw_index_t* index, const char* filepath);
 
 /** @brief Load HNSW index from a binary snapshot file into mutable heap.
  * @param filepath Path to snapshot file.
  * @return Allocated index instance, or NULL on error. */
-csilk_hnsw_index_t* csilk_hnsw_load(const char* filepath);
+CSILK_INTERNAL csilk_hnsw_index_t* _csilk_hnsw_load(const char* filepath);
 
 /** @brief Open an existing HNSW index file using zero-copy mmap.
  * @param filepath Path to snapshot file.
  * @return Mapped index instance, or NULL on error. */
-csilk_hnsw_index_t* csilk_hnsw_mmap_open(const char* filepath);
+CSILK_INTERNAL csilk_hnsw_index_t* _csilk_hnsw_mmap_open(const char* filepath);
 
 #endif /* CSILK_VECTOR_INTERNAL_H */

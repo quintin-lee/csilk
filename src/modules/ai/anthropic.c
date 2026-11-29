@@ -567,7 +567,7 @@ static csilk_ai_driver_t s_claude_driver = {
 };
 
 void
-csilk_ai_anthropic_init_driver(void)
+_csilk_ai_anthropic_init_driver(void)
 {
     csilk_ai_register_driver(&s_anthropic_driver);
     csilk_ai_register_driver(&s_claude_driver);

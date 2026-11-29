@@ -66,7 +66,7 @@ static csilk_mutex_t      registry_mutex;
 static int                registry_initialized = 0;
 
 char*
-csilk_sql_rewrite_placeholders(const char* sql, int* out_param_count)
+_csilk_sql_rewrite_placeholders(const char* sql, int* out_param_count)
 {
     if (!sql || !out_param_count) {
         return NULL;
@@ -119,7 +119,7 @@ csilk_sql_rewrite_placeholders(const char* sql, int* out_param_count)
 
 #ifndef HAS_MYSQL
 char*
-csilk_mysql_interpolate_params(void* mysql_ptr, const char* sql, const char** params)
+_csilk_mysql_interpolate_params(void* mysql_ptr, const char* sql, const char** params)
 {
     (void)mysql_ptr;
     (void)sql;
@@ -802,7 +802,7 @@ csilk_db_pool_put_async(csilk_db_pool_t* pool, void* conn, int lease_id, bool is
 }
 
 int
-csilk_db_pool_queue_waiter(csilk_db_pool_t* pool, csilk_db_async_resume_fn fn, void* arg)
+_csilk_db_pool_queue_waiter(csilk_db_pool_t* pool, csilk_db_async_resume_fn fn, void* arg)
 {
     if (!pool || !fn) {
         return -1;

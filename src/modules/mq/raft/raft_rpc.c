@@ -15,11 +15,11 @@
 #include "raft_internal.h"
 
 int
-csilk_raft_rpc_encode_hdr(csilk_raft_msg_type_t msg_type,
-                          uint64_t              term,
-                          uint32_t              payload_len,
-                          uint8_t*              out_buf,
-                          size_t                out_cap)
+_csilk_raft_rpc_encode_hdr(csilk_raft_msg_type_t msg_type,
+                           uint64_t              term,
+                           uint32_t              payload_len,
+                           uint8_t*              out_buf,
+                           size_t                out_cap)
 {
     if (!out_buf || out_cap < sizeof(csilk_raft_hdr_t)) {
         return -1;
@@ -36,7 +36,7 @@ csilk_raft_rpc_encode_hdr(csilk_raft_msg_type_t msg_type,
 }
 
 int
-csilk_raft_rpc_decode_hdr(const uint8_t* buf, size_t len, csilk_raft_hdr_t* out_hdr)
+_csilk_raft_rpc_decode_hdr(const uint8_t* buf, size_t len, csilk_raft_hdr_t* out_hdr)
 {
     if (!buf || len < sizeof(csilk_raft_hdr_t) || !out_hdr) {
         return -1;

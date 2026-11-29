@@ -62,7 +62,7 @@ LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     }
 
     csilk_raft_hdr_t hdr;
-    if (csilk_raft_rpc_decode_hdr(data, size, &hdr) == 0 && size >= sizeof(csilk_raft_hdr_t)) {
+    if (_csilk_raft_rpc_decode_hdr(data, size, &hdr) == 0 && size >= sizeof(csilk_raft_hdr_t)) {
         _fuzz_decode_payload(
             hdr.msg_type, data + sizeof(csilk_raft_hdr_t), size - sizeof(csilk_raft_hdr_t));
     }

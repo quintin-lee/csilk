@@ -420,7 +420,7 @@ csilk_json_error(csilk_ctx_t* c, int status, const char* message)
  * @param[in] type_name Registered struct name, or NULL to infer from handler.
  * @param[in] ptr       Pointer to the struct instance (must not be NULL).
  */
-void
+static void
 csilk_json_marshal_response(csilk_ctx_t* c, int status, const char* type_name, const void* ptr)
 {
     if (!c || !ptr) {
@@ -477,7 +477,7 @@ on_stream_write(csilk_io_write_t* req, int status)
 
     if (client) {
         _csilk_client_pending_io_dec(client);
-        csilk_client_unref(client);
+        _csilk_client_unref(client);
     }
 }
 
@@ -596,12 +596,12 @@ send_chunked_headers(csilk_ctx_t* c)
     csilk_io_buf_t buf = csilk_io_buf_init(write_base, (size_t)pos + 2);
     req->data = write_base;
     csilk_client_t* client = (csilk_client_t*)c->_internal_client;
-    csilk_client_ref(client);
+    _csilk_client_ref(client);
     _csilk_client_pending_io_inc(client);
     int r = csilk_io_write(req, (csilk_io_stream_t*)&client->handle, &buf, 1, on_stream_write);
     if (r < 0) {
         _csilk_client_pending_io_dec(client);
-        csilk_client_unref(client);
+        _csilk_client_unref(client);
         free(write_base);
         free(req);
         return -1;
@@ -669,8 +669,8 @@ csilk_response_write(csilk_ctx_t* c, const uint8_t* data, size_t len)
     }
 
     csilk_client_t* client = (csilk_client_t*)c->_internal_client;
-    if (csilk_conn_get_state(client) == CSILK_CONN_CLOSING ||
-        csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
+    if (_csilk_conn_get_state(client) == CSILK_CONN_CLOSING ||
+        _csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
         return -1;
     }
 
@@ -679,7 +679,7 @@ csilk_response_write(csilk_ctx_t* c, const uint8_t* data, size_t len)
         return (ops && ops->write) ? ops->write(c, data, len) : -1;
     }
 
-    csilk_conn_set_state(client, CSILK_CONN_STREAMING);
+    _csilk_conn_set_state(client, CSILK_CONN_STREAMING);
     size_t q = _csilk_client_get_write_queue_size(client);
 
     if (c->max_write_buffer_size > 0 && q + len > c->max_write_buffer_size) {
@@ -808,8 +808,8 @@ csilk_response_end(csilk_ctx_t* c)
     }
 
     csilk_client_t* client = (csilk_client_t*)c->_internal_client;
-    if (!client || csilk_conn_get_state(client) == CSILK_CONN_CLOSING ||
-        csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
+    if (!client || _csilk_conn_get_state(client) == CSILK_CONN_CLOSING ||
+        _csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
         return;
     }
 

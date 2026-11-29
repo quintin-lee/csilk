@@ -12,7 +12,7 @@ static void pool_get_read_buf(worker_pool_t* wp, size_t suggested_size, csilk_io
 void        alloc_buffer(csilk_io_handle_t* handle, size_t suggested_size, csilk_io_buf_t* buf);
 void        on_read_timeout(csilk_io_timer_t* handle);
 void        on_close(csilk_io_handle_t* handle);
-void        csilk_conn_set_state(csilk_client_t* client, csilk_conn_state_t new_state);
+void        _csilk_conn_set_state(csilk_client_t* client, csilk_conn_state_t new_state);
 void        client_list_remove(csilk_server_t* server, csilk_client_t* client);
 void        on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf);
 
@@ -130,8 +130,8 @@ on_new_connection(csilk_io_stream_t* server_stream, int status)
 
     if (csilk_io_accept(server_stream, (csilk_io_stream_t*)&client->handle) == 0) {
         CSILK_LOG_D("Connection: accepted new TCP connection (client pointer: %p)", (void*)client);
-        csilk_conn_set_state(client, CSILK_CONN_ACCEPTED);
-        csilk_client_ref(client);
+        _csilk_conn_set_state(client, CSILK_CONN_ACCEPTED);
+        _csilk_client_ref(client);
         if (server->config.tcp_nodelay) {
             csilk_io_tcp_nodelay(&client->handle, 1);
         }
@@ -154,7 +154,7 @@ on_new_connection(csilk_io_stream_t* server_stream, int status)
 
         if (server->ssl_ctx) {
             CSILK_LOG_D("Connection: setting up TLS for connection: %p", (void*)client);
-            csilk_conn_set_state(client, CSILK_CONN_TLS);
+            _csilk_conn_set_state(client, CSILK_CONN_TLS);
             extern int setup_client_tls(csilk_client_t * client);
             if (setup_client_tls(client) < 0) {
                 extern void on_close(csilk_io_handle_t * handle);
@@ -174,7 +174,7 @@ on_new_connection(csilk_io_stream_t* server_stream, int status)
         }
 
         if (!server->ssl_ctx) {
-            csilk_conn_set_state(client, CSILK_CONN_READING);
+            _csilk_conn_set_state(client, CSILK_CONN_READING);
         }
 
         r = csilk_io_read_start((csilk_io_stream_t*)&client->handle, alloc_buffer, on_read);
@@ -241,8 +241,8 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
     size_t          buflen = buf ? buf->len : 0;
     int             is_registered = 0;
 
-    if (!client || csilk_conn_get_state(client) == CSILK_CONN_CLOSING ||
-        csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
+    if (!client || _csilk_conn_get_state(client) == CSILK_CONN_CLOSING ||
+        _csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
         if (base) {
             extern void pool_put_read_buf(worker_pool_t * wp, char* base, size_t size);
             pool_put_read_buf(NULL, base, buflen);
@@ -251,7 +251,7 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
     }
 
     worker_pool_t* wp = client->owner_pool;
-    csilk_client_ref(client);
+    _csilk_client_ref(client);
 
     csilk_io_timer_stop(&client->timer);
     unsigned int read_timeout = _csilk_server_get_read_timeout_ms(client->server);
@@ -268,12 +268,12 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
             extern void process_tls_read(csilk_client_t * client);
             process_tls_read(client);
         } else if (client->ctx.is_websocket) {
-            csilk_conn_set_state(client, CSILK_CONN_STREAMING);
+            _csilk_conn_set_state(client, CSILK_CONN_STREAMING);
             if (client->server && client->server->ws_parse_cb) {
                 client->server->ws_parse_cb(&client->ctx, (const uint8_t*)base, (size_t)nread);
             }
         } else {
-            csilk_conn_set_state(client, CSILK_CONN_READING);
+            _csilk_conn_set_state(client, CSILK_CONN_READING);
 
             /* Register the receive buffer so it stays alive for zero-copy header/body views.
              * Use pooled registration when the buffer comes from the worker-local pool
@@ -289,7 +289,7 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
                     extern void on_close(csilk_io_handle_t * handle);
                     csilk_io_close((csilk_io_handle_t*)stream, on_close);
                 }
-                csilk_client_unref(client);
+                _csilk_client_unref(client);
                 return;
             }
             is_registered = 1;
@@ -325,7 +325,7 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
         pool_put_read_buf(wp, base, buflen);
     }
 
-    csilk_client_unref(client);
+    _csilk_client_unref(client);
 }
 
 /* --- Get client IP --- */
@@ -390,7 +390,7 @@ csilk_get_client_ip(csilk_ctx_t* c)
  *       stream handle.
  */
 void
-csilk_client_read_start(csilk_client_t* client)
+_csilk_client_read_start(csilk_client_t* client)
 {
     csilk_io_read_start((csilk_io_stream_t*)&client->handle, alloc_buffer, on_read);
 }
@@ -401,7 +401,7 @@ csilk_client_read_start(csilk_client_t* client)
  * @note Calls csilk_io_read_stop on the client's stream handle.
  */
 void
-csilk_client_read_stop(csilk_client_t* client)
+_csilk_client_read_stop(csilk_client_t* client)
 {
     csilk_io_read_stop((csilk_io_stream_t*)&client->handle);
 }

@@ -59,7 +59,7 @@ test_worker_pool_h3_fields_and_reset(void)
     csilk_client_t* client = pool_get(&wp);
     assert(client != NULL);
     assert(client->generation >= 1);
-    assert(csilk_conn_get_state(client) == CSILK_CONN_INIT);
+    assert(_csilk_conn_get_state(client) == CSILK_CONN_INIT);
 
     int dummy_h3 = 42;
     client->h3_conn = &dummy_h3;
@@ -124,7 +124,7 @@ test_h3_conn_pool_lifecycle(void)
     assert(cl->server == server);
     assert(cl->h3_conn == conn);
     assert(cl->generation >= 1);
-    assert(csilk_conn_get_state(cl) == CSILK_CONN_ACCEPTED);
+    assert(_csilk_conn_get_state(cl) == CSILK_CONN_ACCEPTED);
     assert(atomic_load(&wp.active_connections) == 1);
     assert(wp.active_clients == cl);
 

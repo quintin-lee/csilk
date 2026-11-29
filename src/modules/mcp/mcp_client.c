@@ -351,7 +351,7 @@ mcp_client_rpc(csilk_mcp_client_t* client, const char* method, csilk_json_t* par
         return NULL;
     }
 
-    csilk_mcp_msg_t* resp = csilk_mcp_msg_parse(resp_str, strlen(resp_str), NULL);
+    csilk_mcp_msg_t* resp = _csilk_mcp_msg_parse(resp_str, strlen(resp_str), NULL);
     free(resp_str);
     return resp;
 }

@@ -201,9 +201,9 @@ test_client_pool_lifecycle(void)
         assert(atomic_load(&clients[i]->ref_count) == 0);
         assert(atomic_load(&clients[i]->pending_io) == 0);
 
-        csilk_client_ref(clients[i]);
+        _csilk_client_ref(clients[i]);
         assert(atomic_load(&clients[i]->ref_count) == 1);
-        csilk_client_unref(clients[i]);
+        _csilk_client_unref(clients[i]);
         assert(atomic_load(&clients[i]->ref_count) == 0);
     }
 

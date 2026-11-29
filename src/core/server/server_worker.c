@@ -131,7 +131,7 @@ _csilk_worker_drain_dispatch(worker_pool_t* wp)
             task->cb(task->arg);
         }
         if (client) {
-            csilk_client_unref(client);
+            _csilk_client_unref(client);
         }
         _csilk_dispatch_task_free(task);
         node = csilk_lfq_dequeue(&wp->dispatch_queue);
@@ -199,7 +199,7 @@ _csilk_dispatch_try(csilk_ctx_t* c, void (*cb)(void* arg), void* arg)
     task->cb = cb;
     task->arg = arg;
     task->client = client;
-    csilk_client_ref(client);
+    _csilk_client_ref(client);
     csilk_lfq_enqueue(&wp->dispatch_queue, &task->lfq_node);
 
     csilk_io_async_send(&wp->dispatch_async);
@@ -408,7 +408,7 @@ worker_thread(void* arg)
     if (wp->h3_udp_active && server->h3_state && server->h3_state->worker_stop) {
         server->h3_state->worker_stop(wp);
     }
-    csilk_arena_flush_free_list();
+    _csilk_arena_flush_free_list();
     csilk_body_pool_cleanup();
     csilk_io_loop_close(loop_ptr);
 }
@@ -427,7 +427,7 @@ worker_thread(void* arg)
  * @return 0 on success, -1 on failure (resources are cleaned up).
  */
 CSILK_INTERNAL int
-csilk_spawn_workers(csilk_server_t* server, int workers, int port)
+_csilk_spawn_workers(csilk_server_t* server, int workers, int port)
 {
     int nworkers = workers - 1;
     server->worker_tids = malloc((size_t)nworkers * sizeof(csilk_thread_t));

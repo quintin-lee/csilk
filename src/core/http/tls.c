@@ -221,7 +221,7 @@ process_tls_read(csilk_client_t* client)
         } else {
             client->protocol = CSILK_PROTO_HTTP1;
         }
-        csilk_conn_set_state(client, CSILK_CONN_READING);
+        _csilk_conn_set_state(client, CSILK_CONN_READING);
     }
 
     while (1) {
@@ -321,12 +321,12 @@ flush_tls_write(csilk_client_t* client)
 
         csilk_io_buf_t uv_buf = csilk_io_buf_init(data, (unsigned int)n);
         req->data = data;
-        csilk_client_ref(client);
+        _csilk_client_ref(client);
         _csilk_client_pending_io_inc(client);
         int r = csilk_io_write(req, (csilk_io_stream_t*)&client->handle, &uv_buf, 1, on_write);
         if (r < 0) {
             _csilk_client_pending_io_dec(client);
-            csilk_client_unref(client);
+            _csilk_client_unref(client);
             free(data);
             free(req);
             break;

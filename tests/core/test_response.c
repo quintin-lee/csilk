@@ -250,7 +250,7 @@ test_h3_ops_unregistered_fail_closed(void)
     csilk_client_t client;
     memset(&client, 0, sizeof(client));
     client.protocol = CSILK_PROTO_HTTP3;
-    csilk_conn_set_state(&client, CSILK_CONN_PROCESSING);
+    _csilk_conn_set_state(&client, CSILK_CONN_PROCESSING);
     c->_internal_client = &client;
 
     const uint8_t payload[] = "h3";
@@ -305,7 +305,7 @@ test_h3_ops_dispatch(void)
     csilk_client_t client;
     memset(&client, 0, sizeof(client));
     client.protocol = CSILK_PROTO_HTTP3;
-    csilk_conn_set_state(&client, CSILK_CONN_PROCESSING);
+    _csilk_conn_set_state(&client, CSILK_CONN_PROCESSING);
     c->_internal_client = &client;
 
     const uint8_t payload[] = "abc";

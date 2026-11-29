@@ -443,7 +443,7 @@ static const csilk_ai_driver_t ollama_driver = {
  * Called during startup to make "ollama" available to csilk_ai_new().
  */
 void
-csilk_ai_ollama_init_driver(void)
+_csilk_ai_ollama_init_driver(void)
 {
     csilk_ai_register_driver(&ollama_driver);
 }

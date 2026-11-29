@@ -307,11 +307,11 @@ test_snapshot_install_chunked_rpc(void)
                                            pkt + sizeof(csilk_raft_hdr_t),
                                            CSILK_RAFT_RPC_MAX_PACKET - sizeof(csilk_raft_hdr_t));
         assert(plen > 0);
-        assert(csilk_raft_rpc_encode_hdr(CSILK_RAFT_MSG_INSTALL_SNAPSHOT_REQ,
-                                         4,
-                                         (uint32_t)plen,
-                                         pkt,
-                                         CSILK_RAFT_RPC_MAX_PACKET) > 0);
+        assert(_csilk_raft_rpc_encode_hdr(CSILK_RAFT_MSG_INSTALL_SNAPSHOT_REQ,
+                                          4,
+                                          (uint32_t)plen,
+                                          pkt,
+                                          CSILK_RAFT_RPC_MAX_PACKET) > 0);
 
         size_t rlen = 0;
         assert(
@@ -378,11 +378,11 @@ test_snapshot_install_malformed_offset_and_reset(void)
                                        pkt + sizeof(csilk_raft_hdr_t),
                                        CSILK_RAFT_RPC_MAX_PACKET - sizeof(csilk_raft_hdr_t));
     assert(plen > 0);
-    assert(csilk_raft_rpc_encode_hdr(CSILK_RAFT_MSG_INSTALL_SNAPSHOT_REQ,
-                                     2,
-                                     (uint32_t)plen,
-                                     pkt,
-                                     CSILK_RAFT_RPC_MAX_PACKET) > 0);
+    assert(_csilk_raft_rpc_encode_hdr(CSILK_RAFT_MSG_INSTALL_SNAPSHOT_REQ,
+                                      2,
+                                      (uint32_t)plen,
+                                      pkt,
+                                      CSILK_RAFT_RPC_MAX_PACKET) > 0);
     size_t rlen = 0;
     assert(_raft_handle_rpc_packet(
                follower, pkt, sizeof(csilk_raft_hdr_t) + (size_t)plen, NULL, reply, 4096, &rlen) ==
@@ -401,11 +401,11 @@ test_snapshot_install_malformed_offset_and_reset(void)
                                    pkt + sizeof(csilk_raft_hdr_t),
                                    CSILK_RAFT_RPC_MAX_PACKET - sizeof(csilk_raft_hdr_t));
     assert(plen > 0);
-    assert(csilk_raft_rpc_encode_hdr(CSILK_RAFT_MSG_INSTALL_SNAPSHOT_REQ,
-                                     2,
-                                     (uint32_t)plen,
-                                     pkt,
-                                     CSILK_RAFT_RPC_MAX_PACKET) > 0);
+    assert(_csilk_raft_rpc_encode_hdr(CSILK_RAFT_MSG_INSTALL_SNAPSHOT_REQ,
+                                      2,
+                                      (uint32_t)plen,
+                                      pkt,
+                                      CSILK_RAFT_RPC_MAX_PACKET) > 0);
     assert(_raft_handle_rpc_packet(
                follower, pkt, sizeof(csilk_raft_hdr_t) + (size_t)plen, NULL, reply, 4096, &rlen) ==
            0);

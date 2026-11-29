@@ -75,26 +75,26 @@ test_page_boundary_and_alignment_fuzz(void)
             memcpy(s2, s1, len);
 
             /* 1. Fast memcmp equal */
-            assert(csilk_memcmp_fast(s1, s2, len) == 1);
+            assert(_csilk_memcmp_fast(s1, s2, len) == 1);
 
             /* 2. Fast common prefix */
-            assert(csilk_common_prefix_len_fast(s1, s2, len) == len);
+            assert(_csilk_common_prefix_len_fast(s1, s2, len) == len);
 
             /* 3. Fast memcmp mismatch at each byte */
             for (size_t diff_pos = 0; diff_pos < len; diff_pos++) {
                 s2[diff_pos] ^= 0x5A;
-                assert(csilk_memcmp_fast(s1, s2, len) == 0);
-                assert(csilk_common_prefix_len_fast(s1, s2, len) == diff_pos);
+                assert(_csilk_memcmp_fast(s1, s2, len) == 0);
+                assert(_csilk_common_prefix_len_fast(s1, s2, len) == diff_pos);
                 s2[diff_pos] ^= 0x5A; /* restore */
             }
 
             /* 4. SIMD Character Search */
             char target = '@';
             s1[len / 2] = target;
-            const char* found = csilk_simd_find_char(s1, len, target);
+            const char* found = _csilk_simd_find_char(s1, len, target);
             assert(found == s1 + len / 2);
 
-            const char* not_found = csilk_simd_find_char(s1, len / 2, target);
+            const char* not_found = _csilk_simd_find_char(s1, len / 2, target);
             assert(not_found == NULL);
             s1[len / 2] = 'B'; /* restore */
         }
@@ -153,23 +153,23 @@ test_randomized_fuzzing(void)
         }
 
         /* Test equality */
-        assert(csilk_memcmp_fast(s1, s2, len) == (memcmp(s1, s2, len) == 0));
-        assert(csilk_common_prefix_len_fast(s1, s2, len) == len);
+        assert(_csilk_memcmp_fast(s1, s2, len) == (memcmp(s1, s2, len) == 0));
+        assert(_csilk_common_prefix_len_fast(s1, s2, len) == len);
 
         /* Randomly inject mismatch */
         if (len > 0 && (seed & 1)) {
             size_t diff_pos = (seed >> 24) % len;
             s2[diff_pos] ^= 0x33;
 
-            assert(csilk_memcmp_fast(s1, s2, len) == 0);
-            assert(csilk_common_prefix_len_fast(s1, s2, len) == diff_pos);
+            assert(_csilk_memcmp_fast(s1, s2, len) == 0);
+            assert(_csilk_common_prefix_len_fast(s1, s2, len) == diff_pos);
         }
 
         /* Test find char */
         if (len > 0) {
             char        target = (char)(seed & 0x7F);
             const char* ref = memchr(s1, target, len);
-            const char* simd = csilk_simd_find_char(s1, len, target);
+            const char* simd = _csilk_simd_find_char(s1, len, target);
             assert(ref == simd);
         }
     }
@@ -195,18 +195,18 @@ test_simd_throughput_benchmark(void)
     memset(b2, 'K', sizeof(b2));
 
     printf("  ================================================================================\n");
-    printf("  Buffer Size | Iterations | csilk_memcmp_fast | libc memcmp    | Speedup         \n");
+    printf("  Buffer Size | Iterations | _csilk_memcmp_fast | libc memcmp    | Speedup         \n");
     printf("  ------------+------------+-------------------+----------------+-----------------\n");
 
     for (size_t s = 0; s < num_sizes; s++) {
         size_t sz = sizes[s];
         int    iters = (sz >= 256) ? 500000 : 2000000;
 
-        /* Benchmark csilk_memcmp_fast */
+        /* Benchmark _csilk_memcmp_fast */
         uint64_t     t0 = get_time_ns();
         volatile int sum1 = 0;
         for (int i = 0; i < iters; i++) {
-            sum1 += csilk_memcmp_fast(b1, b2, sz);
+            sum1 += _csilk_memcmp_fast(b1, b2, sz);
         }
         uint64_t t1 = get_time_ns();
         double   dt1_ns = (double)(t1 - t0) / iters;
@@ -244,7 +244,7 @@ worker_simd_stress(void* arg)
     memset(b2, 'Z', sizeof(b2));
 
     for (int i = 0; i < 50000; i++) {
-        int r1 = csilk_memcmp_fast(b1, b2, 64);
+        int r1 = _csilk_memcmp_fast(b1, b2, 64);
         assert(r1 == 1);
 
         const char* p = "/api/v1/resource/action";
@@ -252,10 +252,10 @@ worker_simd_stress(void* arg)
         const char* seg = get_next_segment(&p, &len);
         assert(seg != NULL && len == 3);
 
-        const char* found = csilk_simd_find_char(b1, 64, 'Z');
+        const char* found = _csilk_simd_find_char(b1, 64, 'Z');
         assert(found == b1);
 
-        size_t prefix = csilk_common_prefix_len_fast(b1, b2, 64);
+        size_t prefix = _csilk_common_prefix_len_fast(b1, b2, 64);
         assert(prefix == 64);
     }
     return NULL;

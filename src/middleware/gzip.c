@@ -293,7 +293,7 @@ csilk_gzip_middleware(csilk_ctx_t* c)
     }
 
     csilk_set(c, "gzip_state", state);
-    csilk_io_work_t* req = csilk_get_work_req(c);
+    csilk_io_work_t* req = _csilk_get_work_req(c);
     req->data = c;
     csilk_ctx_set_async(c, 1);
 

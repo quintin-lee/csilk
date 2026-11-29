@@ -455,7 +455,7 @@ csilk_ctx_release_async(const csilk_async_token_t* token)
      * never touch c after _csilk_stream_unref since it may free c. */
     _csilk_stream_unref(c);
     if (client) {
-        csilk_client_unref(client);
+        _csilk_client_unref(client);
     }
 }
 
@@ -513,7 +513,7 @@ csilk_set_request_id(csilk_ctx_t* c, const char* id)
  * @return Pointer to the embedded work request, or NULL if c is NULL.
  */
 csilk_io_work_t*
-csilk_get_work_req(csilk_ctx_t* c)
+_csilk_get_work_req(csilk_ctx_t* c)
 {
     return c ? &c->work_req : NULL;
 }

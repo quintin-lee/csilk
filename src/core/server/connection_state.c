@@ -143,7 +143,7 @@ static const bool allowed_transitions[CSILK_CONN_STATE_COUNT][CSILK_CONN_STATE_C
 };
 
 const char*
-csilk_conn_state_str(csilk_conn_state_t state)
+_csilk_conn_state_str(csilk_conn_state_t state)
 {
     switch (state) {
     case CSILK_CONN_INIT:
@@ -170,7 +170,7 @@ csilk_conn_state_str(csilk_conn_state_t state)
 }
 
 bool
-csilk_conn_is_valid_transition(csilk_conn_state_t from, csilk_conn_state_t to)
+_csilk_conn_is_valid_transition(csilk_conn_state_t from, csilk_conn_state_t to)
 {
     if ((int)from < 0 || (int)from >= CSILK_CONN_STATE_COUNT || (int)to < 0 ||
         (int)to >= CSILK_CONN_STATE_COUNT) {
@@ -180,7 +180,7 @@ csilk_conn_is_valid_transition(csilk_conn_state_t from, csilk_conn_state_t to)
 }
 
 void
-csilk_conn_set_state(csilk_client_t* client, csilk_conn_state_t new_state)
+_csilk_conn_set_state(csilk_client_t* client, csilk_conn_state_t new_state)
 {
     if (!client) {
         return;
@@ -190,14 +190,14 @@ csilk_conn_set_state(csilk_client_t* client, csilk_conn_state_t new_state)
         return;
     }
 
-    if (!csilk_conn_is_valid_transition(old_state, new_state)) {
+    if (!_csilk_conn_is_valid_transition(old_state, new_state)) {
 #if !defined(NDEBUG) || defined(DEBUG)
         CSILK_LOG_E("Conn %p (gen: %u): illegal state transition from %s (%d) to %s (%d)",
                     (void*)client,
                     client->generation,
-                    csilk_conn_state_str(old_state),
+                    _csilk_conn_state_str(old_state),
                     (int)old_state,
-                    csilk_conn_state_str(new_state),
+                    _csilk_conn_state_str(new_state),
                     (int)new_state);
 #endif
         return;
@@ -206,14 +206,14 @@ csilk_conn_set_state(csilk_client_t* client, csilk_conn_state_t new_state)
 #if !defined(NDEBUG) || defined(DEBUG)
     CSILK_LOG_T("Conn %p state: %s -> %s",
                 (void*)client,
-                csilk_conn_state_str(old_state),
-                csilk_conn_state_str(new_state));
+                _csilk_conn_state_str(old_state),
+                _csilk_conn_state_str(new_state));
 #endif
     atomic_store_explicit(&client->state, new_state, memory_order_release);
 }
 
 csilk_conn_state_t
-csilk_conn_get_state(const csilk_client_t* client)
+_csilk_conn_get_state(const csilk_client_t* client)
 {
     if (!client) {
         return CSILK_CONN_CLOSED;

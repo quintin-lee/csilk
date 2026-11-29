@@ -160,11 +160,11 @@ _ws_room_send_dispatch_cb(void* arg)
         return;
     }
     if (job->client && job->client->generation == job->gen &&
-        csilk_conn_get_state(job->client) == CSILK_CONN_STREAMING) {
+        _csilk_conn_get_state(job->client) == CSILK_CONN_STREAMING) {
         csilk_ws_send(&job->client->ctx, job->payload, job->len, 1);
     }
     if (job->client) {
-        csilk_client_unref(job->client);
+        _csilk_client_unref(job->client);
     }
     free(job->payload);
     free(job);
@@ -333,7 +333,7 @@ ws_room_deliver(ws_room_manager_t* mgr,
                 csilk_ws_send(target, payload, payload_len, 1);
                 continue;
             }
-            if (csilk_client_ref(cl) != 0) {
+            if (_csilk_client_ref(cl) != 0) {
                 continue;
             }
             ws_room_send_job_t* job = malloc(sizeof(ws_room_send_job_t));
@@ -341,7 +341,7 @@ ws_room_deliver(ws_room_manager_t* mgr,
             if (!job || (payload_len > 0 && !copy)) {
                 free(copy);
                 free(job);
-                csilk_client_unref(cl);
+                _csilk_client_unref(cl);
                 continue;
             }
             if (payload_len > 0) {
@@ -354,7 +354,7 @@ ws_room_deliver(ws_room_manager_t* mgr,
             if (_csilk_dispatch_try(target, _ws_room_send_dispatch_cb, job) < 0) {
                 free(job->payload);
                 free(job);
-                csilk_client_unref(cl);
+                _csilk_client_unref(cl);
             }
         }
     }

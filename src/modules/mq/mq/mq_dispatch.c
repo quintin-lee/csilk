@@ -43,7 +43,7 @@ _mq_broadcast_dispatch_cb(void* arg)
     if (!csilk_ctx_is_closed(t->ctx)) {
         csilk_ws_send(t->ctx, (const uint8_t*)t->json, t->len, 0x1);
     }
-    csilk_client_unref(t->client);
+    _csilk_client_unref(t->client);
     free(t->json);
     free(t);
 }
@@ -89,7 +89,7 @@ _mq_broadcast(csilk_mq_t* mq, const char* event, const char* topic, size_t len)
         csilk_client_t* cl = (csilk_client_t*)_csilk_get_internal_client(mc);
         if (cl != NULL) {
             if (dispatch_count < dispatch_cap) {
-                csilk_client_ref(cl);
+                _csilk_client_ref(cl);
                 dispatch_targets[dispatch_count++] = mc;
             }
         } else if (inline_count < inline_cap) {
@@ -144,7 +144,7 @@ _mq_broadcast(csilk_mq_t* mq, const char* event, const char* topic, size_t len)
                 free(t);
                 free(jcopy);
                 if (cl) {
-                    csilk_client_unref(cl);
+                    _csilk_client_unref(cl);
                 }
                 continue;
             }
@@ -155,7 +155,7 @@ _mq_broadcast(csilk_mq_t* mq, const char* event, const char* topic, size_t len)
             t->len = json_len;
             if (_csilk_dispatch_try(mc, _mq_broadcast_dispatch_cb, t) != 0) {
                 if (cl) {
-                    csilk_client_unref(cl);
+                    _csilk_client_unref(cl);
                 }
                 free(t->json);
                 free(t);
@@ -166,7 +166,7 @@ _mq_broadcast(csilk_mq_t* mq, const char* event, const char* topic, size_t len)
         for (size_t i = 0; i < dispatch_count; i++) {
             csilk_client_t* cl = (csilk_client_t*)_csilk_get_internal_client(dispatch_targets[i]);
             if (cl) {
-                csilk_client_unref(cl);
+                _csilk_client_unref(cl);
             }
         }
     }

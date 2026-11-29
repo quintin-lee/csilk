@@ -152,6 +152,24 @@ if [[ -n "$EXTRA_SYMBOLS" ]]; then
 fi
 echo "  ✔ Bidirectional baseline check passed (0 unregistered symbols added)."
 
+# 2c. Every symbol in the frozen baseline must be declared in public include/ headers.
+if command -v python3 >/dev/null 2>&1; then
+    UNDECLARED_BASELINE=$(python3 -c '
+import glob, pathlib
+baseline = sorted(pathlib.Path("cmake/abi_baseline_symbols.txt").read_text().splitlines())
+hdrs = "\n".join(pathlib.Path(f).read_text() for f in sorted(glob.glob("include/**/*.h", recursive=True)))
+for s in baseline:
+    if s and s not in hdrs:
+        print(s)
+')
+    if [[ -n "$UNDECLARED_BASELINE" ]]; then
+        echo "❌ ABI Gate Failure: Baseline contains symbols not declared anywhere under include/:" >&2
+        echo "$UNDECLARED_BASELINE" >&2
+        exit 1
+    fi
+    echo "  ✔ Public header declaration check passed (100% of baseline symbols declared in include/)."
+fi
+
 # 3. Optional deep AST-level diff if libabigail is installed
 if command -v abidiff >/dev/null 2>&1 && command -v abidw >/dev/null 2>&1; then
     echo "  -> Running libabigail deep ABI check..."

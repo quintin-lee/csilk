@@ -40,7 +40,7 @@ extern csilk_json_t* csilk_generate_openapi_json(csilk_router_t* router,
  * @note The response is sent synchronously via csilk_json(). On failure, a
  *       500 error response is sent. */
 void
-csilk_openapi_cache_invalidate(void)
+_csilk_openapi_cache_invalidate(void)
 {
     /* No-op: OpenAPI caching is maintained per-router on csilk_router_t */
 }

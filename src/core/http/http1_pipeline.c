@@ -71,14 +71,14 @@ _csilk_handle_post_response(csilk_client_t* client, int keep_alive)
             return;
         }
         CSILK_LOG_I("_csilk_handle_post_response: restarting read");
-        extern void csilk_conn_set_state(csilk_client_t * client, csilk_conn_state_t new_state);
+        extern void _csilk_conn_set_state(csilk_client_t * client, csilk_conn_state_t new_state);
         extern void on_idle_timeout(csilk_io_timer_t * handle);
-        extern void csilk_client_read_start(csilk_client_t * client);
-        csilk_conn_set_state(client, CSILK_CONN_READING);
+        extern void _csilk_client_read_start(csilk_client_t * client);
+        _csilk_conn_set_state(client, CSILK_CONN_READING);
         unsigned int idle_timeout = _csilk_server_get_idle_timeout_ms(client->server);
         csilk_io_timer_start(&client->timer, on_idle_timeout, idle_timeout, 0);
         llhttp_resume(&client->parser);
-        csilk_client_read_start(client);
+        _csilk_client_read_start(client);
     } else {
         if (client->pending_writes > 0) {
             /* Defer closing the socket until queued async writes complete

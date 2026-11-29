@@ -161,7 +161,7 @@ test_arena_reset()
     printf("csilk_arena_reset passed!\n");
 }
 
-extern void csilk_arena_flush_free_list(void);
+extern void _csilk_arena_flush_free_list(void);
 
 #ifdef TEST_OOM
 extern int csilk_arena_get_tls_chunk_count(void);
@@ -249,7 +249,7 @@ test_arena_multi_tier_tls_cache(void)
     printf("Testing multi-tier TLS chunk caching (4K, 16K, 64K)...\n");
 
     /* Flush cache initially */
-    csilk_arena_flush_free_list();
+    _csilk_arena_flush_free_list();
 
     /* Test 16KB tier */
     csilk_arena_t* a16 = csilk_arena_new(16384);
@@ -273,7 +273,7 @@ test_arena_multi_tier_tls_cache(void)
     assert(p64 != NULL);
     csilk_arena_free(a64_2);
 
-    csilk_arena_flush_free_list();
+    _csilk_arena_flush_free_list();
     printf("multi-tier TLS chunk caching passed!\n");
 }
 
@@ -331,7 +331,7 @@ test_arena_tls_chunk_limits(void)
     assert(CSILK_MAX_TLS_CHUNKS > 0);
 
 #ifdef TEST_OOM
-    csilk_arena_flush_free_list();
+    _csilk_arena_flush_free_list();
 
     int            n_small = CSILK_MAX_TLS_CHUNKS_PER_TIER + 4;
     csilk_arena_t* small_arenas[n_small];
@@ -369,7 +369,7 @@ test_arena_tls_chunk_limits(void)
         csilk_arena_free(large_arenas[i]);
     }
     assert(csilk_arena_get_tls_chunk_count() <= CSILK_MAX_TLS_CHUNKS);
-    csilk_arena_flush_free_list();
+    _csilk_arena_flush_free_list();
 #endif
     printf("arena TLS chunk cap tests passed!\n");
 }

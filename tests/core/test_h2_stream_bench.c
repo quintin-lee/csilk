@@ -485,7 +485,7 @@ test_h2_formal_lifecycle(void)
     }
     assert(client->h2_stream_map.count == 50);
 
-    csilk_conn_set_state(client, CSILK_CONN_CLOSING);
+    _csilk_conn_set_state(client, CSILK_CONN_CLOSING);
     client_destroy(client);
 
     assert(client->state == CSILK_CONN_INIT);

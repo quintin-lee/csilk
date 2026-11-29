@@ -12,7 +12,7 @@ test_sql_rewrite_placeholders_unit(void)
 {
     int   count = 0;
     char* res =
-        csilk_sql_rewrite_placeholders("SELECT * FROM users WHERE id = ? AND name = ?", &count);
+        _csilk_sql_rewrite_placeholders("SELECT * FROM users WHERE id = ? AND name = ?", &count);
     assert(res != nullptr);
     assert(count == 2);
     assert(strcmp(res, "SELECT * FROM users WHERE id = $1 AND name = $2") == 0);
@@ -20,7 +20,7 @@ test_sql_rewrite_placeholders_unit(void)
 
     /* Test literal quote skipping */
     count = 0;
-    res = csilk_sql_rewrite_placeholders("SELECT 'what?is?this' FROM users WHERE id = ?", &count);
+    res = _csilk_sql_rewrite_placeholders("SELECT 'what?is?this' FROM users WHERE id = ?", &count);
     assert(res != nullptr);
     assert(count == 1);
     assert(strcmp(res, "SELECT 'what?is?this' FROM users WHERE id = $1") == 0);
@@ -28,7 +28,7 @@ test_sql_rewrite_placeholders_unit(void)
 
     /* Test escaped quotes in string literal */
     count = 0;
-    res = csilk_sql_rewrite_placeholders("SELECT 'O''Reilly?test' WHERE x = ? AND y = ?", &count);
+    res = _csilk_sql_rewrite_placeholders("SELECT 'O''Reilly?test' WHERE x = ? AND y = ?", &count);
     assert(res != nullptr);
     assert(count == 2);
     assert(strcmp(res, "SELECT 'O''Reilly?test' WHERE x = $1 AND y = $2") == 0);

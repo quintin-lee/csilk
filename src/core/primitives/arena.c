@@ -179,7 +179,7 @@ arena_aligned_free(void* ptr, size_t size)
  * before the thread exits to prevent ASAN from reporting the cached chunks
  * as memory leaks when arenas were used on a non-main thread. */
 void
-csilk_arena_flush_free_list(void)
+_csilk_arena_flush_free_list(void)
 {
     for (int t = 0; t < CSILK_ARENA_TIER_COUNT; t++) {
         csilk_arena_chunk_t* curr = tls_tier_free_lists[t];
@@ -200,7 +200,7 @@ static void
 arena_tls_cleanup(void* unused)
 {
     (void)unused;
-    csilk_arena_flush_free_list();
+    _csilk_arena_flush_free_list();
 }
 
 static void
@@ -216,7 +216,7 @@ arena_init_tls_key(void)
  * process via csilk_once. Safe to call multiple times.
  */
 void
-csilk_arena_init(void)
+_csilk_arena_init(void)
 {
     static csilk_once_t once = CSILK_ONCE_INIT;
     csilk_once(&once, arena_init_tls_key);
@@ -225,7 +225,7 @@ csilk_arena_init(void)
 static inline void
 arena_ensure_tls_cleanup_registered(void)
 {
-    csilk_arena_init();
+    _csilk_arena_init();
     if (csilk_key_get(g_arena_tls_key) == NULL) {
         csilk_key_set(g_arena_tls_key, (void*)1);
     }

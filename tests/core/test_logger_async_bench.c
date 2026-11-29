@@ -441,7 +441,7 @@ run_benchmark_case(int num_threads, int num_requests_per_thread, int logs_per_re
 __attribute__((optimize("O0"))) int
 main(void)
 {
-    csilk_arena_init();
+    _csilk_arena_init();
     csilk_reflect_init();
     printf("=================================================================\n");
     printf("     Asynchronous Lock-Free Logger Tests & Benchmark Suite       \n");

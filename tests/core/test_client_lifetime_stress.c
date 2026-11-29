@@ -99,32 +99,32 @@ test_100k_client_reuse(void)
         assert(atomic_load(&client->pending_io) == 0);
 
         /* Transition through full lifecycle */
-        csilk_conn_set_state(client, CSILK_CONN_ACCEPTED);
-        csilk_client_ref(client); /* Base ref = 1 */
+        _csilk_conn_set_state(client, CSILK_CONN_ACCEPTED);
+        _csilk_client_ref(client); /* Base ref = 1 */
 
-        csilk_conn_set_state(client, CSILK_CONN_READING);
+        _csilk_conn_set_state(client, CSILK_CONN_READING);
 
         /* In-flight write */
-        csilk_conn_set_state(client, CSILK_CONN_WRITING);
-        csilk_client_ref(client);             /* ref = 2 */
+        _csilk_conn_set_state(client, CSILK_CONN_WRITING);
+        _csilk_client_ref(client);            /* ref = 2 */
         _csilk_client_pending_io_inc(client); /* pio = 1 */
 
         /* Async lease */
-        csilk_client_ref(client); /* ref = 3 */
+        _csilk_client_ref(client); /* ref = 3 */
 
         /* Connection starts closing */
-        csilk_conn_set_state(client, CSILK_CONN_CLOSING);
+        _csilk_conn_set_state(client, CSILK_CONN_CLOSING);
         client->ctx.conn_closed = 1;
 
         /* Complete async lease */
-        csilk_client_unref(client); /* ref = 2 */
+        _csilk_client_unref(client); /* ref = 2 */
 
         /* Complete write */
         _csilk_client_pending_io_dec(client); /* pio = 0 */
-        csilk_client_unref(client);           /* ref = 1 */
+        _csilk_client_unref(client);          /* ref = 1 */
 
         /* Release base ref */
-        csilk_client_unref(client); /* ref = 0, pio = 0 -> destroyed & pooled */
+        _csilk_client_unref(client); /* ref = 0, pio = 0 -> destroyed & pooled */
 
         assert(client->state == CSILK_CONN_INIT);
     }
@@ -164,20 +164,20 @@ worker_stress_thread(void* arg)
         client->server = ctx->server;
         client->owner_pool = wp;
 
-        csilk_conn_set_state(client, CSILK_CONN_ACCEPTED);
-        csilk_client_ref(client);
+        _csilk_conn_set_state(client, CSILK_CONN_ACCEPTED);
+        _csilk_client_ref(client);
 
         /* Simulate concurrent sub-operations */
-        csilk_client_ref(client);
+        _csilk_client_ref(client);
         _csilk_client_pending_io_inc(client);
 
-        csilk_conn_set_state(client, CSILK_CONN_READING);
-        csilk_conn_set_state(client, CSILK_CONN_WRITING);
-        csilk_conn_set_state(client, CSILK_CONN_CLOSING);
+        _csilk_conn_set_state(client, CSILK_CONN_READING);
+        _csilk_conn_set_state(client, CSILK_CONN_WRITING);
+        _csilk_conn_set_state(client, CSILK_CONN_CLOSING);
 
         _csilk_client_pending_io_dec(client);
-        csilk_client_unref(client);
-        csilk_client_unref(client); /* Triggers recycle to wp */
+        _csilk_client_unref(client);
+        _csilk_client_unref(client); /* Triggers recycle to wp */
     }
 
     return NULL;
@@ -229,10 +229,10 @@ test_aba_delayed_recycle_task_prevention(void)
     uint64_t gen1 = client->generation;
     assert(gen1 == 1);
 
-    csilk_conn_set_state(client, CSILK_CONN_ACCEPTED);
-    csilk_client_ref(client);
-    csilk_conn_set_state(client, CSILK_CONN_CLOSING);
-    csilk_client_unref(client); /* Recycled to pool */
+    _csilk_conn_set_state(client, CSILK_CONN_ACCEPTED);
+    _csilk_client_ref(client);
+    _csilk_conn_set_state(client, CSILK_CONN_CLOSING);
+    _csilk_client_unref(client); /* Recycled to pool */
 
     assert(client->state == CSILK_CONN_INIT);
 
@@ -242,8 +242,8 @@ test_aba_delayed_recycle_task_prevention(void)
     assert(reused->generation == 2);
     reused->server = s;
     reused->owner_pool = wp;
-    csilk_conn_set_state(reused, CSILK_CONN_ACCEPTED);
-    csilk_client_ref(reused);
+    _csilk_conn_set_state(reused, CSILK_CONN_ACCEPTED);
+    _csilk_client_ref(reused);
 
     /* A stale delayed recycle task arrives claiming generation 1 */
     /* It must NOT destroy the active connection at generation 2! */
@@ -256,8 +256,8 @@ test_aba_delayed_recycle_task_prevention(void)
     assert(atomic_load(&reused->ref_count) == 1);
 
     /* Clean teardown */
-    csilk_conn_set_state(reused, CSILK_CONN_CLOSING);
-    csilk_client_unref(reused);
+    _csilk_conn_set_state(reused, CSILK_CONN_CLOSING);
+    _csilk_client_unref(reused);
     assert(reused->state == CSILK_CONN_INIT);
 
     free_mock_server_with_workers(s);
@@ -284,11 +284,11 @@ test_underflow_protection(void)
     assert(atomic_load(&client->pending_io) == 0);
 
     /* Unref on 0 must NOT underflow to -1 */
-    int r1 = csilk_client_unref(client);
+    int r1 = _csilk_client_unref(client);
     assert(r1 == 0);
     assert(atomic_load(&client->ref_count) == 0);
 
-    int r2 = csilk_client_unref(client);
+    int r2 = _csilk_client_unref(client);
     assert(r2 == 0);
     assert(atomic_load(&client->ref_count) == 0);
 

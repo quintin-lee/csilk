@@ -50,13 +50,13 @@ csilk_simd_has_avx2(void)
  *
  * On POSIX systems with _POSIX_C_SOURCE >= 200112L this uses posix_memalign.
  * Otherwise it overallocates and stores the original pointer immediately
- * before the returned region so csilk_aligned_free() can recover it.
+ * before the returned region so _csilk_aligned_free() can recover it.
  *
  * @param alignment Required alignment, a power of two (must be >= 1).
  * @param size      Number of usable bytes to allocate.
  * @return Aligned pointer, or NULL on allocation failure. */
 void*
-csilk_aligned_alloc(size_t alignment, size_t size)
+_csilk_aligned_alloc(size_t alignment, size_t size)
 {
 #if defined(_POSIX_C_SOURCE) && _POSIX_C_SOURCE >= 200112L
     void* ptr = NULL;
@@ -76,15 +76,15 @@ csilk_aligned_alloc(size_t alignment, size_t size)
 }
 
 /**
- * @brief Free a pointer returned by csilk_aligned_alloc().
+ * @brief Free a pointer returned by _csilk_aligned_alloc().
  *
  * Safe to call with NULL. Mirrors the allocation strategy used by
- * csilk_aligned_alloc() (a plain free() under posix_memalign, or freeing the
+ * _csilk_aligned_alloc() (a plain free() under posix_memalign, or freeing the
  * stored original pointer otherwise).
  *
  * @param ptr Pointer to release (may be NULL). */
 void
-csilk_aligned_free(void* ptr)
+_csilk_aligned_free(void* ptr)
 {
     if (!ptr) {
         return;
@@ -123,7 +123,7 @@ avx2_hsum256_ps(__m256 v)
  * @param dim Number of components per vector.
  * @return Cosine distance (0 = identical, 2 = opposite). */
 float
-csilk_simd_cosine_distance(const float* a, const float* b, size_t dim)
+_csilk_simd_cosine_distance(const float* a, const float* b, size_t dim)
 {
     if (!a || !b || dim == 0) {
         return 1.0f;
@@ -182,7 +182,7 @@ csilk_simd_cosine_distance(const float* a, const float* b, size_t dim)
  * @param dim Number of components per vector.
  * @return Squared Euclidean distance. */
 float
-csilk_simd_l2_distance(const float* a, const float* b, size_t dim)
+_csilk_simd_l2_distance(const float* a, const float* b, size_t dim)
 {
     if (!a || !b || dim == 0) {
         return 0.0f;
@@ -214,14 +214,14 @@ csilk_simd_l2_distance(const float* a, const float* b, size_t dim)
  *
  * Returns 0.0f for degenerate inputs (NULL pointers or zero dimension). The
  * result is negated so that smaller values correspond to "more similar"
- * vectors, matching the minimising convention of csilk_hnsw_search().
+ * vectors, matching the minimising convention of _csilk_hnsw_search().
  *
  * @param a   First vector (must contain @p dim floats if non-NULL).
  * @param b   Second vector (must contain @p dim floats if non-NULL).
  * @param dim Number of components per vector.
  * @return Negated dot product. */
 float
-csilk_simd_dot_product(const float* a, const float* b, size_t dim)
+_csilk_simd_dot_product(const float* a, const float* b, size_t dim)
 {
     if (!a || !b || dim == 0) {
         return 0.0f;

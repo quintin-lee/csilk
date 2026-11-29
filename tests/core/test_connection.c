@@ -186,16 +186,16 @@ test_client_ip_mock_returns_null(void)
 static void
 test_conn_state_strings(void)
 {
-    if (strcmp(csilk_conn_state_str(CSILK_CONN_INIT), "INIT") == 0 &&
-        strcmp(csilk_conn_state_str(CSILK_CONN_ACCEPTED), "ACCEPTED") == 0 &&
-        strcmp(csilk_conn_state_str(CSILK_CONN_TLS), "TLS") == 0 &&
-        strcmp(csilk_conn_state_str(CSILK_CONN_READING), "READING") == 0 &&
-        strcmp(csilk_conn_state_str(CSILK_CONN_PROCESSING), "PROCESSING") == 0 &&
-        strcmp(csilk_conn_state_str(CSILK_CONN_WRITING), "WRITING") == 0 &&
-        strcmp(csilk_conn_state_str(CSILK_CONN_STREAMING), "STREAMING") == 0 &&
-        strcmp(csilk_conn_state_str(CSILK_CONN_CLOSING), "CLOSING") == 0 &&
-        strcmp(csilk_conn_state_str(CSILK_CONN_CLOSED), "CLOSED") == 0 &&
-        strcmp(csilk_conn_state_str((csilk_conn_state_t)99), "UNKNOWN") == 0) {
+    if (strcmp(_csilk_conn_state_str(CSILK_CONN_INIT), "INIT") == 0 &&
+        strcmp(_csilk_conn_state_str(CSILK_CONN_ACCEPTED), "ACCEPTED") == 0 &&
+        strcmp(_csilk_conn_state_str(CSILK_CONN_TLS), "TLS") == 0 &&
+        strcmp(_csilk_conn_state_str(CSILK_CONN_READING), "READING") == 0 &&
+        strcmp(_csilk_conn_state_str(CSILK_CONN_PROCESSING), "PROCESSING") == 0 &&
+        strcmp(_csilk_conn_state_str(CSILK_CONN_WRITING), "WRITING") == 0 &&
+        strcmp(_csilk_conn_state_str(CSILK_CONN_STREAMING), "STREAMING") == 0 &&
+        strcmp(_csilk_conn_state_str(CSILK_CONN_CLOSING), "CLOSING") == 0 &&
+        strcmp(_csilk_conn_state_str(CSILK_CONN_CLOSED), "CLOSED") == 0 &&
+        strcmp(_csilk_conn_state_str((csilk_conn_state_t)99), "UNKNOWN") == 0) {
         PASS();
     } else {
         FAIL("conn_state_str mismatch");
@@ -209,62 +209,62 @@ test_conn_state_lifecycle_flow(void)
     memset(&client, 0, sizeof(client));
 
     client.state = CSILK_CONN_INIT;
-    if (csilk_conn_get_state(&client) != CSILK_CONN_INIT) {
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_INIT) {
         FAIL("initial state should be INIT");
         return;
     }
 
-    csilk_conn_set_state(&client, CSILK_CONN_ACCEPTED);
-    if (csilk_conn_get_state(&client) != CSILK_CONN_ACCEPTED) {
+    _csilk_conn_set_state(&client, CSILK_CONN_ACCEPTED);
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_ACCEPTED) {
         FAIL("expected ACCEPTED");
         return;
     }
 
-    csilk_conn_set_state(&client, CSILK_CONN_TLS);
-    if (csilk_conn_get_state(&client) != CSILK_CONN_TLS) {
+    _csilk_conn_set_state(&client, CSILK_CONN_TLS);
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_TLS) {
         FAIL("expected TLS");
         return;
     }
 
-    csilk_conn_set_state(&client, CSILK_CONN_READING);
-    if (csilk_conn_get_state(&client) != CSILK_CONN_READING) {
+    _csilk_conn_set_state(&client, CSILK_CONN_READING);
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_READING) {
         FAIL("expected READING");
         return;
     }
 
-    csilk_conn_set_state(&client, CSILK_CONN_PROCESSING);
-    if (csilk_conn_get_state(&client) != CSILK_CONN_PROCESSING) {
+    _csilk_conn_set_state(&client, CSILK_CONN_PROCESSING);
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_PROCESSING) {
         FAIL("expected PROCESSING");
         return;
     }
 
-    csilk_conn_set_state(&client, CSILK_CONN_WRITING);
-    if (csilk_conn_get_state(&client) != CSILK_CONN_WRITING) {
+    _csilk_conn_set_state(&client, CSILK_CONN_WRITING);
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_WRITING) {
         FAIL("expected WRITING");
         return;
     }
 
-    csilk_conn_set_state(&client, CSILK_CONN_STREAMING);
-    if (csilk_conn_get_state(&client) != CSILK_CONN_STREAMING) {
+    _csilk_conn_set_state(&client, CSILK_CONN_STREAMING);
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_STREAMING) {
         FAIL("expected STREAMING");
         return;
     }
 
     /* Keep-alive roundtrip back to READING */
-    csilk_conn_set_state(&client, CSILK_CONN_READING);
-    if (csilk_conn_get_state(&client) != CSILK_CONN_READING) {
+    _csilk_conn_set_state(&client, CSILK_CONN_READING);
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_READING) {
         FAIL("expected keep-alive READING");
         return;
     }
 
-    csilk_conn_set_state(&client, CSILK_CONN_CLOSING);
-    if (csilk_conn_get_state(&client) != CSILK_CONN_CLOSING) {
+    _csilk_conn_set_state(&client, CSILK_CONN_CLOSING);
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_CLOSING) {
         FAIL("expected CLOSING");
         return;
     }
 
-    csilk_conn_set_state(&client, CSILK_CONN_CLOSED);
-    if (csilk_conn_get_state(&client) != CSILK_CONN_CLOSED) {
+    _csilk_conn_set_state(&client, CSILK_CONN_CLOSED);
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_CLOSED) {
         FAIL("expected CLOSED");
         return;
     }
@@ -279,15 +279,15 @@ test_conn_state_invariants(void)
     memset(&client, 0, sizeof(client));
 
     /* 1. NULL client handling */
-    csilk_conn_set_state(NULL, CSILK_CONN_READING);
-    if (csilk_conn_get_state(NULL) != CSILK_CONN_CLOSED) {
+    _csilk_conn_set_state(NULL, CSILK_CONN_READING);
+    if (_csilk_conn_get_state(NULL) != CSILK_CONN_CLOSED) {
         FAIL("NULL client should report CLOSED");
         return;
     }
 
     /* 2. Transition out of CLOSING to non-CLOSED rejected */
     client.state = CSILK_CONN_CLOSING;
-    csilk_conn_set_state(&client, CSILK_CONN_PROCESSING);
+    _csilk_conn_set_state(&client, CSILK_CONN_PROCESSING);
     if (client.state != CSILK_CONN_CLOSING) {
         FAIL("transition from CLOSING to PROCESSING must be ignored");
         return;
@@ -295,14 +295,14 @@ test_conn_state_invariants(void)
 
     /* 3. Transition out of CLOSED to anything other than INIT rejected */
     client.state = CSILK_CONN_CLOSED;
-    csilk_conn_set_state(&client, CSILK_CONN_READING);
+    _csilk_conn_set_state(&client, CSILK_CONN_READING);
     if (client.state != CSILK_CONN_CLOSED) {
         FAIL("transition from CLOSED to READING must be ignored");
         return;
     }
 
     /* 4. Transition from CLOSED to INIT (pool recycling) allowed */
-    csilk_conn_set_state(&client, CSILK_CONN_INIT);
+    _csilk_conn_set_state(&client, CSILK_CONN_INIT);
     if (client.state != CSILK_CONN_INIT) {
         FAIL("transition from CLOSED to INIT must be allowed for pool reuse");
         return;
@@ -485,14 +485,14 @@ test_conn_state_all_matrix_transitions(void)
     for (int from = 0; from < 9; from++) {
         for (int to = 0; to < 9; to++) {
             bool is_valid =
-                csilk_conn_is_valid_transition((csilk_conn_state_t)from, (csilk_conn_state_t)to);
+                _csilk_conn_is_valid_transition((csilk_conn_state_t)from, (csilk_conn_state_t)to);
             if (is_valid != expected[from][to]) {
                 char err[128];
                 snprintf(err,
                          sizeof(err),
                          "Matrix mismatch: %s -> %s expected %d got %d",
-                         csilk_conn_state_str((csilk_conn_state_t)from),
-                         csilk_conn_state_str((csilk_conn_state_t)to),
+                         _csilk_conn_state_str((csilk_conn_state_t)from),
+                         _csilk_conn_state_str((csilk_conn_state_t)to),
                          expected[from][to],
                          is_valid);
                 FAIL(err);
@@ -502,27 +502,27 @@ test_conn_state_all_matrix_transitions(void)
             csilk_client_t client;
             memset(&client, 0, sizeof(client));
             client.state = (csilk_conn_state_t)from;
-            csilk_conn_set_state(&client, (csilk_conn_state_t)to);
+            _csilk_conn_set_state(&client, (csilk_conn_state_t)to);
 
             if (expected[from][to]) {
-                if (csilk_conn_get_state(&client) != (csilk_conn_state_t)to) {
+                if (_csilk_conn_get_state(&client) != (csilk_conn_state_t)to) {
                     char err[128];
                     snprintf(err,
                              sizeof(err),
                              "Allowed transition %s -> %s did not set state",
-                             csilk_conn_state_str((csilk_conn_state_t)from),
-                             csilk_conn_state_str((csilk_conn_state_t)to));
+                             _csilk_conn_state_str((csilk_conn_state_t)from),
+                             _csilk_conn_state_str((csilk_conn_state_t)to));
                     FAIL(err);
                     return;
                 }
             } else {
-                if (csilk_conn_get_state(&client) != (csilk_conn_state_t)from) {
+                if (_csilk_conn_get_state(&client) != (csilk_conn_state_t)from) {
                     char err[128];
                     snprintf(err,
                              sizeof(err),
                              "Forbidden transition %s -> %s was not rejected",
-                             csilk_conn_state_str((csilk_conn_state_t)from),
-                             csilk_conn_state_str((csilk_conn_state_t)to));
+                             _csilk_conn_state_str((csilk_conn_state_t)from),
+                             _csilk_conn_state_str((csilk_conn_state_t)to));
                     FAIL(err);
                     return;
                 }
@@ -546,8 +546,8 @@ test_conn_state_explicit_forbidden_rules(void)
     /* Rule 4.1: INIT -> WRITING forbidden */
     memset(&client, 0, sizeof(client));
     client.state = CSILK_CONN_INIT;
-    csilk_conn_set_state(&client, CSILK_CONN_WRITING);
-    if (csilk_conn_get_state(&client) != CSILK_CONN_INIT) {
+    _csilk_conn_set_state(&client, CSILK_CONN_WRITING);
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_INIT) {
         FAIL("INIT -> WRITING must be forbidden");
         return;
     }
@@ -555,8 +555,8 @@ test_conn_state_explicit_forbidden_rules(void)
     /* Rule 4.2: INIT -> STREAMING forbidden */
     memset(&client, 0, sizeof(client));
     client.state = CSILK_CONN_INIT;
-    csilk_conn_set_state(&client, CSILK_CONN_STREAMING);
-    if (csilk_conn_get_state(&client) != CSILK_CONN_INIT) {
+    _csilk_conn_set_state(&client, CSILK_CONN_STREAMING);
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_INIT) {
         FAIL("INIT -> STREAMING must be forbidden");
         return;
     }
@@ -564,8 +564,8 @@ test_conn_state_explicit_forbidden_rules(void)
     /* Rule 4.3: ACCEPTED -> WRITING forbidden */
     memset(&client, 0, sizeof(client));
     client.state = CSILK_CONN_ACCEPTED;
-    csilk_conn_set_state(&client, CSILK_CONN_WRITING);
-    if (csilk_conn_get_state(&client) != CSILK_CONN_ACCEPTED) {
+    _csilk_conn_set_state(&client, CSILK_CONN_WRITING);
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_ACCEPTED) {
         FAIL("ACCEPTED -> WRITING must be forbidden");
         return;
     }
@@ -573,8 +573,8 @@ test_conn_state_explicit_forbidden_rules(void)
     /* Rule 4.4: TLS -> WRITING forbidden */
     memset(&client, 0, sizeof(client));
     client.state = CSILK_CONN_TLS;
-    csilk_conn_set_state(&client, CSILK_CONN_WRITING);
-    if (csilk_conn_get_state(&client) != CSILK_CONN_TLS) {
+    _csilk_conn_set_state(&client, CSILK_CONN_WRITING);
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_TLS) {
         FAIL("TLS -> WRITING must be forbidden");
         return;
     }
@@ -586,8 +586,8 @@ test_conn_state_explicit_forbidden_rules(void)
         }
         memset(&client, 0, sizeof(client));
         client.state = CSILK_CONN_CLOSING;
-        csilk_conn_set_state(&client, (csilk_conn_state_t)st);
-        if (csilk_conn_get_state(&client) != CSILK_CONN_CLOSING) {
+        _csilk_conn_set_state(&client, (csilk_conn_state_t)st);
+        if (_csilk_conn_get_state(&client) != CSILK_CONN_CLOSING) {
             FAIL("CLOSING -> non-CLOSED must be forbidden");
             return;
         }
@@ -600,8 +600,8 @@ test_conn_state_explicit_forbidden_rules(void)
         }
         memset(&client, 0, sizeof(client));
         client.state = CSILK_CONN_CLOSED;
-        csilk_conn_set_state(&client, (csilk_conn_state_t)st);
-        if (csilk_conn_get_state(&client) != CSILK_CONN_CLOSED) {
+        _csilk_conn_set_state(&client, (csilk_conn_state_t)st);
+        if (_csilk_conn_get_state(&client) != CSILK_CONN_CLOSED) {
             FAIL("CLOSED -> non-INIT must be forbidden");
             return;
         }
@@ -618,17 +618,17 @@ test_conn_state_lifecycle_flows_comprehensive(void)
     /* Flow 1: HTTP/1.1 Standard keep-alive lifecycle */
     memset(&client, 0, sizeof(client));
     client.state = CSILK_CONN_INIT;
-    csilk_conn_set_state(&client, CSILK_CONN_ACCEPTED);
-    csilk_conn_set_state(&client, CSILK_CONN_READING);
-    csilk_conn_set_state(&client, CSILK_CONN_PROCESSING);
-    csilk_conn_set_state(&client, CSILK_CONN_WRITING);
-    csilk_conn_set_state(&client, CSILK_CONN_READING); /* keep-alive loop */
-    csilk_conn_set_state(&client, CSILK_CONN_PROCESSING);
-    csilk_conn_set_state(&client, CSILK_CONN_WRITING);
-    csilk_conn_set_state(&client, CSILK_CONN_CLOSING);
-    csilk_conn_set_state(&client, CSILK_CONN_CLOSED);
-    csilk_conn_set_state(&client, CSILK_CONN_INIT); /* pool reuse */
-    if (csilk_conn_get_state(&client) != CSILK_CONN_INIT) {
+    _csilk_conn_set_state(&client, CSILK_CONN_ACCEPTED);
+    _csilk_conn_set_state(&client, CSILK_CONN_READING);
+    _csilk_conn_set_state(&client, CSILK_CONN_PROCESSING);
+    _csilk_conn_set_state(&client, CSILK_CONN_WRITING);
+    _csilk_conn_set_state(&client, CSILK_CONN_READING); /* keep-alive loop */
+    _csilk_conn_set_state(&client, CSILK_CONN_PROCESSING);
+    _csilk_conn_set_state(&client, CSILK_CONN_WRITING);
+    _csilk_conn_set_state(&client, CSILK_CONN_CLOSING);
+    _csilk_conn_set_state(&client, CSILK_CONN_CLOSED);
+    _csilk_conn_set_state(&client, CSILK_CONN_INIT); /* pool reuse */
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_INIT) {
         FAIL("Flow 1: HTTP/1.1 lifecycle failed");
         return;
     }
@@ -636,14 +636,14 @@ test_conn_state_lifecycle_flows_comprehensive(void)
     /* Flow 2: HTTPS lifecycle */
     memset(&client, 0, sizeof(client));
     client.state = CSILK_CONN_INIT;
-    csilk_conn_set_state(&client, CSILK_CONN_ACCEPTED);
-    csilk_conn_set_state(&client, CSILK_CONN_TLS);
-    csilk_conn_set_state(&client, CSILK_CONN_READING);
-    csilk_conn_set_state(&client, CSILK_CONN_PROCESSING);
-    csilk_conn_set_state(&client, CSILK_CONN_WRITING);
-    csilk_conn_set_state(&client, CSILK_CONN_CLOSING);
-    csilk_conn_set_state(&client, CSILK_CONN_CLOSED);
-    if (csilk_conn_get_state(&client) != CSILK_CONN_CLOSED) {
+    _csilk_conn_set_state(&client, CSILK_CONN_ACCEPTED);
+    _csilk_conn_set_state(&client, CSILK_CONN_TLS);
+    _csilk_conn_set_state(&client, CSILK_CONN_READING);
+    _csilk_conn_set_state(&client, CSILK_CONN_PROCESSING);
+    _csilk_conn_set_state(&client, CSILK_CONN_WRITING);
+    _csilk_conn_set_state(&client, CSILK_CONN_CLOSING);
+    _csilk_conn_set_state(&client, CSILK_CONN_CLOSED);
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_CLOSED) {
         FAIL("Flow 2: HTTPS lifecycle failed");
         return;
     }
@@ -651,16 +651,16 @@ test_conn_state_lifecycle_flows_comprehensive(void)
     /* Flow 3: WebSocket lifecycle */
     memset(&client, 0, sizeof(client));
     client.state = CSILK_CONN_INIT;
-    csilk_conn_set_state(&client, CSILK_CONN_ACCEPTED);
-    csilk_conn_set_state(&client, CSILK_CONN_READING);
-    csilk_conn_set_state(&client, CSILK_CONN_PROCESSING);
-    csilk_conn_set_state(&client, CSILK_CONN_STREAMING);
-    csilk_conn_set_state(&client, CSILK_CONN_STREAMING); /* frames */
-    csilk_conn_set_state(&client, CSILK_CONN_READING);   /* frame read */
-    csilk_conn_set_state(&client, CSILK_CONN_STREAMING);
-    csilk_conn_set_state(&client, CSILK_CONN_CLOSING);
-    csilk_conn_set_state(&client, CSILK_CONN_CLOSED);
-    if (csilk_conn_get_state(&client) != CSILK_CONN_CLOSED) {
+    _csilk_conn_set_state(&client, CSILK_CONN_ACCEPTED);
+    _csilk_conn_set_state(&client, CSILK_CONN_READING);
+    _csilk_conn_set_state(&client, CSILK_CONN_PROCESSING);
+    _csilk_conn_set_state(&client, CSILK_CONN_STREAMING);
+    _csilk_conn_set_state(&client, CSILK_CONN_STREAMING); /* frames */
+    _csilk_conn_set_state(&client, CSILK_CONN_READING);   /* frame read */
+    _csilk_conn_set_state(&client, CSILK_CONN_STREAMING);
+    _csilk_conn_set_state(&client, CSILK_CONN_CLOSING);
+    _csilk_conn_set_state(&client, CSILK_CONN_CLOSED);
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_CLOSED) {
         FAIL("Flow 3: WebSocket lifecycle failed");
         return;
     }
@@ -668,9 +668,9 @@ test_conn_state_lifecycle_flows_comprehensive(void)
     /* Flow 4: Early abort during INIT */
     memset(&client, 0, sizeof(client));
     client.state = CSILK_CONN_INIT;
-    csilk_conn_set_state(&client, CSILK_CONN_CLOSING);
-    csilk_conn_set_state(&client, CSILK_CONN_CLOSED);
-    if (csilk_conn_get_state(&client) != CSILK_CONN_CLOSED) {
+    _csilk_conn_set_state(&client, CSILK_CONN_CLOSING);
+    _csilk_conn_set_state(&client, CSILK_CONN_CLOSED);
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_CLOSED) {
         FAIL("Flow 4: Early abort during INIT failed");
         return;
     }
@@ -678,11 +678,11 @@ test_conn_state_lifecycle_flows_comprehensive(void)
     /* Flow 5: Early abort during TLS */
     memset(&client, 0, sizeof(client));
     client.state = CSILK_CONN_INIT;
-    csilk_conn_set_state(&client, CSILK_CONN_ACCEPTED);
-    csilk_conn_set_state(&client, CSILK_CONN_TLS);
-    csilk_conn_set_state(&client, CSILK_CONN_CLOSING);
-    csilk_conn_set_state(&client, CSILK_CONN_CLOSED);
-    if (csilk_conn_get_state(&client) != CSILK_CONN_CLOSED) {
+    _csilk_conn_set_state(&client, CSILK_CONN_ACCEPTED);
+    _csilk_conn_set_state(&client, CSILK_CONN_TLS);
+    _csilk_conn_set_state(&client, CSILK_CONN_CLOSING);
+    _csilk_conn_set_state(&client, CSILK_CONN_CLOSED);
+    if (_csilk_conn_get_state(&client) != CSILK_CONN_CLOSED) {
         FAIL("Flow 5: Early abort during TLS failed");
         return;
     }
@@ -716,26 +716,26 @@ test_conn_state_fuzz_transitions(void)
         int target = (int)(prng % 14) - 2;
 
         csilk_conn_state_t old_st = client.state;
-        bool should_allow = csilk_conn_is_valid_transition(old_st, (csilk_conn_state_t)target);
+        bool should_allow = _csilk_conn_is_valid_transition(old_st, (csilk_conn_state_t)target);
 
-        csilk_conn_set_state(&client, (csilk_conn_state_t)target);
+        _csilk_conn_set_state(&client, (csilk_conn_state_t)target);
 
         if (should_allow) {
             legal_transitions++;
-            if (csilk_conn_get_state(&client) != (csilk_conn_state_t)target) {
+            if (_csilk_conn_get_state(&client) != (csilk_conn_state_t)target) {
                 FAIL("Fuzz test: legal transition was not applied");
                 return;
             }
         } else {
             rejected_transitions++;
-            if (csilk_conn_get_state(&client) != old_st) {
+            if (_csilk_conn_get_state(&client) != old_st) {
                 FAIL("Fuzz test: illegal transition was incorrectly applied");
                 return;
             }
         }
 
         /* Verify universal invariants */
-        csilk_conn_state_t curr = csilk_conn_get_state(&client);
+        csilk_conn_state_t curr = _csilk_conn_get_state(&client);
         if ((int)curr < 0 || (int)curr >= 9) {
             FAIL("Fuzz test: client state is outside valid enum bounds");
             return;
@@ -745,12 +745,12 @@ test_conn_state_fuzz_transitions(void)
         if (curr == CSILK_CONN_CLOSED) {
             XORSHIFT32();
             if ((prng & 1) == 0) {
-                csilk_conn_set_state(&client, CSILK_CONN_INIT);
+                _csilk_conn_set_state(&client, CSILK_CONN_INIT);
             }
         } else if (curr == CSILK_CONN_CLOSING) {
             XORSHIFT32();
             if ((prng & 1) == 0) {
-                csilk_conn_set_state(&client, CSILK_CONN_CLOSED);
+                _csilk_conn_set_state(&client, CSILK_CONN_CLOSED);
             }
         }
     }
@@ -767,30 +767,31 @@ static void
 test_conn_state_boundary_and_null(void)
 {
     /* 1. NULL client */
-    csilk_conn_set_state(NULL, CSILK_CONN_ACCEPTED);
-    if (csilk_conn_get_state(NULL) != CSILK_CONN_CLOSED) {
+    _csilk_conn_set_state(NULL, CSILK_CONN_ACCEPTED);
+    if (_csilk_conn_get_state(NULL) != CSILK_CONN_CLOSED) {
         FAIL("NULL client should return CSILK_CONN_CLOSED");
         return;
     }
 
     /* 2. Out-of-range bounds in validity check */
-    if (csilk_conn_is_valid_transition((csilk_conn_state_t)-1, CSILK_CONN_INIT) != false) {
+    if (_csilk_conn_is_valid_transition((csilk_conn_state_t)-1, CSILK_CONN_INIT) != false) {
         FAIL("Negative from state should be invalid");
         return;
     }
-    if (csilk_conn_is_valid_transition(CSILK_CONN_INIT, (csilk_conn_state_t)-1) != false) {
+    if (_csilk_conn_is_valid_transition(CSILK_CONN_INIT, (csilk_conn_state_t)-1) != false) {
         FAIL("Negative to state should be invalid");
         return;
     }
-    if (csilk_conn_is_valid_transition((csilk_conn_state_t)9, CSILK_CONN_INIT) != false) {
+    if (_csilk_conn_is_valid_transition((csilk_conn_state_t)9, CSILK_CONN_INIT) != false) {
         FAIL("Out of range from state should be invalid");
         return;
     }
-    if (csilk_conn_is_valid_transition(CSILK_CONN_INIT, (csilk_conn_state_t)9) != false) {
+    if (_csilk_conn_is_valid_transition(CSILK_CONN_INIT, (csilk_conn_state_t)9) != false) {
         FAIL("Out of range to state should be invalid");
         return;
     }
-    if (csilk_conn_is_valid_transition((csilk_conn_state_t)100, (csilk_conn_state_t)200) != false) {
+    if (_csilk_conn_is_valid_transition((csilk_conn_state_t)100, (csilk_conn_state_t)200) !=
+        false) {
         FAIL("Extreme out of range states should be invalid");
         return;
     }
@@ -799,7 +800,7 @@ test_conn_state_boundary_and_null(void)
     csilk_client_t client;
     memset(&client, 0, sizeof(client));
     client.state = CSILK_CONN_READING;
-    csilk_conn_set_state(&client, (csilk_conn_state_t)99);
+    _csilk_conn_set_state(&client, (csilk_conn_state_t)99);
     if (client.state != CSILK_CONN_READING) {
         FAIL("Setting out of range state must be rejected");
         return;
@@ -827,23 +828,23 @@ test_lifetime_ref_unref_basic(void)
     }
 
     /* Ref count operations */
-    int r1 = csilk_client_ref(client);
+    int r1 = _csilk_client_ref(client);
     if (r1 != 1 || atomic_load(&client->ref_count) != 1) {
-        FAIL("csilk_client_ref failed");
+        FAIL("_csilk_client_ref failed");
         free_mock_server(s);
         return;
     }
 
-    int r2 = csilk_client_ref(client);
+    int r2 = _csilk_client_ref(client);
     if (r2 != 2 || atomic_load(&client->ref_count) != 2) {
-        FAIL("second csilk_client_ref failed");
+        FAIL("second _csilk_client_ref failed");
         free_mock_server(s);
         return;
     }
 
-    int u1 = csilk_client_unref(client);
+    int u1 = _csilk_client_unref(client);
     if (u1 != 1 || atomic_load(&client->ref_count) != 1) {
-        FAIL("csilk_client_unref failed");
+        FAIL("_csilk_client_unref failed");
         free_mock_server(s);
         return;
     }
@@ -864,7 +865,7 @@ test_lifetime_ref_unref_basic(void)
     }
 
     /* Clean unref */
-    csilk_client_unref(client);
+    _csilk_client_unref(client);
     free(client);
     free_mock_server(s);
     PASS();
@@ -882,20 +883,20 @@ test_lifetime_async_ref_prevents_uaf_and_early_recycle(void)
     client->generation = 1;
     s->active_connections = 1;
 
-    csilk_conn_set_state(client, CSILK_CONN_ACCEPTED);
-    csilk_client_ref(client); /* Base connection reference (ref=1) */
+    _csilk_conn_set_state(client, CSILK_CONN_ACCEPTED);
+    _csilk_client_ref(client); /* Base connection reference (ref=1) */
 
     /* 3 async background tasks borrow references */
-    csilk_client_ref(client); /* ref=2 (e.g. gzip compression) */
-    csilk_client_ref(client); /* ref=3 (e.g. async DB query) */
-    csilk_client_ref(client); /* ref=4 (e.g. dispatch task) */
+    _csilk_client_ref(client); /* ref=2 (e.g. gzip compression) */
+    _csilk_client_ref(client); /* ref=3 (e.g. async DB query) */
+    _csilk_client_ref(client); /* ref=4 (e.g. dispatch task) */
 
     /* Simulate client disconnect / timeout occurring on event loop */
-    csilk_conn_set_state(client, CSILK_CONN_CLOSING);
+    _csilk_conn_set_state(client, CSILK_CONN_CLOSING);
     client->ctx.conn_closed = 1;
 
     /* Base connection ref released */
-    csilk_client_unref(client); /* ref=3 */
+    _csilk_client_unref(client); /* ref=3 */
 
     /* Invariant: Cannot recycle because refs > 0 */
     _csilk_client_check_recycle(client);
@@ -906,7 +907,7 @@ test_lifetime_async_ref_prevents_uaf_and_early_recycle(void)
     }
 
     /* Task 1 finishes */
-    csilk_client_unref(client); /* ref=2 */
+    _csilk_client_unref(client); /* ref=2 */
     _csilk_client_check_recycle(client);
     if (wp->client_pool_count != 0) {
         FAIL("Client was recycled with 2 refs remaining");
@@ -915,7 +916,7 @@ test_lifetime_async_ref_prevents_uaf_and_early_recycle(void)
     }
 
     /* Task 2 finishes */
-    csilk_client_unref(client); /* ref=1 */
+    _csilk_client_unref(client); /* ref=1 */
     _csilk_client_check_recycle(client);
     if (wp->client_pool_count != 0) {
         FAIL("Client was recycled with 1 ref remaining");
@@ -924,7 +925,7 @@ test_lifetime_async_ref_prevents_uaf_and_early_recycle(void)
     }
 
     /* Task 3 finishes -> ref drops to 0 -> triggers recycle! */
-    csilk_client_unref(client); /* ref=0 -> recycled */
+    _csilk_client_unref(client); /* ref=0 -> recycled */
 
     if (wp->client_pool_count != 1) {
         FAIL("Client was not recycled to pool after all refs dropped to 0");
@@ -956,17 +957,17 @@ test_lifetime_pending_io_prevents_uaf_and_early_recycle(void)
     client->generation = 1;
     s->active_connections = 1;
 
-    csilk_conn_set_state(client, CSILK_CONN_ACCEPTED);
-    csilk_client_ref(client); /* Base connection reference (ref=1) */
+    _csilk_conn_set_state(client, CSILK_CONN_ACCEPTED);
+    _csilk_client_ref(client); /* Base connection reference (ref=1) */
 
     /* 2 in-flight writes queued */
     _csilk_client_pending_io_inc(client); /* pending_io = 1 */
     _csilk_client_pending_io_inc(client); /* pending_io = 2 */
 
     /* Connection close */
-    csilk_conn_set_state(client, CSILK_CONN_CLOSING);
+    _csilk_conn_set_state(client, CSILK_CONN_CLOSING);
     client->ctx.conn_closed = 1;
-    csilk_client_unref(client); /* ref drops to 0, but pending_io is 2! */
+    _csilk_client_unref(client); /* ref drops to 0, but pending_io is 2! */
 
     /* Must NOT recycle while pending_io > 0 */
     _csilk_client_check_recycle(client);
@@ -1019,7 +1020,7 @@ test_lifetime_aba_protection_generation_cycle(void)
     }
 
     /* Incarnation A completes and is recycled */
-    csilk_conn_set_state(client_a, CSILK_CONN_CLOSING);
+    _csilk_conn_set_state(client_a, CSILK_CONN_CLOSING);
     client_a->ctx.conn_closed = 1;
     csilk_ctx_release_async(&token_a); /* Drops lease ref */
     _csilk_client_check_recycle(client_a);
@@ -1068,10 +1069,10 @@ thread_stress_worker(void* arg)
 {
     thread_stress_arg_t* t = (thread_stress_arg_t*)arg;
     for (int i = 0; i < t->iterations; i++) {
-        csilk_client_ref(t->client);
+        _csilk_client_ref(t->client);
         _csilk_client_pending_io_inc(t->client);
         _csilk_client_pending_io_dec(t->client);
-        csilk_client_unref(t->client);
+        _csilk_client_unref(t->client);
     }
 }
 
@@ -1085,8 +1086,8 @@ test_lifetime_concurrent_multithread_stress(void)
     client->server = s;
     client->owner_pool = wp;
     client->generation = 1;
-    csilk_conn_set_state(client, CSILK_CONN_READING);
-    csilk_client_ref(client); /* Base connection reference */
+    _csilk_conn_set_state(client, CSILK_CONN_READING);
+    _csilk_client_ref(client); /* Base connection reference */
 
     const int           NUM_THREADS = 8;
     const int           ITERS_PER_THREAD = 10000;
@@ -1116,9 +1117,9 @@ test_lifetime_concurrent_multithread_stress(void)
     }
 
     /* Close and unref base */
-    csilk_conn_set_state(client, CSILK_CONN_CLOSING);
+    _csilk_conn_set_state(client, CSILK_CONN_CLOSING);
     client->ctx.conn_closed = 1;
-    csilk_client_unref(client);
+    _csilk_client_unref(client);
 
     if (wp->client_pool_count != 1) {
         FAIL("Client was not recycled after multithread stress test");

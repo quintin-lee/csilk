@@ -858,7 +858,7 @@ mysql_drv_set_nonblocking(csilk_db_pool_t* pool, int enable)
 }
 
 char*
-csilk_mysql_interpolate_params(void* mysql_ptr, const char* sql, const char** params)
+_csilk_mysql_interpolate_params(void* mysql_ptr, const char* sql, const char** params)
 {
     if (!sql) {
         return NULL;
@@ -1257,7 +1257,7 @@ mysql_submit_async_op(csilk_db_pool_t*        pool,
 
     mysql_conn_t* conn = (mysql_conn_t*)raw_conn;
 
-    char* query_str = csilk_mysql_interpolate_params(conn->db, sql, params);
+    char* query_str = _csilk_mysql_interpolate_params(conn->db, sql, params);
     if (!query_str) {
         csilk_db_pool_put_async(pool, raw_conn, lease_id, true);
         if (is_query) {

@@ -32,7 +32,7 @@ _csilk_async_op_unref(csilk_async_op_t* op)
     csilk_client_t* client = c ? (csilk_client_t*)c->_internal_client : NULL;
     _csilk_stream_unref(c);
     if (client) {
-        csilk_client_unref(client);
+        _csilk_client_unref(client);
     }
     free(op);
 }
@@ -75,7 +75,7 @@ _csilk_async_op_ctx_valid_owner(const csilk_async_op_t* op,
     if (!client) {
         return 1;
     }
-    csilk_conn_state_t st = csilk_conn_get_state(client);
+    csilk_conn_state_t st = _csilk_conn_get_state(client);
     return st != CSILK_CONN_CLOSING && st != CSILK_CONN_CLOSED &&
            client->generation == op->generation && c->request_seq == op->request_seq &&
            (c->h2_stream_owner == NULL || c->stream_gen == op->stream_gen);
@@ -143,7 +143,7 @@ csilk_async_op_begin(csilk_ctx_t*           c,
     csilk_client_t* client = (csilk_client_t*)c->_internal_client;
     if (client) {
         op->generation = client->generation;
-        csilk_client_ref(client);
+        _csilk_client_ref(client);
     }
     _csilk_stream_ref(c);
 

@@ -201,8 +201,8 @@ CSILK_INTERNAL void            pool_put_arena(worker_pool_t* wp, csilk_arena_t* 
 CSILK_INTERNAL void            client_list_add(csilk_server_t* server, csilk_client_t* client);
 CSILK_INTERNAL void            client_list_remove(csilk_server_t* server, csilk_client_t* client);
 CSILK_INTERNAL void            client_destroy(csilk_client_t* client);
-CSILK_INTERNAL int             csilk_client_ref(csilk_client_t* client);
-CSILK_INTERNAL int             csilk_client_unref(csilk_client_t* client);
+CSILK_INTERNAL int             _csilk_client_ref(csilk_client_t* client);
+CSILK_INTERNAL int             _csilk_client_unref(csilk_client_t* client);
 CSILK_INTERNAL int             _csilk_client_pending_io_inc(csilk_client_t* client);
 CSILK_INTERNAL int             _csilk_client_pending_io_dec(csilk_client_t* client);
 CSILK_INTERNAL void            _csilk_client_check_recycle(csilk_client_t* client);
@@ -211,10 +211,10 @@ CSILK_INTERNAL void on_close(csilk_io_handle_t* handle);
 CSILK_INTERNAL void on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf);
 CSILK_INTERNAL void on_new_connection(csilk_io_stream_t* server_stream, int status);
 
-CSILK_INTERNAL const char* csilk_conn_state_str(csilk_conn_state_t state);
-CSILK_INTERNAL bool csilk_conn_is_valid_transition(csilk_conn_state_t from, csilk_conn_state_t to);
-CSILK_INTERNAL void csilk_conn_set_state(csilk_client_t* client, csilk_conn_state_t new_state);
-CSILK_INTERNAL csilk_conn_state_t csilk_conn_get_state(const csilk_client_t* client);
+CSILK_INTERNAL const char* _csilk_conn_state_str(csilk_conn_state_t state);
+CSILK_INTERNAL bool _csilk_conn_is_valid_transition(csilk_conn_state_t from, csilk_conn_state_t to);
+CSILK_INTERNAL void _csilk_conn_set_state(csilk_client_t* client, csilk_conn_state_t new_state);
+CSILK_INTERNAL csilk_conn_state_t _csilk_conn_get_state(const csilk_client_t* client);
 
 /* --- Centralized Atomic Initializers --- */
 CSILK_INTERNAL void _csilk_runtime_config_init(csilk_runtime_config_t*      rc,
@@ -237,7 +237,7 @@ CSILK_INTERNAL void _csilk_worker_drain_dispatch(worker_pool_t* wp);
 CSILK_INTERNAL int  _csilk_dispatch_try(csilk_ctx_t* c, void (*cb)(void* arg), void* arg);
 CSILK_INTERNAL void _csilk_dispatch_pool_cleanup(void);
 
-CSILK_INTERNAL void csilk_arena_flush_free_list(void);
+CSILK_INTERNAL void _csilk_arena_flush_free_list(void);
 
 CSILK_INTERNAL void _csilk_client_stop_timers(csilk_client_t* client);
 
@@ -278,8 +278,8 @@ CSILK_INTERNAL void flush_tls_write(csilk_client_t* client);
 CSILK_INTERNAL void csilk_server_add_hook(csilk_server_t* s, csilk_hook_type_t type, void* handler);
 CSILK_INTERNAL void _csilk_trigger_hooks(csilk_server_t* s, csilk_ctx_t* c, csilk_hook_type_t type);
 
-CSILK_INTERNAL void csilk_client_read_start(csilk_client_t* client);
-CSILK_INTERNAL void csilk_client_read_stop(csilk_client_t* client);
+CSILK_INTERNAL void _csilk_client_read_start(csilk_client_t* client);
+CSILK_INTERNAL void _csilk_client_read_stop(csilk_client_t* client);
 
 /* --- Server split (server_lifecycle.c, server_shutdown.c, server_worker.c) --- */
 typedef struct {
@@ -302,7 +302,7 @@ CSILK_INTERNAL int  bind_and_listen(csilk_io_loop_t* loop,
                                     bool             reuseport,
                                     int              worker_index);
 CSILK_INTERNAL void worker_thread(void* arg);
-CSILK_INTERNAL int  csilk_spawn_workers(csilk_server_t* server, int workers, int port);
+CSILK_INTERNAL int  _csilk_spawn_workers(csilk_server_t* server, int workers, int port);
 CSILK_INTERNAL void _csilk_worker_init_dispatch(worker_pool_t* wp, csilk_io_loop_t* loop);
 CSILK_INTERNAL void _csilk_worker_cleanup_leftover_clients(csilk_server_t*  server,
                                                            worker_pool_t*   wp,

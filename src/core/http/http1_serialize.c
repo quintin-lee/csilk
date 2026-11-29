@@ -193,13 +193,13 @@ CSILK_INTERNAL void
 _csilk_send_response(csilk_ctx_t* c)
 {
     csilk_client_t* client = (csilk_client_t*)c->_internal_client;
-    if (!client || csilk_conn_get_state(client) == CSILK_CONN_CLOSING ||
-        csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
+    if (!client || _csilk_conn_get_state(client) == CSILK_CONN_CLOSING ||
+        _csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
         return;
     }
 
     if (c->is_websocket) {
-        csilk_conn_set_state(client, CSILK_CONN_STREAMING);
+        _csilk_conn_set_state(client, CSILK_CONN_STREAMING);
         size_t custom_headers_len = 0;
         for (int i = 0; i < CSILK_HEADER_BUCKETS; i++) {
             for (csilk_header_t* h = c->response.headers.buckets[i]; h; h = h->next) {
@@ -229,7 +229,7 @@ _csilk_send_response(csilk_ctx_t* c)
         return;
     }
 
-    csilk_conn_set_state(client, CSILK_CONN_WRITING);
+    _csilk_conn_set_state(client, CSILK_CONN_WRITING);
 
     if (client->protocol == CSILK_PROTO_HTTP2) {
         csilk_h2_send_response(c);

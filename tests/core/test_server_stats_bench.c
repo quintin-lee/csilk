@@ -188,7 +188,7 @@ test_concurrent_stats_stress_and_bench(void)
 __attribute__((optimize("O0"))) int
 main(void)
 {
-    csilk_arena_init();
+    _csilk_arena_init();
     csilk_reflect_init();
     printf("=================================================================\n");
     printf("        CSILK SERVER STATS CONCURRENCY & BENCHMARK SUITE         \n");

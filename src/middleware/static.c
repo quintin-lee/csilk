@@ -428,7 +428,7 @@ csilk_static(csilk_ctx_t* c, const char* root_dir)
     }
 
     csilk_ctx_set_async(c, 1);
-    csilk_io_work_t* req = csilk_get_work_req(c);
+    csilk_io_work_t* req = _csilk_get_work_req(c);
     req->data = data;
     csilk_io_loop_t* loop = _csilk_ctx_loop(c);
     _csilk_ctx_async_ref_incr(c);
@@ -467,7 +467,7 @@ csilk_file(csilk_ctx_t* c, const char* file_path)
     }
 
     csilk_ctx_set_async(c, 1);
-    csilk_io_work_t* req = csilk_get_work_req(c);
+    csilk_io_work_t* req = _csilk_get_work_req(c);
     req->data = data;
     csilk_io_loop_t* loop = _csilk_ctx_loop(c);
     _csilk_ctx_async_ref_incr(c);

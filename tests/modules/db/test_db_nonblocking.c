@@ -327,7 +327,7 @@ test_async_pool_fifo_queue(void)
     int resume_called = 0;
     s_resumed_conn = NULL;
     s_resumed_lease = 0;
-    assert(csilk_db_pool_queue_waiter(pool, on_async_resumed, &resume_called) == 0);
+    assert(_csilk_db_pool_queue_waiter(pool, on_async_resumed, &resume_called) == 0);
 
     /* Release c1; waiter should be immediately popped and dispatched */
     csilk_db_pool_put_async(pool, c1, l1, true);

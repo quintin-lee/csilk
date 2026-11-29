@@ -350,8 +350,8 @@ struct csilk_client_s {
                                     * owner-side but CAS-destroyed from
                                     * worker-recycle tasks, so plain loads
                                     * would race (C23 type-punning UB). All
-                                    * access goes through csilk_conn_get_state()
-                                    * / csilk_conn_set_state(). */
+                                    * access goes through _csilk_conn_get_state()
+                                    * / _csilk_conn_set_state(). */
 
     csilk_io_tcp_t handle;             /**< I/O stream handle (libuv or io_uring). */
 
@@ -412,7 +412,7 @@ struct csilk_client_s {
  * @param data   The data to write.
  * @param length The length of the data.
  */
-CSILK_INTERNAL void csilk_client_write(csilk_client_t* client, const uint8_t* data, size_t length);
+CSILK_INTERNAL void _csilk_client_write(csilk_client_t* client, const uint8_t* data, size_t length);
 
 /**
  * @brief Dispatch a request context to the router and handler chain.
@@ -455,7 +455,7 @@ CSILK_INTERNAL void _csilk_worker_init_read_buf_pool(worker_pool_t* wp);
  * Called once during server startup to register a pthread key destructor
  * that flushes the TLS chunk free list when threads exit.
  */
-CSILK_INTERNAL void csilk_arena_init(void);
+CSILK_INTERNAL void _csilk_arena_init(void);
 
 /** @brief Initialize the RCU / EBR reload manager on a server. */
 CSILK_INTERNAL void _csilk_reload_mgr_init(csilk_server_t* server);

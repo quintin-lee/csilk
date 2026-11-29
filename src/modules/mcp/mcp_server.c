@@ -295,7 +295,7 @@ static csilk_mcp_msg_t*
 handle_mcp_request(csilk_mcp_server_t* server, const csilk_mcp_msg_t* req)
 {
     if (!req || !req->method) {
-        return csilk_mcp_msg_create_error(
+        return _csilk_mcp_msg_create_error(
             req ? req->id : NULL, CSILK_MCP_INVALID_REQUEST, "Invalid Request");
     }
 
@@ -324,11 +324,11 @@ handle_mcp_request(csilk_mcp_server_t* server, const csilk_mcp_msg_t* req)
 
         csilk_json_add_object(res, "capabilities", caps);
 
-        return csilk_mcp_msg_create_response(req->id, res);
+        return _csilk_mcp_msg_create_response(req->id, res);
     }
 
     if (strcmp(req->method, "ping") == 0) {
-        return csilk_mcp_msg_create_response(req->id, csilk_json_object());
+        return _csilk_mcp_msg_create_response(req->id, csilk_json_object());
     }
 
     if (strcmp(req->method, "tools/list") == 0) {
@@ -357,18 +357,18 @@ handle_mcp_request(csilk_mcp_server_t* server, const csilk_mcp_msg_t* req)
         csilk_mutex_unlock(&server->mutex);
 
         csilk_json_add_object(res, "tools", tools_arr);
-        return csilk_mcp_msg_create_response(req->id, res);
+        return _csilk_mcp_msg_create_response(req->id, res);
     }
 
     if (strcmp(req->method, "tools/call") == 0) {
         if (!req->params) {
-            return csilk_mcp_msg_create_error(req->id, CSILK_MCP_INVALID_PARAMS, "Missing params");
+            return _csilk_mcp_msg_create_error(req->id, CSILK_MCP_INVALID_PARAMS, "Missing params");
         }
 
         csilk_json_t* j_name = csilk_json_get(req->params, "name");
         csilk_json_t* j_args = csilk_json_get(req->params, "arguments");
         if (!j_name || !csilk_json_is_string(j_name)) {
-            return csilk_mcp_msg_create_error(
+            return _csilk_mcp_msg_create_error(
                 req->id, CSILK_MCP_INVALID_PARAMS, "Missing tool name");
         }
 
@@ -385,7 +385,7 @@ handle_mcp_request(csilk_mcp_server_t* server, const csilk_mcp_msg_t* req)
         csilk_mutex_unlock(&server->mutex);
 
         if (!matched || !matched->fn) {
-            return csilk_mcp_msg_create_error(
+            return _csilk_mcp_msg_create_error(
                 req->id, CSILK_MCP_METHOD_NOT_FOUND, "Tool not found");
         }
 
@@ -406,7 +406,7 @@ handle_mcp_request(csilk_mcp_server_t* server, const csilk_mcp_msg_t* req)
             free(tool_res);
         }
 
-        return csilk_mcp_msg_create_response(req->id, res);
+        return _csilk_mcp_msg_create_response(req->id, res);
     }
 
     if (strcmp(req->method, "resources/list") == 0) {
@@ -425,16 +425,16 @@ handle_mcp_request(csilk_mcp_server_t* server, const csilk_mcp_msg_t* req)
         csilk_mutex_unlock(&server->mutex);
 
         csilk_json_add_object(res, "resources", arr);
-        return csilk_mcp_msg_create_response(req->id, res);
+        return _csilk_mcp_msg_create_response(req->id, res);
     }
 
     if (strcmp(req->method, "resources/read") == 0) {
         if (!req->params) {
-            return csilk_mcp_msg_create_error(req->id, CSILK_MCP_INVALID_PARAMS, "Missing params");
+            return _csilk_mcp_msg_create_error(req->id, CSILK_MCP_INVALID_PARAMS, "Missing params");
         }
         const char* uri = csilk_json_get_string(req->params, "uri");
         if (!uri || !uri[0]) {
-            return csilk_mcp_msg_create_error(req->id, CSILK_MCP_INVALID_PARAMS, "Missing uri");
+            return _csilk_mcp_msg_create_error(req->id, CSILK_MCP_INVALID_PARAMS, "Missing uri");
         }
 
         csilk_mutex_lock(&server->mutex);
@@ -448,7 +448,7 @@ handle_mcp_request(csilk_mcp_server_t* server, const csilk_mcp_msg_t* req)
 
         if (!matched) {
             csilk_mutex_unlock(&server->mutex);
-            return csilk_mcp_msg_create_error(
+            return _csilk_mcp_msg_create_error(
                 req->id, CSILK_MCP_INVALID_PARAMS, "Resource not found");
         }
 
@@ -471,7 +471,7 @@ handle_mcp_request(csilk_mcp_server_t* server, const csilk_mcp_msg_t* req)
         csilk_mutex_unlock(&server->mutex);
 
         free(dyn_text);
-        return csilk_mcp_msg_create_response(req->id, res);
+        return _csilk_mcp_msg_create_response(req->id, res);
     }
 
     if (strcmp(req->method, "prompts/list") == 0) {
@@ -489,16 +489,16 @@ handle_mcp_request(csilk_mcp_server_t* server, const csilk_mcp_msg_t* req)
         csilk_mutex_unlock(&server->mutex);
 
         csilk_json_add_object(res, "prompts", arr);
-        return csilk_mcp_msg_create_response(req->id, res);
+        return _csilk_mcp_msg_create_response(req->id, res);
     }
 
     if (strcmp(req->method, "prompts/get") == 0) {
         if (!req->params) {
-            return csilk_mcp_msg_create_error(req->id, CSILK_MCP_INVALID_PARAMS, "Missing params");
+            return _csilk_mcp_msg_create_error(req->id, CSILK_MCP_INVALID_PARAMS, "Missing params");
         }
         const char* name = csilk_json_get_string(req->params, "name");
         if (!name || !name[0]) {
-            return csilk_mcp_msg_create_error(
+            return _csilk_mcp_msg_create_error(
                 req->id, CSILK_MCP_INVALID_PARAMS, "Missing prompt name");
         }
 
@@ -513,7 +513,7 @@ handle_mcp_request(csilk_mcp_server_t* server, const csilk_mcp_msg_t* req)
 
         if (!matched) {
             csilk_mutex_unlock(&server->mutex);
-            return csilk_mcp_msg_create_error(
+            return _csilk_mcp_msg_create_error(
                 req->id, CSILK_MCP_INVALID_PARAMS, "Prompt not found");
         }
 
@@ -531,10 +531,10 @@ handle_mcp_request(csilk_mcp_server_t* server, const csilk_mcp_msg_t* req)
         csilk_json_add_object(res, "messages", msgs);
         csilk_mutex_unlock(&server->mutex);
 
-        return csilk_mcp_msg_create_response(req->id, res);
+        return _csilk_mcp_msg_create_response(req->id, res);
     }
 
-    return csilk_mcp_msg_create_error(
+    return _csilk_mcp_msg_create_error(
         req->id, CSILK_MCP_METHOD_NOT_FOUND, "Method not implemented");
 }
 
@@ -563,11 +563,11 @@ csilk_mcp_server_start_stdio(csilk_mcp_server_t* server)
             continue;
         }
 
-        csilk_mcp_msg_t* req = csilk_mcp_msg_parse(line, len, NULL);
+        csilk_mcp_msg_t* req = _csilk_mcp_msg_parse(line, len, NULL);
         if (req) {
             csilk_mcp_msg_t* resp = handle_mcp_request(server, req);
             if (resp) {
-                char* out = csilk_mcp_msg_serialize(resp, NULL);
+                char* out = _csilk_mcp_msg_serialize(resp, NULL);
                 if (out) {
                     fprintf(stdout, "%s\n", out);
                     fflush(stdout);
@@ -615,7 +615,7 @@ mcp_sse_post_handler(csilk_ctx_t* c)
         return;
     }
 
-    csilk_mcp_msg_t* req = csilk_mcp_msg_parse(body, body_len, NULL);
+    csilk_mcp_msg_t* req = _csilk_mcp_msg_parse(body, body_len, NULL);
     if (!req) {
         csilk_set_status(c, 400);
         const char* err_str = "{\"error\":\"Parse error\"}";
@@ -624,7 +624,7 @@ mcp_sse_post_handler(csilk_ctx_t* c)
     }
 
     csilk_mcp_msg_t* resp = handle_mcp_request(server, req);
-    char*            out = resp ? csilk_mcp_msg_serialize(resp, NULL) : NULL;
+    char*            out = resp ? _csilk_mcp_msg_serialize(resp, NULL) : NULL;
     const char*      payload = out ? out : "{}";
     size_t           payload_len = strlen(payload);
 
@@ -698,7 +698,7 @@ mcp_ws_on_message(csilk_ctx_t* c, const uint8_t* payload, size_t len, int opcode
         return;
     }
 
-    csilk_mcp_msg_t* req = csilk_mcp_msg_parse((const char*)payload, len, NULL);
+    csilk_mcp_msg_t* req = _csilk_mcp_msg_parse((const char*)payload, len, NULL);
     if (!req) {
         const char* err =
             "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error\"}}";
@@ -707,7 +707,7 @@ mcp_ws_on_message(csilk_ctx_t* c, const uint8_t* payload, size_t len, int opcode
     }
 
     csilk_mcp_msg_t* resp = handle_mcp_request(server, req);
-    char*            out = resp ? csilk_mcp_msg_serialize(resp, NULL) : strdup("{}");
+    char*            out = resp ? _csilk_mcp_msg_serialize(resp, NULL) : strdup("{}");
     const char*      out_payload = out ? out : "{}";
 
     csilk_ws_send(c, (const uint8_t*)out_payload, strlen(out_payload), 0x1);

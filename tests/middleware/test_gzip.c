@@ -156,7 +156,7 @@ test_gzip_async_callbacks_direct(void)
     assert(st != NULL);
     csilk_set(c, "gzip_state", st);
 
-    csilk_io_work_t* req = csilk_get_work_req(c);
+    csilk_io_work_t* req = _csilk_get_work_req(c);
     req->data = c;
 
     _csilk_gzip_work_cb(req);
@@ -255,7 +255,7 @@ test_gzip_skip_incompressible_payload_sync_and_async(void)
     assert(st != NULL);
     csilk_set(c_async, "gzip_state", st);
 
-    csilk_io_work_t* req = csilk_get_work_req(c_async);
+    csilk_io_work_t* req = _csilk_get_work_req(c_async);
     req->data = c_async;
     _csilk_gzip_work_cb(req);
     _csilk_gzip_after_work_cb(req, 0);

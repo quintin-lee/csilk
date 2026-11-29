@@ -23,7 +23,7 @@ LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     sql[size] = '\0';
 
     int   param_count = 0;
-    char* rewritten = csilk_sql_rewrite_placeholders(sql, &param_count);
+    char* rewritten = _csilk_sql_rewrite_placeholders(sql, &param_count);
     free(rewritten);
     free(sql);
     return 0;

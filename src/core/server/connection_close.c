@@ -125,7 +125,7 @@ _csilk_client_recycle_dispatch_cb(void* arg)
         return;
     }
     /* Verify generation and closing state to eliminate ABA */
-    if (client->generation == gen && csilk_conn_get_state(client) == CSILK_CONN_CLOSING) {
+    if (client->generation == gen && _csilk_conn_get_state(client) == CSILK_CONN_CLOSING) {
         if (atomic_load_explicit(&client->ref_count, memory_order_acquire) <= 0 &&
             atomic_load_explicit(&client->pending_io, memory_order_acquire) <= 0) {
             client_destroy(client);
@@ -141,7 +141,7 @@ _csilk_client_recycle_dispatch_cb(void* arg)
  * @return The new reference count.
  */
 int
-csilk_client_ref(csilk_client_t* client)
+_csilk_client_ref(csilk_client_t* client)
 {
     if (!client) {
         return 0;
@@ -155,7 +155,7 @@ csilk_client_ref(csilk_client_t* client)
  * @return The new reference count.
  */
 int
-csilk_client_unref(csilk_client_t* client)
+_csilk_client_unref(csilk_client_t* client)
 {
     if (__builtin_expect(!client, 0)) {
         return 0;
@@ -223,13 +223,13 @@ _csilk_client_pending_io_dec(csilk_client_t* client)
     int            off_owner = (wp && wp->loop_ptr && !_csilk_is_owner_worker_thread(wp));
     if (off_owner) {
         /* Keep client alive while pending_io hits 0, then transfer temporary ref to owner. */
-        csilk_client_ref(client);
+        _csilk_client_ref(client);
     }
     int prev = atomic_fetch_sub_explicit(&client->pending_io, 1, memory_order_acq_rel);
     if (__builtin_expect(prev <= 0, 0)) {
         atomic_store_explicit(&client->pending_io, 0, memory_order_relaxed);
         if (off_owner) {
-            csilk_client_unref(client);
+            _csilk_client_unref(client);
         }
         return 0;
     }
@@ -246,7 +246,7 @@ _csilk_client_pending_io_dec(csilk_client_t* client)
                 return curr;
             }
         }
-        csilk_client_unref(client);
+        _csilk_client_unref(client);
     } else if (__builtin_expect(curr == 0, 0)) {
         _csilk_client_check_recycle(client);
     }
@@ -274,8 +274,8 @@ _csilk_client_check_recycle(csilk_client_t* client)
 
     /* Owner thread: check state and recycle directly (single-threaded access) */
     if (_csilk_is_owner_worker_thread(wp)) {
-        if (csilk_conn_get_state(client) != CSILK_CONN_CLOSING &&
-            csilk_conn_get_state(client) != CSILK_CONN_CLOSED) {
+        if (_csilk_conn_get_state(client) != CSILK_CONN_CLOSING &&
+            _csilk_conn_get_state(client) != CSILK_CONN_CLOSED) {
             return;
         }
         int ref = atomic_load_explicit(&client->ref_count, memory_order_acquire);
@@ -368,7 +368,7 @@ _csilk_ctx_async_ref_incr(csilk_ctx_t* c)
     if (!c || !c->_internal_client) {
         return;
     }
-    csilk_client_ref((csilk_client_t*)c->_internal_client);
+    _csilk_client_ref((csilk_client_t*)c->_internal_client);
 }
 
 /** @brief Context async lease helper — decrements client ref_count. */
@@ -378,7 +378,7 @@ _csilk_ctx_async_ref_decr(csilk_ctx_t* c)
     if (!c || !c->_internal_client) {
         return;
     }
-    csilk_client_unref((csilk_client_t*)c->_internal_client);
+    _csilk_client_unref((csilk_client_t*)c->_internal_client);
 }
 
 static void
@@ -395,7 +395,7 @@ _csilk_on_close_owner(void* arg)
         return;
     }
     csilk_client_t* client = (csilk_client_t*)handle->data;
-    if (client->generation != generation || csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
+    if (client->generation != generation || _csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
         return;
     }
     on_close(handle);
@@ -420,7 +420,7 @@ on_close(csilk_io_handle_t* handle)
         return;
     }
 
-    csilk_conn_state_t cur_state = csilk_conn_get_state(client);
+    csilk_conn_state_t cur_state = _csilk_conn_get_state(client);
     if (cur_state == CSILK_CONN_CLOSING || cur_state == CSILK_CONN_CLOSED) {
         return;
     }
@@ -439,7 +439,7 @@ on_close(csilk_io_handle_t* handle)
     }
 
     CSILK_LOG_D("Connection: closed (client pointer: %p)", (void*)client);
-    csilk_conn_set_state(client, CSILK_CONN_CLOSING);
+    _csilk_conn_set_state(client, CSILK_CONN_CLOSING);
     _csilk_trigger_hooks(client->server, &client->ctx, CSILK_HOOK_CONN_CLOSE);
     client_list_remove(client->server, client);
     atomic_store_explicit(&client->ctx.conn_closed, 1, memory_order_release);
@@ -447,7 +447,7 @@ on_close(csilk_io_handle_t* handle)
     _csilk_client_stop_timers(client);
 
     /* Release base connection reference held since on_new_connection */
-    csilk_client_unref(client);
+    _csilk_client_unref(client);
 }
 
 CSILK_INTERNAL void
@@ -471,8 +471,8 @@ _csilk_worker_cleanup_leftover_clients(csilk_server_t*  server,
         if (!items) {
             while (wp->active_clients) {
                 csilk_client_t* leftover = wp->active_clients;
-                if (csilk_conn_get_state(leftover) != CSILK_CONN_CLOSING) {
-                    csilk_conn_set_state(leftover, CSILK_CONN_CLOSING);
+                if (_csilk_conn_get_state(leftover) != CSILK_CONN_CLOSING) {
+                    _csilk_conn_set_state(leftover, CSILK_CONN_CLOSING);
                 }
                 client_list_remove(server, leftover);
                 client_destroy(leftover);
@@ -489,10 +489,10 @@ _csilk_worker_cleanup_leftover_clients(csilk_server_t*  server,
     while (wp->active_clients && count < cap) {
         csilk_client_t* cur = wp->active_clients;
         items[count++] = cur;
-        csilk_client_ref(cur);
+        _csilk_client_ref(cur);
         client_list_remove(server, cur);
-        if (csilk_conn_get_state(cur) != CSILK_CONN_CLOSING) {
-            csilk_conn_set_state(cur, CSILK_CONN_CLOSING);
+        if (_csilk_conn_get_state(cur) != CSILK_CONN_CLOSING) {
+            _csilk_conn_set_state(cur, CSILK_CONN_CLOSING);
         }
         if (cur->handle.loop != NULL && !csilk_io_is_closing((csilk_io_handle_t*)&cur->handle)) {
             cur->handle.data = cur;
@@ -521,8 +521,8 @@ _csilk_worker_cleanup_leftover_clients(csilk_server_t*  server,
         csilk_client_t* leftover = items[i];
         atomic_store_explicit(&leftover->pending_io, 0, memory_order_relaxed);
         atomic_store_explicit(&leftover->ref_count, 0, memory_order_relaxed);
-        if (csilk_conn_get_state(leftover) != CSILK_CONN_CLOSED) {
-            csilk_conn_set_state(leftover, CSILK_CONN_CLOSING);
+        if (_csilk_conn_get_state(leftover) != CSILK_CONN_CLOSED) {
+            _csilk_conn_set_state(leftover, CSILK_CONN_CLOSING);
             client_destroy(leftover);
         }
     }

@@ -58,9 +58,9 @@ static const csilk_ai_driver_t* g_drivers[MAX_DRIVERS];
 static size_t                   g_driver_count = 0;
 
 /* Forward declarations for default drivers */
-extern void csilk_ai_openai_init_driver(void);
-extern void csilk_ai_ollama_init_driver(void);
-extern void csilk_ai_anthropic_init_driver(void);
+extern void _csilk_ai_openai_init_driver(void);
+extern void _csilk_ai_ollama_init_driver(void);
+extern void _csilk_ai_anthropic_init_driver(void);
 
 /** @brief Lazily initialise the AI monitor registry mutex (idempotent). */
 static void
@@ -92,7 +92,7 @@ _ai_broadcast_dispatch_cb(void* arg)
     if (!csilk_ctx_is_closed(t->ctx)) {
         csilk_ws_send(t->ctx, (const uint8_t*)t->json, t->len, 0x1);
     }
-    csilk_client_unref(t->client);
+    _csilk_client_unref(t->client);
     free(t->json);
     free(t);
 }
@@ -130,7 +130,7 @@ _ai_broadcast(const char* event,
         }
         csilk_client_t* client = (csilk_client_t*)_csilk_get_internal_client(mc);
         if (client != NULL) {
-            csilk_client_ref(client);
+            _csilk_client_ref(client);
             dispatch_targets[dispatch_count++] = mc;
         } else {
             inline_targets[inline_count++] = mc;
@@ -148,7 +148,7 @@ _ai_broadcast(const char* event,
         for (size_t i = 0; i < dispatch_count; i++) {
             csilk_client_t* cl = (csilk_client_t*)_csilk_get_internal_client(dispatch_targets[i]);
             if (cl) {
-                csilk_client_unref(cl);
+                _csilk_client_unref(cl);
             }
         }
         return;
@@ -185,7 +185,7 @@ _ai_broadcast(const char* event,
                 free(t);
                 free(jcopy);
                 if (cl) {
-                    csilk_client_unref(cl);
+                    _csilk_client_unref(cl);
                 }
                 continue;
             }
@@ -196,7 +196,7 @@ _ai_broadcast(const char* event,
             t->len = json_len;
             if (_csilk_dispatch_try(mc, _ai_broadcast_dispatch_cb, t) != 0) {
                 if (cl) {
-                    csilk_client_unref(cl);
+                    _csilk_client_unref(cl);
                 }
                 free(t->json);
                 free(t);
@@ -207,7 +207,7 @@ _ai_broadcast(const char* event,
         for (size_t i = 0; i < dispatch_count; i++) {
             csilk_client_t* cl = (csilk_client_t*)_csilk_get_internal_client(dispatch_targets[i]);
             if (cl) {
-                csilk_client_unref(cl);
+                _csilk_client_unref(cl);
             }
         }
     }
@@ -395,16 +395,16 @@ ai_ensure_default_drivers(void)
     in_init = 1;
     ai_register_observability();
     CSILK_LOG_D("Lazy-initializing default AI drivers (OpenAI, Ollama, Anthropic)...");
-    csilk_ai_openai_init_driver();
-    csilk_ai_ollama_init_driver();
-    csilk_ai_anthropic_init_driver();
+    _csilk_ai_openai_init_driver();
+    _csilk_ai_ollama_init_driver();
+    _csilk_ai_anthropic_init_driver();
     in_init = 0;
     initialized = 1;
 }
 
 /** @brief Register an AI driver implementation in the global registry.
  *  Called during driver module initialization (e.g.,
- * csilk_ai_openai_init_driver()). Silently ignores registration if the registry
+ * _csilk_ai_openai_init_driver()). Silently ignores registration if the registry
  * is full.
  *  @param driver Driver vtable with name, init, chat, embeddings, free. */
 void

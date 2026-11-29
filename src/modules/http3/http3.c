@@ -401,7 +401,7 @@ _h3_new_conn(csilk_h3_transport_t*  t,
             cl->ctx.write_high_water_mark = CSILK_WRITE_HWM_DEFAULT;
             cl->ctx.write_low_water_mark = CSILK_WRITE_LWM_DEFAULT;
             cl->ctx.max_write_buffer_size = CSILK_WRITE_MAX_BUFFER_DEFAULT;
-            csilk_conn_set_state(cl, CSILK_CONN_ACCEPTED);
+            _csilk_conn_set_state(cl, CSILK_CONN_ACCEPTED);
             if (srv) {
                 client_list_add(srv, cl);
             }
@@ -422,7 +422,7 @@ _h3_new_conn(csilk_h3_transport_t*  t,
             cl->ctx.write_high_water_mark = CSILK_WRITE_HWM_DEFAULT;
             cl->ctx.write_low_water_mark = CSILK_WRITE_LWM_DEFAULT;
             cl->ctx.max_write_buffer_size = CSILK_WRITE_MAX_BUFFER_DEFAULT;
-            csilk_conn_set_state(cl, CSILK_CONN_ACCEPTED);
+            _csilk_conn_set_state(cl, CSILK_CONN_ACCEPTED);
         }
     }
     c->dcid_len = dcid->datalen;
@@ -488,8 +488,8 @@ _h3_del_conn(csilk_h3_transport_t* t, struct csilk_h3_conn_s* c)
 
     if (c->client) {
         csilk_client_t* cl = (csilk_client_t*)c->client;
-        csilk_conn_set_state(cl, CSILK_CONN_CLOSING);
-        csilk_conn_set_state(cl, CSILK_CONN_CLOSED);
+        _csilk_conn_set_state(cl, CSILK_CONN_CLOSING);
+        _csilk_conn_set_state(cl, CSILK_CONN_CLOSED);
         if (wp) {
             if (srv) {
                 client_list_remove(srv, cl);

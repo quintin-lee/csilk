@@ -744,7 +744,7 @@ static const csilk_ai_driver_t openai_driver = {
  * Called during startup to make "openai" available to csilk_ai_new().
  */
 void
-csilk_ai_openai_init_driver(void)
+_csilk_ai_openai_init_driver(void)
 {
     csilk_ai_register_driver(&openai_driver);
 }
