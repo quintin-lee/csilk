@@ -7,7 +7,66 @@
 
 ## [Unreleased]
 
+> `v1.3.0` 标签之后尚未发版的 13 个架构收敛提交，按主题分组，括号内为短哈希。
+
+### 变更 — 架构收敛
+
+- **目录布局统一**：将可选模块从 Web Core 目录隔离并集中到 `src/modules/`，同步对齐公开头、测试与文档路径（`121529a5`、`6aad4872`、`0a4fcbee`）。
+- **Web Core 与可选模块解耦**：workflow 经 `obs_registry` 注册路由，不再直接链接 `csilk_app`；WASM 节点统一注册；`csilk.h` 按 `CSILK_HAS_*` 条件包含可选模块头，并移除各模块的遗留转发头；仅保留根级 `include/csilk.h` → `csilk/csilk.h` 伞头转发（`0f73b3dd`、`95e7230e`）。
+- **服务端扩展槽统一**：`session`、`ws_room`、`otlp`、`mcp`、`mq`、`h3` 状态统一走 `_csilk_server_set_ext()` / `ensure_ext()` / `register_teardown()`，修正 OTLP 状态初始化（`51f1059e`）。
+- **重复实现合并**：`curl_common.h` 统一线程安全 libcurl 初始化与流式行解析；workflow 统一指针注册表并把 MQ 发布改走运行时 ops；删除死 helper（`c983b841`、`2d201345`）。
+- **ABI 与模块拆分**：共享库 `SOVERSION` 由 2 升至 **3**；CSV 拆为独立 `csilk_csv` 可选模块；移除历史兼容目标别名（`ed390d56`）。
+
+### 修复
+
+- **io_uring `fs_event` 真实实现**：以 Linux `inotify` 替换占位逻辑并关闭相关安全缺口（`4718daa5`）。
+- **CI / HTTP / io_uring**：修复 `TEST_OOM` 构建下 ABI 基线泄漏，并将 `close_after_write` 延迟到安全点（`1f95d8d4`）。
+- **Logger TSan ABA 竞态**：free pool 改用带版本标签的 slab 索引（`2b44c3d2`）。
+
+### 文档
+
+- 同步 `AGENTS.md`、ABI 报告与安全状态至 SOVERSION 3（`4ddcb6ea`）。
+
+### 兼容性说明
+
+- `SOVERSION` 由 2 升至 3，并移除兼容目标别名与遗留转发头；下游重新链接时需确认 `csilk::*` 目标名。导出 `csilk_*` 符号集保持向后兼容：基线由 877 增至 880（3 个可选 DB 驱动入口），`TEST_OOM` 专用钩子单独记录于 `cmake/abi_variant_symbols.txt`。`scripts/check_abi_compatibility.sh` 现为双向校验，会拒绝未登记的新增导出符号。
+
 ## [1.3.0] - 2026-11-28
+
+> 主题：**自顶向下功能收敛 + 自底向上架构硬化**（`v1.2.0` → `v1.3.0` 共 143 个提交）。本版本发布时共享库 `SOVERSION` 为 **2**；`SOVERSION 3` 在 `[Unreleased]` 中引入。
+
+### 新增
+
+- **原生 io_uring / HTTP/3 真实数据面**：HTTP/3 完成 TLS 1.3 + QUIC 握手、控制流与流清理，新增 UDP/QUIC 端到端与双后端等价性测试（`06addc58`、`07d614e2`）。
+- **WASM 真实运行时**：`CSILK_ENABLE_WASM` 与 WAMR 2.4.4 统一，启用指令计量（fuel）与真实 WASI 导入，移除无操作外壳（`5d85863a`、`15ce49eb`）。
+- **可复现微基准**：内置 microbenchmark runner 与 v1.2.0 基线数据（`28393fd5`）。
+
+### 变更 — 功能收敛
+
+- **Web Core 四层化**：11 个 Web Core 目标合并为 `csilk_base` / `csilk_runtime` / `csilk_http` / `csilk_app` 四个物理分层库（保留短期兼容别名），可选域改由 `CSILK_ENABLE_*` / `CSILK_BUILD_FULL` 控制（`ce3562b4`、`d218d90e`、`e0b07eca`）。
+- **运行时注册表解耦**：以 `obs_registry` 采集器注册替代 `__attribute__((weak))` / `#ifdef` 探测，Web Core 与 observability 不再上引用可选模块；`response.c` 经传输 ops 表与 HTTP/3 解耦；OTLP exporter 脱离 `csilk_grpc`（`147f6248`、`75f46700`、`7796831f`、`edfdd84a`）。
+- **重复子系统合并**：12 个碎片化 JSON 源合并为 4 个内聚单元；固定/滑动限流统一到 `ratelimit.c`；`xdp_waf` 由统一 `csilk_waf_filter_*` 取代；workflow WAL 与 session store helper 去重；`metrics` / `session` / `OTLP` / `ws_room` 进程全局静态状态收敛为按实例惰性初始化（`11ae9a90`、`569ccc0c`、`d8e2bc07`、`4ae86fdb`、`6d03180e`、`9ca64489` 等）。
+- **共享 helper 抽取**：`curl_common.h`（响应上限 + SSRF 校验）、`csilk_compile_setup` / `csilk_add_plugin` CMake 模板、arena TLS chunk 宏统一（`b71b39bd`、`842aab48`、`d53b404c`、`46880235`）。
+
+### 移除 — 模拟 stub 与伪驱动
+
+- 删除模拟 `dpdk_pmd`、嵌入式 `llama.cpp` 驱动与 `CSILK_ENABLE_EXPERIMENTAL_STUBS` 开关（`fc443ff0`）。
+- 删除残留 `af_xdp`、`wasm/wasi`、`h3_listener` stub 及 4 个空的向后兼容源文件（`84ccebfe`、`0f5f5462`）。
+- 删除 8 个空壳 `src/plugins/*.so` 包装器与未挂载的 `af_xdp` bypass 模块，改由 CMake 可选模块提供（`7ab18e5e`、`a28ed76b`）。
+- 移除 macOS 上劫持 `csilk_ws_send` 的弱符号 core stub（`8aba45f7`）。
+- **统一执行 fail-closed**：可选原生集成在运行时缺失时返回 `-1` / `nullptr` 并设置 `errno = ENOTSUP`，不再提供"看起来能用"的模拟路径。
+
+> 注：上列能力曾在 `[1.2.0]` 中作为"新增"记录，自 `v1.3.0` 起不再提供，请勿依赖。
+
+### 修复
+
+- **配置与输入校验**：YAML 嵌套深度、超时与 `base_url` 校验加固（`5063cc9e`）。
+- **并发与生命周期**：RCU teardown token 生命周期、中间件加锁、非阻塞 SPA fallback、客户端 `state` 原子化、Redis 命令参数化（`7c4a73f2`、`27d9de69`、`d8e2bc07` 等）。
+- **CI / 打包**：macOS 与 io_uring 构建下的 libuv 链接、manylinux wheel、Doxygen Pages、基准 job 容错（`254e5184`、`bab261b7`、`e9d2b4d3` 等）。
+
+### 测试
+
+- 新增双后端 I/O 等价性、HTTP/3 UDP/QUIC E2E、RCU/TLS chunk 边界等回归；Core-Only 与 Full 双变体 `ctest` 全量通过。
 
 ## [1.2.0] - 2026-11-22
 

@@ -7,7 +7,66 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+> 13 post-`v1.3.0` architecture-convergence commits, not yet released. Grouped by theme; short hashes in parentheses.
+
+### Changed — architecture convergence
+
+- **Layout consolidation**: isolate optional modules out of Web Core directories and consolidate them under `src/modules/`; align public headers, tests, and docs with the new layout (`121529a5`, `6aad4872`, `0a4fcbee`).
+- **Decouple Web Core from optional modules**: workflow no longer links against `csilk_app` (routes register via `obs_registry`); WASM nodes unified; `csilk.h` conditionally includes optional module headers behind `CSILK_HAS_*` and drops the legacy per-module forwarding headers; the single root `include/csilk.h` → `csilk/csilk.h` umbrella shim is intentionally retained (`0f73b3dd`, `95e7230e`).
+- **Unified per-server extension slots**: `session`, `ws_room`, `otlp`, `mcp`, `mq`, and `h3` state now goes through `_csilk_server_set_ext()` / `ensure_ext()` / `register_teardown()`; OTLP state init fixed (`51f1059e`).
+- **Deduplicated implementations**: shared thread-safe libcurl init + streaming line parser in `curl_common.h`; unified workflow pointer registries; MQ publish routed through runtime ops; dead helpers removed (`c983b841`, `2d201345`).
+- **ABI / module split**: shared-library `SOVERSION` bumped 2 → **3**; CSV split into a standalone `csilk_csv` optional module; legacy compatibility target aliases dropped (`ed390d56`).
+
+### Fixed
+
+- **Real io_uring `fs_event`**: replaced the placeholder with Linux `inotify` and closed related security gaps (`4718daa5`).
+- **CI / HTTP / io_uring**: fixed the ABI-baseline leak under `TEST_OOM` builds and deferred `close_after_write` to a safe point (`1f95d8d4`).
+- **Logger TSan ABA race**: free-pool slab indices are now version-tagged (`2b44c3d2`).
+
+### Docs
+
+- Synced `AGENTS.md`, the ABI report, and security status with SOVERSION 3 (`4ddcb6ea`).
+
+### Compatibility notes
+
+- `SOVERSION` moves 2 → 3 and compatibility target aliases / legacy forwarding headers are removed; downstream consumers should re-check `csilk::*` target names when relinking. The exported `csilk_*` symbol set stays backward compatible: the baseline grew 877 → 880 (3 optional DB driver entrypoints) and the `TEST_OOM`-only hook is tracked separately in `cmake/abi_variant_symbols.txt`. `scripts/check_abi_compatibility.sh` is now bidirectional and rejects unregistered new exports.
+
 ## [1.3.0] - 2026-11-28
+
+> Theme: **top-down feature convergence + bottom-up architecture hardening** (143 commits between `v1.2.0` and `v1.3.0`). This release shipped with shared-library `SOVERSION 2`; `SOVERSION 3` is introduced in `[Unreleased]`.
+
+### Added
+
+- **Real io_uring / HTTP/3 data plane**: HTTP/3 TLS 1.3 + QUIC handshake, control streams, and stream cleanup, plus UDP/QUIC end-to-end and dual-backend equivalence tests (`06addc58`, `07d614e2`).
+- **Real WASM runtime**: `CSILK_ENABLE_WASM` unified with WAMR 2.4.4, WAMR instruction metering (fuel) and real WASI imports; the no-op shell was dropped (`5d85863a`, `15ce49eb`).
+- **Reproducible microbenchmarks**: built-in runner plus v1.2.0 baseline data (`28393fd5`).
+
+### Changed — feature convergence
+
+- **Four-layer Web Core**: 11 Web Core targets consolidated into `csilk_base` / `csilk_runtime` / `csilk_http` / `csilk_app` (short-lived compat aliases), with optional domains switched to `CSILK_ENABLE_*` / `CSILK_BUILD_FULL` (`ce3562b4`, `d218d90e`, `e0b07eca`).
+- **Runtime-registry decoupling**: `obs_registry` collector registration replaces `__attribute__((weak))` / `#ifdef` probes, so Web Core and observability no longer reference optional modules upward; `response.c` decoupled from HTTP/3 via a transport ops table; OTLP exporter detached from `csilk_grpc` (`147f6248`, `75f46700`, `7796831f`, `edfdd84a`).
+- **Deduplicated subsystems**: 12 fragmented JSON sources merged into 4 cohesive units; fixed + sliding rate limiters unified in `ratelimit.c`; `xdp_waf` replaced by unified `csilk_waf_filter_*`; workflow WAL and session-store helpers deduplicated; `metrics` / `session` / `OTLP` / `ws_room` process-wide statics converged to lazily-initialized per-instance state (`11ae9a90`, `569ccc0c`, `d8e2bc07`, `4ae86fdb`, `6d03180e`, `9ca64489`, and related).
+- **Shared helpers**: `curl_common.h` (response cap + SSRF validation), `csilk_compile_setup` / `csilk_add_plugin` CMake templates, unified arena TLS chunk macros (`b71b39bd`, `842aab48`, `d53b404c`, `46880235`).
+
+### Removed — simulated stubs and fake drivers
+
+- Simulated `dpdk_pmd`, the embedded `llama.cpp` driver, and the `CSILK_ENABLE_EXPERIMENTAL_STUBS` toggle (`fc443ff0`).
+- Residual `af_xdp`, `wasm/wasi`, and `h3_listener` stubs plus 4 empty backward-compat source files (`84ccebfe`, `0f5f5462`).
+- 8 hollow `src/plugins/*.so` wrappers and the unattached `af_xdp` bypass module, replaced by CMake optional modules (`7ab18e5e`, `a28ed76b`).
+- Weak core stubs that hijacked `csilk_ws_send` on macOS (`8aba45f7`).
+- **Fail-closed discipline**: optional native integrations now return `-1` / `nullptr` with `errno = ENOTSUP` when their runtime is unavailable, instead of exposing a simulated path that looks functional.
+
+> Note: the capabilities listed above were recorded as "Added" under `[1.2.0]`; they are no longer provided as of `v1.3.0` and must not be relied upon.
+
+### Fixed
+
+- **Config/input validation**: hardened YAML nesting depth, timeouts, and `base_url` validation (`5063cc9e`).
+- **Concurrency & lifecycle**: RCU teardown token lifetime, middleware locking, non-blocking SPA fallback, atomic `client->state`, parameterized Redis commands (`7c4a73f2`, `27d9de69`, `d8e2bc07`, and related).
+- **CI / packaging**: libuv linkage for macOS and io_uring builds, manylinux wheels, Doxygen Pages, benchmark-job resilience (`254e5184`, `bab261b7`, `e9d2b4d3`, and related).
+
+### Tests
+
+- Added dual-backend I/O equivalence, HTTP/3 UDP/QUIC E2E, and RCU/TLS-chunk boundary regressions; Core-Only and Full `ctest` suites pass 100%.
 
 ## [1.2.0] - 2026-11-22
 
