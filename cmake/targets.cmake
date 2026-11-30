@@ -167,6 +167,13 @@ endif()
 function(csilk_link_module TARGET)
   target_link_libraries(${TARGET} PUBLIC ${ARGN})
 
+  # Record declared csilk_* -> csilk_* edges for scripts/check_layer_deps.py.
+  foreach(_dependency IN LISTS ARGN)
+    if(_dependency MATCHES "^csilk_")
+      set_property(GLOBAL APPEND PROPERTY CSILK_LINK_GRAPH_${TARGET} ${_dependency})
+    endif()
+  endforeach()
+
   # The OBJECT library is the real compilation owner, so it must see the
   # dependencies' usage requirements (include dirs of libuv/OpenSSL/yaml/...).
   # Linking only the static/shared wrappers left third-party headers reachable
@@ -203,6 +210,7 @@ function(csilk_add_module NAME SOURCE_VAR OUTPUT_NAME)
 
   string(REPLACE "csilk_" "" _short_name "${NAME}")
   add_library(csilk::${_short_name} ALIAS ${NAME})
+  set_property(GLOBAL APPEND PROPERTY CSILK_LINK_GRAPH_TARGETS ${NAME})
 
   if(CSILK_BUILD_SHARED)
     add_library(${NAME}_shared SHARED $<TARGET_OBJECTS:${_objects}>)
@@ -413,6 +421,21 @@ endif()
 if(CSILK_ENABLE_OBSERVABILITY)
   csilk_link_module(csilk_observability csilk_app csilk_http csilk_runtime csilk_base Threads::Threads)
 endif()
+
+# ── Declared link graph (consumed by scripts/check_layer_deps.py) ─────────
+# One line per module: <target>|<static archive>|<declared csilk_* deps...>
+get_property(_csilk_graph_targets GLOBAL PROPERTY CSILK_LINK_GRAPH_TARGETS)
+set(_csilk_graph_content "")
+foreach(_graph_target IN LISTS _csilk_graph_targets)
+  get_property(_graph_deps GLOBAL PROPERTY CSILK_LINK_GRAPH_${_graph_target})
+  if(_graph_deps)
+    list(REMOVE_DUPLICATES _graph_deps)
+  endif()
+  string(REPLACE ";" " " _graph_deps "${_graph_deps}")
+  string(APPEND _csilk_graph_content
+      "${_graph_target}|$<TARGET_FILE:${_graph_target}>|${_graph_deps}\n")
+endforeach()
+file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/csilk_link_graph.txt" CONTENT "${_csilk_graph_content}")
 
 # ── Umbrella targets ──────────────────────────────────────────────────────
 add_library(csilk INTERFACE)
