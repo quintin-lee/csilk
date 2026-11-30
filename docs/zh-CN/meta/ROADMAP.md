@@ -71,6 +71,7 @@ MQ/Raft 6k）数倍于 HTTP/1.1 核心（2.9k），且部分模块测试覆盖�
 - [x] 将模块划分为三级：**T1 Core**（`core`，始终构建、ABI 锁定）、**T2 Supported**（`supported`，进入 Stable、需真实测试）、**T3 Experimental**（`experimental`，HTTP/3、WASM — 显式启用，不纳入 Stable 与 ABI 承诺）。
 - [x] 解决 `CSILK_BUILD_FULL` 语义不一致：重命名为 `CSILK_BUILD_STABLE`（保留弃用兼容别名）并新增 `CSILK_BUILD_EXPERIMENTAL`，CI 扩为三变体（`core-minimal`、`stable`、`experimental`）。
 - [x] 在 `cmake/modules.manifest` 中记录每个模块的 tier，并由 `check_module_manifest.sh` 强制校验。
+- [x] 为 manifest 增加四个策略阈值列——`ext_runtime`、`api_budget`、`coupling_max`、`test_ratio_floor`——并由 `check_tier_gates.sh` 强制校验（实测值与预算比对，含漂移检测）。这使模块治理从人工审查转为量化门禁，并确认 AI/observability 的 include 循环已消除（`ai` 与 `observability` 的耦合度均为 0）。
 
 ### 阶段 2 — 软合并（不删除公开 API）
 

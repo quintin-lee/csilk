@@ -42,9 +42,9 @@ foreach(_line IN LISTS _csilk_manifest_lines)
     endif()
     string(REPLACE "|" ";" _fields "${_line}")
     list(LENGTH _fields _field_count)
-    if(NOT _field_count EQUAL 8)
+    if(NOT _field_count EQUAL 12)
         message(FATAL_ERROR
-            "Malformed csilk module manifest line (expected 8 pipe-separated fields, "
+            "Malformed csilk module manifest line (expected 12 pipe-separated fields, "
             "got ${_field_count}): ${_line}")
     endif()
     list(GET _fields 0 _option)
@@ -55,6 +55,10 @@ foreach(_line IN LISTS _csilk_manifest_lines)
     list(GET _fields 5 _header)
     list(GET _fields 6 _sources_var)
     list(GET _fields 7 _tier)
+    list(GET _fields 8 _ext_runtime)
+    list(GET _fields 9 _api_budget)
+    list(GET _fields 10 _coupling_max)
+    list(GET _fields 11 _test_ratio_floor)
     if(NOT (_tier STREQUAL "core" OR _tier STREQUAL "supported" OR _tier STREQUAL "experimental"))
         message(FATAL_ERROR
             "Malformed csilk module manifest tier '${_tier}' (expected core|supported|experimental): ${_line}")

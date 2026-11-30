@@ -79,7 +79,7 @@ for raw in manifest_path.read_text().splitlines():
     if not line or line.startswith("#") or "|" not in line:
         continue
     fields = line.split("|")
-    if len(fields) != 8:
+    if len(fields) != 12:
         print(f"❌ Malformed manifest row: {line}", file=sys.stderr)
         sys.exit(1)
     modules.append({
@@ -91,6 +91,10 @@ for raw in manifest_path.read_text().splitlines():
         "header": fields[5],
         "sources_var": fields[6],
         "tier": fields[7],
+        "ext_runtime": fields[8],
+        "api_budget": int(fields[9]),
+        "coupling_max": int(fields[10]),
+        "test_ratio_floor": float(fields[11]),
     })
 
 failures = 0
@@ -149,7 +153,107 @@ for m in modules:
         if cnt < 1:
             fail(f"T3 module '{m['short']}' has 0 test files")
 
-# 2. Optional Cobertura XML coverage gate
+# 2. Module metadata threshold gates (manifest columns 9-12)
+print("\n🔍 Checking module metadata thresholds from cmake/modules.manifest ...")
+
+abi_baseline = root / "cmake/abi_baseline_symbols.txt"
+baseline_symbols = set()
+if abi_baseline.is_file():
+    for raw in abi_baseline.read_text().splitlines():
+        sym = raw.strip()
+        if sym and not sym.startswith("#"):
+            baseline_symbols.add(sym)
+
+# Export-symbol prefixes attributable to each optional module. `csilk_ai_*`
+# includes the AI trace API; the remaining prefixes are 1:1 with short names.
+api_prefixes = {
+    "db": ["csilk_db_"],
+    "mq": ["csilk_mq_", "csilk_raft_"],
+    "ai": ["csilk_ai_"],
+    "vector": ["csilk_vector_"],
+    "mcp": ["csilk_mcp_"],
+    "workflow": ["csilk_wf_", "csilk_workflow_"],
+    "grpc": ["csilk_grpc_"],
+    "permission": ["csilk_perm_", "csilk_permission_"],
+    "observability": ["csilk_admin_", "csilk_otlp_"],
+    "csv": ["csilk_csv_"],
+    "h3": ["csilk_h3_"],
+    "wasm": ["csilk_wasm_"],
+}
+
+def loc_of(directory):
+    total = 0
+    for path in pathlib.Path(directory).rglob("*"):
+        if path.suffix in (".c", ".h") and path.is_file():
+            total += sum(1 for _ in path.open(errors="ignore"))
+    return total
+
+# Derive each module's include namespace from its manifest umbrella header with
+# the ".h" suffix removed, e.g. csilk/drivers/ai.h -> "csilk/drivers/ai". Using
+# the full path (not just the parent dir) avoids collisions between modules that
+# share a directory (db/ai/vector under drivers, mcp/grpc/h3 under protocols)
+# and excludes core headers such as csilk/core/ai_trace.h.
+module_namespace = {
+    m["short"]: m["header"][:-2] if m["header"].endswith(".h") else m["header"]
+    for m in modules if m["tier"] != "core"
+}
+
+for m in modules:
+    if m["tier"] == "core":
+        continue
+    short = m["short"]
+    sdir = "src/modules/" + ("http3" if short == "h3" else short)
+    tdir = "src/modules/"  # placeholder; test dir resolved below
+    test_short = "http3" if short == "h3" else short
+    tdir = "tests/modules/" + test_short
+
+    # test-density ratio
+    src_loc = loc_of(sdir) if pathlib.Path(sdir).is_dir() else 0
+    test_loc = loc_of(tdir) if pathlib.Path(tdir).is_dir() else 0
+    ratio = (test_loc / src_loc) if src_loc > 0 else 0.0
+    floor = m["test_ratio_floor"]
+    mark = "✔" if ratio >= floor else "✖"
+    print(f"  {mark} {short:14s} test/src LOC {ratio:5.2f} (floor {floor:4.2f}; "
+          f"{test_loc}/{src_loc})")
+    if floor > 0 and ratio < floor:
+        fail(f"module '{short}' test/src LOC ratio {ratio:.2f} < floor {floor:.2f}")
+
+    # cross-module coupling (distinct optional module namespaces included)
+    ns = module_namespace[short]
+    coupled = set()
+    src_root = pathlib.Path(sdir)
+    if src_root.is_dir():
+        for path in src_root.rglob("*"):
+            if path.suffix not in (".c", ".h") or not path.is_file():
+                continue
+            for line in path.open(errors="ignore"):
+                if '#include "csilk/' not in line:
+                    continue
+                for other, other_ns in module_namespace.items():
+                    if other != short and other_ns in line:
+                        coupled.add(other)
+    cmax = m["coupling_max"]
+    mark = "✔" if len(coupled) <= cmax else "✖"
+    print(f"  {mark} {short:14s} coupling {len(coupled)} (max {cmax}) "
+          f"[{', '.join(sorted(coupled)) or 'none'}]")
+    if len(coupled) > cmax:
+        fail(f"module '{short}' couples to {len(coupled)} modules "
+             f"({', '.join(sorted(coupled))}) > max {cmax}")
+
+    # exported-symbol budget from the frozen ABI baseline
+    prefixes = api_prefixes.get(short, [])
+    actual_api = sum(1 for sym in baseline_symbols
+                     if any(sym.startswith(p) for p in prefixes))
+    abudget = m["api_budget"]
+    mark = "✔" if actual_api <= abudget else "✖"
+    print(f"  {mark} {short:14s} exported symbols {actual_api} (budget {abudget})")
+    if abudget > 0 and actual_api > abudget:
+        fail(f"module '{short}' exports {actual_api} symbols > budget {abudget}")
+
+    # external runtime class is declarative (enum validated by check_module_manifest.sh)
+    print(f"  ℹ {short:14s} external runtime: {m['ext_runtime']}")
+
+# 3. Optional Cobertura XML coverage gate
 if coverage_xml:
     xml_path = pathlib.Path(coverage_xml)
     if not xml_path.is_file():

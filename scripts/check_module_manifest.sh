@@ -40,6 +40,7 @@ fail() { echo "  ❌ $*" >&2; FAILURES=$((FAILURES + 1)); }
 
 # ── Parse the manifest ────────────────────────────────────────────────────
 declare -a ALL_OPTS=() ALL_TARGS=() ALL_SHORTS=() ALL_PCS=() ALL_GUARDS=() ALL_HEADERS=() ALL_SRCS=() ALL_TIERS=()
+declare -a ALL_EXT_RUNTIME=() ALL_API_BUDGET=() ALL_COUPLING_MAX=() ALL_TEST_RATIO_FLOOR=()
 declare -a OPT_MOD_OPTS=() OPT_MOD_TARGS=() OPT_MOD_PCS=() OPT_MOD_GUARDS=()
 declare -a CORE_TARGETS=() CORE_PCS=(csilk)
 
@@ -50,13 +51,15 @@ while IFS= read -r line; do
     [[ -z "$line" || "$line" == \#* ]] && continue
     [[ "$line" == *"|"* ]] || continue
     IFS='|' read -r -a f <<< "$line"
-    if (( ${#f[@]} != 8 )); then
-        fail "manifest record has ${#f[@]} fields (expected 8): $line"
+    if (( ${#f[@]} != 12 )); then
+        fail "manifest record has ${#f[@]} fields (expected 12): $line"
         continue
     fi
     ALL_OPTS+=("${f[0]}"); ALL_TARGS+=("${f[1]}"); ALL_SHORTS+=("${f[2]}")
     ALL_PCS+=("${f[3]}"); ALL_GUARDS+=("${f[4]}"); ALL_HEADERS+=("${f[5]}")
     ALL_SRCS+=("${f[6]}"); ALL_TIERS+=("${f[7]}")
+    ALL_EXT_RUNTIME+=("${f[8]}"); ALL_API_BUDGET+=("${f[9]}")
+    ALL_COUPLING_MAX+=("${f[10]}"); ALL_TEST_RATIO_FLOOR+=("${f[11]}")
     if [[ "${f[7]}" == "core" ]]; then
         CORE_TARGETS+=("${f[1]}")
         CORE_PCS+=("${f[3]}")
@@ -94,6 +97,23 @@ for ((i = 0; i < COUNT; i++)); do
     [[ "$p"  == csilk-*       ]] || fail "record $i: bad pkgconfig '$p'"
     [[ "$h"  == *.h           ]] || fail "record $i: bad umbrella header '$h'"
     [[ "$sv" == CSILK_*_SOURCES ]] || fail "record $i: bad sources var '$sv'"
+
+    # Metadata thresholds: ext_runtime enum, integer budgets, float floor.
+    er=${ALL_EXT_RUNTIME[i]}; ab=${ALL_API_BUDGET[i]}
+    cm=${ALL_COUPLING_MAX[i]}; tr=${ALL_TEST_RATIO_FLOOR[i]}
+    if [[ "$tier" == "core" ]]; then
+        [[ "$er" == "n/a" ]] || fail "record $i: core ext_runtime must be n/a, got '$er'"
+        [[ "$ab" == "0" && "$cm" == "0" && "$tr" == "0.00" ]] || \
+            fail "record $i: core metadata budgets must be 0/0/0.00"
+    else
+        case "$er" in
+            none|curl|db|ngtcp2|wamr|mixed) ;;
+            *) fail "record $i: bad ext_runtime '$er'" ;;
+        esac
+        [[ "$ab" =~ ^[0-9]+$ ]] || fail "record $i: bad api_budget '$ab'"
+        [[ "$cm" =~ ^[0-9]+$ ]] || fail "record $i: bad coupling_max '$cm'"
+        [[ "$tr" =~ ^[0-9]+\.[0-9]{2}$ ]] || fail "record $i: bad test_ratio_floor '$tr'"
+    fi
 done
 
 check_unique() {
