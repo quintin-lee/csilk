@@ -18,9 +18,9 @@
 |:--------:|:-----:|---|
 | **CRITICAL** | 1 | ~~JWT signature OOB read~~ ✅ **Fixed** |
 | **HIGH** | 7 | ~~Zero-salt bcrypt~~ ✅ **Fixed**, ~~predictable CSRF tokens~~ ✅ **Fixed**, ~~weak nonce fallback~~ ✅ **Fixed**, ~~Redis injection~~ ✅ **Fixed**, ~~SQL injection (prepared stmts added)~~ ✅ **Mitigated**, ~~WebSocket key truncation~~ ✅ **Fixed**, ~~static path traversal~~ ✅ **Fixed** |
-| **MEDIUM** | 9 | ~~Rate-limit saturation~~ ✅ **Fixed**, session binding (open), ~~session value lifetime APIs~~ ✅ **Mitigated**, ~~CORS credential leak~~ ✅ **Fixed**, ~~gzip expansion / bounds~~ ✅ **Fixed**, ~~URL invalid `%XX` escaping~~ ✅ **Fixed**, ~~config validation~~ ✅ **Fixed**, reflection mass assignment (open), ~~hot-reload temp file TOCTOU~~ ✅ **Fixed** |
+| **MEDIUM** | 9 | ~~Rate-limit saturation~~ ✅ **Fixed**, ~~session binding~~ ✅ **Mitigated**, ~~session value lifetime APIs~~ ✅ **Mitigated**, ~~CORS credential leak~~ ✅ **Fixed**, ~~gzip expansion / bounds~~ ✅ **Fixed**, ~~URL invalid `%XX` escaping~~ ✅ **Fixed**, ~~config validation~~ ✅ **Fixed**, ~~reflection mass assignment~~ ✅ **Mitigated**, ~~hot-reload temp file TOCTOU~~ ✅ **Fixed** |
 | **LOW** | 5 | `constant_time_compare` vs `CRYPTO_memcmp`, key buffer cleansing, ~~JWT unknown alg label~~ ✅ **Fixed**, HMAC NULL acceptance, ~~nonce fallback~~ ✅ **Fixed** |
-| **INFO** | 11 | ~~I1 DB pool timeout~~, ~~I2 streaming body limit~~, ~~I3 CRLF sanitization~~, ~~I5 base_url SSRF check~~, ~~I7 `volatile` removal~~, ~~I10 RCU swap order~~, ~~I11 `g_dist_mutex`~~ ✅ **Fixed**; ~~I6/I9~~ 📝 **Verified Safe / By Design**; ~~I8 admin auth~~ ⚠️ **Partial**; I4 open |
+| **INFO** | 11 | ~~I1 DB pool timeout~~, ~~I2 streaming body limit~~, ~~I3 CRLF sanitization~~, ~~I5 base_url SSRF check~~, ~~I7 `volatile` removal~~, ~~I10 RCU swap order~~, ~~I11 `g_dist_mutex`~~ ✅ **Fixed**; ~~I6/I9~~ 📝 **Verified Safe / By Design**; ~~I8 admin auth~~, I4 📝 **By Design** |
 
 > **Update 2026-11-16**: Several findings have been fixed in the current codebase:
 > C1 (JWT OOB), H1 (bcrypt zero salt), H2 (CSRF PRNG), H4 (Redis format-string), M1 (ratelimit saturation).
@@ -30,6 +30,13 @@
 >
 > **Update 2026-11-27 (v1.2.0 re-verification)**: Synchronized remaining statuses with `master`:
 > M3 mitigated via `csilk_session_set_ex()` / `csilk_session_set_len()`, M6 fixed via `%25` normalization in `url.c`, M7 partially mitigated via `csilk_config_validate()`, L3 fixed (`"unknown algorithm"`), L5 deduplicated with H3 (`abort()`), I2 fixed in `http1_parse.c:on_body()`, I3 fixed in `header_map.c` / `response.c` (CWE-113), I6/I9/I10 verified safe or fixed in `lfqueue.h` / `server_shutdown.c` / `server_rcu.c`, I7 obsolete (no remaining `volatile` indices), I8 partially mitigated via mandatory auth in `csilk_admin_serve_secure()`, and I11 fixed with `g_dist_mutex`.
+>
+> **Update 2026-11-30 (v1.4.0 status reconciliation)**: The summary table had stale
+> "open" markers for M2/M8 and I4/I8. Verified against code: M2 is mitigated via
+> `csilk_session_set_bind_client()` (`src/middleware/session.c:641-695`), M8 via
+> `csilk_json_unmarshal_allowlisted()` (`src/reflection/reflect_unmarshal.c:264`);
+> I4 (WAF multi-round unescaping) and I8 (admin rate limiting) are documented as
+> by-design policy boundaries rather than open defects. No runtime behavior changed.
 
 ---
 
@@ -344,11 +351,11 @@ Between `mkstemp()` and `unlink()`, another process could create a file with the
 | I1 | ~~No connection pool timeout~~ ✅ **Fixed** (`csilk_db_pool_acquire_timeout` added); DB drivers remain synchronous C clients | Long queries should be offloaded if needed |
 | I2 | ~~No request body size enforcement during streaming~~ ✅ **Fixed** (`http1_parse.c:on_body()` enforces `max_body_size` incrementally and returns `HPE_USER`) | Slow-loris / oversized body capped mid-stream |
 | I3 | ~~No CRLF validation on HTTP headers~~ ✅ **Fixed** (`header_map.c:506-528` & `response.c:135` strip CR/LF, CWE-113) | Response splitting prevented |
-| I4 | WAF pattern matching (`waf.c`) is case-insensitive with scan budgets (`256 KB` body / `64 KB` value) and inspects `url.c`-canonicalized `%25`/decoded input, but does not perform extra multi-round unescaping | Double-encoding evasion remains policy/caller scope |
+| I4 | 📝 **By Design**: WAF pattern matching (`waf.c`) is case-insensitive with scan budgets (`256 KB` body / `64 KB` value) and inspects `url.c`-canonicalized `%25`/decoded input, but does not perform extra multi-round unescaping | Double-encoding evasion is a policy boundary: the WAF cannot know how many decode rounds the downstream handler applies. Callers needing stricter guarantees should add canonicalization middleware before the WAF |
 | I5 | ~~`ssrf.c` provides `csilk_security_url_is_ssrf_safe()`, not yet wired into AI driver `base_url` validation~~ ✅ **Fixed** | Validated in `csilk_config_validate()` and enforced across AI/Vector/MCP HTTP drivers via `drivers/curl_common.h` |
 | I6 | 📝 **Verified Safe**: `lfqueue.h` `relaxed` store on producer `next` precedes `acq_rel` head exchange and `release` `prev->next` link, paired with `acquire` loads on consumer (Vyukov MPSC) | Ordering is sound on ARM/x86 |
 | I7 | ~~`volatile` used for mutex-protected indices in thread pool~~ ✅ **Fixed / Obsolete** | No `volatile` index fields remain in `src/core/` |
-| I8 | ⚠️ **Partially Mitigated**: `csilk_admin_serve()` fails closed and `csilk_admin_serve_secure()` (`admin.c:478-501`) requires non-NULL `auth_middleware` | Auth enforced; rate limiting remains caller opt-in |
+| I8 | 📝 **By Design**: `csilk_admin_serve()` fails closed and `csilk_admin_serve_secure()` (`admin.c:478-501`) requires non-NULL `auth_middleware` | Auth is mandatory; rate limiting stays caller opt-in so the admin handler composes with the project's rate-limit middleware instead of hard-coding a policy |
 | I9 | 📝 **By Design**: `close_active_clients()` (`server_shutdown.c:40-92`) traverses `wp->active_clients` strictly on the owning worker event loop | Thread-confined; no cross-thread lock needed |
 | I10 | ~~RCU epoch advancement happens before publication~~ ✅ **Fixed / Verified Safe** (`server_rcu.c:467-470` swaps `server->router` before advancing `global_epoch`, paired with `seq_cst` reader acquire fence) | No stale router race window |
 | I11 | ~~Global distributed workflow registry unprotected~~ ✅ **Fixed** (`wf_distributed.c:18-186` guarded by `g_dist_mutex`) | Thread-safe registration/lookup |
