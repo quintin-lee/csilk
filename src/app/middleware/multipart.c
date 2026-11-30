@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 
 /** @brief Maximum multipart form part headers. */
 enum { CSILK_MAX_PART_HEADERS = 32 };

@@ -14,7 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "mq_internal.h"
 #include "csilk/messaging/mq.h"
 #include "mq_internal.h"

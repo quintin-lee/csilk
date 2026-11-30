@@ -14,7 +14,7 @@
 #include "internal/srv_impl.h"
 #include "internal/srv_internal.h"
 #include "base/header_map.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/core/http/h2.h"
 
 /* --- Status text --- */

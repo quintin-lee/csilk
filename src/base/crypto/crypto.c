@@ -29,7 +29,7 @@
 
 #include "internal/ctx_internal.h"
 #include <stdlib.h>
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/crypto/crypto.h"
 
 #include <openssl/evp.h>

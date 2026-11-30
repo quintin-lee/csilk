@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/csilk.h"
 
 static int server_start_called = 0;

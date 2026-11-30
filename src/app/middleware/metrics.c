@@ -27,7 +27,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "internal/obs_registry.h"
 
 /** @brief Maximum number of metrics entries tracked. */

@@ -8,7 +8,7 @@
 #include <stdlib.h>
 
 #include "internal/ctx_internal.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 
 /**
  * @brief Panic recovery middleware — catches panics and returns 500.

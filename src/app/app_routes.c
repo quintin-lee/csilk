@@ -14,7 +14,7 @@
 #include <string.h>
 
 #include "csilk/core/sync.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "internal/obs_registry.h"
 #include "internal/srv_internal.h"
 #include "app_internal.h"

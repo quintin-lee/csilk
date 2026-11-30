@@ -28,7 +28,7 @@
 #ifndef CSILK_CONTEXT_INTERNAL_H
 #define CSILK_CONTEXT_INTERNAL_H
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 
 /**
  * @brief A single HTTP header stored as a node in a chained hash table.

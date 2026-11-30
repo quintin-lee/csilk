@@ -6,7 +6,7 @@
 #include <stdatomic.h>
 #include <stdlib.h>
 #include "csilk/core/ctx/async.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/core/ctx/response.h"
 #include "internal/srv_impl.h"
 #include "internal/srv_internal.h"

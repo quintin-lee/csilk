@@ -22,7 +22,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "internal/ctx_internal.h"
 #include "internal/srv_impl.h"
 

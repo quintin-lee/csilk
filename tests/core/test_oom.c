@@ -10,7 +10,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 
 #ifndef TEST_OOM
 #error "TEST_OOM must be defined for this test"

@@ -5,7 +5,7 @@
  */
 
 #include "csilk/core/server/hot_reload.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "internal/srv_internal.h"
 
 #include <stdatomic.h>

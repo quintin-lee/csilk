@@ -9,7 +9,7 @@
 #include <string.h>
 
 #include "csilk/csilk.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/test/test.h"
 
 static int custom_uuid_called = 0;

@@ -9,7 +9,7 @@
 
 #include "csilk/core/json/json.h"
 #include "internal/ctx_internal.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/csilk.h"
 #include "csilk/core/sync.h"
 #include "internal/srv_internal.h"

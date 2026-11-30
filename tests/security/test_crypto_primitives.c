@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 
 static void
 hex_dump(const uint8_t* data, size_t len, char* out)

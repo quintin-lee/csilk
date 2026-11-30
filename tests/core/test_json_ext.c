@@ -8,7 +8,7 @@
 #include <string.h>
 
 #include "csilk/core/json/json.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/csilk.h"
 #include "csilk/reflection/reflect.h"
 #include "csilk/test/test.h"

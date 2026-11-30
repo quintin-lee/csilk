@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "internal/srv_internal.h"
 #include "internal/srv_impl.h"
 

@@ -29,6 +29,7 @@
 #include "csilk/protocols/websocket.h"
 #include "csilk/protocols/sse.h"
 #include "csilk/core/server/server.h"
+#include "csilk/core/trace_hooks.h"
 #include "csilk/core/http/h2.h"
 #include "csilk/core/server/hot_reload.h"
 #include "csilk/core/security.h"

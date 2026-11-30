@@ -397,7 +397,7 @@ csilk_app_free(app);
 |------|------|
 | `include/csilk/app/app.h` | 公共 API 头文件 |
 | `include/csilk/observability/admin.h` | Admin dashboard API |
-| `include/csilk/core/internal.h` | 内部头文件（包含 app 结构体定义？实际定义在 app.c） |
+| `src/internal/internal.h` | 内部头文件（包含 app 结构体定义？实际定义在 app.c） |
 | `src/app/app.c` | App 门面实现（936 行） |
 | `src/app/group.c` | 路由组实现（middleware 链、前缀拼接） |
 | `src/modules/observability/admin.c` | Admin dashboard（stats、WebSocket、topology/flamegraph） |

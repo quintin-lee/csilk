@@ -9,7 +9,7 @@
 
 #include "csilk/core/json/json.h"
 #include "internal/ctx_internal.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/reflection/reflect.h"
 
 /** @brief Parse the request body as JSON using cJSON.

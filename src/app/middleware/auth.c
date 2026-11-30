@@ -6,7 +6,7 @@
 
 #include <string.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 
 /**
  * @brief Token-based authentication middleware.

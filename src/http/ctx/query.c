@@ -14,7 +14,7 @@
 
 #include "internal/ctx_internal.h"
 #include "base/header_map.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 
 /* Forward declaration */
 static void parse_key_value_pairs(csilk_ctx_t* c, char* qs, csilk_kv_map_t* target_map);

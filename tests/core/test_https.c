@@ -17,7 +17,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/csilk.h"
 
 #define PORT 8443

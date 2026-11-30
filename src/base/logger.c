@@ -32,7 +32,7 @@
 
 #include "csilk/core/sync.h"
 #include "csilk/core/log.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "base/lfqueue.h"
 
 /* Exported atomic level and init flags for zero-overhead inline macro checks */

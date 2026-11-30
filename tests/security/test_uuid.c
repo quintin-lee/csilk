@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/test/test.h"
 
 static int

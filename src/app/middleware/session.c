@@ -26,7 +26,7 @@
 #include <openssl/crypto.h>
 
 #include "csilk/core/sync.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/core/middleware.h"
 #include "csilk/core/server/server.h"
 #include "csilk/crypto/crypto.h"

@@ -13,7 +13,7 @@
 #include <stdatomic.h>
 
 #include "csilk/workflow/workflow.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/core/sync.h"
 #include "csilk/workflow/wal.h"
 #include "csilk/core/json/json.h"

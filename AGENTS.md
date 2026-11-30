@@ -81,7 +81,7 @@ Use these rules whenever performing work in this repository. They ensure correct
 - **Never** declare `uv_barrier_t` or `csilk_barrier_t` on the stack when used across threads — always `calloc`/`free`.
 - **Never** use `csilk_arena_alloc()` when zero-initialized memory is required — use `csilk_arena_calloc()`.
 - **Never** call `client_destroy()` from a non-owner worker thread — enqueue a recycling task via `csilk_dispatch()`.
-- **Never** include `messaging/mq_internal.h` transitively through `include/csilk/core/internal.h` — add explicit includes only where needed.
+- **Never** include `messaging/mq_internal.h` transitively through `src/internal/internal.h` — add explicit includes only where needed.
 - **Never** pull `SQLite3::SQLite3` or `CURL::libcurl` into Web Core (`CSILK_BUILD_STABLE=OFF`), add direct optional-module teardown calls into `server_lifecycle.c`, or add simulated production stubs.
 - **Never** assert bcrypt/hash equality without `#ifdef TEST_OOM` guard (tests use `/dev/urandom` salts by default).
 

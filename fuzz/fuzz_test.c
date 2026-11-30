@@ -7,7 +7,7 @@
 #include <string.h>
 
 #include "csilk/csilk.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "internal/ctx_internal.h"
 
 // Fuzz test for csilk_split_url, csilk_parse_query, and routing

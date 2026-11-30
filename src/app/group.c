@@ -27,7 +27,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "app_internal.h"
 
 /* CSILK_GROUP_MW_INIT_CAP and struct csilk_group_s are in app_internal.h */

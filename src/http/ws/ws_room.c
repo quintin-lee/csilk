@@ -17,7 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/core/sync.h"
 #include "internal/obs_registry.h"
 #include "internal/srv_internal.h"

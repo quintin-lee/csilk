@@ -12,7 +12,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "internal/ctx_internal.h"
 
 typedef struct {

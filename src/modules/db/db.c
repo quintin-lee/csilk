@@ -37,7 +37,7 @@
 #include "db_internal.h"
 #include "csilk/csilk.h"
 #include "csilk/core/sync.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "internal/json_ops.h"
 #include "internal/obs_registry.h"
 

@@ -14,7 +14,7 @@
 #include "runtime/router/router_internal.h"
 #include "internal/ctx_internal.h"
 #include "internal/srv_internal.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 
 /**
  * @brief Allocate and initialize a router trie node.

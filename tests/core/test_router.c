@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "csilk/csilk.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 
 void
 mock_handler1(csilk_ctx_t* c)

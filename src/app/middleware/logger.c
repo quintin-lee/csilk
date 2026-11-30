@@ -12,7 +12,7 @@
 #include <string.h>
 #include <time.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/reflection/reflect.h"
 
 /* ------------------------------------------------------------------ */

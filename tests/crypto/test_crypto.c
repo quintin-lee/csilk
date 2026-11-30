@@ -9,7 +9,7 @@
 
 #include "csilk/core/primitives/codec.h"
 #include "csilk/core/primitives/hash.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/crypto/crypto.h"
 
 /* ---- SHA-256 property tests ---- */

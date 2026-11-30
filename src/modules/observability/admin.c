@@ -13,7 +13,7 @@
 #include <time.h>
 
 #include "csilk/core/json/json.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/core/ctx/async.h"
 #include "csilk/core/sync.h"
 #include "csilk/observability/flamegraph.h"

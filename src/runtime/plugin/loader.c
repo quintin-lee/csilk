@@ -25,7 +25,7 @@
 #include "csilk/core/service_locator.h"
 #include "csilk/core/server/server.h"
 #include "csilk/core/sync.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "internal/srv_impl.h"
 
 #define CSILK_EXT_NS_SERVICE "service"

@@ -33,7 +33,7 @@
 #include <mach/mach_vm.h>
 #endif
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/core/sync.h"
 
 #ifdef TEST_OOM

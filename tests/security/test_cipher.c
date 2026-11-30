@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "csilk/csilk.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/drivers/cipher.h"
 #include "csilk/crypto/cipher.h"
 #include "csilk/test/test.h"

@@ -15,7 +15,7 @@
 #include <string.h>
 
 #include "internal/ctx_internal.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 
 typedef void* (*csilk_trace_start_fn_t)(const char* name, const char* parent_span_id, void* scope);
 typedef void (*csilk_trace_end_fn_t)(void* span, int status_code, void* scope);

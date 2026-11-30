@@ -11,7 +11,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "internal/srv_internal.h"
 #include "internal/ctx_internal.h"
 #include "base/header_map.h"

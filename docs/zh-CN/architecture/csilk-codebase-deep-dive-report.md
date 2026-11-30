@@ -375,7 +375,7 @@ graph TD
   - 支持类似 MQTT/AMQP 的层次化主题分发（如 `sensors/+/temperature`）；
   - 单条消息可快速广播至多个消费者队列，实现高吞吐解耦。
 - **头文件依赖边界隔离红线**：
-  - 遵循架构规范，`include/csilk/core/internal.h` **严禁直接或间接包含 `messaging/mq_internal.h`**，消息队列的内部构造函数 `_csilk_mq_new()` 与 `_csilk_mq_free()` 仅在 `messaging/` 模块内部使用。
+  - 遵循架构规范，`src/internal/internal.h` **严禁直接或间接包含 `messaging/mq_internal.h`**，消息队列的内部构造函数 `_csilk_mq_new()` 与 `_csilk_mq_free()` 仅在 `messaging/` 模块内部使用。
 
 ---
 
@@ -497,7 +497,7 @@ graph TD
 5. **Worker-Local `wp->active_clients` 单线程隔离**：
    - 活跃连接表严格绑定在所属 Worker 线程，禁止跨线程并发读写；跨线程操作必须通过 `csilk_dispatch(ctx, cb, arg)` 在目标 Worker 线程事件循环中执行。
 6. **公共头文件依赖隔离**：
-   - `include/csilk/core/internal.h` 严禁直接包含 `messaging/mq_internal.h`，防止 MQ 内部细节泄漏到通用核心接口。
+   - `src/internal/internal.h` 严禁直接包含 `messaging/mq_internal.h`，防止 MQ 内部细节泄漏到通用核心接口。
 
 ---
 

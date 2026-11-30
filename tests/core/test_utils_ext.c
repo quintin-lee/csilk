@@ -4,7 +4,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 
 static void
 test_sha256_basic()

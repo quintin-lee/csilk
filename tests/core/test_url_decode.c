@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "csilk/csilk.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 
 /* Every test case uses a buffer with at least 3 extra bytes of slack so the
  * in-place decoder can expand invalid percent-encodings safely. */

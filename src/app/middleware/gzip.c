@@ -11,7 +11,7 @@
 #include <string.h>
 #include <zlib.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "internal/ctx_internal.h"
 #include "internal/gzip_internal.h"
 

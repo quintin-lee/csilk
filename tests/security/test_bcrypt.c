@@ -3,7 +3,7 @@
 #include <string.h>
 #include <time.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 
 static void test_bcrypt_openbsd_vectors(void);
 static void test_bcrypt_cost_scaling(void);

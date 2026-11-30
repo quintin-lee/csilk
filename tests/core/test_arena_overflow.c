@@ -1,4 +1,4 @@
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/csilk.h"
 #include <assert.h>
 #include <stdint.h>

@@ -12,7 +12,7 @@
  */
 
 #include "internal/ctx_internal.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 
 /** @brief Register a cleanup function to run on panic.
  *

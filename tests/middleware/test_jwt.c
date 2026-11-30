@@ -12,7 +12,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 
 void test_jwt_short_signature(void);
 

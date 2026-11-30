@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 
 /**
  * @brief CORS middleware — sets cross-origin headers and handles preflight

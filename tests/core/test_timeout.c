@@ -8,7 +8,7 @@
 #include <unistd.h>
 #include <stdatomic.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "csilk/csilk.h"
 
 #define TEST_PORT 8111

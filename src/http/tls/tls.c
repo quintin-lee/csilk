@@ -15,7 +15,7 @@
 #include <string.h>
 #include <llhttp.h>
 
-#include "csilk/core/internal.h"
+#include "internal/internal.h"
 #include "internal/srv_internal.h"
 #include "csilk/core/http/h2.h"
 #include "internal/srv_impl.h"
