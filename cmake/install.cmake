@@ -244,7 +244,7 @@ endif()
 string(APPEND CSILK_H3_PC_LIBS_PRIVATE "-lssl -lcrypto")
 
 # MCP
-set(CSILK_MCP_PC_REQUIRES "csilk-http csilk-runtime csilk-base csilk-ai")
+set(CSILK_MCP_PC_REQUIRES "csilk-app csilk-http csilk-runtime csilk-base csilk-ai csilk-workflow")
 set(CSILK_MCP_PC_REQUIRES_PRIVATE "libcurl")
 set(CSILK_MCP_PC_LIBS_PRIVATE "-lcurl")
 

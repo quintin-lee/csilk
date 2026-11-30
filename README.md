@@ -266,8 +266,8 @@ make
 #   -DCSILK_ENABLE_AI=OFF                Optional LLM AI drivers & tracing (requires libcurl)
 #   -DCSILK_ENABLE_VECTOR=OFF            Optional HNSW Vector DB & Qdrant/Milvus drivers (requires libcurl)
 #   -DCSILK_ENABLE_MQ=OFF                Optional Message Queue & Raft consensus
-#   -DCSILK_ENABLE_WORKFLOW=OFF          Optional DAG Workflow & ReAct agent engine (enables AI, MQ, WASM)
-#   -DCSILK_ENABLE_MCP=OFF               Optional Model Context Protocol (enables AI)
+#   -DCSILK_ENABLE_WORKFLOW=OFF          Optional DAG Workflow & ReAct agent engine (enables AI, MQ, Vector)
+#   -DCSILK_ENABLE_MCP=OFF               Optional Model Context Protocol (enables Workflow)
 #   -DCSILK_ENABLE_GRPC=OFF              Optional gRPC framing & JSON transcoding gateway
 #   -DCSILK_ENABLE_WASM=OFF              Optional WASM plugin sandbox (WAMR 2.4.4 runtime)
 #   -DCSILK_ENABLE_PERM=OFF              Optional RBAC permission driver

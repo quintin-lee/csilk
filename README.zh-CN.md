@@ -266,8 +266,8 @@ make
 #   -DCSILK_ENABLE_AI=OFF                 可选 AI LLM 驱动与追踪（需要 libcurl）
 #   -DCSILK_ENABLE_VECTOR=OFF             可选 HNSW 向量索引与 Qdrant/Milvus 驱动（需要 libcurl）
 #   -DCSILK_ENABLE_MQ=OFF                 可选事件总线、WAL 与 Raft 共识
-#   -DCSILK_ENABLE_WORKFLOW=OFF           可选 DAG 工作流与 ReAct Agent 引擎（联动开启 AI/MQ/WASM）
-#   -DCSILK_ENABLE_MCP=OFF                可选 Model Context Protocol（联动开启 AI）
+#   -DCSILK_ENABLE_WORKFLOW=OFF           可选 DAG 工作流与 ReAct Agent 引擎（联动开启 AI/MQ/Vector）
+#   -DCSILK_ENABLE_MCP=OFF                可选 Model Context Protocol（联动开启 Workflow）
 #   -DCSILK_ENABLE_GRPC=OFF               可选 gRPC 帧与 HTTP/JSON 转码网关
 #   -DCSILK_ENABLE_WASM=OFF               可选 WASM 插件沙箱（集成 WAMR 2.4.4 运行时）
 #   -DCSILK_ENABLE_PERM=OFF               可选 RBAC 权限驱动
