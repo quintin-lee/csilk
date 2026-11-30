@@ -12,7 +12,7 @@
 
 #include "csilk/workflow/dsl.h"
 #include "csilk/core/sync.h"
-#include "workflow_internal.h"
+#include "../workflow_internal.h"
 
 typedef struct {
     char          name[128];

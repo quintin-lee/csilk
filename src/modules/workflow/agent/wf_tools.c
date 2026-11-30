@@ -7,7 +7,7 @@
 
 #include <errno.h>
 
-#include "workflow_internal.h"
+#include "../workflow_internal.h"
 #include "csilk/core/sync.h"
 #ifdef CSILK_HAS_WASM
 #include "csilk/wasm/wasm.h"

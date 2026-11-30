@@ -12,7 +12,7 @@
 #include <string.h>
 
 #include "csilk/workflow/dsl.h"
-#include "workflow_internal.h"
+#include "../workflow_internal.h"
 
 /**
  * @brief Builds a workflow from a JSON DSL string with detailed error reporting.

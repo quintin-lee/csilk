@@ -455,7 +455,7 @@ graph TD
 ---
 
 ### 5.3 Workflow DAG 拓扑图与调度引擎
-- **源文件位置**：[`src/modules/workflow/wf_graph.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/wf_graph.c), [`src/modules/workflow/wf_node.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/wf_node.c), [`src/modules/workflow/wf_run.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/wf_run.c), [`src/modules/workflow/wf_tools.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/wf_tools.c)
+- **源文件位置**：[`src/modules/workflow/dag/wf_graph.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/dag/wf_graph.c), [`src/modules/workflow/dag/wf_node.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/dag/wf_node.c), [`src/modules/workflow/dag/wf_run.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/dag/wf_run.c), [`src/modules/workflow/agent/wf_tools.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/agent/wf_tools.c)
 - **图构建与 Kahn 拓扑排序**：
   - 在加载期计算各节点的入度（In-degree）并进行拓扑排序，严格检测是否存在循环引用；
   - 校验失败时快速返回清晰的语法与结构错误。
@@ -470,7 +470,7 @@ graph TD
 ---
 
 ### 5.4 声明式 DSL 解析与崩溃断点恢复机制
-- **源文件位置**：[`src/modules/workflow/workflow_dsl.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/workflow_dsl.c), [`src/modules/workflow/workflow_loader.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/workflow_loader.c), [`src/modules/workflow/workflow_wal.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/workflow_wal.c), [`src/modules/workflow/wf_resume.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/wf_resume.c)
+- **源文件位置**：[`src/modules/workflow/dag/workflow_dsl.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/dag/workflow_dsl.c), [`src/modules/workflow/dag/workflow_loader.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/dag/workflow_loader.c), [`src/modules/workflow/policy/workflow_wal.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/policy/workflow_wal.c), [`src/modules/workflow/dag/wf_resume.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/dag/wf_resume.c)
 - **声明式 DSL**：
   - 允许开发者通过结构清晰的 JSON/YAML 配置定义节点输入输出依赖、超时重试策略与回滚机制。
 - **节点级 WAL Checkpoint**：

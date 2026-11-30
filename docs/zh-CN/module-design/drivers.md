@@ -176,7 +176,7 @@ typedef struct {
 
 **注册方式**: 懒加载——`csilk_ai_new()` 首次调用时自动注册两个默认驱动。
 
-**Agent Skill 抽象**: 除 provider vtable 外，`include/csilk/drivers/ai/skill.h` 定义 Anthropic 风格的 Agent Skill（`csilk_ai_skill_t`，L1/L2/L3 渐进式披露），其实现位于 `src/modules/workflow/skill.c`（注册表 + 有界本地 L3 执行器 + `csilk_mq` 远端卸载）。
+**Agent Skill 抽象**: 除 provider vtable 外，`include/csilk/drivers/ai/skill.h` 定义 Anthropic 风格的 Agent Skill（`csilk_ai_skill_t`，L1/L2/L3 渐进式披露），其实现位于 `src/modules/workflow/agent/skill.c`（注册表 + 有界本地 L3 执行器 + `csilk_mq` 远端卸载）。
 
 **数据流**:
 ```
@@ -464,7 +464,7 @@ sequenceDiagram
 | `src/modules/ai/openai.c` | OpenAI 驱动实现 (libcurl) |
 | `src/modules/ai/ollama.c` | Ollama 驱动实现 (libcurl) |
 | `include/csilk/drivers/ai/skill.h` | Agent Skill 抽象（`csilk_ai_skill_t` / `csilk_skill_meta_t` / `csilk_skill_exec_cfg_t`） |
-| `src/modules/workflow/skill.c` | Skill 注册表 + L1/L2/L3 分发 + 有界本地 L3 执行器（fork/execvpe） |
+| `src/modules/workflow/agent/skill.c` | Skill 注册表 + L1/L2/L3 分发 + 有界本地 L3 执行器（fork/execvpe） |
 | `src/modules/db/sqlite.c` | SQLite 驱动实现 |
 | `src/modules/db/mysql.c` | MySQL 驱动实现 |
 | `src/modules/db/postgres.c` | PostgreSQL 驱动实现 |

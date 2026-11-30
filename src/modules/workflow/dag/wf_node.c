@@ -6,7 +6,7 @@
 #include <stdatomic.h>
 #include <stdlib.h>
 
-#include "workflow_internal.h"
+#include "../workflow_internal.h"
 #include "csilk/csilk.h"
 #include "csilk/core/sync.h"
 #include "core/internal/obs_registry.h"

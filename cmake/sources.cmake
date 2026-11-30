@@ -251,27 +251,27 @@ set(CSILK_MQ_SOURCES
 
 # ── Workflow & MCP Module (Agent scheduler, DSL, MCP protocols) ──────────
 set(CSILK_WORKFLOW_SOURCES
-    src/modules/workflow/wf_graph.c
-    src/modules/workflow/wf_distributed.c
-    src/modules/workflow/wf_grid.c
-    src/modules/workflow/wf_monitor.c
-    src/modules/workflow/wf_ai_utils.c
-    src/modules/workflow/wf_ai_nodes.c
-    src/modules/workflow/wf_ai_agents.c
-    src/modules/workflow/wf_ai_react_loop.c
-    src/modules/workflow/skill.c
-    src/modules/workflow/wf_tools.c
+    src/modules/workflow/dag/wf_graph.c
+    src/modules/workflow/policy/wf_distributed.c
+    src/modules/workflow/dag/wf_grid.c
+    src/modules/workflow/policy/wf_monitor.c
+    src/modules/workflow/agent/wf_ai_utils.c
+    src/modules/workflow/agent/wf_ai_nodes.c
+    src/modules/workflow/agent/wf_ai_agents.c
+    src/modules/workflow/agent/wf_ai_react_loop.c
+    src/modules/workflow/agent/skill.c
+    src/modules/workflow/agent/wf_tools.c
     src/modules/workflow/wf_ctx.c
-    src/modules/workflow/wf_node.c
-    src/modules/workflow/wf_run.c
-    src/modules/workflow/wf_resume.c
-    src/modules/workflow/wf_trace.c
-    src/modules/workflow/workflow_loader.c
-    src/modules/workflow/workflow_wal.c
-    src/modules/workflow/workflow_dsl.c
-    src/modules/workflow/workflow_manager.c
-    src/modules/workflow/workflow_debug.c
-    src/modules/workflow/wf_cluster_sm.c
+    src/modules/workflow/dag/wf_node.c
+    src/modules/workflow/dag/wf_run.c
+    src/modules/workflow/dag/wf_resume.c
+    src/modules/workflow/policy/wf_trace.c
+    src/modules/workflow/dag/workflow_loader.c
+    src/modules/workflow/policy/workflow_wal.c
+    src/modules/workflow/dag/workflow_dsl.c
+    src/modules/workflow/dag/workflow_manager.c
+    src/modules/workflow/policy/workflow_debug.c
+    src/modules/workflow/policy/wf_cluster_sm.c
 )
 
 # ── Combined Source List (Built conditionally from enabled modules) ──────

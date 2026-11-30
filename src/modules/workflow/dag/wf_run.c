@@ -8,7 +8,7 @@
 #include <string.h>
 #include <stdlib.h>
 
-#include "workflow_internal.h"
+#include "../workflow_internal.h"
 #include "csilk/csilk.h"
 #include "csilk/core/sync.h"
 

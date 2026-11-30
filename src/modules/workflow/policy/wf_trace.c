@@ -3,7 +3,7 @@
  * @brief Workflow visualization (Mermaid DAG export) and execution tracing.
  */
 
-#include "workflow_internal.h"
+#include "../workflow_internal.h"
 
 /* --- Visualization --- */
 
