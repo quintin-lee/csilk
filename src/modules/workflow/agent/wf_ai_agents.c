@@ -5,7 +5,7 @@
  * @copyright MIT License
  */
 
-#include "workflow_internal.h"
+#include "../workflow_internal.h"
 #include "wf_ai_internal.h"
 #include "csilk/core/sync.h"
 

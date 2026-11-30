@@ -11,7 +11,7 @@
 #include "csilk/core/json/json.h"
 #include "csilk/workflow/workflow.h"
 #include "csilk/csilk.h"
-#include "workflow_internal.h"
+#include "../workflow_internal.h"
 
 /* --- Global Handler Registry --- */
 

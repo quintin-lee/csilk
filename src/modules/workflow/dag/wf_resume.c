@@ -7,7 +7,7 @@
  * @copyright MIT License
  */
 
-#include "workflow_internal.h"
+#include "../workflow_internal.h"
 #include "csilk/core/sync.h"
 #include "csilk/csilk.h"
 #include "modules/common/wal.h"

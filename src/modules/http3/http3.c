@@ -33,14 +33,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-#ifdef CSILK_HAS_NGTCP2
-#include <nghttp3/nghttp3.h>
-#include <ngtcp2/ngtcp2.h>
-#include <ngtcp2/ngtcp2_crypto.h>
-#include <ngtcp2/ngtcp2_crypto_ossl.h>
-#include <openssl/ssl.h>
-#include <openssl/rand.h>
-#endif /* CSILK_HAS_NGTCP2 */
+#include "h3_compat.h"
 
 static _Thread_local char g_h3_worker_recv_buf[65536];
 

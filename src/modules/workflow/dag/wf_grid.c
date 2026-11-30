@@ -9,7 +9,7 @@
 #include "csilk/csilk.h"
 #include "csilk/messaging/mq.h"
 #include "csilk/messaging/raft.h"
-#include "workflow_internal.h"
+#include "../workflow_internal.h"
 
 #include <errno.h>
 #include <stdbool.h>

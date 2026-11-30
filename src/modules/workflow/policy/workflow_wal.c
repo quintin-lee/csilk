@@ -12,7 +12,7 @@
 #include "csilk/workflow/wal.h"
 #include "csilk/core/sync.h"
 #include "modules/common/wal.h"
-#include "workflow_internal.h"
+#include "../workflow_internal.h"
 
 #include <stdlib.h>
 #include <string.h>

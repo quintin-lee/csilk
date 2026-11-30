@@ -171,4 +171,4 @@ trade-off: up to N frames lost on crash vs N× higher throughput
 | [Module Design — Messaging](../module-design/messaging.md) | MQ architecture, dispatch |
 | [Module Design — Workflow](../module-design/workflow.md) | DAG scheduler, WAL recovery |
 | [Source — mq_wal.c](../../src/modules/mq/mq/mq_wal.c) | MQ WAL implementation (376 lines) |
-| [Source — workflow_wal.c](../../src/modules/workflow/workflow_wal.c) | Workflow WAL implementation |
+| [Source — workflow_wal.c](../../src/modules/workflow/policy/workflow_wal.c) | Workflow WAL implementation |

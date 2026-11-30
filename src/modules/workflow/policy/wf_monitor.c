@@ -3,7 +3,7 @@
  * @brief Workflow monitoring: WebSocket-based real-time event broadcasting.
  */
 
-#include "workflow_internal.h"
+#include "../workflow_internal.h"
 #include "core/internal/srv_internal.h"
 
 /* --- Monitoring --- */

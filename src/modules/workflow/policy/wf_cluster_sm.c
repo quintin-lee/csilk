@@ -14,7 +14,7 @@
 #include "csilk/workflow/dsl.h"
 #include "csilk/core/sync.h"
 #include "csilk/messaging/raft.h"
-#include "workflow_internal.h"
+#include "../workflow_internal.h"
 
 #ifndef CSILK_WF_CLUSTER_MAX_BINDINGS
 #define CSILK_WF_CLUSTER_MAX_BINDINGS 128

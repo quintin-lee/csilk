@@ -16,6 +16,7 @@
 #include "csilk/core/sync.h"
 
 #include <stdbool.h>
+#include <stdatomic.h>
 
 #include "csilk/drivers/db.h"
 
@@ -101,6 +102,36 @@ _csilk_mysql_interpolate_params(void* mysql, const char* sql, const char** param
 CSILK_INTERNAL int
 _csilk_db_pool_queue_waiter(csilk_db_pool_t* pool, csilk_db_async_resume_fn fn, void* arg);
 
+/** @brief RAII slot guard shared by db_pool.c / db_query.c / db_stmt.c. */
+typedef struct {
+    csilk_db_pool_t* pool;
+    csilk_db_pool_t* prev_pool;
+    void*            prev_conn;
+    void*            conn;
+    int              slot;
+    bool             reentrant;
+    bool             active;
+} db_slot_guard_t;
+
+/* Shared internals defined in db_pool.c. */
+CSILK_INTERNAL int _db_slot_enter(csilk_db_pool_t* pool, db_slot_guard_t* g, bool pin_slot0);
+CSILK_INTERNAL void
+_db_slot_leave_with_err(db_slot_guard_t* g, bool update_err, csilk_db_err_t err);
+CSILK_INTERNAL csilk_json_t*
+_db_query_json_locked(csilk_db_pool_t* pool, const char* sql, const char* const* json_columns);
+CSILK_INTERNAL csilk_db_err_t _csilk_db_classify_error(csilk_db_pool_t* pool, bool had_connection);
+CSILK_INTERNAL void           _csilk_db_record_error(csilk_db_pool_t* pool, bool had_connection);
+
 csilk_io_loop_t* _csilk_worker_get_current_loop(void);
+
+/* Shared state defined in db.c and used by the split db_pool.c / db_query.c
+ * translation units. Non-csilk_ symbols are hidden by cmake/libcsilk.map. */
+extern CSILK_INTERNAL atomic_uint_fast64_t           db_queries_total;
+extern CSILK_INTERNAL atomic_uint_fast64_t           db_execs_total;
+extern CSILK_INTERNAL atomic_uint_fast64_t           db_errors_total;
+extern CSILK_INTERNAL atomic_uint_fast64_t           db_duration_us_total;
+extern CSILK_INTERNAL _Thread_local csilk_db_pool_t* tls_bound_pool;
+extern CSILK_INTERNAL _Thread_local void*            tls_bound_conn;
+extern CSILK_INTERNAL _Thread_local csilk_db_err_t   tls_last_err;
 
 #endif
