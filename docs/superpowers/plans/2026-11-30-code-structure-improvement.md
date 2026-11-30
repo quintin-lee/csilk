@@ -37,14 +37,22 @@
 
 ---
 
-## Chunk 1: Task 1 — Slim `sys_io.h` into three layers
+## Chunk 1: Task 1 — Slim `sys_io.h` into three layers (REVISED: conservative split)
 
-### Task 1: Split the public I/O header
+**Revision rationale (2026-11-30):** The original plan moved backend-specific structs
+to `src/core/internal/sys_io_impl.h`, but `include/csilk/core/ctx/async.h:47` embeds
+`csilk_io_timer_t` **by value**, so complete type definitions must remain visible to
+public consumers. Revised approach: keep every public type and inline helper in public
+headers, but split the monolith textually into three **public** headers, with
+`sys_io.h` as the umbrella that includes the other two. This is a pure file move —
+zero API/ABI change.
+
+### Task 1: Split the public I/O header (conservative)
 
 **Files:**
-- Modify: `include/csilk/core/sys_io.h:1-1590`
-- Create: `include/csilk/core/sys_io_types.h`
-- Create: `src/core/internal/sys_io_impl.h`
+- Modify: `include/csilk/core/sys_io.h:1-1590` (becomes umbrella)
+- Create: `include/csilk/core/sys_io_types.h` (backend-neutral types + enums)
+- Create: `include/csilk/core/sys_io_backend.h` (backend-specific inline helpers + macros)
 - Create: `scripts/check_file_budget.sh`
 - Test: `tests/core/test_sys_io_contract.c` (compile-only)
 
