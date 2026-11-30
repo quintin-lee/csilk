@@ -134,6 +134,9 @@ set(CSILK_VECTOR_SOURCES
 # ── Database Module ───────────────────────────────────────────────────────
 set(CSILK_DB_SOURCES
     src/modules/db/db.c
+    src/modules/db/db_pool.c
+    src/modules/db/db_query.c
+    src/modules/db/db_stmt.c
     src/modules/db/sqlite.c
     src/modules/db/tx_scope.c
     src/modules/db/migration/migration_checksum.c
