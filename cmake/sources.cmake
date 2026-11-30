@@ -12,6 +12,7 @@ set(CSILK_BASE_SOURCES
     src/core/primitives/url.c
     src/core/primitives/ssrf.c
     src/core/primitives/ext_registry.c
+    src/core/config/logger.c
 )
 
 # ── Crypto and cipher implementations ────────────────────────────────────
@@ -29,7 +30,6 @@ set(CSILK_CRYPTO_SOURCES
 # ── Runtime: context, router, server, config and backend glue ─────────────
 set(CSILK_RUNTIME_SOURCES
     src/core/config/config.c
-    src/core/config/logger.c
     src/core/config/hooks.c
     src/core/config/hot_reload.c
     src/core/config/secret.c
