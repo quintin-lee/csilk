@@ -30,13 +30,7 @@ extern "C" {
 #define CSILK_H3_MAX_CONNS 256
 #endif
 
-#ifdef CSILK_HAS_NGTCP2
-#include <ngtcp2/ngtcp2.h>
-#include <ngtcp2/ngtcp2_crypto.h>
-#include <ngtcp2/ngtcp2_crypto_ossl.h>
-#include <nghttp3/nghttp3.h>
-#include <openssl/ssl.h>
-#endif
+#include "h3_compat.h"
 
 /** @brief Per-stream state for an HTTP/3 request/response pair. */
 struct csilk_h3_stream_s {

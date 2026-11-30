@@ -321,12 +321,19 @@ EOF
 
 ## Chunk 3: Task 3 — Converge HTTP/3 conditional compilation
 
-### Task 3: Extract version guards into a compatibility adapter
+### Task 3: Extract version guards into a compatibility adapter (REVISED)
+
+**Revision rationale (2026-11-30):** Inventory showed no `OPENSSL_VERSION_NUMBER`
+comparisons in HTTP/3 sources — capability detection already lives in
+`cmake/dependencies.cmake:161`, which decides whether to define `CSILK_HAS_NGTCP2`.
+The actual duplication was the guarded QUIC/TLS include block repeated in three
+files. Revision: `h3_compat.h` centralizes that single include block; source-level
+`CSILK_HAS_NGTCP2` feature guards stay in place (they are legitimate whole-feature
+switches, not version sprawl).
 
 **Files:**
 - Create: `src/modules/http3/h3_compat.h`
-- Modify: `src/modules/http3/http3.c`, `src/modules/http3/h3_session.c`
-- Modify: `cmake/sources.cmake:119` (header-only; no source list change needed if header lives in module dir)
+- Modify: `src/modules/http3/http3.c`, `src/modules/http3/h3_session.c`, `src/modules/http3/http3_internal.h`
 
 - [ ] **Step 1: Inventory the guards**
 

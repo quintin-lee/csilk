@@ -27,10 +27,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef CSILK_HAS_NGTCP2
-#include <nghttp3/nghttp3.h>
-#include <ngtcp2/ngtcp2.h>
-#endif
+#include "h3_compat.h"
 
 #ifdef CSILK_HAS_NGTCP2
 
