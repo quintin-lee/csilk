@@ -164,8 +164,19 @@ add_custom_target(check-tier-gates
     COMMENT "Validating per-tier minimum test counts against cmake/modules.manifest"
 )
 
-# ── Mermaid diagram validation ────────────────────────────────────────────
 find_program(PYTHON3_EXECUTABLE python3)
+if(PYTHON3_EXECUTABLE AND TARGET csilk_libs)
+    add_custom_target(check-layer-deps
+        COMMAND ${PYTHON3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_layer_deps.py
+            ${CMAKE_CURRENT_BINARY_DIR}
+        DEPENDS csilk_libs
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        COMMENT "Checking module layer dependencies against declared link graph"
+    )
+endif()
+
+# ── Mermaid diagram validation ────────────────────────────────────────────
 if(PYTHON3_EXECUTABLE)
     add_custom_target(check-mermaid
         COMMAND ${PYTHON3_EXECUTABLE}

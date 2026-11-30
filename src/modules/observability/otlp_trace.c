@@ -18,6 +18,7 @@
 #include "csilk/core/sync.h"
 #include "csilk/csilk.h"
 #include "csilk/observability/otlp_trace.h"
+#include "core/internal/obs_registry.h"
 #include "core/internal/srv_internal.h"
 
 #define OTLP_SPAN_BUF_CAP 2048 /* default; overridable via csilk_otlp_tracer_set_buffer_size */
@@ -86,6 +87,7 @@ _otlp_init_once_cb(void)
         .end_span = _otlp_hook_end_span,
     };
     csilk_tracer_set_hooks(&hooks);
+    _csilk_obs_register_ai_trace_attach(csilk_otlp_ctx_attach_ai_trace);
 }
 
 /**
@@ -923,3 +925,11 @@ csilk_otlp_export_span_json(const csilk_otlp_span_t* span,
     free(str);
     return 0;
 }
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((constructor)) static void
+_otlp_register_ai_trace_hook(void)
+{
+    _csilk_obs_register_ai_trace_attach(csilk_otlp_ctx_attach_ai_trace);
+}
+#endif

@@ -72,7 +72,7 @@ Use these rules whenever performing work in this repository. They ensure correct
 ### Git workflow
 
 - **Commit convention**: `type(scope): 🎯 subject` with emoji after colon (e.g., `feat(server): 🔥 add RCU router swap`), lowercase imperative subject. See full type list in this document.
-- **Pre-commit gates**: run `format`, `check-format`, `bash ./scripts/check_sync_primitives.sh`, `bash ./scripts/check_abi_compatibility.sh build_full/libcsilk.so`, `bash ./scripts/check_module_manifest.sh`, `bash ./scripts/check_tier_gates.sh`, `python3 scripts/check_docs_paths.py`, `./scripts/check_version_sync.sh`, `python3 scripts/check_mermaid.py .`, and confirm `ldd build_core/libcsilk.so` has zero `sqlite`/`curl` dependencies. When adding a public `csilk_*` symbol, regenerate the frozen baseline with `bash ./scripts/check_abi_compatibility.sh --update-baseline build_full/libcsilk.so` and commit the diff together with the API change. When a source file moves, run `python3 scripts/check_docs_paths.py --fix` to rewrite documentation references (explicit mappings live in `docs/legacy_paths.map`).
+- **Pre-commit gates**: run `format`, `check-format`, `bash ./scripts/check_sync_primitives.sh`, `bash ./scripts/check_abi_compatibility.sh build_full/libcsilk.so`, `cmake --build build_full --target check-layer-deps`, `bash ./scripts/check_module_manifest.sh`, `bash ./scripts/check_tier_gates.sh`, `python3 scripts/check_docs_paths.py`, `./scripts/check_version_sync.sh`, `python3 scripts/check_mermaid.py .`, and confirm `ldd build_core/libcsilk.so` has zero `sqlite`/`curl` dependencies. When adding a public `csilk_*` symbol, regenerate the frozen baseline with `bash ./scripts/check_abi_compatibility.sh --update-baseline build_full/libcsilk.so` and commit the diff together with the API change. When a source file moves, run `python3 scripts/check_docs_paths.py --fix` to rewrite documentation references (explicit mappings live in `docs/legacy_paths.map`).
 - **Clean history**: split multi-concern work into focused logical commits; never `--amend` published history and never auto-push without explicit user instruction.
 
 ### Prohibited patterns
@@ -516,7 +516,7 @@ Built with `-DCSILK_BUILD_STABLE=ON -DUSE_COVERAGE=ON -DENABLE_OOM_TEST=OFF` und
 ### CI matrix (`.github/workflows/ci.yml`)
 
 - **test**: ubuntu-24.04 + macos × Debug + Release (`-DCSILK_BUILD_STABLE=ON`); ASAN on Linux Debug; Python bindings on Release/Linux Debug.
-- **lint**: `check-format`, `check_version_sync.sh`, `check_sync_primitives.sh`, `check_abi_compatibility.sh` (SOVERSION 3, bidirectional), `check_module_manifest.sh`, `check_tier_gates.sh`, `check_docs_paths.py`, `check_mermaid.py`, `tidy`.
+- **lint**: `check-format`, `check_version_sync.sh`, `check_sync_primitives.sh`, `check_abi_compatibility.sh` (SOVERSION 3, bidirectional), `check-layer-deps` (`check_layer_deps.py`), `check_module_manifest.sh`, `check_tier_gates.sh`, `check_docs_paths.py`, `check_mermaid.py`, `tidy`.
 - **fuzz**: clang + ASAN + libFuzzer (`-DCSILK_BUILD_STABLE=ON -DCSILK_ENABLE_WASM=ON`); all 11 harnesses with corpus replay.
 - **arm64**: cross-compile via `aarch64-linux-gnu-gcc` (`-DCSILK_BUILD_STABLE=ON`).
 - **io_uring**: libuv+`UV_USE_IO_URING=1` and native `CSILK_USE_URING=ON` (`-DCSILK_BUILD_STABLE=ON`).

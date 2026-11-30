@@ -65,6 +65,7 @@ typedef struct {
 static _Atomic(const csilk_h3_response_ops_t*)   g_h3_response_ops = nullptr;
 static _Atomic(const csilk_mq_runtime_ops_t*)    g_mq_runtime_ops = nullptr;
 static _Atomic(const csilk_ctx_async_ref_ops_t*) g_ctx_async_ref_ops = nullptr;
+static _Atomic(csilk_ai_trace_attach_fn)         g_ai_trace_attach = nullptr;
 
 static void
 obs_entry_free_dtor(const void* value, void* user_data)
@@ -436,4 +437,20 @@ _csilk_obs_foreach_route(csilk_obs_route_visit_fn visitor, void* user_data)
     obs_route_visit_ctx_t vctx = {.visitor = visitor, .user_data = user_data};
     _csilk_ext_registry_foreach(
         _csilk_ext_registry_global(), NULL, CSILK_EXT_NS_OBS_ROUTE, obs_route_visit, &vctx);
+}
+
+CSILK_INTERNAL void
+_csilk_obs_register_ai_trace_attach(csilk_ai_trace_attach_fn fn)
+{
+    atomic_store_explicit(&g_ai_trace_attach, fn, memory_order_release);
+}
+
+CSILK_INTERNAL int
+_csilk_obs_attach_ai_trace(csilk_ctx_t* ctx, const struct csilk_ai_trace_s* trace)
+{
+    csilk_ai_trace_attach_fn fn = atomic_load_explicit(&g_ai_trace_attach, memory_order_acquire);
+    if (!fn) {
+        return 0;
+    }
+    return fn(ctx, trace);
 }

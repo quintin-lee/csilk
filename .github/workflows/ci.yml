@@ -190,6 +190,9 @@ jobs:
     - name: Check ABI compatibility gate (SOVERSION 3)
       run: bash ./scripts/check_abi_compatibility.sh build/libcsilk.so
 
+    - name: Check module layer dependencies (acyclic & declared)
+      run: cmake --build build --target check-layer-deps -j$(nproc)
+
     - name: clang-tidy
       run: cmake --build build --target tidy
 
@@ -606,6 +609,9 @@ jobs:
     - name: Build Core-Only
       run: cmake --build build_core -j$(nproc)
 
+    - name: Check Core-Only layer dependencies
+      run: cmake --build build_core --target check-layer-deps -j$(nproc)
+
     - name: Verify Core-Only shared library has no SQLite/CURL linkage
       run: |
         ldd build_core/libcsilk.so
@@ -659,6 +665,9 @@ jobs:
 
     - name: Build Experimental
       run: cmake --build build_exp -j$(nproc)
+
+    - name: Check Experimental layer dependencies
+      run: cmake --build build_exp --target check-layer-deps -j$(nproc)
 
     - name: Run Experimental module tests
       run: ctest --test-dir build_exp -R "^(test_h3|test_http3|test_wasm|test_app_wasm|test_wf_wasm_node)" --timeout 120 --output-on-failure

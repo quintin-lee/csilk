@@ -19,6 +19,8 @@
 #include "csilk/core/json/json.h"
 #include "csilk/core/types.h"
 
+struct csilk_ai_trace_s;
+
 /** @brief Maximum number of optional subsystem collector/admin slots. */
 enum { CSILK_OBS_MAX_COLLECTORS = 8 };
 
@@ -160,5 +162,15 @@ CSILK_INTERNAL int _csilk_obs_get_route(const char* name, csilk_obs_route_entry_
 
 /** @brief Iterate all registered subsystem route entries. */
 CSILK_INTERNAL void _csilk_obs_foreach_route(csilk_obs_route_visit_fn visitor, void* user_data);
+
+/** @brief Optional AI trace attach callback registered by csilk_observability. */
+typedef int (*csilk_ai_trace_attach_fn)(csilk_ctx_t* ctx, const struct csilk_ai_trace_s* trace);
+
+/** @brief Register (or clear with NULL) the OTLP AI trace attach hook. */
+CSILK_INTERNAL void _csilk_obs_register_ai_trace_attach(csilk_ai_trace_attach_fn fn);
+
+/** @brief Attach an AI trace to @p ctx if an observability hook is registered (no-op otherwise). */
+CSILK_INTERNAL int _csilk_obs_attach_ai_trace(csilk_ctx_t*                   ctx,
+                                              const struct csilk_ai_trace_s* trace);
 
 #endif /* CSILK_OBS_REGISTRY_H */

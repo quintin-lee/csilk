@@ -438,6 +438,10 @@ foreach(_graph_target IN LISTS _csilk_graph_targets)
 endforeach()
 file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/csilk_link_graph.txt" CONTENT "${_csilk_graph_content}")
 
+if(_csilk_graph_targets)
+  add_custom_target(csilk_libs DEPENDS ${_csilk_graph_targets})
+endif()
+
 # ── Umbrella targets ──────────────────────────────────────────────────────
 add_library(csilk INTERFACE)
 
