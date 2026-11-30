@@ -12,8 +12,9 @@ Usage:
     python3 scripts/check_docs_paths.py --fix     # rewrite stale paths in place
     python3 scripts/check_docs_paths.py --help
 
-Historical records (CHANGELOG*) are intentionally excluded: they legitimately
-mention files that were later removed.
+Historical records (CHANGELOG*) and implementation plans
+(docs/superpowers/plans/) are intentionally excluded: they legitimately
+mention files that were later removed or are not yet created.
 """
 
 from __future__ import annotations
@@ -32,6 +33,9 @@ ROOT = Path(__file__).resolve().parent.parent
 OVERRIDE_MAP = ROOT / "docs" / "legacy_paths.map"
 EXCLUDED_DIRS = {"html", "node_modules", ".git", "build_core", "build_full"}
 EXCLUDED_NAMES = ("CHANGELOG",)
+# Plans describe future file layouts, so their source-path mentions are
+# intentionally not resolved against the current tree.
+EXCLUDED_PATH_PARTS = ("docs/superpowers/plans",)
 
 
 def doc_files() -> list[Path]:
@@ -42,6 +46,8 @@ def doc_files() -> list[Path]:
             if any(part in EXCLUDED_DIRS for part in rel.parts):
                 continue
             if any(tag in p.name for tag in EXCLUDED_NAMES):
+                continue
+            if any(str(p).startswith(str(ROOT / part)) for part in EXCLUDED_PATH_PARTS):
                 continue
             if base == ROOT and rel.parent != Path("."):
                 continue  # only root-level markdown at the top level
