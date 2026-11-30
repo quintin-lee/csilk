@@ -14,9 +14,9 @@
 #include "csilk/core/internal.h"
 #include "csilk/core/json/json.h"
 #include "csilk/core/middleware.h"
+#include "csilk/core/ai_trace.h"
 #include "csilk/core/sync.h"
 #include "csilk/csilk.h"
-#include "csilk/drivers/ai.h"
 #include "csilk/observability/otlp_trace.h"
 #include "core/internal/srv_internal.h"
 
