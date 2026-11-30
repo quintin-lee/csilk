@@ -219,7 +219,7 @@ db            ──→ { runtime, base, sqlite3, optional mysql/pq/hiredis/mong
 ai            ──→ { http, runtime, base, curl }
 vector        ──→ { runtime, base, curl, m }
 csv           ──→ { base }
-permission    ──→ { runtime, base }
+permission    ──→ { http, runtime, base }
 mq            ──→ { http, runtime, base }
 wasm          ──→ { app, runtime, base, optional vmlib }               # experimental
 umbrella      ──→ { Web Core + all enabled CSILK_ENABLE_* modules }

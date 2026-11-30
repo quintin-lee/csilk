@@ -22,8 +22,7 @@
 #include <sys/signalfd.h>
 #include <unistd.h>
 
-/* Pool helpers declared in connection_pool.c / connection_close.c */
-extern void           pool_put_read_buf(worker_pool_t* wp, char* buf, size_t len);
+/* Worker-pool accessor declared in csilk_runtime (connection_state.c) */
 extern worker_pool_t* _csilk_worker_get_current_pool(void);
 
 typedef struct {
@@ -397,7 +396,7 @@ csilk_io_close_op_complete(csilk_io_op_t* op, int status)
     if (handle && handle->type == CSILK_IO_HANDLE_TCP) {
         csilk_io_tcp_t* tcp = (csilk_io_tcp_t*)handle;
         if (tcp->recv_buf.base) {
-            pool_put_read_buf(
+            uring_put_read_buf(
                 _csilk_worker_get_current_pool(), tcp->recv_buf.base, tcp->recv_buf.len);
             tcp->recv_buf.base = NULL;
             tcp->recv_buf.len = 0;

@@ -16,6 +16,8 @@
  * @copyright MIT License
  */
 
+#include <stdlib.h>
+
 #include "csilk/csilk.h"
 #include "csilk/core/sys_io.h"
 #include "../internal/srv_internal.h" /* csilk_client_t full definition (for generation field access) */
@@ -292,5 +294,19 @@ int uring_bind_and_listen(
     csilk_io_loop_t* loop, csilk_io_tcp_t* out_handle, int port, int backlog, bool reuseport);
 void* uring_worker_thread(void* arg);
 void  _csilk_worker_init_dispatch(worker_pool_t* wp, csilk_io_loop_t* loop);
+
+static inline void
+uring_put_read_buf(worker_pool_t* wp, char* base, size_t len)
+{
+    if (!base) {
+        return;
+    }
+    const csilk_ctx_async_ref_ops_t* ops = _csilk_get_ctx_async_ref_ops();
+    if (ops && ops->put_read_buf) {
+        ops->put_read_buf(wp, base, len);
+    } else {
+        free(base);
+    }
+}
 
 #endif

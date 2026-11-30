@@ -237,6 +237,18 @@ typedef struct {
 } csilk_h3_response_ops_t;
 
 /**
+ * @brief HTTP runtime operations table registered by csilk_http.
+ *
+ * Allows csilk_runtime (e.g. io_uring backend) to manage async context leases
+ * and return pooled read buffers without upward link dependencies on csilk_http.
+ */
+typedef struct {
+    void (*ref_incr)(csilk_ctx_t* c);
+    void (*ref_decr)(csilk_ctx_t* c);
+    void (*put_read_buf)(worker_pool_t* wp, char* base, size_t size);
+} csilk_ctx_async_ref_ops_t;
+
+/**
  * @brief HTTP/3 (QUIC) transport state, consolidated on the server.
  *
  * Holds the H3/QUIC fields that were previously scattered as independent
@@ -509,5 +521,11 @@ CSILK_INTERNAL void _csilk_register_h3_response_ops(const csilk_h3_response_ops_
 
 /** @brief Retrieve the currently registered HTTP/3 response ops table (or NULL). */
 CSILK_INTERNAL const csilk_h3_response_ops_t* _csilk_get_h3_response_ops(void);
+
+/** @brief Register (or clear with NULL) the HTTP context async-ref & pool ops table. */
+CSILK_INTERNAL void _csilk_register_ctx_async_ref_ops(const csilk_ctx_async_ref_ops_t* ops);
+
+/** @brief Retrieve the currently registered HTTP context async-ref & pool ops table (or NULL). */
+CSILK_INTERNAL const csilk_ctx_async_ref_ops_t* _csilk_get_ctx_async_ref_ops(void);
 
 #endif /* CSILK_SERVER_INTERNAL_H */

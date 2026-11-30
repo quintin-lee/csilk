@@ -182,7 +182,7 @@ if(NOT APPLE AND NOT WIN32)
 endif()
 
 # Permission
-set(CSILK_PERMISSION_PC_REQUIRES "csilk-runtime csilk-base")
+set(CSILK_PERMISSION_PC_REQUIRES "csilk-http csilk-runtime csilk-base")
 set(CSILK_PERMISSION_PC_REQUIRES_PRIVATE "")
 set(CSILK_PERMISSION_PC_LIBS_PRIVATE "")
 

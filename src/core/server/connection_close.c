@@ -6,8 +6,15 @@
 #include <assert.h>
 #include <stdatomic.h>
 #include <unistd.h>
+#include "../ctx/ctx_internal.h"
 #include "../internal/srv_internal.h"
 #include "../internal/srv_impl.h"
+
+static const csilk_ctx_async_ref_ops_t s_ctx_async_ref_ops = {
+    .ref_incr = _csilk_ctx_async_ref_incr,
+    .ref_decr = _csilk_ctx_async_ref_decr,
+    .put_read_buf = pool_put_read_buf,
+};
 
 /* --- Active client list --- */
 
@@ -70,9 +77,7 @@ client_list_remove(csilk_server_t* server, csilk_client_t* client)
     client->next = client->prev = NULL;
 }
 
-/* --- Thread-Local Worker Pool Identification --- */
-
-static _Thread_local worker_pool_t* g_current_worker_pool = NULL;
+/* --- Close & Recycle Payloads --- */
 
 typedef struct {
     csilk_io_handle_t* handle;
@@ -81,28 +86,6 @@ typedef struct {
 
 static void _csilk_on_close_owner(void* arg);
 void        on_close(csilk_io_handle_t* handle);
-
-void
-_csilk_worker_set_current_pool(worker_pool_t* wp)
-{
-    g_current_worker_pool = wp;
-}
-
-worker_pool_t*
-_csilk_worker_get_current_pool(void)
-{
-    return g_current_worker_pool;
-}
-
-csilk_io_loop_t*
-_csilk_worker_get_current_loop(void)
-{
-    if (g_current_worker_pool) {
-        return g_current_worker_pool->loop_ptr ? g_current_worker_pool->loop_ptr
-                                               : &g_current_worker_pool->loop;
-    }
-    return NULL;
-}
 
 /* Recycle dispatch task payload */
 typedef struct {
@@ -531,3 +514,17 @@ _csilk_worker_cleanup_leftover_clients(csilk_server_t*  server,
         free(items);
     }
 }
+
+void
+_csilk_http_runtime_ops_init(void)
+{
+    _csilk_register_ctx_async_ref_ops(&s_ctx_async_ref_ops);
+}
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((constructor)) static void
+_csilk_init_ctx_async_ref_ops(void)
+{
+    _csilk_http_runtime_ops_init();
+}
+#endif

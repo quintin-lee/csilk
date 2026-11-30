@@ -234,9 +234,10 @@ set(CSILK_BASE_LAYER_SOURCES
 )
 set(CSILK_RUNTIME_LAYER_SOURCES
     ${CSILK_RUNTIME_SOURCES}
-    ${CSILK_TLS_SOURCES}
 )
 set(CSILK_HTTP_LAYER_SOURCES
+    ${CSILK_SERVER_SOURCES}
+    ${CSILK_TLS_SOURCES}
     ${CSILK_HTTP_SOURCES}
     ${CSILK_HTTP2_SOURCES}
     ${CSILK_PROTOCOLS_SOURCES}
@@ -400,7 +401,7 @@ if(CSILK_ENABLE_AI)
   endif()
 endif()
 if(CSILK_ENABLE_PERM)
-  csilk_link_module(csilk_permission csilk_runtime csilk_base)
+  csilk_link_module(csilk_permission csilk_http csilk_runtime csilk_base)
 endif()
 if(CSILK_ENABLE_WORKFLOW)
   if(NOT APPLE AND NOT WIN32)
@@ -487,9 +488,8 @@ if(CSILK_USE_URING AND TARGET uring)
   list(APPEND CSILK_ENABLED_MODULES uring)
 endif()
 
-# The split static archives within Web Core have intentional mutual references
-# (csilk_client_t spans http/tls/http2; server lifecycle uses protocols/swagger).
-# A linker group preserves monolithic link behavior for umbrella consumers.
+# The Web Core layers are strictly acyclic (base <- runtime <- http <- app);
+# a linker group still lets consumers list CSILK_ENABLED_MODULES in any order.
 if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.24 AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT APPLE)
   target_link_libraries(csilk INTERFACE
       "$<LINK_GROUP:RESCAN;${CSILK_ENABLED_MODULES}>"

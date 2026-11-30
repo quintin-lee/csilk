@@ -238,6 +238,7 @@ CSILK_INTERNAL int  _csilk_dispatch_try(csilk_ctx_t* c, void (*cb)(void* arg), v
 CSILK_INTERNAL void _csilk_dispatch_pool_cleanup(void);
 
 CSILK_INTERNAL void _csilk_arena_flush_free_list(void);
+CSILK_INTERNAL void _csilk_http_runtime_ops_init(void);
 
 CSILK_INTERNAL void _csilk_client_stop_timers(csilk_client_t* client);
 

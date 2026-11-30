@@ -27,35 +27,41 @@ set(CSILK_CRYPTO_SOURCES
     src/crypto/cipher_openssl.c
 )
 
-# ── Runtime: context, router, server, config and backend glue ─────────────
+# ── Runtime: protocol-agnostic config, routing, registries and backend glue ──
+# Nothing here may reference connection/context/response code; that lives in
+# CSILK_SERVER_SOURCES (HTTP layer). scripts/check_layer_deps.py enforces it.
 set(CSILK_RUNTIME_SOURCES
     src/core/config/config.c
     src/core/config/hooks.c
     src/core/config/hot_reload.c
     src/core/config/secret.c
+    src/core/ctx/ctx_defer.c
+    src/core/primitives/router.c
+    src/core/primitives/router_simd.c
+    src/core/primitives/router_trie.c
+    src/core/server/connection_state.c
+    src/core/server/server_driver.c
+    src/core/server/server_rcu.c
+    src/core/plugin/loader.c
+)
+
+# ── HTTP server engine: workers, connections, request context, responses ──
+set(CSILK_SERVER_SOURCES
     src/core/ctx/context.c
     src/core/ctx/ctx_accessors.c
     src/core/ctx/ctx_async.c
-    src/core/ctx/ctx_defer.c
     src/core/ctx/ctx_json.c
     src/core/primitives/recovery.c
     src/core/primitives/query.c
     src/core/primitives/response.c
-    src/core/primitives/router.c
-    src/core/primitives/router_simd.c
-    src/core/primitives/router_trie.c
     src/core/server/connection_pool.c
-    src/core/server/connection_state.c
     src/core/server/timer_lifetime.c
     src/core/server/connection_timer.c
     src/core/server/connection_close.c
     src/core/server/connection_io.c
     src/core/server/server_lifecycle.c
-    src/core/server/server_driver.c
-    src/core/server/server_rcu.c
     src/core/server/server_shutdown.c
     src/core/server/server_worker.c
-    src/core/plugin/loader.c
 )
 
 if(CSILK_USE_URING)
@@ -280,6 +286,7 @@ set(CSILK_SOURCES
     ${CSILK_CRYPTO_SOURCES}
     ${CSILK_JSON_SOURCES}
     ${CSILK_RUNTIME_SOURCES}
+    ${CSILK_SERVER_SOURCES}
     ${CSILK_TLS_SOURCES}
     ${CSILK_HTTP_SOURCES}
     ${CSILK_HTTP2_SOURCES}

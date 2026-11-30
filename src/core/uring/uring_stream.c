@@ -19,8 +19,7 @@
 #include "../internal/srv_internal.h"
 #include "uring_internal.h"
 
-/* Pool helpers declared in connection_pool.c / connection_close.c */
-extern void           pool_put_read_buf(worker_pool_t* wp, char* buf, size_t len);
+/* Worker-pool accessor declared in csilk_runtime (connection_state.c) */
 extern worker_pool_t* _csilk_worker_get_current_pool(void);
 
 typedef struct {
@@ -62,7 +61,7 @@ csilk_io_read_start(csilk_io_stream_t* stream, csilk_io_alloc_cb alloc_cb, csilk
 
     uint64_t sqe_data = uring_encode_handle_data(URING_OP_READ, (csilk_io_handle_t*)stream);
     if (sqe_data == 0) {
-        pool_put_read_buf(
+        uring_put_read_buf(
             _csilk_worker_get_current_pool(), stream->recv_buf.base, stream->recv_buf.len);
         stream->recv_buf.base = NULL;
         stream->recv_buf.len = 0;
@@ -72,7 +71,7 @@ csilk_io_read_start(csilk_io_stream_t* stream, csilk_io_alloc_cb alloc_cb, csilk
     struct io_uring_sqe* sqe = uring_get_sqe_or_submit(&loop->ring);
     if (!sqe) {
         uring_op_free(loop, (uring_op_context_t*)(uintptr_t)sqe_data);
-        pool_put_read_buf(
+        uring_put_read_buf(
             _csilk_worker_get_current_pool(), stream->recv_buf.base, stream->recv_buf.len);
         stream->recv_buf.base = NULL;
         stream->recv_buf.len = 0;
@@ -117,7 +116,7 @@ csilk_io_read_stop(csilk_io_stream_t* stream)
             io_uring_submit(&stream->loop->ring);
         }
     } else if (stream->recv_buf.base) {
-        pool_put_read_buf(
+        uring_put_read_buf(
             _csilk_worker_get_current_pool(), stream->recv_buf.base, stream->recv_buf.len);
         stream->recv_buf.base = NULL;
         stream->recv_buf.len = 0;
@@ -202,7 +201,10 @@ csilk_io_write(csilk_io_write_t*    req,
     io_uring_sqe_set_data64(sqe, sqe_data);
 
     if (client) {
-        _csilk_ctx_async_ref_incr(&client->ctx);
+        const csilk_ctx_async_ref_ops_t* ref_ops = _csilk_get_ctx_async_ref_ops();
+        if (ref_ops && ref_ops->ref_incr) {
+            ref_ops->ref_incr(&client->ctx);
+        }
     }
     io_uring_submit(&loop->ring);
     return 0;
@@ -242,7 +244,10 @@ csilk_uv_on_write_done(void* arg, ssize_t res, uint64_t gen)
     }
 
     if (client) {
-        _csilk_ctx_async_ref_decr(&client->ctx);
+        const csilk_ctx_async_ref_ops_t* ref_ops = _csilk_get_ctx_async_ref_ops();
+        if (ref_ops && ref_ops->ref_decr) {
+            ref_ops->ref_decr(&client->ctx);
+        }
     }
 }
 

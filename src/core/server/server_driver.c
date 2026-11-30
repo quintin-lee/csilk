@@ -21,6 +21,7 @@
 #define CSILK_EXT_NS_OBS_ROUTE "obs.route"
 #define CSILK_EXT_NS_OPS_H3 "ops.h3_response"
 #define CSILK_EXT_NS_OPS_MQ "ops.mq_runtime"
+#define CSILK_EXT_NS_OPS_CTX_REF "ops.ctx_async_ref"
 
 typedef struct {
     csilk_metrics_collect_fn fn;
@@ -61,8 +62,9 @@ typedef struct {
     void*                    user_data;
 } obs_route_visit_ctx_t;
 
-static _Atomic(const csilk_h3_response_ops_t*) g_h3_response_ops = nullptr;
-static _Atomic(const csilk_mq_runtime_ops_t*)  g_mq_runtime_ops = nullptr;
+static _Atomic(const csilk_h3_response_ops_t*)   g_h3_response_ops = nullptr;
+static _Atomic(const csilk_mq_runtime_ops_t*)    g_mq_runtime_ops = nullptr;
+static _Atomic(const csilk_ctx_async_ref_ops_t*) g_ctx_async_ref_ops = nullptr;
 
 static void
 obs_entry_free_dtor(const void* value, void* user_data)
@@ -316,6 +318,27 @@ CSILK_INTERNAL const csilk_h3_response_ops_t*
 _csilk_get_h3_response_ops(void)
 {
     return atomic_load_explicit(&g_h3_response_ops, memory_order_acquire);
+}
+
+CSILK_INTERNAL void
+_csilk_register_ctx_async_ref_ops(const csilk_ctx_async_ref_ops_t* ops)
+{
+    atomic_store_explicit(&g_ctx_async_ref_ops, ops, memory_order_release);
+    csilk_ext_registry_t* reg = _csilk_ext_registry_global();
+    if (reg) {
+        if (ops) {
+            (void)_csilk_ext_registry_register(
+                reg, NULL, CSILK_EXT_NS_OPS_CTX_REF, "default", ops, NULL, NULL, true);
+        } else {
+            (void)_csilk_ext_registry_unregister(reg, NULL, CSILK_EXT_NS_OPS_CTX_REF, "default");
+        }
+    }
+}
+
+CSILK_INTERNAL const csilk_ctx_async_ref_ops_t*
+_csilk_get_ctx_async_ref_ops(void)
+{
+    return atomic_load_explicit(&g_ctx_async_ref_ops, memory_order_acquire);
 }
 
 /* --- Runtime readiness check & MQ ops registry --- */

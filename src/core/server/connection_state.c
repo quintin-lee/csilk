@@ -8,6 +8,8 @@
 
 enum { CSILK_CONN_STATE_COUNT = 9 };
 
+static _Thread_local worker_pool_t* g_current_worker_pool = NULL;
+
 /**
  * @brief State transition validity matrix.
  *
@@ -219,4 +221,26 @@ _csilk_conn_get_state(const csilk_client_t* client)
         return CSILK_CONN_CLOSED;
     }
     return atomic_load_explicit(&client->state, memory_order_acquire);
+}
+
+void
+_csilk_worker_set_current_pool(worker_pool_t* wp)
+{
+    g_current_worker_pool = wp;
+}
+
+worker_pool_t*
+_csilk_worker_get_current_pool(void)
+{
+    return g_current_worker_pool;
+}
+
+csilk_io_loop_t*
+_csilk_worker_get_current_loop(void)
+{
+    if (g_current_worker_pool) {
+        return g_current_worker_pool->loop_ptr ? g_current_worker_pool->loop_ptr
+                                               : &g_current_worker_pool->loop;
+    }
+    return NULL;
 }
