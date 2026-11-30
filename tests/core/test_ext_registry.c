@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "core/internal/ext_registry.h"
+#include "internal/ext_registry.h"
 
 static int g_dtor_calls = 0;
 

@@ -265,7 +265,7 @@ export ASAN_OPTIONS=detect_leaks=1
 ==12345==ERROR: LeakSanitizer: detected memory leaks
 Direct leak of 256 byte(s) in 1 object(s) allocated from:
     #0 malloc interop.c:55
-    #1 csilk_arena_new src/core/primitives/arena.c:100
+    #1 csilk_arena_new src/base/arena.c:100
 ```
 
 ### 5.3 数据竞争
@@ -279,10 +279,10 @@ export TSAN_OPTIONS="history_size=7"
 ```
 WARNING: ThreadSanitizer: data race
 Read of size 4 at 0x7f... by thread T2:
-    #0 worker_thread src/core/server/server_worker.c:50
+    #0 worker_thread src/http/server/server_worker.c:50
     
 Previous write of size 4 at 0x7f... by main thread:
-    #0 csilk_server_set_max_connections src/core/server/server_lifecycle.c:200
+    #0 csilk_server_set_max_connections src/http/server/server_lifecycle.c:200
 ```
 
 ---

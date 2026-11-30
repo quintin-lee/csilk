@@ -4,7 +4,7 @@ csilk uses a **Segment-Based Prefix Trie** with SIMD boundary scanning for effic
 
 > [!NOTE]
 > **Opaque Router Handle & 3-Tier ABI**:
-> `csilk_router_t` is exposed in public headers (`include/csilk/core/router.h`) purely as an opaque pointer handle (`typedef struct csilk_router_s csilk_router_t;`). The concrete struct definition (`struct csilk_router_s`) and trie node arrays are encapsulated within `src/core/primitives/router_internal.h`, preventing external callers from coupling to internal trie layout or static middleware limits.
+> `csilk_router_t` is exposed in public headers (`include/csilk/core/router.h`) purely as an opaque pointer handle (`typedef struct csilk_router_s csilk_router_t;`). The concrete struct definition (`struct csilk_router_s`) and trie node arrays are encapsulated within `src/runtime/router/router_internal.h`, preventing external callers from coupling to internal trie layout or static middleware limits.
 
 > [!NOTE]
 > **Segment-Based Trie vs Compressed Radix Tree**:

@@ -8,7 +8,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/core/internal.h"
-#include "core/ctx/ctx_internal.h"
+#include "internal/ctx_internal.h"
 
 // Fuzz test for csilk_parse_form_urlencoded and header operations
 

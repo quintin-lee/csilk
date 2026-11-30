@@ -12,7 +12,7 @@
 #include "csilk/core/json/json.h"
 #include "csilk/core/sync.h"
 #include "csilk/workflow/dsl.h"
-#include "core/internal/obs_registry.h"
+#include "internal/obs_registry.h"
 #include "../workflow_internal.h"
 
 static csilk_once_t g_wf_debug_route_once = CSILK_ONCE_INIT;

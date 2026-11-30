@@ -34,14 +34,14 @@ POSIX API dependencies. Cross-compilation via MinGW or WSL2 is more practical.
 
 | File | Issue |
 |------|-------|
-| `src/core/server/server_lifecycle.c` | `SO_REUSEPORT`, `pthread_barrier_t`, `fork()`, signal handling |
-| `src/core/server/connection_state.c` | `accept()`, socket options, `sendfile()` |
-| `src/core/http/tls.c` | BIO pairs, ALPN (works via OpenSSL) |
-| `src/core/http/http1_parse.c` | `writev()` → `WSASend()` |
-| `src/core/config/logger.c` | ANSI color escape codes (Windows terminal) |
-| `src/core/config/config.c` | File path handling, `realpath()` |
-| `src/middleware/static.c` | `sendfile()` → `TransmitFile()` |
-| `src/middleware/gzip.c` | zlib works, thread pool via libuv |
+| `src/http/server/server_lifecycle.c` | `SO_REUSEPORT`, `pthread_barrier_t`, `fork()`, signal handling |
+| `src/runtime/server/connection_state.c` | `accept()`, socket options, `sendfile()` |
+| `src/http/tls/tls.c` | BIO pairs, ALPN (works via OpenSSL) |
+| `src/http/h1/http1_parse.c` | `writev()` → `WSASend()` |
+| `src/base/logger.c` | ANSI color escape codes (Windows terminal) |
+| `src/runtime/config/config.c` | File path handling, `realpath()` |
+| `src/app/middleware/static.c` | `sendfile()` → `TransmitFile()` |
+| `src/app/middleware/gzip.c` | zlib works, thread pool via libuv |
 
 ## Practical Alternatives
 

@@ -12,10 +12,10 @@
 #include <string.h>
 #include <time.h>
 
-#include "core/ctx/ctx_internal.h"
-#include "core/internal/srv_internal.h"
-#include "core/primitives/header_map.h"
-#include "core/primitives/router_internal.h"
+#include "internal/ctx_internal.h"
+#include "internal/srv_internal.h"
+#include "base/header_map.h"
+#include "runtime/router/router_internal.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
 

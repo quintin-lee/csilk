@@ -5,9 +5,9 @@
  */
 
 #include "csilk/csilk.h"
-#include "../../src/core/internal/srv_internal.h"
-#include "../../src/core/internal/srv_impl.h"
-#include "../../src/core/ctx/ctx_internal.h"
+#include "internal/srv_internal.h"
+#include "internal/srv_impl.h"
+#include "internal/ctx_internal.h"
 
 #include <assert.h>
 #include <pthread.h>

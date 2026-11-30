@@ -1,0 +1,302 @@
+/**
+ * @file http1_serialize.c
+ * @brief HTTP/1.1 response serialization with AVX2 SIMD & fast-path formatting.
+ */
+
+#include <assert.h>
+#include <llhttp.h>
+#include <openssl/ssl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "internal/ctx_internal.h"
+#include "internal/srv_impl.h"
+#include "internal/srv_internal.h"
+#include "base/header_map.h"
+#include "csilk/core/internal.h"
+#include "csilk/core/http/h2.h"
+
+/* --- Status text --- */
+
+const char*
+get_status_text(int status)
+{
+    switch (status) {
+    case CSILK_STATUS_SWITCHING_PROTOCOLS:
+        return "Switching Protocols";
+    case CSILK_STATUS_OK:
+        return "OK";
+    case CSILK_STATUS_CREATED:
+        return "Created";
+    case CSILK_STATUS_NO_CONTENT:
+        return "No Content";
+    case CSILK_STATUS_BAD_REQUEST:
+        return "Bad Request";
+    case CSILK_STATUS_UNAUTHORIZED:
+        return "Unauthorized";
+    case CSILK_STATUS_FORBIDDEN:
+        return "Forbidden";
+    case CSILK_STATUS_NOT_FOUND:
+        return "Not Found";
+    case CSILK_STATUS_INTERNAL_SERVER_ERROR:
+        return "Internal Server Error";
+    default:
+        return "OK";
+    }
+}
+
+/* --- Fast integer to ASCII converter --- */
+
+static inline size_t
+fast_uint64_to_str(char* buf, size_t val)
+{
+    if (val == 0) {
+        buf[0] = '0';
+        return 1;
+    }
+    char tmp[24];
+    int  i = 0;
+    while (val > 0) {
+        tmp[i++] = (char)('0' + (val % 10));
+        val /= 10;
+    }
+    for (int j = 0; j < i; j++) {
+        buf[j] = tmp[i - 1 - j];
+    }
+    return (size_t)i;
+}
+
+/* --- Fast Single-Pass Status Line & Connection Header Serializer --- */
+
+static inline size_t
+fast_serialize_status_and_control(char*       buf,
+                                  int         status,
+                                  const char* status_text,
+                                  int         use_chunked,
+                                  const char* transfer_encoding,
+                                  size_t      body_len,
+                                  const char* connection_val)
+{
+    size_t pos = 0;
+
+    /* 1. Fast vectorized status line */
+    if (__builtin_expect(status == 200, 1)) {
+        memcpy(buf + pos, "HTTP/1.1 200 OK\r\n", 17);
+        pos += 17;
+    } else if (status == CSILK_STATUS_SWITCHING_PROTOCOLS) {
+        memcpy(buf + pos, "HTTP/1.1 101 Switching Protocols\r\n", 34);
+        return 34;
+    } else if (status == 404) {
+        memcpy(buf + pos, "HTTP/1.1 404 Not Found\r\n", 24);
+        pos += 24;
+    } else if (status == 500) {
+        memcpy(buf + pos, "HTTP/1.1 500 Internal Server Error\r\n", 36);
+        pos += 36;
+    } else {
+        memcpy(buf + pos, "HTTP/1.1 ", 9);
+        pos += 9;
+        buf[pos++] = (char)('0' + (status / 100));
+        buf[pos++] = (char)('0' + ((status / 10) % 10));
+        buf[pos++] = (char)('0' + (status % 10));
+        buf[pos++] = ' ';
+        size_t text_len = strlen(status_text);
+        memcpy(buf + pos, status_text, text_len);
+        pos += text_len;
+        buf[pos++] = '\r';
+        buf[pos++] = '\n';
+    }
+
+    /* 2. Transfer-Encoding or Content-Length */
+    if (use_chunked) {
+        size_t te_len = strlen(transfer_encoding);
+        memcpy(buf + pos, transfer_encoding, te_len);
+        pos += te_len;
+    } else {
+        memcpy(buf + pos, "Content-Length: ", 16);
+        pos += 16;
+        pos += fast_uint64_to_str(buf + pos, body_len);
+        buf[pos++] = '\r';
+        buf[pos++] = '\n';
+    }
+
+    /* 3. Connection header */
+    memcpy(buf + pos, "Connection: ", 12);
+    pos += 12;
+    size_t conn_len = strlen(connection_val);
+    memcpy(buf + pos, connection_val, conn_len);
+    pos += conn_len;
+    buf[pos++] = '\r';
+    buf[pos++] = '\n';
+
+    return pos;
+}
+
+static inline size_t
+append_custom_headers_fast(csilk_header_map_t* headers, char* buf, size_t pos)
+{
+    for (int i = 0; i < CSILK_HEADER_BUCKETS; i++) {
+        for (csilk_header_t* h = headers->buckets[i]; h; h = h->next) {
+            memcpy(buf + pos, h->key, h->key_len);
+            pos += h->key_len;
+            buf[pos++] = ':';
+            buf[pos++] = ' ';
+            memcpy(buf + pos, h->value, h->value_len);
+            pos += h->value_len;
+            buf[pos++] = '\r';
+            buf[pos++] = '\n';
+        }
+    }
+    return pos;
+}
+
+/* --- Main response sender --- */
+
+CSILK_INTERNAL size_t
+_csilk_serialize_http1_response(csilk_ctx_t* c, char* buf, size_t capacity)
+{
+    if (!c || !buf || capacity == 0) {
+        return 0;
+    }
+
+    int             status = c->response.status ? c->response.status : 200;
+    const char*     status_text = get_status_text(status);
+    csilk_client_t* client = (csilk_client_t*)c->_internal_client;
+    int             keep_alive = client ? client->keep_alive : 1;
+    const char*     connection_val = keep_alive ? "keep-alive" : "close";
+    size_t          body_len = c->response.body_len;
+    const char*     body = c->response.body ? c->response.body : "";
+    size_t          custom_headers_len = 0;
+    for (int i = 0; i < CSILK_HEADER_BUCKETS; i++) {
+        for (csilk_header_t* h = c->response.headers.buckets[i]; h; h = h->next) {
+            custom_headers_len += h->key_len + 4 + h->value_len;
+        }
+    }
+    size_t bound = 128 + strlen(status_text) + custom_headers_len + body_len + 32;
+    if (bound > capacity) {
+        return 0;
+    }
+
+    size_t pos = fast_serialize_status_and_control(
+        buf, status, status_text, 0, "", body_len, connection_val);
+    pos = append_custom_headers_fast(&c->response.headers, buf, pos);
+    buf[pos++] = '\r';
+    buf[pos++] = '\n';
+    if (body_len > 0) {
+        memcpy(buf + pos, body, body_len);
+        pos += body_len;
+    }
+    return pos;
+}
+
+CSILK_INTERNAL void
+_csilk_send_response(csilk_ctx_t* c)
+{
+    csilk_client_t* client = (csilk_client_t*)c->_internal_client;
+    if (!client || _csilk_conn_get_state(client) == CSILK_CONN_CLOSING ||
+        _csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
+        return;
+    }
+
+    if (c->is_websocket) {
+        _csilk_conn_set_state(client, CSILK_CONN_STREAMING);
+        size_t custom_headers_len = 0;
+        for (int i = 0; i < CSILK_HEADER_BUCKETS; i++) {
+            for (csilk_header_t* h = c->response.headers.buckets[i]; h; h = h->next) {
+                custom_headers_len += h->key_len + 4 + h->value_len;
+            }
+        }
+        size_t needed = 64 + custom_headers_len + 4;
+        size_t alloc_sz = (needed < 1024) ? 1024 : needed;
+        char*  header = malloc(alloc_sz);
+        if (header) {
+            size_t header_len = fast_serialize_status_and_control(header,
+                                                                  CSILK_STATUS_SWITCHING_PROTOCOLS,
+                                                                  "Switching Protocols",
+                                                                  0,
+                                                                  "",
+                                                                  0,
+                                                                  "Upgrade");
+            header_len = append_custom_headers_fast(&c->response.headers, header, header_len);
+            header[header_len++] = '\r';
+            header[header_len++] = '\n';
+            _csilk_send_data_owned(c, header, header_len);
+        }
+        return;
+    }
+
+    if (c->is_sse) {
+        return;
+    }
+
+    _csilk_conn_set_state(client, CSILK_CONN_WRITING);
+
+    if (client->protocol == CSILK_PROTO_HTTP2) {
+        csilk_h2_send_response(c);
+        return;
+    }
+
+    if (client->protocol == CSILK_PROTO_HTTP3) {
+        if (client->server && client->server->h3_state && client->server->h3_state->send_response) {
+            client->server->h3_state->send_response(c);
+        }
+        return;
+    }
+
+    csilk_io_timer_stop(&client->request_timer);
+
+    int         status = client->ctx.response.status ? client->ctx.response.status : 200;
+    const char* status_text = get_status_text(status);
+
+    int         is_file = (c->file_fd >= 0 && !client->ssl);
+    int         use_chunked = 0; /* Streaming chunked responses use csilk_response_write()/end(). */
+    const char* transfer_encoding = "";
+
+    size_t custom_headers_len = 0;
+    for (int i = 0; i < CSILK_HEADER_BUCKETS; i++) {
+        for (csilk_header_t* h = client->ctx.response.headers.buckets[i]; h; h = h->next) {
+            custom_headers_len += h->key_len + 2 + h->value_len + 2;
+        }
+    }
+
+    size_t      body_len = is_file ? c->file_size : client->ctx.response.body_len;
+    const char* body = client->ctx.response.body ? client->ctx.response.body : "";
+
+    int keep_alive = llhttp_should_keep_alive(&client->parser);
+    client->keep_alive = (int)keep_alive;
+    const char* connection_val = keep_alive ? "keep-alive" : "close";
+
+    /* Maximum upper bound estimation for response header buffer */
+    size_t max_header_bound =
+        128 + strlen(status_text) + strlen(transfer_encoding) + custom_headers_len + 32;
+    size_t total_alloc_len = max_header_bound + 4 + (use_chunked || is_file ? 0 : body_len);
+
+    char* write_base = malloc(total_alloc_len + 1);
+    if (write_base) {
+        /* Single-pass vectorized serialization */
+        size_t pos;
+        if (use_chunked || is_file) {
+            pos = fast_serialize_status_and_control(write_base,
+                                                    status,
+                                                    status_text,
+                                                    use_chunked,
+                                                    transfer_encoding,
+                                                    body_len,
+                                                    connection_val);
+            pos = append_custom_headers_fast(&client->ctx.response.headers, write_base, pos);
+            write_base[pos++] = '\r';
+            write_base[pos++] = '\n';
+        } else {
+            pos = _csilk_serialize_http1_response(&client->ctx, write_base, total_alloc_len + 1);
+        }
+        write_base[pos] = '\0';
+
+        _csilk_send_data_owned(c, write_base, pos);
+    }
+
+    if (is_file) {
+        return;
+    }
+
+    _csilk_handle_post_response(client, keep_alive);
+}

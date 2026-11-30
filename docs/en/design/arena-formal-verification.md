@@ -1,4 +1,4 @@
-# Formal Correctness Analysis — src/core/primitives/arena.c
+# Formal Correctness Analysis — src/base/arena.c
 
 > Date: 2026-05-30 | Method: Hoare-logic pre/post-condition and invariant verification
 

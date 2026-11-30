@@ -16,8 +16,8 @@
 #include "csilk/csilk.h"
 #include "csilk/core/internal.h"
 #include "csilk/test/test.h"
-#include "core/ctx/ctx_internal.h"
-#include "core/primitives/header_map.h"
+#include "internal/ctx_internal.h"
+#include "base/header_map.h"
 
 /* ====================================================================
  * Cycle and Time Measurement

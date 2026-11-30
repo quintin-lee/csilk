@@ -5,7 +5,7 @@
  */
 
 #include "csilk/csilk.h"
-#include "../../src/core/primitives/lfqueue.h"
+#include "base/lfqueue.h"
 
 #include <assert.h>
 #include <pthread.h>

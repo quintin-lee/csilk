@@ -62,7 +62,7 @@ Csilk (`csilk`) 是基于 C23 标准开发的高性能网络服务运行时与�
 | 目标名称 (Alias) | 静态库 / 动态库 | 关键源目录 | 核心职责说明 |
 |---|---|---|---|
 | `csilk::base` / `_shared` | `libcsilk-base.a` / `.so` | `src/core/primitives/`, `src/core/json/`, `src/crypto/`, `src/reflection/` | Arena、HeaderMap、URL/SSRF、JSON、加密原语、反射 |
-| `csilk::runtime` / `_shared` | `libcsilk-runtime.a` / `.so` | `src/core/ctx/`, `src/core/config/`, `src/core/server/`, `src/core/uring/`, `src/core/http/tls.c` | Context、SIMD/Trie 路由、多 Worker 服务、RCU 热重载、配置/Secret、TLS 引擎、io_uring 后端 |
+| `csilk::runtime` / `_shared` | `libcsilk-runtime.a` / `.so` | `src/core/ctx/`, `src/core/config/`, `src/core/server/`, `src/core/uring/`, `src/http/tls/tls.c` | Context、SIMD/Trie 路由、多 Worker 服务、RCU 热重载、配置/Secret、TLS 引擎、io_uring 后端 |
 | `csilk::http` / `_shared` | `libcsilk-http.a` / `.so` | `src/core/http/`, `src/protocols/` | HTTP/1.1 解析与零拷贝写出、HTTP/2 (nghttp2)、WebSocket/Room、OpenAPI/Swagger |
 | `csilk::app` / `_shared` | `libcsilk-app.a` / `.so` | `src/app/`, `src/middleware/` | 高层 `csilk_app_t`、路由组、全套内置中间件 |
 | `csilk::db` / `csilk::vector` | `libcsilk-db.a` / `libcsilk-vector.a` | `src/modules/db/`, `src/modules/vector/` | 数据库抽象与迁移、HNSW 向量检索（可选 `-DCSILK_ENABLE_DB` / `VECTOR`） |
@@ -150,7 +150,7 @@ graph LR
 ```
 
 ### 2.1 内存模型与分级自适应 Arena 分配器
-- **源文件位置**：[`src/core/primitives/arena.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/primitives/arena.c), [`include/csilk/core/types.h:60-78`](file:///home/quintin/Data/source/c_cpp/server-c/include/csilk/core/types.h#L60-L78)
+- **源文件位置**：[`src/base/arena.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/base/arena.c), [`include/csilk/core/types.h:60-78`](file:///home/quintin/Data/source/c_cpp/server-c/include/csilk/core/types.h#L60-L78)
 - **三级自适应 Chunk 设计**：
   - `CSILK_ARENA_TIER_SMALL` (4KB)：匹配大多数轻量级 RESTful API 请求与小响应头；
   - `CSILK_ARENA_TIER_MEDIUM` (16KB)：适应常见 JSON 负载与多字段表单解析；
@@ -167,7 +167,7 @@ graph LR
 ---
 
 ### 2.2 上下文生命周期与异步租约保护 (Async Lease)
-- **源文件位置**：[`src/core/ctx/context.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/ctx/context.c), [`src/core/ctx/ctx_internal.h`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/ctx/ctx_internal.h), [`include/csilk/core/ctx/context.h`](file:///home/quintin/Data/source/c_cpp/server-c/include/csilk/core/ctx/context.h)
+- **源文件位置**：[`src/http/ctx/context.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/ctx/context.c), [`src/internal/ctx_internal.h`](file:///home/quintin/Data/source/c_cpp/server-c/src/internal/ctx_internal.h), [`include/csilk/core/ctx/context.h`](file:///home/quintin/Data/source/c_cpp/server-c/include/csilk/core/ctx/context.h)
 - **严格不透明封装 (Opaque Handle)**：
   - 外部仅持有 `csilk_ctx_t*` 句柄指针，内部结构体 `struct csilk_ctx_s` 隐藏在 `ctx_internal.h` 中，集中包含请求行、Header 字典、Response 缓冲区、Storage 槽位、Arena 句柄与租约计数器；
   - 外部调用者只能通过 `csilk_req_header()`、`csilk_param()`、`csilk_get()` 等接口访问，杜绝非受控破坏。
@@ -185,7 +185,7 @@ graph LR
 ---
 
 ### 2.3 双后端 I/O 抽象与并发单线程约束 (Confinement)
-- **源文件位置**：[`include/csilk/core/sys_io.h`](file:///home/quintin/Data/source/c_cpp/server-c/include/csilk/core/sys_io.h), [`src/core/uring/uring_run.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/uring/uring_run.c), [`src/core/server/server_worker.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/server/server_worker.c)
+- **源文件位置**：[`include/csilk/core/sys_io.h`](file:///home/quintin/Data/source/c_cpp/server-c/include/csilk/core/sys_io.h), [`src/runtime/uring/uring_run.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/runtime/uring/uring_run.c), [`src/http/server/server_worker.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/server/server_worker.c)
 - **统一 I/O 抽象层**：
   - 抽象出 `csilk_io_loop_t`、`csilk_io_tcp_t`、`csilk_io_timer_t` 等对象；
   - 跨平台默认编译基于 `libuv` 的事件循环；在 Linux 上开启 `-DCSILK_USE_URING=ON` 时，透明切换至纯 `io_uring` 实现。
@@ -203,7 +203,7 @@ graph LR
 ---
 
 ### 2.4 SIMD 向量化加速与 Radix/Trie 路由树
-- **源文件位置**：[`src/core/primitives/router_simd.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/primitives/router_simd.c), [`src/core/primitives/router_trie.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/primitives/router_trie.c), [`src/core/primitives/router.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/primitives/router.c)
+- **源文件位置**：[`src/runtime/router/router_simd.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/runtime/router/router_simd.c), [`src/runtime/router/router_trie.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/runtime/router/router_trie.c), [`src/runtime/router/router.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/runtime/router/router.c)
 - **SIMD 路径向量化扫描**：
   - 使用 AVX2 指令集（`_mm256_cmpeq_epi8`）单周期比对 32 字节字符流，快速定位 `/`、`?`、`#` 与空字符边界，相较于传统的逐字节 `strchr` 提速 4 倍以上。
 - **Radix/Trie 动态匹配**：
@@ -257,7 +257,7 @@ graph TD
 ```
 
 ### 3.1 HTTP/1.1 SWAR 极速解析与零拷贝分片
-- **源文件位置**：[`src/core/http/http1_parse.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/http/http1_parse.c), [`src/core/http/swar_http.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/http/swar_http.c), [`src/core/http/http1_zerocopy.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/http/http1_zerocopy.c)
+- **源文件位置**：[`src/http/h1/http1_parse.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/h1/http1_parse.c), [`src/http/h1/swar_http.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/h1/swar_http.c), [`src/http/h1/http1_zerocopy.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/h1/http1_zerocopy.c)
 - **SWAR (SIMD Within A Register) 位运算加速**：
   - 针对无 AVX2 硬件支持或短文本场景，采用 64 位无符号整型（`uint64_t`）构建掩码操作，一次检测 8 个连续字节中的 `\r`、`\n` 与 `:` 符号；
   - 减少循环分支与 CPU 分支预测失败开销。
@@ -270,7 +270,7 @@ graph TD
 ---
 
 ### 3.2 HTTP/2 多路复用与 HTTP/3 演进
-- **源文件位置**：[`src/core/http/h2_callbacks.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/http/h2_callbacks.c), [`src/core/http/h2_session.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/http/h2_session.c), [`src/modules/http3/h3.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/http3/h3.c), [`src/core/http/tls.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/http/tls.c)
+- **源文件位置**：[`src/http/h2/h2_callbacks.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/h2/h2_callbacks.c), [`src/http/h2/h2_session.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/h2/h2_session.c), [`src/modules/http3/h3.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/http3/h3.c), [`src/http/tls/tls.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/tls/tls.c)
 - **HTTP/2 状态机 (nghttp2)**：
   - 基于 `nghttp2` 库封装事件回调，支持单物理 TCP 连接上的多 Stream 并发传输；
   - 动态维护 HPACK 头部压缩表，支持流优先级与窗口流量控制（Flow Control Windows）。
@@ -282,7 +282,7 @@ graph TD
 ---
 
 ### 3.3 WebSocket 全双工与 Room 跨线程广播系统
-- **源文件位置**：[`src/protocols/websocket.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/protocols/websocket.c), [`src/protocols/ws_room.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/protocols/ws_room.c)
+- **源文件位置**：[`src/http/ws/websocket.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/ws/websocket.c), [`src/http/ws/ws_room.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/ws/ws_room.c)
 - **RFC 6455 协议合规与 Mask 运算加速**：
   - 严格支持 Text 文本帧、Binary 二进制帧、Ping/Pong 心跳探活帧与 Close 握手帧；
   - 客户端到服务端的 4 字节 Mask 异或解码采用 64 位对齐并行计算，大幅降低 CPU 解码耗时。
@@ -293,7 +293,7 @@ graph TD
 ---
 
 ### 3.4 中间件洋葱流水线与出站高水位背压
-- **源文件位置**：[`include/csilk/core/middleware.h`](file:///home/quintin/Data/source/c_cpp/server-c/include/csilk/core/middleware.h), [`src/middleware/circuit_breaker.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/middleware/circuit_breaker.c), [`src/middleware/ratelimit.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/middleware/ratelimit.c), [`src/core/primitives/response.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/primitives/response.c)
+- **源文件位置**：[`include/csilk/core/middleware.h`](file:///home/quintin/Data/source/c_cpp/server-c/include/csilk/core/middleware.h), [`src/app/middleware/circuit_breaker.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/app/middleware/circuit_breaker.c), [`src/app/middleware/ratelimit.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/app/middleware/ratelimit.c), [`src/http/ctx/response.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/ctx/response.c)
 - **洋葱模型责任链**：
   - 中间件按注册顺序执行前置逻辑，调用 `csilk_next(ctx)` 将控制权传递给下一个中间件或最终 Handler，在 Handler 完成后倒序执行后置处理逻辑。
 - **三态断路器 (Circuit Breaker)**：
@@ -368,7 +368,7 @@ graph TD
 ---
 
 ### 4.3 异步消息队列与 Pub/Sub 架构
-- **源文件位置**：[`src/modules/mq/mq/mq_core.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/mq/mq_core.c), [`src/modules/mq/mq/mq_pubsub.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/mq/mq_pubsub.c), [`src/modules/mq/mq/mq_dispatch.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/mq/mq_dispatch.c), [`src/core/primitives/lfqueue.h`](file:///home/quintin/Data/source/c_cpp/server-c/src/core/primitives/lfqueue.h)
+- **源文件位置**：[`src/modules/mq/mq_core.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/mq_core.c), [`src/modules/mq/mq_pubsub.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/mq_pubsub.c), [`src/modules/mq/mq_dispatch.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/mq_dispatch.c), [`src/base/lfqueue.h`](file:///home/quintin/Data/source/c_cpp/server-c/src/base/lfqueue.h)
 - **无锁化消息流转**：
   - 生产者与消费者之间通过单生产者/单消费者或多生产者/单消费者无锁环形队列（LFQueue）交互，消除临界区互斥锁竞争。
 - **主题通配符与扇出分发**：
@@ -380,7 +380,7 @@ graph TD
 ---
 
 ### 4.4 WAL 预写日志与 Raft 分布式一致性引擎
-- **源文件位置**：[`src/modules/mq/mq/mq_wal.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/mq/mq_wal.c), [`src/modules/mq/raft/raft_wal.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/raft/raft_wal.c), [`src/modules/mq/raft/raft_consensus.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/raft/raft_consensus.c), [`src/modules/mq/raft/raft_rpc.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/raft/raft_rpc.c), [`src/modules/mq/raft/raft_snapshot.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/raft/raft_snapshot.c)
+- **源文件位置**：[`src/modules/mq/mq_wal.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/mq_wal.c), [`src/modules/mq/raft/raft_wal.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/raft/raft_wal.c), [`src/modules/mq/raft/raft_consensus.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/raft/raft_consensus.c), [`src/modules/mq/raft/raft_rpc.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/raft/raft_rpc.c), [`src/modules/mq/raft/raft_snapshot.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/raft/raft_snapshot.c)
 - **WAL 引擎核心机制**：
   - 顺序追加写（Append-Only Segment File），保障机械硬盘或 SSD 的极限顺序写入带宽；
   - 帧结构包含 `Magic (4B) | Term (8B) | Index (8B) | Type (4B) | DataLen (4B) | Payload (N B) | CRC32 (4B)`；

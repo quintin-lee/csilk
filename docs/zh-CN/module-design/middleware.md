@@ -4,22 +4,22 @@ csilk 提供 15 个内置中间件处理器，涵盖认证、安全、可观测�
 
 | 中间件 | 文件 | 说明 |
 |-----------|------|-------------|
-| Recovery | `src/core/primitives/recovery.c` | Panic 恢复：设置 `panicked=1`，执行延迟清理，返回 500 |
-| Logger | `src/middleware/logger.c` | 结构化请求日志记录 |
-| Auth | `src/middleware/auth.c` | 基于令牌的认证 |
-| CORS | `src/middleware/cors.c` | 跨域资源共享 |
-| CSRF | `src/middleware/csrf.c` | 跨站请求伪造保护 |
-| RateLimit | `src/middleware/ratelimit.c` | 滑动窗口速率限制 |
-| Static | `src/middleware/static.c` | 静态文件服务，支持 Range |
-| Gzip | `src/middleware/gzip.c` | 响应压缩 |
-| SSE | `src/middleware/sse.c` | 服务器发送事件 |
-| Multipart | `src/middleware/multipart.c` | 文件上传解析 |
-| JWT | `src/middleware/jwt.c` | JSON Web Token 认证 (HS256) |
-| Metrics | `src/middleware/metrics.c` | Prometheus 指标 |
-| RequestID | `src/middleware/request_id.c` | UUID v4 请求追踪 |
-| Session | `src/middleware/session.c` | 基于 Cookie 的会话管理 |
-| Validate | `src/middleware/validate.c` | 请求参数验证 |
-| WAF | `src/middleware/waf.c` | Web 应用程序防火墙 (SQLi, XSS, 路径遍历) |
+| Recovery | `src/http/ctx/recovery.c` | Panic 恢复：设置 `panicked=1`，执行延迟清理，返回 500 |
+| Logger | `src/app/middleware/logger.c` | 结构化请求日志记录 |
+| Auth | `src/app/middleware/auth.c` | 基于令牌的认证 |
+| CORS | `src/app/middleware/cors.c` | 跨域资源共享 |
+| CSRF | `src/app/middleware/csrf.c` | 跨站请求伪造保护 |
+| RateLimit | `src/app/middleware/ratelimit.c` | 滑动窗口速率限制 |
+| Static | `src/app/middleware/static.c` | 静态文件服务，支持 Range |
+| Gzip | `src/app/middleware/gzip.c` | 响应压缩 |
+| SSE | `src/app/middleware/sse.c` | 服务器发送事件 |
+| Multipart | `src/app/middleware/multipart.c` | 文件上传解析 |
+| JWT | `src/app/middleware/jwt.c` | JSON Web Token 认证 (HS256) |
+| Metrics | `src/app/middleware/metrics.c` | Prometheus 指标 |
+| RequestID | `src/app/middleware/request_id.c` | UUID v4 请求追踪 |
+| Session | `src/app/middleware/session.c` | 基于 Cookie 的会话管理 |
+| Validate | `src/app/middleware/validate.c` | 请求参数验证 |
+| WAF | `src/app/middleware/waf.c` | Web 应用程序防火墙 (SQLi, XSS, 路径遍历) |
 
 ---
 
@@ -126,4 +126,4 @@ int main() {
 
 ## 内部实现
 
-JWT 中间件使用 **可插拔加密驱动**。默认情况下，它使用 `src/crypto/crypto.c` 中的内置 HMAC-SHA256、SHA1 和 bcrypt 实现。可以使用 `csilk_server_set_crypto_driver()` 将其替换为硬件加速或系统提供的库。
+JWT 中间件使用 **可插拔加密驱动**。默认情况下，它使用 `src/base/crypto/crypto.c` 中的内置 HMAC-SHA256、SHA1 和 bcrypt 实现。可以使用 `csilk_server_set_crypto_driver()` 将其替换为硬件加速或系统提供的库。

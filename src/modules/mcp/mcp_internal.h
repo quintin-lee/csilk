@@ -10,7 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "core/ctx/ctx_internal.h"
+#include "internal/ctx_internal.h"
 #include "csilk/protocols/mcp.h"
 #include "csilk/core/sync.h"
 

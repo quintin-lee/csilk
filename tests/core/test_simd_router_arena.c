@@ -4,7 +4,7 @@
 #include <string.h>
 
 #include "csilk/csilk.h"
-#include "../../src/core/primitives/router_internal.h"
+#include "runtime/router/router_internal.h"
 
 static void
 test_common_prefix_fast()

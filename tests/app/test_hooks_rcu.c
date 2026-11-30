@@ -16,7 +16,7 @@
 #include "csilk/test/test.h"
 #include "csilk/core/config/hooks.h"
 #include "csilk/core/server/server.h"
-#include "core/internal/srv_internal.h"
+#include "internal/srv_internal.h"
 
 /* -------------------------------------------------------------------------- */
 /* Test 1: Basic LIFO Execution Order & Signatures                            */

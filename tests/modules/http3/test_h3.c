@@ -7,9 +7,9 @@
 #include "csilk/csilk.h"
 #include "csilk/protocols/h3.h"
 #include "csilk/test/test.h"
-#include "core/internal/srv_internal.h"
-#include "core/internal/srv_impl.h"
-#include "core/ctx/ctx_internal.h"
+#include "internal/srv_internal.h"
+#include "internal/srv_impl.h"
+#include "internal/ctx_internal.h"
 #include "modules/http3/http3_internal.h"
 
 #ifdef CSILK_HAS_NGTCP2

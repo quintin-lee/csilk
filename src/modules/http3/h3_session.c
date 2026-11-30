@@ -17,10 +17,10 @@
 #include "csilk/protocols/h3.h"
 #include "csilk/csilk.h"
 #include "http3_internal.h"
-#include "core/internal/srv_internal.h"
-#include "core/internal/srv_impl.h"
-#include "core/ctx/ctx_internal.h"
-#include "core/primitives/header_map.h"
+#include "internal/srv_internal.h"
+#include "internal/srv_impl.h"
+#include "internal/ctx_internal.h"
+#include "base/header_map.h"
 
 #include <errno.h>
 #include <stdio.h>

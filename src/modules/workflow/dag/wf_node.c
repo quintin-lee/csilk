@@ -9,7 +9,7 @@
 #include "../workflow_internal.h"
 #include "csilk/csilk.h"
 #include "csilk/core/sync.h"
-#include "core/internal/obs_registry.h"
+#include "internal/obs_registry.h"
 
 /* Forward declarations for cross-module calls */
 extern void _wf_wal_log_event(csilk_wf_ctx_t*       ctx,

@@ -14,9 +14,9 @@
 #include "csilk/csilk.h"
 #include "csilk/core/http/h2.h"
 #include "csilk/test/test.h"
-#include "core/ctx/ctx_internal.h"
-#include "core/internal/srv_internal.h"
-#include "core/primitives/header_map.h"
+#include "internal/ctx_internal.h"
+#include "internal/srv_internal.h"
+#include "base/header_map.h"
 #include <nghttp2/nghttp2.h>
 
 #if defined(__x86_64__)

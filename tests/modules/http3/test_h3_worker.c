@@ -6,8 +6,8 @@
 #include "csilk/csilk.h"
 #include "csilk/protocols/h3.h"
 #include "csilk/test/test.h"
-#include "core/internal/srv_internal.h"
-#include "core/internal/srv_impl.h"
+#include "internal/srv_internal.h"
+#include "internal/srv_impl.h"
 #include "modules/http3/http3_internal.h"
 
 static void

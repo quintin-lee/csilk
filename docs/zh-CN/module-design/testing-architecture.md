@@ -261,7 +261,7 @@ genhtml coverage.info --output-directory coverage_html
 通过 `TEST_OOM` 宏拦截 `malloc`/`calloc`，在特定调用次数后返回 NULL，验证错误处理路径。
 
 ```c
-// src/core/primitives/arena.c
+// src/base/arena.c
 #ifdef TEST_OOM
 static int g_oom_fail_after = -1;
 static int g_oom_count = 0;

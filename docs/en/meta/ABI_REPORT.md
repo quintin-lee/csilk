@@ -45,10 +45,10 @@ typedef struct csilk_db_pool_s    csilk_db_pool_t;    // include/csilk/drivers/d
 
 ### Internal Implementation Headers (hidden from public `include/`)
 ```
-src/core/ctx/ctx_internal.h           — csilk_ctx_s, arena, header_map, request_id, sequence counter
-src/core/internal/srv_internal.h     — csilk_server_s, worker pools, connection lists
-src/core/primitives/router_internal.h — csilk_router_s, trie nodes, SIMD lookup tables
-src/modules/mq/mq/mq_internal.h           — csilk_mq_s, csilk_mq_ctx_s ring buffers & WAL
+src/internal/ctx_internal.h           — csilk_ctx_s, arena, header_map, request_id, sequence counter
+src/internal/srv_internal.h     — csilk_server_s, worker pools, connection lists
+src/runtime/router/router_internal.h — csilk_router_s, trie nodes, SIMD lookup tables
+src/modules/mq/mq_internal.h           — csilk_mq_s, csilk_mq_ctx_s ring buffers & WAL
 src/modules/mq/raft/raft_internal.h         — csilk_raft_s consensus state & channels
 src/modules/workflow/workflow_internal.h            — csilk_wf_s DAG execution graphs
 src/modules/mcp/mcp_internal.h      — csilk_mcp_server_s tools & JSON-RPC dispatchers
@@ -57,7 +57,7 @@ src/modules/db/db_internal.h          — csilk_db_pool_s backend connections
 
 ### Third-Party & Backend Decoupling
 1. **OpenSSL Headers Decoupled**: `include/csilk/core/primitives/hash.h` defines `csilk_sha1_ctx` and `csilk_sha256_ctx` using 64-bit aligned opaque memory buffers (128 bytes), removing `<openssl/sha.h>` from all public headers.
-2. **Backend I/O Handles Decoupled**: `include/csilk/core/ctx/context.h` no longer includes `csilk/core/sys_io.h`. Internal worker request hooks (`_csilk_get_work_req`) are relocated to `src/core/ctx/ctx_internal.h`.
+2. **Backend I/O Handles Decoupled**: `include/csilk/core/ctx/context.h` no longer includes `csilk/core/sys_io.h`. Internal worker request hooks (`_csilk_get_work_req`) are relocated to `src/internal/ctx_internal.h`.
 3. **Router Struct Encapsulated**: `struct csilk_router_s` moved to `router_internal.h`, preventing external callers from binding to trie node offsets or static middleware array limits.
 
 ---

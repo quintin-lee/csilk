@@ -7,7 +7,7 @@
  */
 
 #include "csilk/drivers/ai/tool_registry.h"
-#include "core/internal/ext_registry.h"
+#include "internal/ext_registry.h"
 
 #include <stdio.h>
 #include <stdlib.h>

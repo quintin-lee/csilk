@@ -7,7 +7,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/core/internal.h"
-#include "core/ctx/ctx_internal.h"
+#include "internal/ctx_internal.h"
 
 static void
 _fuzz_ws_on_message(csilk_ctx_t* c, const uint8_t* payload, size_t len, int opcode)

@@ -13,8 +13,8 @@
 #include "csilk/messaging/mq.h"
 #include "csilk/drivers/ai.h"
 #include "csilk/workflow/workflow.h"
-#include "modules/mq/mq/mq_internal.h"
-#include "core/ctx/ctx_internal.h"
+#include "modules/mq/mq_internal.h"
+#include "internal/ctx_internal.h"
 
 static void
 test_async_token_basic(void)

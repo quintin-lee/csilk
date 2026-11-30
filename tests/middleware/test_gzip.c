@@ -7,8 +7,8 @@
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
 #include "csilk/core/internal.h"
-#include "core/ctx/ctx_internal.h"
-#include "core/internal/gzip_internal.h"
+#include "internal/ctx_internal.h"
+#include "internal/gzip_internal.h"
 
 /* Mock _csilk_send_response */
 void

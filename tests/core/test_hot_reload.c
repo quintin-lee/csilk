@@ -6,7 +6,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/core/server/hot_reload.h"
-#include "../../src/core/internal/srv_internal.h"
+#include "internal/srv_internal.h"
 
 #include <assert.h>
 #include <stdio.h>

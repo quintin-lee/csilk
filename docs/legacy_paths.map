@@ -31,36 +31,38 @@ include/csilk/types.h | include/csilk/core/types.h
 include/csilk/version.h | include/csilk/version.h.in
 include/websocket/rooms.h | include/csilk/core/http/ws_frame.h
 
-# Internal headers that moved into src/core/internal or src/modules
-src/core/server/server_internal.h | src/core/internal/srv_internal.h
+# Internal headers that moved into src/internal or src/modules
+src/core/server/server_internal.h | src/internal/srv_internal.h
 src/workflow/wf_internal.h | src/modules/workflow/workflow_internal.h
 
 # Web Core files that were split / renamed
-src/app/workflow.c | src/modules/workflow/wf_graph.c
-src/core/connection.c | src/core/server/connection_state.c
-src/core/ctx_types.h | src/core/ctx/ctx_internal.h
-src/core/h2.c | src/core/http/h2_session.c
-src/core/http/h2.c | src/core/http/h2_session.c
-src/core/http/http1_response.c | src/core/http/http1_serialize.c
-src/core/http1.c | src/core/http/http1_parse.c
-src/core/logger.c | src/core/config/logger.c
-src/core/server.c | src/core/server/server_lifecycle.c
-src/core/server/connection.c | src/core/server/connection_state.c
-src/core/uring/uring_close.c | src/core/uring/uring_handle.c
-src/core/uring/uring_io.c | src/core/uring/uring_run.c
-src/core/uring/uring_timer.c | src/core/uring/uring_run.c
-src/io/uring.c | src/core/uring/uring_run.c
-src/messaging/mq.c | src/modules/mq/mq/mq_core.c
-src/workflow/wf_wal.c | src/modules/workflow/workflow_wal.c
+src/app/workflow.c | src/modules/workflow/dag/wf_graph.c
+src/core/connection.c | src/runtime/server/connection_state.c
+src/core/ctx_types.h | src/internal/ctx_internal.h
+src/core/h2.c | src/http/h2/h2_session.c
+src/core/http/h2.c | src/http/h2/h2_session.c
+src/core/http/http1_response.c | src/http/h1/http1_serialize.c
+src/core/http1.c | src/http/h1/http1_parse.c
+src/core/logger.c | src/base/logger.c
+src/core/config/logger.c | src/base/logger.c
+src/middleware/logger.c | src/app/middleware/logger.c
+src/core/server.c | src/http/server/server_lifecycle.c
+src/core/server/connection.c | src/runtime/server/connection_state.c
+src/core/uring/uring_close.c | src/runtime/uring/uring_handle.c
+src/core/uring/uring_io.c | src/runtime/uring/uring_run.c
+src/core/uring/uring_timer.c | src/runtime/uring/uring_run.c
+src/io/uring.c | src/runtime/uring/uring_run.c
+src/messaging/mq.c | src/modules/mq/mq_core.c
+src/workflow/wf_wal.c | src/modules/workflow/policy/workflow_wal.c
 
 # Renamed crypto / protocol / observability files
-src/drivers/cipher/openssl.c | src/crypto/cipher_openssl.c
+src/drivers/cipher/openssl.c | src/base/crypto/cipher_openssl.c
 src/protocols/quic.c | src/modules/http3/http3.c
-src/protocols/swagger.c | src/protocols/swagger_serve.c
+src/protocols/swagger.c | src/http/openapi/swagger_serve.c
 
 # Merged middleware: sliding limiter and XDP WAF were unified / removed
-src/middleware/sliding_ratelimit.c | src/middleware/ratelimit.c
-src/middleware/xdp_waf.c | src/middleware/waf.c
+src/middleware/sliding_ratelimit.c | src/app/middleware/ratelimit.c
+src/middleware/xdp_waf.c | src/app/middleware/waf.c
 
 # MCP transport helpers folded into the server / stdio pool
 src/protocols/mcp/mcp_sse.c | src/modules/mcp/mcp_server.c

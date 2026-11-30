@@ -17,7 +17,7 @@
 #include "csilk/core/ctx/async.h"
 #include "csilk/core/sync.h"
 #include "csilk/observability/flamegraph.h"
-#include "core/internal/obs_registry.h"
+#include "internal/obs_registry.h"
 
 /* --- Async flame-graph session state --- */
 

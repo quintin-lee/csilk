@@ -5,91 +5,91 @@
 
 # ── Foundation primitives ────────────────────────────────────────────────
 set(CSILK_BASE_SOURCES
-    src/core/primitives/arena.c
-    src/core/primitives/bounded_buf.c
-    src/core/primitives/kv_store.c
-    src/core/primitives/header_map.c
-    src/core/primitives/url.c
-    src/core/primitives/ssrf.c
-    src/core/primitives/ext_registry.c
-    src/core/config/logger.c
+    src/base/arena.c
+    src/base/bounded_buf.c
+    src/base/kv_store.c
+    src/base/header_map.c
+    src/base/url.c
+    src/base/ssrf.c
+    src/base/ext_registry.c
+    src/base/logger.c
 )
 
 # ── Crypto and cipher implementations ────────────────────────────────────
 set(CSILK_CRYPTO_SOURCES
-    src/crypto/base64.c
-    src/crypto/sha1.c
-    src/crypto/cipher_dispatch.c
-    src/crypto/uuid.c
-    src/crypto/crypto.c
-    src/crypto/bcrypt.c
-    src/crypto/totp.c
-    src/crypto/cipher_openssl.c
+    src/base/crypto/base64.c
+    src/base/crypto/sha1.c
+    src/base/crypto/cipher_dispatch.c
+    src/base/crypto/uuid.c
+    src/base/crypto/crypto.c
+    src/base/crypto/bcrypt.c
+    src/base/crypto/totp.c
+    src/base/crypto/cipher_openssl.c
 )
 
 # ── Runtime: protocol-agnostic config, routing, registries and backend glue ──
 # Nothing here may reference connection/context/response code; that lives in
 # CSILK_SERVER_SOURCES (HTTP layer). scripts/check_layer_deps.py enforces it.
 set(CSILK_RUNTIME_SOURCES
-    src/core/config/config.c
-    src/core/config/hooks.c
-    src/core/config/hot_reload.c
-    src/core/config/secret.c
-    src/core/ctx/ctx_defer.c
-    src/core/primitives/router.c
-    src/core/primitives/router_simd.c
-    src/core/primitives/router_trie.c
-    src/core/server/connection_state.c
-    src/core/server/server_driver.c
-    src/core/server/server_rcu.c
-    src/core/plugin/loader.c
+    src/runtime/config/config.c
+    src/runtime/config/hooks.c
+    src/runtime/config/hot_reload.c
+    src/runtime/config/secret.c
+    src/runtime/ctx_defer.c
+    src/runtime/router/router.c
+    src/runtime/router/router_simd.c
+    src/runtime/router/router_trie.c
+    src/runtime/server/connection_state.c
+    src/runtime/server/server_driver.c
+    src/runtime/server/server_rcu.c
+    src/runtime/plugin/loader.c
 )
 
 # ── HTTP server engine: workers, connections, request context, responses ──
 set(CSILK_SERVER_SOURCES
-    src/core/ctx/context.c
-    src/core/ctx/ctx_accessors.c
-    src/core/ctx/ctx_async.c
-    src/core/ctx/ctx_json.c
-    src/core/primitives/recovery.c
-    src/core/primitives/query.c
-    src/core/primitives/response.c
-    src/core/server/connection_pool.c
-    src/core/server/timer_lifetime.c
-    src/core/server/connection_timer.c
-    src/core/server/connection_close.c
-    src/core/server/connection_io.c
-    src/core/server/server_lifecycle.c
-    src/core/server/server_shutdown.c
-    src/core/server/server_worker.c
+    src/http/ctx/context.c
+    src/http/ctx/ctx_accessors.c
+    src/http/ctx/ctx_async.c
+    src/http/ctx/ctx_json.c
+    src/http/ctx/recovery.c
+    src/http/ctx/query.c
+    src/http/ctx/response.c
+    src/http/server/connection_pool.c
+    src/http/server/timer_lifetime.c
+    src/http/server/connection_timer.c
+    src/http/server/connection_close.c
+    src/http/server/connection_io.c
+    src/http/server/server_lifecycle.c
+    src/http/server/server_shutdown.c
+    src/http/server/server_worker.c
 )
 
 if(CSILK_USE_URING)
     list(APPEND CSILK_RUNTIME_SOURCES
-        src/core/uring/uring_buf.c
-        src/core/uring/uring_sqpoll.c
-        src/core/uring/uring_thread_pool.c
-        src/core/uring/uring_fs.c
-        src/core/uring/uring_loop.c
-        src/core/uring/uring_handle.c
-        src/core/uring/uring_tcp.c
-        src/core/uring/uring_stream.c
-        src/core/uring/uring_udp.c
-        src/core/uring/uring_run.c
+        src/runtime/uring/uring_buf.c
+        src/runtime/uring/uring_sqpoll.c
+        src/runtime/uring/uring_thread_pool.c
+        src/runtime/uring/uring_fs.c
+        src/runtime/uring/uring_loop.c
+        src/runtime/uring/uring_handle.c
+        src/runtime/uring/uring_tcp.c
+        src/runtime/uring/uring_stream.c
+        src/runtime/uring/uring_udp.c
+        src/runtime/uring/uring_run.c
     )
 endif()
 
 # Test helpers are linked only by test executables.
 set(CSILK_TEST_SUPPORT_SOURCES
-    src/core/test_utils.c
+    src/testing/test_utils.c
 )
 
 # ── JSON Module (yyjson fast serialization engine) ──────────────────────
 set(CSILK_JSON_SOURCES
-    src/core/json/json_internal.c
-    src/core/json/json_doc.c
-    src/core/json/json_access.c
-    src/core/json/json_mutate.c
+    src/base/json/json_internal.c
+    src/base/json/json_doc.c
+    src/base/json/json_access.c
+    src/base/json/json_mutate.c
 )
 
 # ── WASM Module (WASM VM & WASI sandbox plugin engine) ───────────────────
@@ -101,24 +101,24 @@ set(CSILK_WASM_SOURCES
 
 # ── HTTP/1 Module ─────────────────────────────────────────────────────────
 set(CSILK_HTTP_SOURCES
-    src/core/http/http1_parse.c
-    src/core/http/http1_serialize.c
-    src/core/http/http1_write.c
-    src/core/http/http1_pipeline.c
-    src/core/http/http1_zerocopy.c
-    src/core/http/swar_http.c
+    src/http/h1/http1_parse.c
+    src/http/h1/http1_serialize.c
+    src/http/h1/http1_write.c
+    src/http/h1/http1_pipeline.c
+    src/http/h1/http1_zerocopy.c
+    src/http/h1/swar_http.c
 )
 
 # ── TLS Module (OpenSSL TLS engine & cipher drivers) ─────────────────────
 set(CSILK_TLS_SOURCES
-    src/core/http/tls.c
+    src/http/tls/tls.c
 )
 
 # ── HTTP/2 Module (nghttp2 protocol adapter) ──────────────────────────────
 set(CSILK_HTTP2_SOURCES
-    src/core/http/h2_callbacks.c
-    src/core/http/h2_session.c
-    src/core/http/h2_response.c
+    src/http/h2/h2_callbacks.c
+    src/http/h2/h2_session.c
+    src/http/h2/h2_response.c
 )
 
 # ── HTTP/3 Module (ngtcp2 & nghttp3 QUIC adapter, optional) ───────────────
@@ -152,10 +152,10 @@ set(CSILK_DB_SOURCES
 
 # ── Web Protocol Module (WebSocket, OpenAPI, Swagger — Web Core) ─────────
 set(CSILK_PROTOCOLS_SOURCES
-    src/protocols/websocket.c
-    src/protocols/ws_room.c
-    src/protocols/openapi_gen.c
-    src/protocols/swagger_serve.c
+    src/http/ws/websocket.c
+    src/http/ws/ws_room.c
+    src/http/openapi/openapi_gen.c
+    src/http/openapi/swagger_serve.c
 )
 
 # ── MCP Module (Model Context Protocol, optional) ────────────────────────
@@ -180,32 +180,32 @@ set(CSILK_PERMISSION_SOURCES
 
 # ── Middleware Module ─────────────────────────────────────────────────────
 set(CSILK_MIDDLEWARE_SOURCES
-    src/middleware/auth.c
-    src/middleware/circuit_breaker.c
-    src/middleware/cors.c
-    src/middleware/csrf.c
-    src/middleware/gzip.c
-    src/middleware/jwt.c
-    src/middleware/logger.c
-    src/middleware/metrics.c
-    src/middleware/multipart.c
-    src/middleware/ratelimit.c
-    src/middleware/request_id.c
-    src/middleware/security_headers.c
-    src/middleware/session.c
-    src/middleware/session_store.c
-    src/middleware/sse.c
-    src/middleware/static.c
-    src/middleware/validate.c
-    src/middleware/waf.c
+    src/app/middleware/auth.c
+    src/app/middleware/circuit_breaker.c
+    src/app/middleware/cors.c
+    src/app/middleware/csrf.c
+    src/app/middleware/gzip.c
+    src/app/middleware/jwt.c
+    src/app/middleware/logger.c
+    src/app/middleware/metrics.c
+    src/app/middleware/multipart.c
+    src/app/middleware/ratelimit.c
+    src/app/middleware/request_id.c
+    src/app/middleware/security_headers.c
+    src/app/middleware/session.c
+    src/app/middleware/session_store.c
+    src/app/middleware/sse.c
+    src/app/middleware/static.c
+    src/app/middleware/validate.c
+    src/app/middleware/waf.c
 )
 
 # ── Reflection Module ────────────────────────────────────────────────────
 set(CSILK_REFLECTION_SOURCES
-    src/reflection/reflect.c
-    src/reflection/reflect_marshal.c
-    src/reflection/reflect_unmarshal.c
-    src/reflection/reflect_free.c
+    src/base/reflection/reflect.c
+    src/base/reflection/reflect_marshal.c
+    src/base/reflection/reflect_unmarshal.c
+    src/base/reflection/reflect_free.c
 )
 
 # ── Application Module ───────────────────────────────────────────────────
@@ -240,12 +240,12 @@ set(CSILK_AI_SOURCES
 
 # ── MQ Module (Message queue & Raft consensus) ───────────────────────────
 set(CSILK_MQ_SOURCES
-    src/modules/mq/mq/mq_context.c
-    src/modules/mq/mq/mq_core.c
-    src/modules/mq/mq/mq_dispatch.c
-    src/modules/mq/mq/mq_offload.c
-    src/modules/mq/mq/mq_pubsub.c
-    src/modules/mq/mq/mq_wal.c
+    src/modules/mq/mq_context.c
+    src/modules/mq/mq_core.c
+    src/modules/mq/mq_dispatch.c
+    src/modules/mq/mq_offload.c
+    src/modules/mq/mq_pubsub.c
+    src/modules/mq/mq_wal.c
     src/modules/common/wal.c
     src/modules/common/wal_uring.c
     src/modules/mq/raft/raft_wal.c

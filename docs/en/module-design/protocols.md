@@ -4,7 +4,7 @@
 
 The Protocols module extends the HTTP/1.1 server with real-time, bidirectional, and interactive capabilities. It provides **WebSocket** (RFC 6455), **Server-Sent Events** (SSE, RFC 8895), **Swagger/OpenAPI UI**, and a **WebSocket Room** system for multi-client broadcast. WebSocket upgrade **MUST** complete within the request handler without blocking. SSE connections **MUST** use chunked transfer encoding and **MUST NOT** buffer. Swagger UI assets **SHOULD** be served from embedded static data. WebSocket Room broadcast **MUST** be O(n) over connected clients and **SHOULD NOT** block the publishing thread.
 
-**Files**: `src/protocols/websocket.c`, `src/protocols/swagger_serve.c`, `src/protocols/ws_room.c`, `src/middleware/sse.c`
+**Files**: `src/http/ws/websocket.c`, `src/http/openapi/swagger_serve.c`, `src/http/ws/ws_room.c`, `src/app/middleware/sse.c`
 
 ---
 
@@ -150,7 +150,7 @@ The callback is invoked from `csilk_ws_parse_frame()` on the event loop thread w
 
 ## 4. WebSocket Rooms
 
-**File**: `src/protocols/ws_room.c`
+**File**: `src/http/ws/ws_room.c`
 
 ### Architecture
 
@@ -213,7 +213,7 @@ A concurrent `csilk_ws_join_room`/`csilk_ws_leave_room` cannot free a snapshot t
 
 ## 5. Server-Sent Events (SSE, RFC 8895)
 
-**File**: `src/middleware/sse.c`
+**File**: `src/app/middleware/sse.c`
 
 ### Connection Flow
 
@@ -263,7 +263,7 @@ if (client->ctx.is_sse) {
 
 ## 6. Swagger / OpenAPI UI
 
-**File**: `src/protocols/swagger_serve.c`
+**File**: `src/http/openapi/swagger_serve.c`
 
 ### Implementation
 
@@ -320,13 +320,13 @@ When `ctx->is_websocket` is set (after handshake), incoming TCP data is routed d
 
 | File | Role |
 |---|---|
-| `src/protocols/websocket.c` | WebSocket handshake, frame send/parse/close |
-| `src/protocols/ws_room.c` | Room management with MQ-backed broadcast |
-| `src/protocols/swagger_serve.c` | Embedded Swagger UI HTML serving |
-| `src/middleware/sse.c` | SSE init/send/close over raw libuv stream |
-| `src/core/server/connection_state.c` | on_read() routing to WS parser when is_websocket |
-| `src/core/server/server_lifecycle.c` | Graceful shutdown of WS/SSE connections |
-| `src/core/ctx/context.c` | ctx->is_websocket / is_sse flags and setters |
+| `src/http/ws/websocket.c` | WebSocket handshake, frame send/parse/close |
+| `src/http/ws/ws_room.c` | Room management with MQ-backed broadcast |
+| `src/http/openapi/swagger_serve.c` | Embedded Swagger UI HTML serving |
+| `src/app/middleware/sse.c` | SSE init/send/close over raw libuv stream |
+| `src/runtime/server/connection_state.c` | on_read() routing to WS parser when is_websocket |
+| `src/http/server/server_lifecycle.c` | Graceful shutdown of WS/SSE connections |
+| `src/http/ctx/context.c` | ctx->is_websocket / is_sse flags and setters |
 | `include/csilk/csilk.h` | Public WS/SSE API declarations |
 | `python/csilk/context.py` | Python SSE bindings (sse_init, sse_send, sse_close) |
 

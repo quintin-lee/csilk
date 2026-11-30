@@ -33,8 +33,8 @@
 #include "csilk/csilk.h"
 #include "csilk/core/sync.h"
 #include "csilk/core/internal.h"
-#include "core/internal/obs_registry.h"
-#include "core/internal/srv_impl.h"
+#include "internal/obs_registry.h"
+#include "internal/srv_impl.h"
 
 /* --- Global AI Metrics --- */
 static atomic_uint_fast64_t ai_requests_total = 0;

@@ -5,7 +5,7 @@
  */
 
 #include "csilk/csilk.h"
-#include "core/primitives/router_internal.h"
+#include "runtime/router/router_internal.h"
 
 #include <assert.h>
 #include <stdint.h>

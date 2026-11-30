@@ -45,10 +45,10 @@ typedef struct csilk_db_pool_s    csilk_db_pool_t;    // include/csilk/drivers/d
 
 ### 内部实现头文件（对公共 `include/` 隐藏）
 ```
-src/core/ctx/ctx_internal.h           — csilk_ctx_s, arena, header_map, request_id, 序列计数器
-src/core/internal/srv_internal.h     — csilk_server_s, worker 线程池, 连接池管理
-src/core/primitives/router_internal.h — csilk_router_s, trie 节点, SIMD 查找表
-src/modules/mq/mq/mq_internal.h           — csilk_mq_s, csilk_mq_ctx_s 环形缓冲区与 WAL
+src/internal/ctx_internal.h           — csilk_ctx_s, arena, header_map, request_id, 序列计数器
+src/internal/srv_internal.h     — csilk_server_s, worker 线程池, 连接池管理
+src/runtime/router/router_internal.h — csilk_router_s, trie 节点, SIMD 查找表
+src/modules/mq/mq_internal.h           — csilk_mq_s, csilk_mq_ctx_s 环形缓冲区与 WAL
 src/modules/mq/raft/raft_internal.h         — csilk_raft_s 共识状态机与通道
 src/modules/workflow/workflow_internal.h            — csilk_wf_s DAG 图执行引擎
 src/modules/mcp/mcp_internal.h      — csilk_mcp_server_s 工具与 JSON-RPC 分发器
@@ -57,7 +57,7 @@ src/modules/db/db_internal.h          — csilk_db_pool_s 驱动句柄与连接�
 
 ### 第三方库与底层后端解耦
 1. **OpenSSL 头文件解耦**：`include/csilk/core/primitives/hash.h` 采用 64-bit 内存对齐的 128 字节不透明缓存定义 `csilk_sha1_ctx` 与 `csilk_sha256_ctx`，公共头文件不再直接依赖 `<openssl/sha.h>`。
-2. **底层 I/O 后端句柄解耦**：`include/csilk/core/ctx/context.h` 移除 `csilk/core/sys_io.h` 包含，内部 worker 请求钩子（`_csilk_get_work_req`）下沉至 `src/core/ctx/ctx_internal.h`。
+2. **底层 I/O 后端句柄解耦**：`include/csilk/core/ctx/context.h` 移除 `csilk/core/sys_io.h` 包含，内部 worker 请求钩子（`_csilk_get_work_req`）下沉至 `src/internal/ctx_internal.h`。
 3. **Router 结构体完全封装**：`struct csilk_router_s` 定义下沉至 `router_internal.h`，防止外部调用者耦合 Trie 树结构与中间件数组容量。
 
 ---

@@ -4,7 +4,7 @@
 
 The Security module provides a **layered security architecture** spanning authentication (JWT), authorization (pluggable permission/ACL drivers), request validation (WAF, CSRF), and transport-level protections (CORS, rate limiting). Each layer is implemented as middleware and can be independently enabled, configured, or replaced. Security middleware **MUST** be evaluated in the documented order: CORS → Rate Limiter → WAF → CSRF → JWT → Permission. Rate limiter **MUST** use sliding-window counters with atomic increments. JWT verification **MUST NOT** allocate on the hot path for valid tokens. WAF rules **SHOULD** be compiled to a deterministic finite automaton (DFA) for O(n) scanning with input length n. Sensitive buffers (CSRF tokens, JWT signatures, session keys) **MUST** be zeroed after use to prevent data leakage.
 
-**Files**: `src/modules/permission/perm.c`, `src/middleware/jwt.c`, `src/middleware/waf.c`, `src/middleware/csrf.c`, `src/middleware/cors.c`, `include/csilk/permission/perm.h`
+**Files**: `src/modules/permission/perm.c`, `src/app/middleware/jwt.c`, `src/app/middleware/waf.c`, `src/app/middleware/csrf.c`, `src/app/middleware/cors.c`, `include/csilk/permission/perm.h`
 
 ---
 
@@ -167,7 +167,7 @@ simple_check(ctx, permission, resource):
 
 ## 4. Authentication: JWT Middleware
 
-**File**: `src/middleware/jwt.c`
+**File**: `src/app/middleware/jwt.c`
 
 ### Algorithm
 
@@ -202,7 +202,7 @@ csilk_jwt_middleware(ctx, secret):
 
 ## 5. CSRF Protection
 
-**File**: `src/middleware/csrf.c`
+**File**: `src/app/middleware/csrf.c`
 
 ### Pattern: Double-Submit Cookie
 
@@ -231,7 +231,7 @@ State-changing methods (POST, PUT, DELETE, etc.):
 
 ## 6. Web Application Firewall (WAF)
 
-**File**: `src/middleware/waf.c`
+**File**: `src/app/middleware/waf.c`
 
 ### Attack Detection
 
@@ -264,7 +264,7 @@ The callback (`check_pattern_cb`) stops iteration on first match, recording the 
 
 ### 7.1 CORS Middleware
 
-**File**: `src/middleware/cors.c`
+**File**: `src/app/middleware/cors.c`
 
 Configurable CORS headers via `csilk_cors_config_t`:
 
@@ -280,13 +280,13 @@ Handles preflight `OPTIONS` requests automatically.
 
 ### 7.2 Rate Limiting Middleware
 
-**File**: `src/middleware/ratelimit.c`
+**File**: `src/app/middleware/ratelimit.c`
 
 Token-bucket rate limiter per client IP. Configurable max requests per second. When the limit is exceeded, returns 429 Too Many Requests.
 
 ### 7.3 Request ID Middleware
 
-**File**: `src/middleware/request_id.c`
+**File**: `src/app/middleware/request_id.c`
 
 Injects/reads `X-Request-Id` header for end-to-end tracing. Generates a UUID if the client does not provide one.
 
@@ -339,12 +339,12 @@ csilk_app_add_route_extended_perm(app, "POST", "/orders",
 | `src/modules/permission/perm.c` | Permission subsystem: driver registry, check, require, auto-middleware |
 | `include/csilk/permission/perm.h` | Public API: perm_driver_t, registration, check/require |
 | `src/modules/permission/simple.c` | Built-in in-memory RBAC driver with wildcard pattern matching |
-| `src/middleware/jwt.c` | JWT HS256 authentication middleware + token generation |
-| `src/middleware/waf.c` | WAF middleware: SQLi/XSS/traversal pattern detection |
-| `src/middleware/csrf.c` | CSRF double-submit cookie protection |
-| `src/middleware/cors.c` | CORS header middleware |
-| `src/middleware/ratelimit.c` | Token-bucket rate limiter |
-| `src/middleware/request_id.c` | X-Request-Id tracing middleware |
+| `src/app/middleware/jwt.c` | JWT HS256 authentication middleware + token generation |
+| `src/app/middleware/waf.c` | WAF middleware: SQLi/XSS/traversal pattern detection |
+| `src/app/middleware/csrf.c` | CSRF double-submit cookie protection |
+| `src/app/middleware/cors.c` | CORS header middleware |
+| `src/app/middleware/ratelimit.c` | Token-bucket rate limiter |
+| `src/app/middleware/request_id.c` | X-Request-Id tracing middleware |
 | `tests/security/test_perm.c` | Permission system tests (14 test cases, all passing) |
 
 ---

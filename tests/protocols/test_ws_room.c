@@ -4,8 +4,8 @@
 #include <string.h>
 #include <csilk/core/sys_io.h>
 
-#include "core/ctx/ctx_internal.h"
-#include "core/internal/srv_internal.h"
+#include "internal/ctx_internal.h"
+#include "internal/srv_internal.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
 

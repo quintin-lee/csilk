@@ -24,7 +24,7 @@
 #include <unistd.h>
 
 #include "csilk/csilk.h"
-#include "core/internal/srv_internal.h"
+#include "internal/srv_internal.h"
 
 #define TEST_FILE_SIZE (64 * 1024) /* 64 KB */
 #define TEST_FILE_PATH "/tmp/csilk_sendfile_test_file.dat"

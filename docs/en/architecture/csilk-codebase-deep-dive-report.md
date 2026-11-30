@@ -79,7 +79,7 @@ graph LR
 ```
 
 ### 2.1 Memory Model & Tiered Adaptive Arena Allocator
-- **Source Files**: `src/core/primitives/arena.c`, `include/csilk/core/types.h`
+- **Source Files**: `src/base/arena.c`, `include/csilk/core/types.h`
 - **3-Tier Chunk Design**:
   - `CSILK_ARENA_TIER_SMALL` (4KB): Standard RESTful requests and headers.
   - `CSILK_ARENA_TIER_MEDIUM` (16KB): Multi-field forms and typical JSON payloads.
@@ -87,7 +87,7 @@ graph LR
 - **TLS Free List Caching**: Each worker maintains up to 16 cached chunks. `csilk_arena_reset()` resets offset pointers without invoking system `brk`/`mmap`. Worker exit invokes `csilk_arena_flush_free_list()` to release chunks.
 
 ### 2.2 Context Lifecycle & Async Lease Protection
-- **Source Files**: `src/core/ctx/context.c`, `src/core/ctx/ctx_internal.h`, `include/csilk/core/ctx/context.h`
+- **Source Files**: `src/http/ctx/context.c`, `src/internal/ctx_internal.h`, `include/csilk/core/ctx/context.h`
 - **Opaque Handle Model**: Public headers expose `csilk_ctx_t*` while `struct csilk_ctx_s` remains in `ctx_internal.h`.
 - **RAII Storage (`csilk_set_ex`)**: Destructor functions automatically execute in reverse order upon request completion.
 - **Async Lease (`csilk_ctx_lease_acquire`/`release`)**: Protects contexts passed to background AI, MQ, or DB workers from premature reclamation if the client disconnects.

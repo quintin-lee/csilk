@@ -344,7 +344,7 @@ if coverage_xml:
     if g_tot == 0 or g_pct < min_global:
         fail(f"Global src/ line coverage {g_pct:.2f}% < {min_global:.0f}%")
 
-    c_prefixes = ["src/core/", "src/app/", "src/middleware/", "src/protocols/", "src/crypto/", "src/reflection/"]
+    c_prefixes = ["src/base/", "src/runtime/", "src/http/", "src/app/"]
     c_pct, c_cov, c_tot, c_files = calc_cov(c_prefixes)
     print(f"  T1 Core            : {c_pct:6.2f}% ({c_cov}/{c_tot} lines across {c_files} files, gate >= {min_core:.0f}%)")
     if c_tot == 0 or c_pct < min_core:

@@ -11,7 +11,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
-#include "../../src/core/internal/obs_registry.h"
+#include "internal/obs_registry.h"
 #ifdef CSILK_HAS_DB
 #include "csilk/drivers/db.h"
 #endif

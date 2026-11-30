@@ -7,9 +7,9 @@
 #include "csilk/core/internal.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
-#include "core/internal/srv_internal.h"
-#include "core/internal/srv_impl.h"
-#include "core/primitives/header_map.h"
+#include "internal/srv_internal.h"
+#include "internal/srv_impl.h"
+#include "base/header_map.h"
 #include "csilk/core/http/h2.h"
 
 /* Simple cycle counter for x86 / fallback */

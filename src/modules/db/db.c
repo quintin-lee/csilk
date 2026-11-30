@@ -38,8 +38,8 @@
 #include "csilk/csilk.h"
 #include "csilk/core/sync.h"
 #include "csilk/core/internal.h"
-#include "core/internal/json_ops.h"
-#include "core/internal/obs_registry.h"
+#include "internal/json_ops.h"
+#include "internal/obs_registry.h"
 
 #include <stdatomic.h>
 #include <stdio.h>

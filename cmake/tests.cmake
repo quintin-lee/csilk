@@ -14,6 +14,7 @@ target_link_libraries(csilk_test_support_shared PRIVATE csilk_runtime csilk_base
 # Helper to add a test executable and register with CTest
 function(add_csilk_test name source)
   add_executable(${name} ${source})
+  target_include_directories(${name} PRIVATE "${CMAKE_SOURCE_DIR}/src")
   if(name STREQUAL "test_pool_economics")
     target_compile_definitions(${name} PRIVATE CSILK_POOL_STATS)
     target_sources(${name} PRIVATE tests/core/pool_stats.c)

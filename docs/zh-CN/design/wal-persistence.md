@@ -168,5 +168,5 @@ wal_dir/
 | [用户手册 — 工作流](../user-manual/workflow.md) | 工作流 WAL 恢复 |
 | [模块设计 — 消息系统](../module-design/messaging.md) | MQ 架构、分发 |
 | [模块设计 — 工作流](../module-design/workflow.md) | DAG 调度器、WAL 恢复 |
-| [源码 — mq_wal.c](../../src/modules/mq/mq/mq_wal.c) | MQ WAL 实现（376 行） |
+| [源码 — mq_wal.c](../../src/modules/mq/mq_wal.c) | MQ WAL 实现（376 行） |
 | [源码 — workflow_wal.c](../../src/modules/workflow/policy/workflow_wal.c) | 工作流 WAL 实现 |

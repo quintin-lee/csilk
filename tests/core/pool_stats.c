@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "core/internal/pool_stats.h"
+#include "internal/pool_stats.h"
 
 static _Atomic bool     g_enabled;
 static _Atomic uint64_t g_values[CSILK_POOL_STAT_COUNT][6];

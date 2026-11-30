@@ -12,7 +12,7 @@
 #include <sys/time.h>
 #include <unistd.h>
 
-#include "core/internal/srv_internal.h"
+#include "internal/srv_internal.h"
 #include "csilk/csilk.h"
 
 static int            dummy_handler_called;

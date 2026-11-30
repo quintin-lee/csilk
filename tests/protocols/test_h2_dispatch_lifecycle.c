@@ -12,8 +12,8 @@
 #include "csilk/csilk.h"
 #include "csilk/core/http/h2.h"
 #include "csilk/test/test.h"
-#include "core/ctx/ctx_internal.h"
-#include "core/internal/srv_internal.h"
+#include "internal/ctx_internal.h"
+#include "internal/srv_internal.h"
 #include <nghttp2/nghttp2.h>
 
 /* Declaration of internal nghttp2 callbacks */

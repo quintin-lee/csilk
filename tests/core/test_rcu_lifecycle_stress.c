@@ -10,7 +10,7 @@
  */
 
 #include "csilk/csilk.h"
-#include "core/internal/srv_internal.h"
+#include "internal/srv_internal.h"
 #include "csilk/core/server/server.h"
 #include "csilk/core/router.h"
 

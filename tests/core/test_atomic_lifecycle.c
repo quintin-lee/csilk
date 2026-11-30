@@ -3,8 +3,8 @@
  * @brief Regression tests for dynamic atomic initialization, lifecycle, and failure unwinding.
  */
 
-#include "core/internal/srv_impl.h"
-#include "core/internal/srv_internal.h"
+#include "internal/srv_impl.h"
+#include "internal/srv_internal.h"
 #include "csilk/core/server/server.h"
 #include "csilk/core/sync.h"
 

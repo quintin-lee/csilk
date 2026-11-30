@@ -481,7 +481,7 @@ sequenceDiagram
 | `src/modules/vector/vector.c` | Vector DB 注册表 + 工厂 |
 | `src/modules/vector/qdrant.c` | Qdrant 驱动实现 |
 | `src/modules/vector/milvus.c` | Milvus 驱动实现 |
-| `src/core/server/server_lifecycle.c` | Server setter 函数（crypto/cipher/storage） |
+| `src/http/server/server_lifecycle.c` | Server setter 函数（crypto/cipher/storage） |
 | `docs/module-design/ai.md` | AI 引擎设计文档 |
 | `docs/module-design/data.md` | 数据库抽象层设计文档 |
 | `docs/module-design/security.md` | 安全/权限设计文档 |

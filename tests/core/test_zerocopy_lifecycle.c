@@ -12,9 +12,9 @@
 
 #include "csilk/csilk.h"
 #include "csilk/core/internal.h"
-#include "core/internal/srv_internal.h"
-#include "core/internal/srv_impl.h"
-#include "core/ctx/ctx_internal.h"
+#include "internal/srv_internal.h"
+#include "internal/srv_impl.h"
+#include "internal/ctx_internal.h"
 #include "csilk/test/test.h"
 
 static int tests_run = 0;

@@ -7,7 +7,7 @@
 #include "../workflow_internal.h"
 #include "csilk/csilk.h"
 #include "csilk/core/sync.h"
-#include "core/internal/obs_registry.h"
+#include "internal/obs_registry.h"
 
 #include <stdatomic.h>
 #include <sys/stat.h>

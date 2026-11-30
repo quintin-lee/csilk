@@ -8,9 +8,9 @@
 #include <string.h>
 #include <strings.h>
 
-#include "core/ctx/ctx_internal.h"
-#include "core/internal/srv_impl.h"
-#include "core/internal/srv_internal.h"
+#include "internal/ctx_internal.h"
+#include "internal/srv_impl.h"
+#include "internal/srv_internal.h"
 #include "csilk/core/internal.h"
 #include "csilk/core/json/json.h"
 #include "csilk/csilk.h"

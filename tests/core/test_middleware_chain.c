@@ -6,7 +6,7 @@
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
 #include "csilk/core/internal.h"
-#include "core/internal/srv_internal.h"
+#include "internal/srv_internal.h"
 
 static int g_trace_events[32];
 static int g_trace_count = 0;

@@ -37,7 +37,7 @@
 #include "csilk/core/plugin.h"
 #include "csilk/core/sync.h"
 #include "csilk/core/internal.h"
-#include "core/internal/srv_internal.h"
+#include "internal/srv_internal.h"
 #include "app_internal.h"
 
 /** @brief Default HTTP listen port. */

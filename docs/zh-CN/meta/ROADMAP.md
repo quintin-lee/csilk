@@ -76,8 +76,8 @@ MQ/Raft 6k）数倍于 HTTP/1.1 核心（2.9k），且部分模块测试覆盖�
 ### 阶段 2 — 软合并（不删除公开 API）
 
 - [x] 将多处 WAL 实现收敛为单一 `_csilk_wal` 原语（`src/modules/common/wal.{h,c}`），MQ / Raft / Workflow 仅保留策略层。
-- [x] 将 `obs_registry`、`service_locator`、`tool_registry` 统一为一套 name→vtable 扩展注册表（`src/core/primitives/ext_registry.c`）。
-- [x] 审查"职责重叠"的中间件组，仅合并真正重复的代码。所列三组实际是互补关系而非重复：`csrf` / `security_headers` / `waf` 分别负责令牌校验 / 响应安全头 / 请求规则；`metrics` / `request_id` / `otlp_trace` 分别负责计数器 / UUID 日志关联 / W3C 分布式追踪；`auth` / `jwt` 分别是通用 Bearer 钩子与结构化校验器（`src/middleware/auth.c:22-26`）。删除其公开 API 只会移除不同功能而非消除重复。真正重复的代码已统一：`csrf.c` 与 `otlp_trace.c` 改用 `csilk_crypto_fill_random()`，不再各自实现熵源链，并移除了弱 `rand()` ID 回退。
+- [x] 将 `obs_registry`、`service_locator`、`tool_registry` 统一为一套 name→vtable 扩展注册表（`src/base/ext_registry.c`）。
+- [x] 审查"职责重叠"的中间件组，仅合并真正重复的代码。所列三组实际是互补关系而非重复：`csrf` / `security_headers` / `waf` 分别负责令牌校验 / 响应安全头 / 请求规则；`metrics` / `request_id` / `otlp_trace` 分别负责计数器 / UUID 日志关联 / W3C 分布式追踪；`auth` / `jwt` 分别是通用 Bearer 钩子与结构化校验器（`src/app/middleware/auth.c:22-26`）。删除其公开 API 只会移除不同功能而非消除重复。真正重复的代码已统一：`csrf.c` 与 `otlp_trace.c` 改用 `csilk_crypto_fill_random()`，不再各自实现熵源链，并移除了弱 `rand()` ID 回退。
 - [x] 通过 `scripts/check_tier_gates.sh` 强制执行各 tier 最低测试数与覆盖率门禁，并将 `cmake/tooling.cmake` 与 `.github/workflows/coverage.yml` 全局门禁统一为 `74%`。
 
 ### 阶段 3 — 硬收敛（下一个 major，SOVERSION 4）

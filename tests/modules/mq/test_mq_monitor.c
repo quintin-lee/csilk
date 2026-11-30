@@ -8,7 +8,7 @@
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
 #include "csilk/core/internal.h"
-#include "modules/mq/mq/mq_internal.h"
+#include "modules/mq/mq_internal.h"
 
 static void
 test_mq_monitoring_logic()

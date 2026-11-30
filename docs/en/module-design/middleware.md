@@ -4,22 +4,22 @@ csilk ships with 15 built-in middleware handlers covering authentication, securi
 
 | Middleware | File | Description |
 |-----------|------|-------------|
-| Recovery | `src/core/primitives/recovery.c` | Panic recovery: sets `panicked=1`, runs deferred cleanup, returns 500 |
-| Logger | `src/middleware/logger.c` | Structured request logging |
-| Auth | `src/middleware/auth.c` | Token-based authentication |
-| CORS | `src/middleware/cors.c` | Cross-origin resource sharing |
-| CSRF | `src/middleware/csrf.c` | Cross-site request forgery protection |
-| RateLimit | `src/middleware/ratelimit.c` | Sliding window rate limiting |
-| Static | `src/middleware/static.c` | Static file serving with Range support |
-| Gzip | `src/middleware/gzip.c` | Response compression |
-| SSE | `src/middleware/sse.c` | Server-Sent Events |
-| Multipart | `src/middleware/multipart.c` | File upload parsing |
-| JWT | `src/middleware/jwt.c` | JSON Web Token auth (HS256) |
-| Metrics | `src/middleware/metrics.c` | Prometheus metrics |
-| RequestID | `src/middleware/request_id.c` | UUID v4 request tracing |
-| Session | `src/middleware/session.c` | Cookie-based session management |
-| Validate | `src/middleware/validate.c` | Request parameter validation |
-| WAF | `src/middleware/waf.c` | Web Application Firewall (SQLi, XSS, Path Traversal) |
+| Recovery | `src/http/ctx/recovery.c` | Panic recovery: sets `panicked=1`, runs deferred cleanup, returns 500 |
+| Logger | `src/app/middleware/logger.c` | Structured request logging |
+| Auth | `src/app/middleware/auth.c` | Token-based authentication |
+| CORS | `src/app/middleware/cors.c` | Cross-origin resource sharing |
+| CSRF | `src/app/middleware/csrf.c` | Cross-site request forgery protection |
+| RateLimit | `src/app/middleware/ratelimit.c` | Sliding window rate limiting |
+| Static | `src/app/middleware/static.c` | Static file serving with Range support |
+| Gzip | `src/app/middleware/gzip.c` | Response compression |
+| SSE | `src/app/middleware/sse.c` | Server-Sent Events |
+| Multipart | `src/app/middleware/multipart.c` | File upload parsing |
+| JWT | `src/app/middleware/jwt.c` | JSON Web Token auth (HS256) |
+| Metrics | `src/app/middleware/metrics.c` | Prometheus metrics |
+| RequestID | `src/app/middleware/request_id.c` | UUID v4 request tracing |
+| Session | `src/app/middleware/session.c` | Cookie-based session management |
+| Validate | `src/app/middleware/validate.c` | Request parameter validation |
+| WAF | `src/app/middleware/waf.c` | Web Application Firewall (SQLi, XSS, Path Traversal) |
 
 ---
 
@@ -126,4 +126,4 @@ int main() {
 
 ## Internal Implementation
 
-The middleware uses a **Pluggable Crypto Driver**. By default, it uses the built-in HMAC-SHA256, SHA1, and bcrypt implementations located in `src/crypto/crypto.c`. You can replace any of these with hardware-accelerated or system-provided libraries using `csilk_server_set_crypto_driver()`.
+The middleware uses a **Pluggable Crypto Driver**. By default, it uses the built-in HMAC-SHA256, SHA1, and bcrypt implementations located in `src/base/crypto/crypto.c`. You can replace any of these with hardware-accelerated or system-provided libraries using `csilk_server_set_crypto_driver()`.

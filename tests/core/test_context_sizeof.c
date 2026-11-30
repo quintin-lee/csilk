@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <stddef.h>
 #include "csilk/csilk.h"
-#include "core/ctx/ctx_internal.h"
+#include "internal/ctx_internal.h"
 
 int
 main(void)

@@ -4,7 +4,7 @@
 
 安全模块提供了一个 **分层安全架构**，跨越身份验证（JWT）、授权（可插拔权限/ACL 驱动）、请求验证（WAF、CSRF）以及传输级保护（CORS、速率限制）。每一层都实现为中间件，可以独立启用、配置或替换。安全中间件 **MUST** 按文档中所述的顺序进行评估：CORS → 速率限制器 → WAF → CSRF → JWT → 权限。速率限制器 **MUST** 使用滑动窗口计数器进行原子递增。JWT 验证 **MUST NOT** 在热路径（有效令牌）上分配。WAF 规则 **SHOULD** 编译为确定性有限自动机 (DFA)，以进行 O(n) 扫描（其中 n 为输入长度）。
 
-**文件**: `src/modules/permission/perm.c`, `src/middleware/jwt.c`, `src/middleware/waf.c`, `src/middleware/csrf.c`, `src/middleware/cors.c`, `include/csilk/permission/perm.h`
+**文件**: `src/modules/permission/perm.c`, `src/app/middleware/jwt.c`, `src/app/middleware/waf.c`, `src/app/middleware/csrf.c`, `src/app/middleware/cors.c`, `include/csilk/permission/perm.h`
 
 ---
 
@@ -160,7 +160,7 @@ simple_check(ctx, permission, resource):
 
 ## 4. 身份验证：JWT 中间件
 
-**文件**: `src/middleware/jwt.c`
+**文件**: `src/app/middleware/jwt.c`
 
 ### 算法
 
@@ -195,7 +195,7 @@ csilk_jwt_middleware(ctx, secret):
 
 ## 5. CSRF 保护
 
-**文件**: `src/middleware/csrf.c`
+**文件**: `src/app/middleware/csrf.c`
 
 ### 模式：双重提交 Cookie
 
@@ -223,7 +223,7 @@ csilk_jwt_middleware(ctx, secret):
 
 ## 6. Web 应用防火墙 (WAF)
 
-**文件**: `src/middleware/waf.c`
+**文件**: `src/app/middleware/waf.c`
 
 ### 攻击检测
 
@@ -256,7 +256,7 @@ csilk_waf_middleware(ctx):
 
 ### 7.1 CORS 中间件
 
-**文件**: `src/middleware/cors.c`
+**文件**: `src/app/middleware/cors.c`
 
 可通过 `csilk_cors_config_t` 配置 CORS 头：
 
@@ -272,13 +272,13 @@ csilk_waf_middleware(ctx):
 
 ### 7.2 速率限制中间件
 
-**文件**: `src/middleware/ratelimit.c`
+**文件**: `src/app/middleware/ratelimit.c`
 
 每个客户端 IP 的令牌桶速率限制器。可配置的最大请求数每秒。超过限制时返回 429 Too Many Requests。
 
 ### 7.3 请求 ID 中间件
 
-**文件**: `src/middleware/request_id.c`
+**文件**: `src/app/middleware/request_id.c`
 
 注入/读取 `X-Request-Id` 头用于端到端跟踪。如果客户端未提供，则生成 UUID。
 
@@ -331,12 +331,12 @@ csilk_app_add_route_extended_perm(app, "POST", "/orders",
 | `src/modules/permission/perm.c` | 权限子系统：驱动注册表、检查、要求、自动中间件 |
 | `include/csilk/permission/perm.h` | 公共 API：perm_driver_t、注册、检查/要求 |
 | `src/modules/permission/simple.c` | 内置内存中的 RBAC 驱动，带有通配符模式匹配 |
-| `src/middleware/jwt.c` | JWT HS256 身份认证中间件 + 令牌生成 |
-| `src/middleware/waf.c` | WAF 中间件：SQLi/XSS/遍历模式检测 |
-| `src/middleware/csrf.c` | 双重提交 Cookie CSRF 保护 |
-| `src/middleware/cors.c` | CORS 头中间件 |
-| `src/middleware/ratelimit.c` | 令牌桶速率限制器 |
-| `src/middleware/request_id.c` | X-Request-Id 跟踪中间件 |
+| `src/app/middleware/jwt.c` | JWT HS256 身份认证中间件 + 令牌生成 |
+| `src/app/middleware/waf.c` | WAF 中间件：SQLi/XSS/遍历模式检测 |
+| `src/app/middleware/csrf.c` | 双重提交 Cookie CSRF 保护 |
+| `src/app/middleware/cors.c` | CORS 头中间件 |
+| `src/app/middleware/ratelimit.c` | 令牌桶速率限制器 |
+| `src/app/middleware/request_id.c` | X-Request-Id 跟踪中间件 |
 | `tests/security/test_perm.c` | 权限系统测试（14 个测试用例，全部通过） |
 
 ---

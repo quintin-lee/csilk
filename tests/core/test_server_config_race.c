@@ -3,9 +3,9 @@
  * @brief ThreadSanitizer & concurrency test for dynamic server config updates.
  */
 
-#include "core/internal/srv_impl.h"
+#include "internal/srv_impl.h"
 #include "csilk/reflection/reflect.h"
-#include "core/internal/srv_internal.h"
+#include "internal/srv_internal.h"
 #include "csilk/core/server/server.h"
 
 #include <assert.h>

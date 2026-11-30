@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-`csilk_ctx_s` 内部布局隐藏在 `src/core/ctx/ctx_internal.h` 中。所有公共 API 通过访问器函数使用不透明的 `csilk_ctx_t*` 句柄。
+`csilk_ctx_s` 内部布局隐藏在 `src/internal/ctx_internal.h` 中。所有公共 API 通过访问器函数使用不透明的 `csilk_ctx_t*` 句柄。
 
 以下所有阶段已在 v0.3.0 开发周期中完成：
 

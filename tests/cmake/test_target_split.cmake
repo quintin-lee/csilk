@@ -25,11 +25,11 @@ if(NOT _http_block)
   message(FATAL_ERROR "missing CSILK_HTTP_SOURCES block")
 endif()
 foreach(_forbidden
-    "src/core/ctx/context.c"
-    "src/middleware/gzip.c"
-    "src/reflection/reflect.c"
+    "src/http/ctx/context.c"
+    "src/app/middleware/gzip.c"
+    "src/base/reflection/reflect.c"
     "src/drivers/vector/vector.c"
-    "src/core/test_utils.c")
+    "src/testing/test_utils.c")
   if(_http_block MATCHES "${_forbidden}")
     message(FATAL_ERROR "${_forbidden} is still owned by CSILK_HTTP_SOURCES")
   endif()
@@ -41,7 +41,7 @@ if(_db_block MATCHES "src/(drivers|modules)/vector/")
 endif()
 
 string(REGEX MATCH "set\\(CSILK_CORE_SOURCES[^)]*\\)" _core_block "${_sources}")
-if(_core_block MATCHES "src/crypto/|src/core/server/|src/core/ctx/|src/core/config/")
+if(_core_block MATCHES "src/base/crypto/|src/http/server/|src/http/ctx/|src/runtime/config/")
   message(FATAL_ERROR "implementation sources are still owned by compatibility CSILK_CORE_SOURCES")
 endif()
 

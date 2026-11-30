@@ -4,7 +4,7 @@
  */
 
 #include "../workflow_internal.h"
-#include "core/internal/srv_internal.h"
+#include "internal/srv_internal.h"
 
 /* --- Monitoring --- */
 

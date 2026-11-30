@@ -13,8 +13,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "core/internal/srv_impl.h"
-#include "core/internal/srv_internal.h"
+#include "internal/srv_impl.h"
+#include "internal/srv_internal.h"
 #include "csilk/core/sync.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"

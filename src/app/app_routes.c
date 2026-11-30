@@ -15,8 +15,8 @@
 
 #include "csilk/core/sync.h"
 #include "csilk/core/internal.h"
-#include "core/internal/obs_registry.h"
-#include "core/internal/srv_internal.h"
+#include "internal/obs_registry.h"
+#include "internal/srv_internal.h"
 #include "app_internal.h"
 
 /** @brief Find an existing group by prefix, or create a new one.

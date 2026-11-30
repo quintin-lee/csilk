@@ -19,7 +19,7 @@
 
 #ifdef CSILK_USE_URING
 
-#include "core/uring/uring_internal.h"
+#include "runtime/uring/uring_internal.h"
 
 #define NUM_ITERATIONS 50000
 

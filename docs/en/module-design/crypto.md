@@ -178,7 +178,7 @@ int main() {
 
 ### Default Implementation
 
-The built-in default (`csilk_default_cipher_driver` in `src/crypto/cipher_openssl.c`) uses:
+The built-in default (`csilk_default_cipher_driver` in `src/base/crypto/cipher_openssl.c`) uses:
 
 - **OpenSSL EVP API** for all algorithms
 - **AES-256-GCM** via `EVP_aes_256_gcm()`

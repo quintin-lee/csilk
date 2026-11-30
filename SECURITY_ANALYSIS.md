@@ -33,8 +33,8 @@
 >
 > **Update 2026-11-30 (v1.4.0 status reconciliation)**: The summary table had stale
 > "open" markers for M2/M8 and I4/I8. Verified against code: M2 is mitigated via
-> `csilk_session_set_bind_client()` (`src/middleware/session.c:641-695`), M8 via
-> `csilk_json_unmarshal_allowlisted()` (`src/reflection/reflect_unmarshal.c:264`);
+> `csilk_session_set_bind_client()` (`src/app/middleware/session.c:641-695`), M8 via
+> `csilk_json_unmarshal_allowlisted()` (`src/base/reflection/reflect_unmarshal.c:264`);
 > I4 (WAF multi-round unescaping) and I8 (admin rate limiting) are documented as
 > by-design policy boundaries rather than open defects. No runtime behavior changed.
 
@@ -43,7 +43,7 @@
 ## CRITICAL — Must Fix Immediately
 
 ### C1. JWT HS256 Signature Verification — Out-of-Bounds Read  ✅ **FIXED**
-**File**: `src/middleware/jwt.c:342-358` (line numbers updated post-fix)
+**File**: `src/app/middleware/jwt.c:342-358` (line numbers updated post-fix)
 **Impact**: Authentication bypass or stack memory disclosure
 
 > **Status**: Fixed. `jwt.c:352-358` now bounds signature length with `strnlen(sig_ptr, 45)`, copies up to 44 bytes into a zero-initialized `uint8_t sig_actual_b64[45]`, evaluates `(sig_len == 43) & (constant_time_compare(sig_actual_b64, (const uint8_t*)sig_expected_b64, 44) == 0)` without short-circuit branching, and wipes `sig_actual` via `explicit_bzero()`. See L1 regarding replacing `constant_time_compare()` with `CRYPTO_memcmp()`.
@@ -79,7 +79,7 @@ sig_ok = (sig_len == 43) &&  // exact base64url length for 32 bytes
 ## HIGH — Fix in Next Release
 
 ### H1. bcrypt Salt Falls Back to All-Zeros on RNG Failure  ✅ **FIXED**
-**File**: `src/crypto/bcrypt.c:380-391` (line numbers updated post-fix)
+**File**: `src/base/crypto/bcrypt.c:380-391` (line numbers updated post-fix)
 **Impact**: All password hashes become trivially crackable via rainbow tables
 
 > **Status**: Fixed. When `RAND_bytes` and `RAND_priv_bytes` both fail, the
@@ -108,7 +108,7 @@ if (RAND_bytes(salt, sizeof(salt)) != 1) {
 ```
 
 ### H2. CSRF Token Falls Back to Predictable PRNG  ✅ **FIXED**
-**File**: `src/middleware/csrf.c:146-169` (line numbers updated post-fix)
+**File**: `src/app/middleware/csrf.c:146-169` (line numbers updated post-fix)
 **Impact**: Full CSRF protection bypass if `/dev/urandom` unavailable
 
 > **Status**: Fixed. The predictable `rand_r(time() ^ getpid())` fallback has been
@@ -138,7 +138,7 @@ if (!fp) {
 Alternatively, use the existing `csilk_crypto_fill_random()` function which has platform-appropriate CSPRNG fallbacks.
 
 ### H3. HMAC-SHA256 Nonce/Key — Weak Entropy Fallback  ✅ **FIXED**
-**File**: `src/crypto/crypto.c:289-297`
+**File**: `src/base/crypto/crypto.c:289-297`
 **Impact**: Predictable nonces enable GCM forgery
 
 > **Status**: Fixed. `csilk_crypto_generate_nonce()` now logs a fatal error and calls `abort()` immediately if `csilk_crypto_fill_random()` fails across all system CSPRNG sources, rather than falling back to a deterministic monotonic counter.
@@ -186,7 +186,7 @@ All three drivers accept raw SQL strings with zero sanitization, no parameterize
 **Fix**: Add parameterized query support (`csilk_db_query_param`) with proper escaping for each driver.
 
 ### H6. WebSocket Handshake — Key Truncation / Buffer Sizing  ✅ **FIXED**
-**File**: `src/protocols/websocket.c:46-95`
+**File**: `src/http/ws/websocket.c:46-95`
 **Impact**: Oversized `Sec-WebSocket-Key` could truncate `WS_GUID` in `snprintf`
 
 > **Status**: Fixed. `WS_MAX_KEY_LEN` is bounded to 128 bytes (rejecting empty or oversized keys with HTTP 400), and `combined[WS_MAX_KEY_LEN + sizeof(WS_GUID)]` is sized directly from the constants so `key || WS_GUID` can never be truncated.
@@ -202,7 +202,7 @@ While `snprintf` prevents writing past 256 bytes, `key` comes from `csilk_get_he
 **Actual risk**: If `csilk_get_header` returns a pointer into an arena buffer that gets reallocated, the `combined` buffer may reference stale data. More critically, if `key` is NULL (shouldn't happen after the check, but defensive coding), `snprintf` writes "(null)" causing unexpected behavior.
 
 ### H7. Path Traversal in Static File Middleware  ✅ **FIXED**
-**File**: `src/middleware/static.c:200-275`
+**File**: `src/app/middleware/static.c:200-275`
 **Impact**: Arbitrary file read via symlink or path manipulation
 
 > **Status**: Fixed. `contains_path_traversal()` properly checks both `prev` and `next` path separators, layered with `contains_null_or_control()`, `realpath()` canonical root-prefix verification, and `S_ISREG()` regular-file enforcement.
@@ -225,7 +225,7 @@ This allows bypassing path traversal detection via specific character sequences.
 ## MEDIUM — Address in Upcoming Sprint
 
 ### M1. Rate-Limit Table Saturation Bypass  ✅ **FIXED**
-**File**: `src/middleware/ratelimit.c` (line numbers updated post-fix)
+**File**: `src/app/middleware/ratelimit.c` (line numbers updated post-fix)
 **Impact**: Rate limiting bypass with 1024+ distinct source IPs
 
 > **Status**: Fixed. The original 1024-entry table has been expanded to 65536 entries
@@ -234,7 +234,7 @@ This allows bypassing path traversal detection via specific character sequences.
 > `csilk_rate_saturation_policy_t` (evict-LRU, fail-open, or fail-closed).
 
 ### M2. Session Not Bound to Client Identity  ✅ **MITIGATED**
-**File**: `src/middleware/session.c`
+**File**: `src/app/middleware/session.c`
 **Impact**: Session hijacking via cookie theft
 
 > **Status**: Mitigated (opt-in). `csilk_session_set_bind_client(1)` enables per-session SHA-256 binding of client IP + `User-Agent`, verifying with constant-time `CRYPTO_memcmp()` on session resume and rotating mismatched sessions.
@@ -242,7 +242,7 @@ This allows bypassing path traversal detection via specific character sequences.
 **Fix**: Enable client binding with `csilk_session_set_bind_client(1)`.
 
 ### M3. Session Value Lifetime Not Managed  ✅ **MITIGATED**
-**File**: `src/middleware/session.c:677-715`
+**File**: `src/app/middleware/session.c:677-715`
 **Impact**: Use-after-free via dangling pointers
 
 > **Status**: Mitigated. `csilk_session_set_ex()` (custom cleanup destructor) and `csilk_session_set_len()` (bounded value copy + destructor) are now available for safe lifetime management; `csilk_session_set()` remains a zero-length raw-pointer convenience wrapper.
@@ -254,7 +254,7 @@ csilk_session_set(c, key, value_ptr);  // stores raw void* (no destructor)
 **Recommendation**: Prefer `csilk_session_set_ex()` or `csilk_session_set_len()` for heap/owned values.
 
 ### M4. CORS Wildcard Origin with Credentials  ✅ **FIXED**
-**File**: `src/middleware/cors.c:68-95`
+**File**: `src/app/middleware/cors.c:68-95`
 **Impact**: Cross-origin credential theft
 
 > **Status**: Fixed. Both single-origin (`allow_origin`) and multi-origin (`allow_origin_list`) modes now reject wildcard `"*"` when `allow_credentials` is enabled, omitting `Access-Control-Allow-Origin` and logging a warning.
@@ -264,7 +264,7 @@ When `AllowCredentials` is enabled, wildcard `*` origin violates RFC 6454 and al
 **Fix**: Reject wildcard origin when credentials are enabled.
 
 ### M5. Gzip Bomb / Incompressible Expansion  ✅ **FIXED**
-**File**: `src/middleware/gzip.c:45-108, 233-280`
+**File**: `src/app/middleware/gzip.c:45-108, 233-280`
 **Impact**: Bandwidth/CPU waste on incompressible payloads and `uInt` bounds
 
 > **Status**: Fixed. Input bodies exceeding `UINT_MAX` are rejected before `uInt` cast, allocation uses `deflateBound()` directly without overflowing `src_len * 10`, and both synchronous and asynchronous deflate paths discard the compressed buffer whenever `compressed_len >= src_len`.
@@ -274,7 +274,7 @@ When `AllowCredentials` is enabled, wildcard `*` origin violates RFC 6454 and al
 **Fix**: Enforce compression ratio limit (e.g., max 10:1 expansion).
 
 ### M6. URL Decode — Invalid Sequences Passed Through  ✅ **FIXED**
-**File**: `src/core/primitives/url.c:44-90`
+**File**: `src/base/url.c:44-90`
 **Impact**: Encoding evasion of WAF rules
 
 > **Status**: Fixed. `csilk_url_decode()` now normalizes invalid `%` sequences by escaping `'%'` as `"%25"` (CWE-116 / RFC 3986 §2.1) so downstream WAF checks operate on canonicalized output.
@@ -284,13 +284,13 @@ Invalid `%XX` sequences are passed through unchanged instead of being rejected o
 **Fix**: Reject or normalize invalid percent-encoding.
 
 ### M7. Config Validation Gaps  ✅ **FIXED**
-**File**: `src/core/config/config.c`
+**File**: `src/runtime/config/config.c`
 **Impact**: Misconfiguration leading to security issues
 
 > **Status**: Fixed. YAML integer parsing now uses bounded `strtol()`/`strtoll()` helpers (`parse_int_strtol`, `parse_ll_clamped`, `parse_timeout_ms`), string updates free prior values on duplicate keys, YAML nesting depth is capped at `CONFIG_YAML_MAX_DEPTH` (32), and `csilk_config_validate()` checks `idle_timeout_ms`/`read_timeout_ms`/`write_timeout_ms`/`request_timeout_ms` range (`<= INT_MAX`) plus `ai.base_url` scheme/SSRF safety via `csilk_security_url_is_ssrf_safe()`.
 
 ### M8. Mass Assignment via Reflection  ✅ **MITIGATED**
-**File**: `src/reflection/reflect_unmarshal.c`
+**File**: `src/base/reflection/reflect_unmarshal.c`
 **Impact**: Privilege escalation via untrusted JSON input
 
 > **Status**: Mitigated. `csilk_json_unmarshal_allowlisted()` restricts top-level JSON unmarshalling to an explicit field allowlist (`allowed_fields` / `allowed_count`).
@@ -298,7 +298,7 @@ Invalid `%XX` sequences are passed through unchanged instead of being rejected o
 **Fix**: Use `csilk_json_unmarshal_allowlisted()` for untrusted payloads.
 
 ### M9. Hot Reload Temp File Race  ✅ **FIXED**
-**File**: `src/core/config/hot_reload.c:87-146`
+**File**: `src/runtime/config/hot_reload.c:87-146`
 **Impact**: TOCTOU on temp file creation
 
 > **Status**: Fixed. `create_temp_lib_copy()` now streams the source shared library directly into the file descriptor returned by `mkstemp()` via `fdopen(dst_fd, "wb")` and sets owner-only permissions with `fchmod(fileno(out), 0700)` before closing, eliminating the close-then-reopen path race and world-readable `/tmp` permissions.
@@ -318,27 +318,27 @@ Between `mkstemp()` and `unlink()`, another process could create a file with the
 ## LOW — Documentation/Minor Fixes
 
 ### L1. `constant_time_compare` Implementation Fragile  ✅ **FIXED**
-**File**: `src/middleware/jwt.c:340`
+**File**: `src/app/middleware/jwt.c:340`
 
 > **Status**: Fixed. Removed custom `constant_time_compare()`; HS256 JWT verification uses OpenSSL `CRYPTO_memcmp()`.
 
 ### L2. RSA Private Keys Not Zeroed  ✅ **FIXED**
-**File**: `src/crypto/cipher_openssl.c:213-295`
+**File**: `src/base/crypto/cipher_openssl.c:213-295`
 
 > **Status**: Fixed. `cleanse_and_free_bio()` wipes `priv_bio`'s internal `BUF_MEM` buffer with `OPENSSL_cleanse()` before `BIO_free()` across all exit paths of `default_generate_keypair()`.
 
 ### L3. JWT Algorithm Default Case  ✅ **FIXED**
-**File**: `src/middleware/jwt.c:27-39`
+**File**: `src/app/middleware/jwt.c:27-39`
 
 > **Status**: Fixed. `jwt_alg_str()` now returns `"unknown algorithm"` in the `default:` case instead of degrading to `"HS256"`.
 
 ### L4. HMAC Accepts NULL Key/Data  ✅ **FIXED**
-**File**: `src/crypto/crypto.c:89-105`
+**File**: `src/base/crypto/crypto.c:89-105`
 
 > **Status**: Fixed. `csilk_hmac_sha256()` now zeroes `out` and returns early when `key`/`data` is `NULL` with a non-zero length (preventing OOB reads) or `key_len > INT_MAX`, while preserving valid zero-length `(NULL, 0)` behavior.
 
 ### L5. Nonce Predictable After Reboot  ✅ **FIXED** (covered by H3)
-**File**: `src/crypto/crypto.c:289-297`
+**File**: `src/base/crypto/crypto.c:289-297`
 
 > **Status**: Fixed alongside H3. `csilk_crypto_generate_nonce()` calls `abort()` when CSPRNG sources fail; the deterministic counter fallback has been removed.
 

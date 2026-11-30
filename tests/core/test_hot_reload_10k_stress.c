@@ -8,7 +8,7 @@
  */
 
 #include "csilk/csilk.h"
-#include "../../src/core/internal/srv_internal.h"
+#include "internal/srv_internal.h"
 
 #include <assert.h>
 #include <stdatomic.h>

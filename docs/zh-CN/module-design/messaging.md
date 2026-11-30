@@ -495,13 +495,13 @@ mq.publish("events.user.created", b"hello")
 
 | 文件 | 角色 |
 |---|---|
-| `src/modules/mq/mq/mq_core.c` | MQ 创建、销毁、指标、监控注册 |
-| `src/modules/mq/mq/mq_dispatch.c` | 消息入队、发布、异步分发、链执行 |
-| `src/modules/mq/mq/mq_pubsub.c` | 订阅、use (中间件)，主题延迟创建 |
-| `src/modules/mq/mq/mq_context.c` | 每消息上下文: next, abort, get_topic, get_payload |
-| `src/modules/mq/mq/mq_offload.c` | 后台线程池离线 |
-| `src/modules/mq/mq/mq_wal.c` | WAL 追加、恢复、set_persistence |
-| `src/modules/mq/mq/mq_internal.h` | 内部结构定义和跨文件助手 |
+| `src/modules/mq/mq_core.c` | MQ 创建、销毁、指标、监控注册 |
+| `src/modules/mq/mq_dispatch.c` | 消息入队、发布、异步分发、链执行 |
+| `src/modules/mq/mq_pubsub.c` | 订阅、use (中间件)，主题延迟创建 |
+| `src/modules/mq/mq_context.c` | 每消息上下文: next, abort, get_topic, get_payload |
+| `src/modules/mq/mq_offload.c` | 后台线程池离线 |
+| `src/modules/mq/mq_wal.c` | WAL 追加、恢复、set_persistence |
+| `src/modules/mq/mq_internal.h` | 内部结构定义和跨文件助手 |
 | `include/csilk/messaging/mq.h` | 公共 API 用于 pub/sub, 离线, 持久化, 监控 |
 | `src/messaging/internal/` | 附加内部助手 |
 | `python/csilk/app.py` | Python MqContext 和 MQ 绑定类 |
