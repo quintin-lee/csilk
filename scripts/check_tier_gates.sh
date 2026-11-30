@@ -17,6 +17,9 @@
 #   --min-t2-cov PCT           Minimum per-module T2 line coverage % (default: 70)
 #   --coverage-xml PATH        Cobertura XML from gcovr --xml (enables coverage gates)
 #   --exclude-live-db-drivers  Exclude postgres/mysql/redis/mongodb.c (for local runs without DB containers)
+#   --max-sys-io-lines N       Max lines in include/csilk/core/sys_io.h (default: 750)
+#   --max-sys-io-inline N      Max static inline definitions in sys_io.h (default: 20)
+#   --max-db-c-lines N         Max lines in src/modules/db/db.c (default: 900)
 #   -h, --help                 Show this help
 
 set -euo pipefail
@@ -29,6 +32,9 @@ MIN_T2_TESTS=2
 MIN_GLOBAL=74
 MIN_CORE=75
 MIN_T2_COV=70
+MAX_SYS_IO_LINES=750
+MAX_SYS_IO_INLINE=20
+MAX_DB_C_LINES=900
 COVERAGE_XML=""
 EXCLUDE_LIVE_DB=0
 
@@ -43,6 +49,9 @@ while (( $# > 0 )); do
         --min-core)     MIN_CORE="${2:?}"; shift 2 ;;
         --min-t2-cov)   MIN_T2_COV="${2:?}"; shift 2 ;;
         --coverage-xml) COVERAGE_XML="${2:?}"; shift 2 ;;
+        --max-sys-io-lines) MAX_SYS_IO_LINES="${2:?}"; shift 2 ;;
+        --max-sys-io-inline) MAX_SYS_IO_INLINE="${2:?}"; shift 2 ;;
+        --max-db-c-lines) MAX_DB_C_LINES="${2:?}"; shift 2 ;;
         --exclude-live-db-drivers) EXCLUDE_LIVE_DB=1; shift ;;
         -h|--help)      usage; exit 0 ;;
         *)
@@ -53,7 +62,7 @@ while (( $# > 0 )); do
     esac
 done
 
-exec python3 - "$ROOT" "$MIN_T2_TESTS" "$MIN_GLOBAL" "$MIN_CORE" "$MIN_T2_COV" "$COVERAGE_XML" "$EXCLUDE_LIVE_DB" <<'PYEOF'
+exec python3 - "$ROOT" "$MIN_T2_TESTS" "$MIN_GLOBAL" "$MIN_CORE" "$MIN_T2_COV" "$COVERAGE_XML" "$EXCLUDE_LIVE_DB" "$MAX_SYS_IO_LINES" "$MAX_SYS_IO_INLINE" "$MAX_DB_C_LINES" <<'PYEOF'
 import glob
 import os
 import pathlib
@@ -67,6 +76,9 @@ min_core = float(sys.argv[4])
 min_t2_cov = float(sys.argv[5])
 coverage_xml = sys.argv[6]
 exclude_live_db = int(sys.argv[7]) != 0
+max_sys_io_lines = int(sys.argv[8])
+max_sys_io_inline = int(sys.argv[9])
+max_db_c_lines = int(sys.argv[10])
 
 manifest_path = root / "cmake/modules.manifest"
 tests_cmake = (root / "cmake/tests.cmake").read_text()
@@ -253,7 +265,26 @@ for m in modules:
     # external runtime class is declarative (enum validated by check_module_manifest.sh)
     print(f"  ℹ {short:14s} external runtime: {m['ext_runtime']}")
 
-# 3. Optional Cobertura XML coverage gate
+# 3. Structural file budgets (guard against monolithic-header/TU regressions)
+print("\n🔍 Checking structural file budgets ...")
+budgets = [
+    ("include/csilk/core/sys_io.h", max_sys_io_lines, "lines"),
+    ("include/csilk/core/sys_io.h", max_sys_io_inline, "static inline"),
+    ("src/modules/db/db.c",         max_db_c_lines,   "lines"),
+]
+for rel, limit, metric in budgets:
+    path = root / rel
+    if not path.is_file():
+        fail(f"budget target missing: {rel}")
+        continue
+    text = path.read_text(errors="ignore")
+    actual = len(text.splitlines()) if metric == "lines" else text.count("static inline")
+    mark = "✔" if actual <= limit else "✖"
+    print(f"  {mark} {rel}: {actual} {metric} (budget {limit})")
+    if actual > limit:
+        fail(f"{rel} has {actual} {metric} > budget {limit}")
+
+# 4. Optional Cobertura XML coverage gate
 if coverage_xml:
     xml_path = pathlib.Path(coverage_xml)
     if not xml_path.is_file():

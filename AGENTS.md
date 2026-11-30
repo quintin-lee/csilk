@@ -443,7 +443,7 @@ csilk_get(app, "/api/echo", echo_handler);
 | `cmake/manifest.cmake` | Parses `modules.manifest` into parallel `CSILK_MANIFEST_*` CMake lists |
 | `cmake/abi_variant_symbols.txt` | Build-variant-only exports (e.g. `TEST_OOM` hooks) exempt from the frozen ABI baseline |
 | `scripts/check_module_manifest.sh` | Validates all derived module sites and tier defaults against `cmake/modules.manifest` |
-| `scripts/check_tier_gates.sh` | Enforces per-tier minimum test counts (T2 >= 2), line-coverage gates (Global >= 74%, T1 >= 75%, T2 >= 70%), and the manifest's four metadata thresholds (external-runtime class, exported-symbol budget, cross-module coupling cap, test/src LOC floor) |
+| `scripts/check_tier_gates.sh` | Enforces per-tier minimum test counts (T2 >= 2), line-coverage gates (Global >= 74%, T1 >= 75%, T2 >= 70%), the manifest's four metadata thresholds (external-runtime class, exported-symbol budget, cross-module coupling cap, test/src LOC floor), and structural file budgets (`sys_io.h` <= 750 lines / <= 20 static inline, `db.c` <= 900 lines) |
 | `scripts/check_docs_paths.py` | CI gate scanning Markdown for stale `src/` / `include/` references; `--fix` applies `docs/legacy_paths.map` |
 | `docs/legacy_paths.map` | Explicit legacy→current source path overrides for the docs path gate |
 | `cmake/options.cmake` | Single source of truth for version (`CSILK_VERSION_MAJOR/MINOR/PATCH`) and build options |
