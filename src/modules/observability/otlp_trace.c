@@ -11,7 +11,6 @@
 #include <string.h>
 #include <time.h>
 
-#include <openssl/rand.h>
 #include "csilk/core/internal.h"
 #include "csilk/core/json/json.h"
 #include "csilk/core/middleware.h"
@@ -199,26 +198,12 @@ _csilk_generate_hex_id(char* out, size_t num_bytes)
     if (num_bytes > sizeof(bytes)) {
         num_bytes = sizeof(bytes);
     }
-    if (RAND_bytes(bytes, (int)num_bytes) != 1) {
-        FILE* fp = fopen("/dev/urandom", "rb");
-        if (fp && fread(bytes, 1, num_bytes, fp) == num_bytes) {
-            fclose(fp);
-        } else {
-            if (fp) {
-                fclose(fp);
-            }
-            char uuid_buf[CSILK_UUID_BUF_SIZE];
-            csilk_generate_uuid(uuid_buf);
-            size_t idx = 0;
-            for (size_t i = 0; i < strlen(uuid_buf) && idx < num_bytes; i++) {
-                if (uuid_buf[i] != '-') {
-                    bytes[idx++] = (uint8_t)uuid_buf[i];
-                }
-            }
-            while (idx < num_bytes) {
-                bytes[idx++] = (uint8_t)rand();
-            }
-        }
+    /* Use the shared CSPRNG helper instead of duplicating the entropy-source
+     * chain (getrandom/arc4random//dev/urandom) here. The former weak rand()
+     * fallback is removed (CWE-330): if every source fails, zero the bytes
+     * rather than emitting predictable IDs. */
+    if (csilk_crypto_fill_random(bytes, num_bytes) != 0) {
+        memset(bytes, 0, num_bytes);
     }
     for (size_t i = 0; i < num_bytes; i++) {
         sprintf(out + (i * 2), "%02x", bytes[i]);
