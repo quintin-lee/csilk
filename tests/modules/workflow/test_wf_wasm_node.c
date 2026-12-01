@@ -22,6 +22,7 @@ test_workflow_wasm_node_execution(void)
     assert(wf != NULL);
 
 #ifdef CSILK_HAS_WASM
+    csilk_wasm_plugin_free(NULL);
     int res = csilk_wf_add_wasm_node(wf, "wasm_step_1", dummy_wasm);
     assert(res == 0);
 #else

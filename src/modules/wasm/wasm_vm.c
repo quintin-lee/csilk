@@ -13,11 +13,52 @@
 #include <stdint.h>
 
 #include "csilk/wasm/plugin.h"
+#include "internal/obs_registry.h"
 #include "wasm_internal.h"
 #include "wasm_export.h"
 
 static csilk_once_t s_wamr_init_once = CSILK_ONCE_INIT;
 static bool         s_wamr_init_ok = false;
+
+static void*
+_wasm_ops_load_file(const char* filepath, const void* config)
+{
+    return csilk_wasm_plugin_load_file(filepath, (const csilk_wasm_config_t*)config);
+}
+
+static void
+_wasm_ops_free_plugin(void* plugin)
+{
+    csilk_wasm_plugin_free((csilk_wasm_plugin_t*)plugin);
+}
+
+static char*
+_wasm_ops_exec(
+    void* plugin, const char* func_name, const char* json_input, char* err_buf, size_t err_len)
+{
+    return csilk_wasm_plugin_exec(
+        (csilk_wasm_plugin_t*)plugin, func_name, json_input, err_buf, err_len);
+}
+
+static const csilk_wasm_runtime_ops_t g_wasm_runtime_ops = {
+    .load_file = _wasm_ops_load_file,
+    .free_plugin = _wasm_ops_free_plugin,
+    .exec = _wasm_ops_exec,
+};
+
+static void
+wasm_register_runtime_ops(void)
+{
+    _csilk_register_wasm_runtime_ops(&g_wasm_runtime_ops);
+}
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((constructor)) static void
+_csilk_wasm_runtime_ctor(void)
+{
+    wasm_register_runtime_ops();
+}
+#endif
 
 static void
 _csilk_wasm_runtime_atexit(void)
@@ -83,6 +124,7 @@ csilk_wasm_get_memory_slice(csilk_wasm_memory_t* mem, uint32_t offset, uint32_t 
 csilk_wasm_plugin_t*
 csilk_wasm_plugin_load_file(const char* filepath, const csilk_wasm_config_t* config)
 {
+    wasm_register_runtime_ops();
     if (!filepath) {
         return NULL;
     }
@@ -143,6 +185,7 @@ csilk_wasm_plugin_load_file(const char* filepath, const csilk_wasm_config_t* con
 void
 csilk_wasm_plugin_free(csilk_wasm_plugin_t* plugin)
 {
+    wasm_register_runtime_ops();
     if (!plugin) {
         return;
     }

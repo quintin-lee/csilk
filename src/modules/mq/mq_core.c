@@ -296,10 +296,28 @@ mq_publish_raw(void* mq, const char* topic, const char* payload, size_t len)
     return 0;
 }
 
+static void*
+mq_ctx_get_mq(const void* mq_ctx)
+{
+    const csilk_mq_ctx_t* c = (const csilk_mq_ctx_t*)mq_ctx;
+    return c ? c->mq : NULL;
+}
+
+static void
+mq_pump_nowait(void* mq_ptr)
+{
+    csilk_mq_t* mq = (csilk_mq_t*)mq_ptr;
+    if (mq && mq->loop) {
+        csilk_io_run(mq->loop, CSILK_IO_RUN_NOWAIT);
+    }
+}
+
 static const csilk_mq_runtime_ops_t g_mq_runtime_ops = {
     .ws_subscribe = mq_ws_subscribe,
     .ws_publish = mq_ws_publish,
     .publish_raw = mq_publish_raw,
+    .ctx_get_mq = mq_ctx_get_mq,
+    .pump_nowait = mq_pump_nowait,
 };
 
 static void

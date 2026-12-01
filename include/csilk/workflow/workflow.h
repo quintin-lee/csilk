@@ -36,10 +36,14 @@
 
 #include "csilk/core/types.h"
 #include "csilk/workflow/grid.h"
-#include "csilk/wasm/wasm.h"
 #include "csilk/drivers/ai.h"
 #include "csilk/drivers/ai/tool_registry.h"
 #include "csilk/drivers/vector.h"
+
+#ifndef CSILK_WASM_PLUGIN_T_DEFINED
+#define CSILK_WASM_PLUGIN_T_DEFINED
+typedef struct csilk_wasm_plugin_s csilk_wasm_plugin_t;
+#endif
 
 /**
  * @brief Generic HTTP handler serving the workflow visualization dashboard.

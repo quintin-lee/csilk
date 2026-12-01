@@ -18,7 +18,10 @@
 extern "C" {
 #endif
 
+#ifndef CSILK_WASM_PLUGIN_T_DEFINED
+#define CSILK_WASM_PLUGIN_T_DEFINED
 typedef struct csilk_wasm_plugin_s csilk_wasm_plugin_t;
+#endif
 
 typedef enum {
     CSILK_WASM_OK = 0,

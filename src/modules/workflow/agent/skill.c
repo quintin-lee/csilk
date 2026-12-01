@@ -11,7 +11,7 @@
 #include "csilk/core/sync.h"
 #include "csilk/core/sys_io.h"
 #include "csilk/messaging/mq.h"
-#include "modules/mq/mq_internal.h"
+#include "internal/obs_registry.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -670,9 +670,11 @@ skill_mq_on_result(csilk_mq_ctx_t* ctx)
 static void
 skill_mq_on_invoke(csilk_mq_ctx_t* ctx)
 {
+    const csilk_mq_runtime_ops_t* mq_ops = _csilk_get_mq_runtime_ops();
+    csilk_mq_t* mq = (mq_ops && mq_ops->ctx_get_mq) ? (csilk_mq_t*)mq_ops->ctx_get_mq(ctx) : NULL;
     size_t      len = 0;
     const char* payload = (const char*)csilk_mq_get_payload(ctx, &len);
-    if (!payload || len == 0 || !ctx->mq) {
+    if (!payload || len == 0 || !mq) {
         return;
     }
     csilk_json_t* js = csilk_json_parse_len(payload, len);
@@ -695,7 +697,7 @@ skill_mq_on_invoke(csilk_mq_ctx_t* ctx)
     int   cached_rc = 0;
     if (idem && idem[0] && idem_cache_lookup(idem, &cached, &cached_rc) && cached) {
         csilk_mutex_unlock(&g_remote_mutex);
-        csilk_mq_publish(ctx->mq, "csilk.skill.result", cached, strlen(cached));
+        csilk_mq_publish(mq, "csilk.skill.result", cached, strlen(cached));
         free(cached);
         csilk_json_free(js);
         return;
@@ -703,7 +705,7 @@ skill_mq_on_invoke(csilk_mq_ctx_t* ctx)
 
     csilk_ai_skill_t* worker_sk = NULL;
     for (size_t i = 0; i < g_remote_worker_count; i++) {
-        if (g_remote_workers[i].mq == ctx->mq && g_remote_workers[i].sk &&
+        if (g_remote_workers[i].mq == mq && g_remote_workers[i].sk &&
             strcmp(g_remote_workers[i].sk->meta.name, skill_name) == 0) {
             worker_sk = g_remote_workers[i].sk;
             break;
@@ -767,7 +769,7 @@ skill_mq_on_invoke(csilk_mq_ctx_t* ctx)
             idem_cache_store(idem, reply, exec_rc);
         }
         csilk_mutex_unlock(&g_remote_mutex);
-        csilk_mq_publish(ctx->mq, "csilk.skill.result", reply, strlen(reply));
+        csilk_mq_publish(mq, "csilk.skill.result", reply, strlen(reply));
         free(reply);
     }
     csilk_json_free(js);
@@ -952,15 +954,7 @@ csilk_ai_skill_invoke_remote(csilk_ai_skill_t* sk,
     struct timespec start_ts;
     clock_gettime(CLOCK_MONOTONIC, &start_ts);
 
-    /* Only pump mq->loop if this call is running on the loop thread; calling
-     * uv_run() from a non-loop thread while the server loop runs is unsafe. */
-    int same_loop_thread = 1;
-#if !defined(CSILK_USE_URING) && !defined(_WIN32)
-    if (mq->loop && mq->loop->data) {
-        (void)0;
-    }
-#endif
-    (void)same_loop_thread;
+    const csilk_mq_runtime_ops_t* mq_ops = _csilk_get_mq_runtime_ops();
 
     for (;;) {
         csilk_mutex_lock(&slot->mu);
@@ -971,8 +965,8 @@ csilk_ai_skill_invoke_remote(csilk_ai_skill_t* sk,
         }
 
         /* Pump the loop in single-thread test/orchestrator mode. */
-        if (mq->loop) {
-            csilk_io_run(mq->loop, CSILK_IO_RUN_NOWAIT);
+        if (mq_ops && mq_ops->pump_nowait) {
+            mq_ops->pump_nowait(mq);
         }
 
         csilk_mutex_lock(&slot->mu);

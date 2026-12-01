@@ -9,11 +9,8 @@
 
 #include "../workflow_internal.h"
 #include "csilk/core/sync.h"
-#ifdef CSILK_HAS_WASM
-#include "csilk/wasm/wasm.h"
-#endif
+#include "internal/obs_registry.h"
 
-#ifdef CSILK_HAS_WASM
 typedef struct {
     csilk_wasm_plugin_t* plugin;
     char*                filepath;
@@ -29,7 +26,10 @@ wf_wasm_node_data_free(void* ptr)
         return;
     }
     if (nd->owns_plugin && nd->plugin) {
-        csilk_wasm_plugin_free(nd->plugin);
+        const csilk_wasm_runtime_ops_t* ops = _csilk_get_wasm_runtime_ops();
+        if (ops && ops->free_plugin) {
+            ops->free_plugin(nd->plugin);
+        }
     }
     free(nd->filepath);
     free(nd);
@@ -41,9 +41,14 @@ csilk_wasm_plugin_node_handler(csilk_wf_ctx_t* ctx, csilk_data_t* input, void* u
     if (!ctx || !user_data) {
         return NULL;
     }
+    const csilk_wasm_runtime_ops_t* ops = _csilk_get_wasm_runtime_ops();
+    if (!ops || !ops->exec) {
+        return NULL;
+    }
     csilk_wf_wasm_plugin_node_data_t* nd = (csilk_wf_wasm_plugin_node_data_t*)user_data;
     if (!nd->plugin && nd->filepath) {
-        nd->plugin = csilk_wasm_plugin_load_file(nd->filepath, NULL);
+        nd->plugin =
+            ops->load_file ? (csilk_wasm_plugin_t*)ops->load_file(nd->filepath, NULL) : NULL;
         nd->owns_plugin = (nd->plugin != NULL);
     }
     if (!nd->plugin) {
@@ -51,8 +56,7 @@ csilk_wasm_plugin_node_handler(csilk_wf_ctx_t* ctx, csilk_data_t* input, void* u
     }
     const char* json_input = (input && input->value) ? (const char*)input->value : "{}";
     char        err_buf[128] = {0};
-    char*       output =
-        csilk_wasm_plugin_exec(nd->plugin, nd->entry_func, json_input, err_buf, sizeof(err_buf));
+    char* output = ops->exec(nd->plugin, nd->entry_func, json_input, err_buf, sizeof(err_buf));
     csilk_data_t* res_data = NULL;
     if (output) {
         res_data = csilk_wf_alloc(ctx, sizeof(csilk_data_t));
@@ -66,7 +70,6 @@ csilk_wasm_plugin_node_handler(csilk_wf_ctx_t* ctx, csilk_data_t* input, void* u
     }
     return res_data;
 }
-#endif
 
 /**
  * @brief Register a WASM module as a workflow node.
@@ -74,7 +77,11 @@ csilk_wasm_plugin_node_handler(csilk_wf_ctx_t* ctx, csilk_data_t* input, void* u
 int
 csilk_wf_add_wasm_node(csilk_wf_t* wf, const char* node_id, const char* wasm_filepath)
 {
-#ifdef CSILK_HAS_WASM
+    const csilk_wasm_runtime_ops_t* ops = _csilk_get_wasm_runtime_ops();
+    if (!ops) {
+        errno = ENOTSUP;
+        return -1;
+    }
     if (!wf || !node_id || !wasm_filepath) {
         return -1;
     }
@@ -97,13 +104,6 @@ csilk_wf_add_wasm_node(csilk_wf_t* wf, const char* node_id, const char* wasm_fil
     }
     csilk_wf_node_set_free(node, wf_wasm_node_data_free);
     return 0;
-#else
-    (void)wf;
-    (void)node_id;
-    (void)wasm_filepath;
-    errno = ENOTSUP;
-    return -1;
-#endif
 }
 
 int
@@ -112,7 +112,11 @@ csilk_wf_add_wasm_plugin_node(csilk_wf_t*          wf,
                               csilk_wasm_plugin_t* plugin,
                               const char*          entry_func)
 {
-#ifdef CSILK_HAS_WASM
+    const csilk_wasm_runtime_ops_t* ops = _csilk_get_wasm_runtime_ops();
+    if (!ops) {
+        errno = ENOTSUP;
+        return -1;
+    }
     if (!wf || !node_id || !plugin || !entry_func) {
         return -1;
     }
@@ -130,14 +134,6 @@ csilk_wf_add_wasm_plugin_node(csilk_wf_t*          wf,
     }
     csilk_wf_node_set_free(node, wf_wasm_node_data_free);
     return 0;
-#else
-    (void)wf;
-    (void)node_id;
-    (void)plugin;
-    (void)entry_func;
-    errno = ENOTSUP;
-    return -1;
-#endif
 }
 
 /**
