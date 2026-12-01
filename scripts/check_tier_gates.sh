@@ -359,6 +359,43 @@ print(f"  {mark} src/modules cross-module private includes: {len(mod_private_lea
 for leak in mod_private_leaks:
     fail(f"cross-module private header include: {leak}")
 
+# T2 core-struct-header penetration check (only internal/module_spi.h + internal/obs_registry.h allowed)
+t2_forbidden_headers = (
+    "internal/ctx_internal.h",
+    "internal/srv_internal.h",
+    "internal/srv_impl.h",
+    "internal/internal.h",
+)
+t2_allowlist = {
+    "src/modules/db/redis.c",
+    "src/modules/db/redis_storage.c",
+}
+t2_core_struct_leaks = []
+for m in modules:
+    if m["tier"] != "supported":
+        continue
+    sdir = root / "src/modules" / m["short"]
+    if not sdir.is_dir():
+        continue
+    for path in sorted(sdir.rglob("*")):
+        if path.suffix not in (".c", ".h") or not path.is_file():
+            continue
+        rel_path = str(path.relative_to(root)).replace("\\", "/")
+        if rel_path in t2_allowlist:
+            continue
+        for idx, line in enumerate(path.open(errors="ignore"), 1):
+            m_inc = re.search(r'#\s*include\s*"([^"]+)"', line)
+            if not m_inc:
+                continue
+            inc_path = m_inc.group(1)
+            if any(inc_path.endswith(f) for f in t2_forbidden_headers):
+                t2_core_struct_leaks.append(f"{rel_path}:{idx}: {inc_path}")
+mark = "✔" if not t2_core_struct_leaks else "✖"
+print(f"  {mark} T2 modules forbidden core-struct includes: {len(t2_core_struct_leaks)} "
+      f"(budget 0; {len(t2_allowlist)} HAS_REDIS allowlisted)")
+for leak in t2_core_struct_leaks:
+    fail(f"T2 module includes forbidden core struct header: {leak}")
+
 # T1 Core single-file LOC ceiling check
 core_c_files = []
 max_core_file = ("", 0)
