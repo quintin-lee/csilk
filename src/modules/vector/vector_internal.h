@@ -86,4 +86,18 @@ CSILK_INTERNAL csilk_hnsw_index_t* _csilk_hnsw_load(const char* filepath);
  * @return Mapped index instance, or NULL on error. */
 CSILK_INTERNAL csilk_hnsw_index_t* _csilk_hnsw_mmap_open(const char* filepath);
 
+enum { HNSW_MAX_LEVEL = 16 };
+#define HNSW_MAX_DIM 65536u
+#define HNSW_MAX_NODES 1048576u
+#define HNSW_MAX_M 512u
+#define HNSW_MAX_DOC_LEN 4096u
+
+static inline size_t
+_csilk_hnsw_layer_cap(const csilk_hnsw_index_t* index, int level)
+{
+    return level == 0 ? (index->M * 2) : index->M;
+}
+
+CSILK_INTERNAL void _csilk_hnsw_free_node(csilk_hnsw_node_t* n);
+
 #endif /* CSILK_VECTOR_INTERNAL_H */

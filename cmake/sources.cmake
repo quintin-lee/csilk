@@ -134,6 +134,7 @@ set(CSILK_HTTP3_SOURCES
 set(CSILK_VECTOR_SOURCES
     src/modules/vector/vector.c
     src/modules/vector/vector_hnsw.c
+    src/modules/vector/vector_hnsw_io.c
     src/modules/vector/vector_simd.c
     src/modules/vector/milvus.c
     src/modules/vector/qdrant.c
