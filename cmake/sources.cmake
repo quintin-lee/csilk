@@ -234,6 +234,8 @@ set(CSILK_CSV_SOURCES
 # ── AI Module (LLM client drivers) ───────────────────────────────────────
 set(CSILK_AI_SOURCES
     src/modules/ai/ai.c
+    src/modules/ai/ai_monitor.c
+    src/modules/ai/ai_context.c
     src/modules/ai/ai_trace.c
     src/modules/ai/openai.c
     src/modules/ai/ollama.c

@@ -19,10 +19,10 @@
  * @copyright MIT License
  */
 
+#include "ai_internal.h"
 #include "csilk/drivers/ai.h"
 
 #include <ctype.h>
-#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -32,23 +32,7 @@
 #include "csilk/core/json/json.h"
 #include "csilk/core/log.h"
 #include "csilk/csilk.h"
-#include "csilk/core/sync.h"
-#include "internal/module_spi.h"
 #include "internal/obs_registry.h"
-
-/* --- Global AI Metrics --- */
-static atomic_uint_fast64_t ai_requests_total = 0;
-static atomic_uint_fast64_t ai_tokens_total = 0;
-static atomic_uint_fast64_t ai_prompt_tokens = 0;
-static atomic_uint_fast64_t ai_completion_tokens = 0;
-static atomic_uint_fast64_t ai_errors_total = 0;
-static atomic_uint_fast64_t ai_duration_us_total = 0;
-
-/* --- AI Monitor Registry --- */
-static csilk_ctx_t*  g_ai_monitors[16];
-static size_t        g_ai_monitor_count = 0;
-static csilk_mutex_t g_ai_monitor_mutex;
-static csilk_once_t  g_ai_monitor_once = CSILK_ONCE_INIT;
 
 /* --- Global AI driver registry --- */
 static const csilk_ai_driver_t* g_drivers[MAX_DRIVERS];
@@ -58,313 +42,6 @@ static size_t                   g_driver_count = 0;
 extern void _csilk_ai_openai_init_driver(void);
 extern void _csilk_ai_ollama_init_driver(void);
 extern void _csilk_ai_anthropic_init_driver(void);
-
-/** @brief Lazily initialise the AI monitor registry mutex (idempotent). */
-static void
-ai_monitor_sync_init(void)
-{
-    csilk_mutex_init(&g_ai_monitor_mutex);
-}
-
-static void
-ai_ensure_monitor_init(void)
-{
-    csilk_once(&g_ai_monitor_once, ai_monitor_sync_init);
-}
-
-typedef struct ai_ws_broadcast_task_s {
-    csilk_client_t* client;
-    csilk_ctx_t*    ctx;
-    char*           json;
-    size_t          len;
-} ai_ws_broadcast_task_t;
-
-static void
-_ai_broadcast_dispatch_cb(void* arg)
-{
-    ai_ws_broadcast_task_t* t = (ai_ws_broadcast_task_t*)arg;
-    if (!t) {
-        return;
-    }
-    if (!csilk_ctx_is_closed(t->ctx)) {
-        csilk_ws_send(t->ctx, (const uint8_t*)t->json, t->len, 0x1);
-    }
-    _csilk_client_unref(t->client);
-    free(t->json);
-    free(t);
-}
-
-/** @brief Broadcast an AI telemetry event to all registered monitor sockets.
- *
- * Builds a JSON event object (event, model, status, token counts, duration,
- * optional error) and pushes it over each registered context's WebSocket.
- * No-op when no monitors are registered. */
-static void
-_ai_broadcast(const char* event,
-              const char* model,
-              int         status,
-              int         prompt_tokens,
-              int         completion_tokens,
-              uint64_t    duration_us,
-              const char* error)
-{
-    ai_ensure_monitor_init();
-
-    csilk_ctx_t* inline_targets[16];
-    size_t       inline_count = 0;
-    csilk_ctx_t* dispatch_targets[16];
-    size_t       dispatch_count = 0;
-
-    csilk_mutex_lock(&g_ai_monitor_mutex);
-    for (size_t i = 0; i < g_ai_monitor_count;) {
-        csilk_ctx_t* mc = g_ai_monitors[i];
-        if (!mc || csilk_ctx_is_closed(mc)) {
-            for (size_t j = i; j + 1 < g_ai_monitor_count; j++) {
-                g_ai_monitors[j] = g_ai_monitors[j + 1];
-            }
-            g_ai_monitor_count--;
-            continue;
-        }
-        csilk_client_t* client = (csilk_client_t*)_csilk_get_internal_client(mc);
-        if (client != NULL) {
-            _csilk_client_ref(client);
-            dispatch_targets[dispatch_count++] = mc;
-        } else {
-            inline_targets[inline_count++] = mc;
-        }
-        i++;
-    }
-    csilk_mutex_unlock(&g_ai_monitor_mutex);
-
-    if (inline_count == 0 && dispatch_count == 0) {
-        return;
-    }
-
-    csilk_json_t* root = csilk_json_object();
-    if (!root) {
-        for (size_t i = 0; i < dispatch_count; i++) {
-            csilk_client_t* cl = (csilk_client_t*)_csilk_get_internal_client(dispatch_targets[i]);
-            if (cl) {
-                _csilk_client_unref(cl);
-            }
-        }
-        return;
-    }
-    csilk_json_add_string(root, "event", event);
-    if (model) {
-        csilk_json_add_string(root, "model", model);
-    }
-    csilk_json_add_number(root, "status", status);
-    csilk_json_add_number(root, "prompt_tokens", (double)prompt_tokens);
-    csilk_json_add_number(root, "completion_tokens", (double)completion_tokens);
-    csilk_json_add_number(root, "duration_ms", (double)duration_us / 1000.0);
-    if (error) {
-        csilk_json_add_string(root, "error", error);
-    }
-    csilk_json_add_number(root, "timestamp", (double)time(NULL));
-
-    char*  json = csilk_json_serialize(root, NULL);
-    size_t json_len = json ? strlen(json) : 0;
-    csilk_json_free(root);
-
-    if (json) {
-        for (size_t i = 0; i < inline_count; i++) {
-            if (!csilk_ctx_is_closed(inline_targets[i])) {
-                csilk_ws_send(inline_targets[i], (const uint8_t*)json, json_len, 0x1);
-            }
-        }
-        for (size_t i = 0; i < dispatch_count; i++) {
-            csilk_ctx_t*            mc = dispatch_targets[i];
-            csilk_client_t*         cl = (csilk_client_t*)_csilk_get_internal_client(mc);
-            ai_ws_broadcast_task_t* t = malloc(sizeof(ai_ws_broadcast_task_t));
-            char*                   jcopy = malloc(json_len + 1);
-            if (!t || !jcopy) {
-                free(t);
-                free(jcopy);
-                if (cl) {
-                    _csilk_client_unref(cl);
-                }
-                continue;
-            }
-            memcpy(jcopy, json, json_len + 1);
-            t->client = cl;
-            t->ctx = mc;
-            t->json = jcopy;
-            t->len = json_len;
-            if (_csilk_dispatch_try(mc, _ai_broadcast_dispatch_cb, t) != 0) {
-                if (cl) {
-                    _csilk_client_unref(cl);
-                }
-                free(t->json);
-                free(t);
-            }
-        }
-        free(json);
-    } else {
-        for (size_t i = 0; i < dispatch_count; i++) {
-            csilk_client_t* cl = (csilk_client_t*)_csilk_get_internal_client(dispatch_targets[i]);
-            if (cl) {
-                _csilk_client_unref(cl);
-            }
-        }
-    }
-}
-
-/**
- * @brief Snapshot the global AI metrics atomically.
- *
- * Copies the cumulative request, token, error and duration counters into the
- * caller's struct. Safe to call from any thread.
- *
- * @param[out] stats Destination for the snapshot (must not be NULL). */
-void
-csilk_ai_get_stats(csilk_ai_stats_t* stats)
-{
-    if (!stats) {
-        return;
-    }
-    stats->requests_total = atomic_load(&ai_requests_total);
-    stats->tokens_total = atomic_load(&ai_tokens_total);
-    stats->prompt_tokens = atomic_load(&ai_prompt_tokens);
-    stats->completion_tokens = atomic_load(&ai_completion_tokens);
-    stats->errors_total = atomic_load(&ai_errors_total);
-    stats->duration_us_total = atomic_load(&ai_duration_us_total);
-}
-
-/**
- * @brief Serialise the AI metrics into a JSON string.
- *
- * Produces the same fields as csilk_ai_get_stats() as a JSON object encoded as
- * a NUL-terminated string.
- *
- * @param stats Source metrics snapshot (must not be NULL).
- * @return Heap-allocated JSON string (caller frees), or NULL on OOM. */
-char*
-csilk_ai_stats_to_json(const csilk_ai_stats_t* stats)
-{
-    if (!stats) {
-        return NULL;
-    }
-    csilk_json_t* root = csilk_json_object();
-    csilk_json_add_number(root, "requests_total", (double)stats->requests_total);
-    csilk_json_add_number(root, "tokens_total", (double)stats->tokens_total);
-    csilk_json_add_number(root, "prompt_tokens", (double)stats->prompt_tokens);
-    csilk_json_add_number(root, "completion_tokens", (double)stats->completion_tokens);
-    csilk_json_add_number(root, "errors_total", (double)stats->errors_total);
-    csilk_json_add_number(root, "duration_us_total", (double)stats->duration_us_total);
-    char* json = csilk_json_serialize(root, NULL);
-    csilk_json_free(root);
-    return json;
-}
-
-/**
- * @brief Register a request context as an AI telemetry monitor.
- *
- * Adds the context to the global monitor list so it receives _ai_broadcast()
- * events over its WebSocket. Up to 16 monitors are kept; excess registrations
- * are rejected with an error log.
- *
- * @param c Request context to register (must not be NULL). */
-void
-csilk_ai_register_monitor(void* c)
-{
-    ai_ensure_monitor_init();
-    csilk_mutex_lock(&g_ai_monitor_mutex);
-    if (g_ai_monitor_count < 16) {
-        g_ai_monitors[g_ai_monitor_count++] = (csilk_ctx_t*)c;
-        CSILK_LOG_I("Registered AI monitor: %p", c);
-    } else {
-        CSILK_LOG_E("Failed to register AI monitor: monitor registry is full");
-    }
-    csilk_mutex_unlock(&g_ai_monitor_mutex);
-}
-
-/**
- * @brief Unregister a request context from AI telemetry monitors.
- * @param c Request context to unregister.
- */
-void
-csilk_ai_unregister_monitor(void* c)
-{
-    if (!c) {
-        return;
-    }
-    ai_ensure_monitor_init();
-    csilk_mutex_lock(&g_ai_monitor_mutex);
-    for (size_t i = 0; i < g_ai_monitor_count; i++) {
-        if (g_ai_monitors[i] == (csilk_ctx_t*)c) {
-            for (size_t j = i; j + 1 < g_ai_monitor_count; j++) {
-                g_ai_monitors[j] = g_ai_monitors[j + 1];
-            }
-            g_ai_monitor_count--;
-            CSILK_LOG_I("Unregistered AI monitor: %p", c);
-            break;
-        }
-    }
-    csilk_mutex_unlock(&g_ai_monitor_mutex);
-}
-
-static void
-ai_metrics_collect(csilk_ctx_t* c, csilk_metrics_emit_fn emit, void* writer)
-{
-    (void)c;
-    csilk_ai_stats_t ai = {0};
-    csilk_ai_get_stats(&ai);
-    if (ai.requests_total > 0) {
-        emit(writer, "csilk_ai_requests_total %llu\n", (unsigned long long)ai.requests_total);
-        emit(writer, "csilk_ai_tokens_total %llu\n", (unsigned long long)ai.tokens_total);
-        emit(writer, "csilk_ai_errors_total %llu\n", (unsigned long long)ai.errors_total);
-    }
-}
-
-static csilk_json_t*
-ai_admin_stats(csilk_ctx_t* c)
-{
-    (void)c;
-    csilk_ai_stats_t ai_stats = {0};
-    csilk_ai_get_stats(&ai_stats);
-    csilk_json_t* ai = csilk_json_object();
-    if (!ai) {
-        return NULL;
-    }
-    csilk_json_add_number(ai, "requests", (double)ai_stats.requests_total);
-    csilk_json_add_number(ai, "tokens", (double)ai_stats.tokens_total);
-    csilk_json_add_number(ai, "errors", (double)ai_stats.errors_total);
-    csilk_json_add_number(ai,
-                          "avg_duration",
-                          ai_stats.requests_total > 0 ? (double)ai_stats.duration_us_total /
-                                                            ai_stats.requests_total / 1000.0
-                                                      : 0);
-    return ai;
-}
-
-static void
-ai_admin_monitor_open(csilk_ctx_t* c)
-{
-    csilk_ai_register_monitor(c);
-}
-
-static void
-ai_admin_monitor_close(csilk_ctx_t* c)
-{
-    csilk_ai_unregister_monitor(c);
-}
-
-static void
-ai_register_observability(void)
-{
-    _csilk_metrics_register_collector("ai", ai_metrics_collect);
-    _csilk_admin_register_stats("ai", ai_admin_stats);
-    _csilk_admin_register_monitor("ai", ai_admin_monitor_open, ai_admin_monitor_close);
-}
-
-#if defined(__GNUC__) || defined(__clang__)
-__attribute__((constructor)) static void
-_csilk_ai_obs_ctor(void)
-{
-    ai_register_observability();
-}
-#endif
 
 /** @brief Global registry of AI driver implementations.
  *  Populated once during the first csilk_ai_new() call via lazy init of
@@ -390,7 +67,7 @@ ai_ensure_default_drivers(void)
         return;
     }
     in_init = 1;
-    ai_register_observability();
+    _csilk_ai_register_observability();
     CSILK_LOG_D("Lazy-initializing default AI drivers (OpenAI, Ollama, Anthropic)...");
     _csilk_ai_openai_init_driver();
     _csilk_ai_ollama_init_driver();
@@ -519,7 +196,7 @@ csilk_ai_chat(csilk_ai_t* ai, const csilk_ai_chat_request_t* req, csilk_ai_chat_
     void* span = csilk_trace_span_start(span_name);
 
     uint64_t start = csilk_io_hrtime();
-    atomic_fetch_add(&ai_requests_total, 1);
+    _csilk_ai_metrics_inc_requests();
 
     CSILK_LOG_D("AI chat request initiated. Model: '%s', Messages count: %zu, Tools count: %zu",
                 req->model ? req->model : "default",
@@ -563,12 +240,10 @@ csilk_ai_chat(csilk_ai_t* ai, const csilk_ai_chat_request_t* req, csilk_ai_chat_
     }
 
     uint64_t duration = (csilk_io_hrtime() - start) / 1000; // us
-    atomic_fetch_add(&ai_duration_us_total, duration);
+    _csilk_ai_metrics_record_result(
+        duration, status == 0, res->total_tokens, res->prompt_tokens, res->completion_tokens);
 
     if (status == 0) {
-        atomic_fetch_add(&ai_tokens_total, res->total_tokens);
-        atomic_fetch_add(&ai_prompt_tokens, res->prompt_tokens);
-        atomic_fetch_add(&ai_completion_tokens, res->completion_tokens);
         CSILK_LOG_I("AI chat request succeeded. Model: '%s', Prompt tokens: %d, Completion "
                     "tokens: %d, Total tokens: %d, Duration: %.2f ms",
                     req->model ? req->model : "default",
@@ -577,20 +252,19 @@ csilk_ai_chat(csilk_ai_t* ai, const csilk_ai_chat_request_t* req, csilk_ai_chat_
                     res->total_tokens,
                     (double)duration / 1000.0);
     } else {
-        atomic_fetch_add(&ai_errors_total, 1);
         CSILK_LOG_E("AI chat request failed after %d attempts. Model: '%s', Error: %s",
                     retries + 1,
                     req->model ? req->model : "default",
                     res->error_message ? res->error_message : "Unknown error");
     }
 
-    _ai_broadcast("ai_chat",
-                  req->model,
-                  status,
-                  res->prompt_tokens,
-                  res->completion_tokens,
-                  duration,
-                  res->error_message);
+    _csilk_ai_broadcast("ai_chat",
+                        req->model,
+                        status,
+                        res->prompt_tokens,
+                        res->completion_tokens,
+                        duration,
+                        res->error_message);
 
     csilk_trace_span_end(span, status == 0 ? 1 : 2);
     return status;
@@ -820,28 +494,27 @@ csilk_ai_embeddings(csilk_ai_t*                     ai,
     }
 
     uint64_t start = csilk_io_hrtime();
-    atomic_fetch_add(&ai_requests_total, 1);
+    _csilk_ai_metrics_inc_requests();
 
     CSILK_LOG_D("AI embeddings request initiated. Model: '%s', Inputs count: %zu", model, count);
 
     memset(res, 0, sizeof(*res));
     if (!ai->driver->embeddings) {
         res->error_message = strdup("Driver does not support embeddings");
-        atomic_fetch_add(&ai_errors_total, 1);
+        _csilk_ai_metrics_record_result(0, 0, 0, 0, 0);
         CSILK_LOG_E("Failed to generate AI embeddings: driver '%s' does not support embeddings",
                     ai->driver->name);
-        _ai_broadcast("ai_embeddings", model, -1, 0, 0, 0, res->error_message);
+        _csilk_ai_broadcast("ai_embeddings", model, -1, 0, 0, 0, res->error_message);
         return -1;
     }
 
     int status = ai->driver->embeddings(ai->driver_state, model, input, count, res);
 
     uint64_t duration = (csilk_io_hrtime() - start) / 1000;
-    atomic_fetch_add(&ai_duration_us_total, duration);
+    _csilk_ai_metrics_record_result(
+        duration, status == 0, res->total_tokens, res->prompt_tokens, 0);
 
     if (status == 0) {
-        atomic_fetch_add(&ai_tokens_total, res->total_tokens);
-        atomic_fetch_add(&ai_prompt_tokens, res->prompt_tokens);
         CSILK_LOG_I("AI embeddings generated successfully. Model: '%s', Prompt tokens: %d, "
                     "Total tokens: %d, Duration: %.2f ms",
                     model,
@@ -849,13 +522,12 @@ csilk_ai_embeddings(csilk_ai_t*                     ai,
                     res->total_tokens,
                     (double)duration / 1000.0);
     } else {
-        atomic_fetch_add(&ai_errors_total, 1);
         CSILK_LOG_E("Failed to generate AI embeddings. Model: '%s', Error: %s",
                     model,
                     res->error_message ? res->error_message : "Unknown error");
     }
 
-    _ai_broadcast(
+    _csilk_ai_broadcast(
         "ai_embeddings", model, status, res->prompt_tokens, 0, duration, res->error_message);
 
     return status;
@@ -1002,207 +674,4 @@ csilk_ai_embeddings_response_free(csilk_ai_embeddings_response_t* res)
     }
     free(res->values);
     free(res->error_message);
-}
-
-/* --- Context Helpers Implementation --- */
-
-/** @brief Create a new conversation context with sliding-window history.
- *
- * Allocates a context struct that manages a rolling window of
- * message history. When max_history messages are reached, the
- * oldest message is evicted on each new add().
- *
- * @param max_history Maximum number of messages to retain (0 = unlimited).
- * @return A new context handle, or NULL on allocation failure.
- * @note The caller must free the handle with csilk_ai_context_free(). */
-csilk_ai_context_t*
-csilk_ai_context_new(size_t max_history)
-{
-    csilk_ai_context_t* ctx = calloc(1, sizeof(csilk_ai_context_t));
-    if (ctx) {
-        ctx->max_history = max_history;
-        CSILK_LOG_D("Created new AI context (max_history: %zu)", max_history);
-    } else {
-        CSILK_LOG_E("Failed to allocate memory for new AI context");
-    }
-    return ctx;
-}
-
-/** @brief Add a message to the conversation context with sliding-window
- * eviction.
- *
- * Algorithm:
- * 1. If the internal message array is full, double its capacity.
- * 2. If max_history > 0 and count >= max_history, remove the oldest
- *    message (free its role and content strings, shift remaining messages
- *    left via memmove, decrement count).
- * 3. strdup the role and content, append to the message array.
- *
- * @param ctx     Conversation context.
- * @param role    Message role (e.g., "user", "assistant", "system").
- * @param content Message content text.
- * @note The role and content strings are deep-copied internally. */
-void
-csilk_ai_context_add(csilk_ai_context_t* ctx, const char* role, const char* content)
-{
-    if (!ctx || !role || !content) {
-        CSILK_LOG_E("Invalid arguments provided to csilk_ai_context_add");
-        return;
-    }
-
-    if (ctx->count >= ctx->capacity) {
-        size_t              old_cap = ctx->capacity;
-        size_t              new_cap = ctx->capacity == 0 ? 8 : ctx->capacity * 2;
-        csilk_ai_message_t* new_msgs = realloc(ctx->messages, sizeof(csilk_ai_message_t) * new_cap);
-        if (!new_msgs) {
-            CSILK_LOG_E("Failed to allocate memory to expand AI context messages array");
-            return;
-        }
-        memset(new_msgs + old_cap, 0, sizeof(csilk_ai_message_t) * (new_cap - old_cap));
-        ctx->messages = new_msgs;
-        ctx->capacity = new_cap;
-    }
-
-    /* Sliding window check */
-    if (ctx->max_history > 0 && ctx->count >= ctx->max_history) {
-        CSILK_LOG_D("AI context sliding window reached limit (%zu). Evicting oldest message.",
-                    ctx->max_history);
-        /* Remove oldest message */
-        free((char*)ctx->messages[0].role);
-        free((char*)ctx->messages[0].content);
-        if (ctx->messages[0].tool_calls) {
-            for (size_t j = 0; j < ctx->messages[0].tool_call_count; j++) {
-                free(ctx->messages[0].tool_calls[j].id);
-                free(ctx->messages[0].tool_calls[j].name);
-                free(ctx->messages[0].tool_calls[j].arguments);
-            }
-            free((void*)ctx->messages[0].tool_calls);
-        }
-        free((char*)ctx->messages[0].tool_call_id);
-        memmove(
-            &ctx->messages[0], &ctx->messages[1], sizeof(csilk_ai_message_t) * (ctx->count - 1));
-        ctx->count--;
-    }
-
-    memset(&ctx->messages[ctx->count], 0, sizeof(csilk_ai_message_t));
-    ctx->messages[ctx->count].role = strdup(role);
-    ctx->messages[ctx->count].content = strdup(content);
-    ctx->messages[ctx->count].tool_calls = NULL;
-    ctx->messages[ctx->count].tool_call_count = 0;
-    ctx->messages[ctx->count].tool_call_id = NULL;
-    CSILK_LOG_T("Added message to AI context. Role: '%s', Content: '%.30s...'", role, content);
-    ctx->count++;
-}
-
-/** @brief Add a tool-result sequence to the context.
- *
- * Serializes the assistant response (with tool_calls) as an assistant message,
- * then appends one tool message per call result. All strings are deep-copied.
- *
- * @param ctx Conversation context.
- * @param res Chat response containing tool_calls (must have tool_call_count > 0). */
-void
-csilk_ai_context_add_tool_result(csilk_ai_context_t* ctx, const csilk_ai_chat_response_t* res)
-{
-    if (!ctx || !res || res->tool_call_count == 0) {
-        return;
-    }
-
-    /* Expand capacity if needed */
-    size_t needed = ctx->count + 1 + res->tool_call_count;
-    if (needed > ctx->capacity) {
-        size_t old_cap = ctx->capacity;
-        size_t new_cap = ctx->capacity == 0 ? 8 : ctx->capacity * 2;
-        if (new_cap < needed) {
-            new_cap = needed;
-        }
-        csilk_ai_message_t* new_msgs = realloc(ctx->messages, sizeof(csilk_ai_message_t) * new_cap);
-        if (!new_msgs) {
-            CSILK_LOG_E("Failed to expand AI context for tool result");
-            return;
-        }
-        memset(new_msgs + old_cap, 0, sizeof(csilk_ai_message_t) * (new_cap - old_cap));
-        ctx->messages = new_msgs;
-        ctx->capacity = new_cap;
-    }
-
-    /* Append assistant message with tool_calls struct fields */
-    size_t ai_idx = ctx->count++;
-    memset(&ctx->messages[ai_idx], 0, sizeof(csilk_ai_message_t));
-    ctx->messages[ai_idx].role = strdup("assistant");
-    ctx->messages[ai_idx].content = res->content ? strdup(res->content) : strdup("");
-    ctx->messages[ai_idx].tool_call_count = res->tool_call_count;
-    ctx->messages[ai_idx].tool_calls = calloc(res->tool_call_count, sizeof(csilk_ai_tool_call_t));
-    if (ctx->messages[ai_idx].tool_calls) {
-        for (size_t i = 0; i < res->tool_call_count; i++) {
-            ctx->messages[ai_idx].tool_calls[i].id =
-                strdup(res->tool_calls[i].id ? res->tool_calls[i].id : "");
-            ctx->messages[ai_idx].tool_calls[i].name =
-                strdup(res->tool_calls[i].name ? res->tool_calls[i].name : "");
-            ctx->messages[ai_idx].tool_calls[i].arguments =
-                strdup(res->tool_calls[i].arguments ? res->tool_calls[i].arguments : "{}");
-        }
-    }
-    ctx->messages[ai_idx].tool_call_id = NULL;
-
-    /* Append one tool message per call */
-    for (size_t i = 0; i < res->tool_call_count; i++) {
-        size_t ti = ctx->count++;
-        memset(&ctx->messages[ti], 0, sizeof(csilk_ai_message_t));
-        ctx->messages[ti].role = strdup("tool");
-        ctx->messages[ti].content = strdup("{}");
-        ctx->messages[ti].tool_call_id = strdup(res->tool_calls[i].id ? res->tool_calls[i].id : "");
-        ctx->messages[ti].tool_calls = NULL;
-        ctx->messages[ti].tool_call_count = 0;
-    }
-}
-
-/** @brief Clear all messages from the conversation context.
- *  Frees each message's role and content strings and resets the
- *  message count to zero. The internal array capacity is preserved
- *  to avoid repeated reallocation.
- *  @param ctx Conversation context (may be NULL). */
-void
-csilk_ai_context_clear(csilk_ai_context_t* ctx)
-{
-    if (!ctx) {
-        return;
-    }
-    for (size_t i = 0; i < ctx->count; i++) {
-        free((char*)ctx->messages[i].role);
-        ctx->messages[i].role = NULL;
-        free((char*)ctx->messages[i].content);
-        ctx->messages[i].content = NULL;
-        if (ctx->messages[i].tool_calls) {
-            for (size_t j = 0; j < ctx->messages[i].tool_call_count; j++) {
-                free(ctx->messages[i].tool_calls[j].id);
-                ctx->messages[i].tool_calls[j].id = NULL;
-                free(ctx->messages[i].tool_calls[j].name);
-                ctx->messages[i].tool_calls[j].name = NULL;
-                free(ctx->messages[i].tool_calls[j].arguments);
-                ctx->messages[i].tool_calls[j].arguments = NULL;
-            }
-            free(ctx->messages[i].tool_calls);
-            ctx->messages[i].tool_calls = NULL;
-            ctx->messages[i].tool_call_count = 0;
-        }
-        free((char*)ctx->messages[i].tool_call_id);
-        ctx->messages[i].tool_call_id = NULL;
-    }
-    ctx->count = 0;
-}
-
-/** @brief Free a conversation context and all associated resources.
- *  Clears messages, frees the message array, and frees the context struct.
- *  @param ctx Context to free (may be NULL). */
-void
-csilk_ai_context_free(csilk_ai_context_t* ctx)
-{
-    if (!ctx) {
-        return;
-    }
-    CSILK_LOG_D("Freeing AI context with %zu messages", ctx->count);
-    csilk_ai_context_clear(ctx);
-    free(ctx->messages);
-    free(ctx);
 }
