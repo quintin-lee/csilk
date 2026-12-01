@@ -442,6 +442,28 @@ print(
 for leak in pub_internal_leaks:
     fail(f"public header exposes CSILK_INTERNAL: {leak}")
 
+# Base / runtime / src/internal HTTP protocol header boundary check (forbid llhttp/nghttp2)
+http_proto_leaks = []
+for bdir in ("src/base", "src/runtime", "src/internal"):
+    broot = root / bdir
+    if not broot.is_dir():
+        continue
+    for path in sorted(broot.rglob("*")):
+        if path.suffix not in (".c", ".h") or not path.is_file():
+            continue
+        rel_path = str(path.relative_to(root)).replace("\\", "/")
+        for idx, line in enumerate(path.open(errors="ignore"), 1):
+            m_inc = re.search(r'#\s*include\s*[<"]([^>"]+)[>"]', line)
+            if not m_inc:
+                continue
+            inc_path = m_inc.group(1)
+            if inc_path == "llhttp.h" or inc_path.startswith("nghttp2/"):
+                http_proto_leaks.append(f"{rel_path}:{idx}: {inc_path}")
+mark = "✔" if not http_proto_leaks else "✖"
+print(f"  {mark} Base/runtime/internal llhttp+nghttp2 includes: {len(http_proto_leaks)} (budget 0)")
+for leak in http_proto_leaks:
+    fail(f"lower layer includes HTTP protocol header: {leak}")
+
 # 4. Optional Cobertura XML coverage gate
 if coverage_xml:
     xml_path = pathlib.Path(coverage_xml)
