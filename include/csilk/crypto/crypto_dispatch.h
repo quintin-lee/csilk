@@ -25,7 +25,7 @@ typedef struct csilk_ctx_s csilk_ctx_t;
  *
  * @param c  Request context.
  */
-CSILK_INTERNAL void _csilk_send_response(csilk_ctx_t* c) __attribute__((weak));
+CSILK_INTERNAL void _csilk_send_response(csilk_ctx_t* c);
 
 /**
  * @brief Internal: Send data through the appropriate I/O path.

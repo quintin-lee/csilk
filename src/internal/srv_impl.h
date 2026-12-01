@@ -305,5 +305,7 @@ CSILK_INTERNAL void _csilk_worker_cleanup_leftover_clients(csilk_server_t*  serv
                                                            worker_pool_t*   wp,
                                                            csilk_io_loop_t* loop);
 CSILK_INTERNAL void _csilk_plugin_cleanup_server(csilk_server_t* server);
+CSILK_INTERNAL int
+_csilk_spa_read_index_file(const char* doc_root, char** out_buf, size_t* out_len);
 
 #endif /* SRV_IMPL_H */

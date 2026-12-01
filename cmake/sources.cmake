@@ -54,12 +54,14 @@ set(CSILK_SERVER_SOURCES
     src/http/ctx/recovery.c
     src/http/ctx/query.c
     src/http/ctx/response.c
+    src/http/ctx/response_stream.c
     src/http/server/connection_pool.c
     src/http/server/timer_lifetime.c
     src/http/server/connection_timer.c
     src/http/server/connection_close.c
     src/http/server/connection_io.c
     src/http/server/server_lifecycle.c
+    src/http/server/server_spa.c
     src/http/server/server_shutdown.c
     src/http/server/server_worker.c
 )
