@@ -123,6 +123,32 @@ if(NOT _install_result EQUAL 0)
   message(FATAL_ERROR "csilk install failed:\n${_install_output}\n${_install_error}")
 endif()
 
+# Verify installed headers are scoped to enabled modules and exclude .in templates.
+if(EXISTS "${_prefix}/include/csilk/version.h.in")
+  message(FATAL_ERROR "unexpected uninstalled template leaked: version.h.in")
+endif()
+if(NOT EXISTS "${_prefix}/include/csilk/version.h")
+  message(FATAL_ERROR "missing generated header: version.h")
+endif()
+if(NOT EXISTS "${_prefix}/include/csilk/drivers/cipher.h")
+  message(FATAL_ERROR "missing Web Core header: drivers/cipher.h")
+endif()
+if(CSILK_ENABLE_VECTOR)
+  if(NOT EXISTS "${_prefix}/include/csilk/drivers/vector.h")
+    message(FATAL_ERROR "missing enabled optional header: drivers/vector.h")
+  endif()
+else()
+  if(EXISTS "${_prefix}/include/csilk/drivers/vector.h")
+    message(FATAL_ERROR "disabled optional header leaked into install prefix: drivers/vector.h")
+  endif()
+endif()
+if(NOT CSILK_ENABLE_WORKFLOW AND EXISTS "${_prefix}/include/csilk/workflow/workflow.h")
+  message(FATAL_ERROR "disabled optional header leaked into install prefix: workflow/workflow.h")
+endif()
+if(NOT CSILK_ENABLE_HTTP3 AND EXISTS "${_prefix}/include/csilk/protocols/h3.h")
+  message(FATAL_ERROR "disabled optional header leaked into install prefix: protocols/h3.h")
+endif()
+
 # Verify pkg-config manifests for all enabled modules and core isolation.
 set(_pc_dir "")
 file(GLOB _pc_dir_candidates LIST_DIRECTORIES true "${_prefix}/lib*/pkgconfig")
@@ -375,6 +401,53 @@ target_link_libraries(csilk_package_consumer PRIVATE csilk::base)
 if(USE_ASAN)
   target_compile_options(csilk_package_consumer PRIVATE -fsanitize=address)
 endif()
+
+if(CSILK_ENABLE_VECTOR)
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/plugin_vector.c" [==[
+#include <stddef.h>
+#include <stdlib.h>
+#include "csilk/drivers/vector.h"
+
+static void* smoke_init(const char* endpoint, const char* api_key) {
+    (void)api_key;
+    return endpoint ? malloc(1) : NULL;
+}
+static int smoke_upsert(void* s, const char* c, const csilk_vector_point_t* p, size_t n) {
+    (void)s; (void)c; (void)p; (void)n;
+    return 0;
+}
+static int smoke_search(void* s, const char* c, const float* v, size_t d, int l, csilk_vector_search_response_t* r) {
+    (void)s; (void)c; (void)v; (void)d; (void)l; (void)r;
+    return 0;
+}
+static void smoke_free(void* s) {
+    free(s);
+}
+
+static const csilk_vector_db_driver_t g_smoke_driver = {
+    .name = "smoke_ext",
+    .init = smoke_init,
+    .upsert = smoke_upsert,
+    .search = smoke_search,
+    .free = smoke_free,
+};
+
+int main(void) {
+    csilk_vector_db_register_driver(&g_smoke_driver);
+    csilk_vector_db_t* db = csilk_vector_db_new("smoke_ext", "http://127.0.0.1", NULL);
+    if (!db) {
+        return 1;
+    }
+    csilk_vector_db_free(db);
+    return 0;
+}
+]==])
+  add_executable(csilk_vector_plugin_consumer "${CMAKE_CURRENT_BINARY_DIR}/plugin_vector.c")
+  target_link_libraries(csilk_vector_plugin_consumer PRIVATE csilk::vector)
+  if(USE_ASAN)
+    target_compile_options(csilk_vector_plugin_consumer PRIVATE -fsanitize=address)
+  endif()
+endif()
 ]=])
 
 set(_consumer_cmake_args
@@ -433,6 +506,18 @@ execute_process(
 )
 if(NOT _build_result EQUAL 0)
   message(FATAL_ERROR "package consumer build failed:\n${_build_output}\n${_build_error}")
+endif()
+
+if(CSILK_ENABLE_VECTOR)
+  execute_process(
+      COMMAND "${_consumer}/build/csilk_vector_plugin_consumer"
+      RESULT_VARIABLE _vec_plugin_rc
+      OUTPUT_VARIABLE _vec_plugin_out
+      ERROR_VARIABLE _vec_plugin_err
+  )
+  if(NOT _vec_plugin_rc EQUAL 0)
+    message(FATAL_ERROR "out-of-tree vector plugin consumer failed (rc=${_vec_plugin_rc}):\n${_vec_plugin_out}\n${_vec_plugin_err}")
+  endif()
 endif()
 
 message(STATUS "installed csilk package target contract passed")
