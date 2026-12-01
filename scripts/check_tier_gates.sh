@@ -17,9 +17,11 @@
 #   --min-t2-cov PCT           Minimum per-module T2 line coverage % (default: 70)
 #   --coverage-xml PATH        Cobertura XML from gcovr --xml (enables coverage gates)
 #   --exclude-live-db-drivers  Exclude postgres/mysql/redis/mongodb.c (for local runs without DB containers)
+#   --build-dir PATH           CMake build directory (uses nm on built module archives for exact ABI symbol counts)
 #   --max-sys-io-lines N       Max lines in include/csilk/core/sys_io.h (default: 750)
 #   --max-sys-io-inline N      Max static inline definitions in sys_io.h (default: 20)
 #   --max-db-c-lines N         Max lines in src/modules/db/db.c (default: 900)
+#   --max-core-c-lines N       Max lines for any single T1 Core .c file (default: 1200)
 #   -h, --help                 Show this help
 
 set -euo pipefail
@@ -35,11 +37,13 @@ MIN_T2_COV=70
 MAX_SYS_IO_LINES=750
 MAX_SYS_IO_INLINE=20
 MAX_DB_C_LINES=900
+MAX_CORE_C_LINES=1200
+BUILD_DIR=""
 COVERAGE_XML=""
 EXCLUDE_LIVE_DB=0
 
 usage() {
-    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while (( $# > 0 )); do
@@ -49,9 +53,11 @@ while (( $# > 0 )); do
         --min-core)     MIN_CORE="${2:?}"; shift 2 ;;
         --min-t2-cov)   MIN_T2_COV="${2:?}"; shift 2 ;;
         --coverage-xml) COVERAGE_XML="${2:?}"; shift 2 ;;
+        --build-dir)    BUILD_DIR="${2:?}"; shift 2 ;;
         --max-sys-io-lines) MAX_SYS_IO_LINES="${2:?}"; shift 2 ;;
         --max-sys-io-inline) MAX_SYS_IO_INLINE="${2:?}"; shift 2 ;;
         --max-db-c-lines) MAX_DB_C_LINES="${2:?}"; shift 2 ;;
+        --max-core-c-lines) MAX_CORE_C_LINES="${2:?}"; shift 2 ;;
         --exclude-live-db-drivers) EXCLUDE_LIVE_DB=1; shift ;;
         -h|--help)      usage; exit 0 ;;
         *)
@@ -62,10 +68,13 @@ while (( $# > 0 )); do
     esac
 done
 
-exec python3 - "$ROOT" "$MIN_T2_TESTS" "$MIN_GLOBAL" "$MIN_CORE" "$MIN_T2_COV" "$COVERAGE_XML" "$EXCLUDE_LIVE_DB" "$MAX_SYS_IO_LINES" "$MAX_SYS_IO_INLINE" "$MAX_DB_C_LINES" <<'PYEOF'
+exec python3 - "$ROOT" "$MIN_T2_TESTS" "$MIN_GLOBAL" "$MIN_CORE" "$MIN_T2_COV" "$COVERAGE_XML" "$EXCLUDE_LIVE_DB" "$MAX_SYS_IO_LINES" "$MAX_SYS_IO_INLINE" "$MAX_DB_C_LINES" "$BUILD_DIR" "$MAX_CORE_C_LINES" <<'PYEOF'
 import glob
 import os
 import pathlib
+import re
+import shutil
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
@@ -79,6 +88,8 @@ exclude_live_db = int(sys.argv[7]) != 0
 max_sys_io_lines = int(sys.argv[8])
 max_sys_io_inline = int(sys.argv[9])
 max_db_c_lines = int(sys.argv[10])
+build_dir = sys.argv[11]
+max_core_c_lines = int(sys.argv[12])
 
 manifest_path = root / "cmake/modules.manifest"
 tests_cmake = (root / "cmake/tests.cmake").read_text()
@@ -176,22 +187,60 @@ if abi_baseline.is_file():
         if sym and not sym.startswith("#"):
             baseline_symbols.add(sym)
 
-# Export-symbol prefixes attributable to each optional module. `csilk_ai_*`
-# includes the AI trace API; the remaining prefixes are 1:1 with short names.
+# Export-symbol prefixes attributable to each optional module, matched longest-prefix
+# first so e.g. csilk_ai_skill_* attributes to workflow rather than ai.
 api_prefixes = {
-    "db": ["csilk_db_"],
-    "mq": ["csilk_mq_", "csilk_raft_"],
+    "db": ["csilk_db_", "csilk_stmt_", "csilk_migration_"],
+    "mq": ["csilk_mq_", "csilk_raft_", "csilk_wal_", "csilk_ctx_get_mq", "csilk_server_get_mq"],
     "ai": ["csilk_ai_"],
-    "vector": ["csilk_vector_"],
+    "vector": ["csilk_vector_", "csilk_simd_"],
     "mcp": ["csilk_mcp_"],
-    "workflow": ["csilk_wf_", "csilk_workflow_"],
+    "workflow": ["csilk_wf_", "csilk_workflow_", "csilk_agent_", "csilk_skill_", "csilk_ai_skill_", "csilk_ai_react_"],
     "grpc": ["csilk_grpc_"],
     "permission": ["csilk_perm_", "csilk_permission_"],
-    "observability": ["csilk_admin_", "csilk_otlp_"],
+    "observability": ["csilk_admin_", "csilk_otlp_", "csilk_flamegraph_", "csilk_ctx_get_span_id", "csilk_ctx_get_trace_id", "csilk_trace_middleware"],
     "csv": ["csilk_csv_"],
     "h3": ["csilk_h3_"],
     "wasm": ["csilk_wasm_"],
 }
+
+prefix_owner = []
+for mod_short, plist in api_prefixes.items():
+    for p in plist:
+        prefix_owner.append((len(p), p, mod_short))
+prefix_owner.sort(reverse=True)
+
+prefix_counts = {m["short"]: 0 for m in modules if m["tier"] != "core"}
+for sym in baseline_symbols:
+    for _, p, mod_short in prefix_owner:
+        if sym.startswith(p):
+            if mod_short in prefix_counts:
+                prefix_counts[mod_short] += 1
+            break
+
+nm_counts = {}
+if build_dir:
+    graph_file = pathlib.Path(build_dir) / "csilk_link_graph.txt"
+    nm_bin = shutil.which("nm") or "nm"
+    if graph_file.is_file():
+        target_to_short = {m["target"]: m["short"] for m in modules if m["tier"] != "core"}
+        for raw in graph_file.read_text().splitlines():
+            if not raw.strip() or "|" not in raw:
+                continue
+            target, archive = (raw.split("|") + [""])[:2]
+            short_name = target_to_short.get(target)
+            arch_path = pathlib.Path(archive)
+            if short_name and arch_path.is_file():
+                res = subprocess.run([nm_bin, "-g", str(arch_path)], capture_output=True, text=True, check=True)
+                defined = set()
+                for line in res.stdout.splitlines():
+                    parts = line.split()
+                    if len(parts) < 2:
+                        continue
+                    kind, sym = parts[-2], parts[-1]
+                    if kind not in ("U", "w", "v") and sym in baseline_symbols:
+                        defined.add(sym)
+                nm_counts[short_name] = len(defined)
 
 def loc_of(directory):
     total = 0
@@ -252,13 +301,16 @@ for m in modules:
         fail(f"module '{short}' couples to {len(coupled)} modules "
              f"({', '.join(sorted(coupled))}) > max {cmax}")
 
-    # exported-symbol budget from the frozen ABI baseline
-    prefixes = api_prefixes.get(short, [])
-    actual_api = sum(1 for sym in baseline_symbols
-                     if any(sym.startswith(p) for p in prefixes))
+    # exported-symbol budget from the frozen ABI baseline (exact nm count when --build-dir is given)
+    if short in nm_counts:
+        actual_api = nm_counts[short]
+        api_src = "nm"
+    else:
+        actual_api = prefix_counts.get(short, 0)
+        api_src = "prefix"
     abudget = m["api_budget"]
     mark = "✔" if actual_api <= abudget else "✖"
-    print(f"  {mark} {short:14s} exported symbols {actual_api} (budget {abudget})")
+    print(f"  {mark} {short:14s} exported symbols {actual_api} (budget {abudget}, {api_src})")
     if abudget > 0 and actual_api > abudget:
         fail(f"module '{short}' exports {actual_api} symbols > budget {abudget}")
 
@@ -283,6 +335,52 @@ for rel, limit, metric in budgets:
     print(f"  {mark} {rel}: {actual} {metric} (budget {limit})")
     if actual > limit:
         fail(f"{rel} has {actual} {metric} > budget {limit}")
+
+# Cross-module private header penetration check under src/modules/
+mod_private_leaks = []
+modules_root = root / "src/modules"
+if modules_root.is_dir():
+    for mdir in sorted(modules_root.iterdir()):
+        if not mdir.is_dir() or mdir.name == "common":
+            continue
+        for path in sorted(mdir.rglob("*")):
+            if path.suffix not in (".c", ".h") or not path.is_file():
+                continue
+            for idx, line in enumerate(path.open(errors="ignore"), 1):
+                m_inc = re.search(r'#\s*include\s*"([^"]+)"', line)
+                if not m_inc:
+                    continue
+                inc_path = m_inc.group(1)
+                m_mod = re.search(r'(?:^|/)modules/([^/]+)/', inc_path)
+                if m_mod and m_mod.group(1) not in (mdir.name, "common"):
+                    mod_private_leaks.append(f"{path.relative_to(root)}:{idx}: {inc_path}")
+mark = "✔" if not mod_private_leaks else "✖"
+print(f"  {mark} src/modules cross-module private includes: {len(mod_private_leaks)} (budget 0)")
+for leak in mod_private_leaks:
+    fail(f"cross-module private header include: {leak}")
+
+# T1 Core single-file LOC ceiling check
+core_c_files = []
+max_core_file = ("", 0)
+over_core_limit = []
+for cdir in ("src/base", "src/runtime", "src/http", "src/app"):
+    croot = root / cdir
+    if not croot.is_dir():
+        continue
+    for path in sorted(croot.rglob("*.c")):
+        if not path.is_file():
+            continue
+        lines = sum(1 for _ in path.open(errors="ignore"))
+        core_c_files.append((lines, str(path.relative_to(root))))
+        if lines > max_core_file[1]:
+            max_core_file = (str(path.relative_to(root)), lines)
+        if lines > max_core_c_lines:
+            over_core_limit.append((str(path.relative_to(root)), lines))
+mark = "✔" if not over_core_limit else "✖"
+print(f"  {mark} T1 Core .c max lines: {max_core_file[1]} ({max_core_file[0]}; "
+      f"{len(core_c_files)} files, budget {max_core_c_lines})")
+for rel_c, lines in over_core_limit:
+    fail(f"T1 Core file {rel_c} has {lines} lines > budget {max_core_c_lines}")
 
 # 4. Optional Cobertura XML coverage gate
 if coverage_xml:
