@@ -18,7 +18,6 @@
 #include "csilk/core/server/server.h"
 #include "csilk/core/sync.h"
 #include "csilk/core/sys_io.h"
-#include "csilk/crypto/crypto_dispatch.h"
 #include "csilk/protocols/websocket.h"
 #include "csilk/workflow/wal.h"
 #include "csilk/core/json/json.h"
@@ -183,6 +182,7 @@ CSILK_INTERNAL void        _wf_distributed_unregister(csilk_wf_t* wf);
 struct csilk_wf_manager_s;
 CSILK_INTERNAL void        _wf_cluster_unbind_mgr(struct csilk_wf_manager_s* mgr);
 CSILK_INTERNAL void        _wf_register_debug_route(void);
+CSILK_INTERNAL void        _wf_wal_flush(void);
 enum { CSILK_WF_PTR_REG_CAP = 32 };
 
 typedef struct {

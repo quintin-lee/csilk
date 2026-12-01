@@ -235,20 +235,6 @@ csilk_rate_saturation_policy_t csilk_rate_limit_get_saturation_policy(void);
 void csilk_rate_limiter_middleware(csilk_ctx_t* c, const csilk_rate_limiter_config_t* config);
 
 /**
- * @brief Enforce the lockless in-memory rate-limit decision for an explicit IP.
- *
- * Internal hook used by csilk_rate_limit_middleware once the client IP is
- * resolved. Exposed for unit tests, which cannot resolve an IP from a mock
- * socket. Saturation behaviour follows csilk_rate_limit_get_saturation_policy().
- * @param c     The request context.
- * @param ip    Client IP string (must outlive the call).
- * @param limit Maximum requests allowed per IP within the 60-second window.
- */
-CSILK_INTERNAL void _csilk_rate_limit_local(csilk_ctx_t* c, const char* ip, int limit);
-CSILK_INTERNAL void _csilk_ratelimit_reset_tables(void);
-CSILK_INTERNAL void _csilk_ratelimit_set_time_offset(time_t offset_secs);
-
-/**
  * @brief Configuration options for CSRF protection middleware.
  */
 typedef struct {

@@ -5,6 +5,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
+#include "internal/internal.h"
 
 static int handler_called = 0;
 

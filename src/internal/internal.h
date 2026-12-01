@@ -18,6 +18,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <time.h>
 #include <csilk/core/sys_io.h>
 
 #include "csilk/csilk.h"
@@ -32,7 +33,7 @@
 #include "csilk/core/primitives/hash.h"
 #include "csilk/core/primitives/codec.h"
 #include "csilk/core/http/ws_frame.h"
-#include "csilk/crypto/crypto_dispatch.h"
+#include "internal/crypto_dispatch.h"
 #include "csilk/core/primitives/bounded_buf.h"
 #include "csilk/core/trace_hooks.h"
 #include "csilk/crypto/bcrypt.h"
@@ -77,3 +78,11 @@ enum { CSILK_UUID_STR_LEN = 36 };
 
 /** @brief Full buffer size for a UUID v4 string (str_len + null terminator). */
 enum { CSILK_UUID_BUF_SIZE = 37 };
+
+/* ================================================================
+ * Internal middleware hooks (used by ratelimit.c and unit tests)
+ * ================================================================ */
+
+CSILK_INTERNAL void _csilk_rate_limit_local(csilk_ctx_t* c, const char* ip, int limit);
+CSILK_INTERNAL void _csilk_ratelimit_reset_tables(void);
+CSILK_INTERNAL void _csilk_ratelimit_set_time_offset(time_t offset_secs);

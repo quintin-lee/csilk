@@ -52,7 +52,7 @@ _wf_wal_flush(void)
     _csilk_wal_async_flush(wf_wal_writer());
 }
 
-CSILK_INTERNAL int
+static int
 _wf_wal_append(const char* wal_path, csilk_wf_event_type_t type, const void* payload, size_t len)
 {
     if (!wal_path || len > UINT32_MAX) {

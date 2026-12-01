@@ -88,6 +88,16 @@ void csilk_crypto_generate_nonce(uint8_t* out, size_t len);
 int csilk_crypto_fill_random(void* out, size_t len);
 
 /**
+ * @brief Generate a random UUID v4 string (standalone, no context needed).
+ *
+ * Uses /dev/urandom or an equivalent OS entropy source.
+ *
+ * @param[out] buf  Output buffer of at least 37 bytes.  Populated with a
+ *                  NUL-terminated UUID string.
+ */
+void csilk_generate_uuid(char* buf);
+
+/**
  * @brief Pluggable cryptographic primitive driver.
  *
  * Allows users to replace the default software implementations of SHA256,

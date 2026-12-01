@@ -55,26 +55,3 @@ typedef struct __attribute__((packed)) {
     uint64_t timestamp;   /**< Unix timestamp (seconds since epoch) of the event. */
     uint32_t payload_len; /**< Byte length of the payload that follows this header. */
 } csilk_wf_wal_header_t;
-
-/**
- * @brief Append a WAL record to the log file.
- *
- * Internal helper used by workflow.c to persist each event.  Creates the
- * log file if it does not yet exist.  The WAL directory is set via
- * csilk_wf_set_persistence.
- *
- * @param wal_path  Path to the WAL file.
- * @param type      Event type enumerator.
- * @param payload   Event-specific data (typically a JSON string).
- * @param len       Byte length of @p payload.
- * @return 0 on success, -1 on I/O error.
- */
-CSILK_INTERNAL int
-_wf_wal_append(const char* wal_path, csilk_wf_event_type_t type, const void* payload, size_t len);
-
-/**
- * @brief Flush any buffered WAL records to the log file.
- *
- * Internal helper used by workflow.c to ensure pending writes are durable.
- */
-CSILK_INTERNAL void _wf_wal_flush(void);

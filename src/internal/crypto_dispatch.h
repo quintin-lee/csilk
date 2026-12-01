@@ -318,13 +318,3 @@ CSILK_INTERNAL int _csilk_jwt_verify(csilk_ctx_t*    c,
                                      const uint8_t*  signature,
                                      size_t          sig_len,
                                      csilk_jwt_alg_t algorithm);
-
-/**
- * @brief Generate a random UUID v4 string (standalone, no context needed).
- *
- * Uses /dev/urandom or an equivalent OS entropy source.
- *
- * @param[out] buf  Output buffer of at least 37 bytes.  Populated with a
- *                  NUL-terminated UUID string.
- */
-void csilk_generate_uuid(char* buf);

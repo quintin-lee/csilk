@@ -18,7 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "csilk/crypto/crypto_dispatch.h"
+#include "internal/crypto_dispatch.h"
 #include "internal/internal.h"
 #include "csilk/crypto/crypto.h"
 

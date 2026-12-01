@@ -33,6 +33,7 @@ include/websocket/rooms.h | include/csilk/core/http/ws_frame.h
 
 # Internal headers that moved into src/internal or src/modules
 include/csilk/core/internal.h | src/internal/internal.h
+include/csilk/crypto/crypto_dispatch.h | src/internal/crypto_dispatch.h
 src/core/server/server_internal.h | src/internal/srv_internal.h
 src/workflow/wf_internal.h | src/modules/workflow/workflow_internal.h
 
