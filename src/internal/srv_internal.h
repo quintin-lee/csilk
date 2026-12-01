@@ -17,11 +17,11 @@
 typedef struct ssl_st     SSL;
 typedef struct ssl_ctx_st SSL_CTX;
 typedef struct bio_st     BIO;
+struct nghttp2_session;
 
 #include <stdatomic.h>
+#include <stddef.h>
 #include <csilk/core/sys_io.h>
-#include <llhttp.h>
-#include <nghttp2/nghttp2.h>
 #ifdef CSILK_POOL_STATS
 #include "internal/pool_stats.h"
 #define CSILK_POOL_STAT_GET(kind, hit) csilk_pool_stats_record_get((kind), (hit))
@@ -277,24 +277,25 @@ typedef struct {
  * Thread-safe for multi-threaded operation via atomic counters and mutexes.
  */
 struct csilk_server_s {
-    csilk_io_loop_t*         loop;             /**< I/O event loop (libuv or io_uring). */
-    int                      loop_owned;       /**< 1 if loop was allocated by server_new. */
-    _Atomic(csilk_router_t*) router;           /**< Associated router instance (atomic pointer). */
-    csilk_reload_mgr_t       reload_mgr;       /**< Safe hot reload & EBR manager. */
-    void*                    hot_reload_ctx;   /**< Hot reload file watcher context. */
-    csilk_io_tcp_t           server_handle;    /**< TCP server handle. */
-    csilk_io_signal_t        sig_handle;       /**< SIGINT signal handler. */
-    csilk_io_async_t         async_handle;     /**< Async handle for cross-thread wakeup. */
-    llhttp_settings_t        settings;         /**< HTTP parser callback settings. */
-    csilk_server_config_t    config;           /**< Immutable startup base configuration. */
-    csilk_runtime_config_t   runtime_config;   /**< Atomic dynamic runtime settings. */
-    csilk_handler_t          middlewares[32];  /**< Global middlewares. */
-    int                      middleware_count; /**< Number of global middlewares. */
-    atomic_int               max_connections;  /**< Max concurrent connections (0=unlimited). */
-    atomic_int               active_connections; /**< Current connection count (atomic). */
-    csilk_thread_t*          worker_tids;        /**< Worker thread IDs (NULL if single-thread). */
-    int                      worker_count;       /**< Number of worker threads created. */
-    csilk_barrier_t*         worker_barrier;     /**< Barrier for worker thread startup sync. */
+    csilk_io_loop_t*         loop;           /**< I/O event loop (libuv or io_uring). */
+    int                      loop_owned;     /**< 1 if loop was allocated by server_new. */
+    _Atomic(csilk_router_t*) router;         /**< Associated router instance (atomic pointer). */
+    csilk_reload_mgr_t       reload_mgr;     /**< Safe hot reload & EBR manager. */
+    void*                    hot_reload_ctx; /**< Hot reload file watcher context. */
+    csilk_io_tcp_t           server_handle;  /**< TCP server handle. */
+    csilk_io_signal_t        sig_handle;     /**< SIGINT signal handler. */
+    csilk_io_async_t         async_handle;   /**< Async handle for cross-thread wakeup. */
+    alignas(max_align_t) unsigned char h1_settings_storage
+        [256]; /**< Opaque storage for llhttp_settings_t (see http1_internal.h). */
+    csilk_server_config_t  config;             /**< Immutable startup base configuration. */
+    csilk_runtime_config_t runtime_config;     /**< Atomic dynamic runtime settings. */
+    csilk_handler_t        middlewares[32];    /**< Global middlewares. */
+    int                    middleware_count;   /**< Number of global middlewares. */
+    atomic_int             max_connections;    /**< Max concurrent connections (0=unlimited). */
+    atomic_int             active_connections; /**< Current connection count (atomic). */
+    csilk_thread_t*        worker_tids;        /**< Worker thread IDs (NULL if single-thread). */
+    int                    worker_count;       /**< Number of worker threads created. */
+    csilk_barrier_t*       worker_barrier;     /**< Barrier for worker thread startup sync. */
     worker_pool_t*
         worker_pools;      /**< Per-worker pools (size = worker_threads, index 0 = main loop). */
     int worker_pool_count; /**< Number of worker pools (= worker_threads). */
@@ -379,17 +380,18 @@ struct csilk_client_s {
 
     csilk_protocol_t protocol;  /**< Protocol negotiated for this connection. */
 
-    nghttp2_session*      h2_session;    /**< HTTP/2 session state (if HTTP/2). */
-    csilk_h2_stream_map_t h2_stream_map; /**< Adaptive hash table for active HTTP/2 streams. */
-    void*                 h3_conn;       /**< HTTP/3 QUIC connection state (if HTTP/3). */
+    struct nghttp2_session* h2_session;    /**< HTTP/2 session state (if HTTP/2). */
+    csilk_h2_stream_map_t   h2_stream_map; /**< Adaptive hash table for active HTTP/2 streams. */
+    void*                   h3_conn;       /**< HTTP/3 QUIC connection state (if HTTP/3). */
 
-    llhttp_t parser;                     /**< HTTP request parser (if HTTP/1.1). */
+    alignas(max_align_t) unsigned char h1_parser_storage
+        [128];                         /**< Opaque storage for llhttp_t (see http1_internal.h). */
 
-    csilk_server_t* server;              /**< Owning server instance. */
-    worker_pool_t*  owner_pool;          /**< Per-worker pool that owns this client. */
-    csilk_ctx_t     ctx;                 /**< Request context for this connection. */
-    size_t          total_header_size;   /**< Total size of headers parsed so far. */
-    size_t          header_count;        /**< Number of headers parsed so far. */
+    csilk_server_t* server;            /**< Owning server instance. */
+    worker_pool_t*  owner_pool;        /**< Per-worker pool that owns this client. */
+    csilk_ctx_t     ctx;               /**< Request context for this connection. */
+    size_t          total_header_size; /**< Total size of headers parsed so far. */
+    size_t          header_count;      /**< Number of headers parsed so far. */
 
     /** @name Zero-Copy Parsing State
      *  HTTP parser callbacks store direct references to the receive buffer

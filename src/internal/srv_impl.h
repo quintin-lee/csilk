@@ -12,7 +12,6 @@
 #ifndef SRV_IMPL_H
 #define SRV_IMPL_H
 
-#include <llhttp.h>
 #include <csilk/core/sys_io.h>
 #include "csilk/csilk.h"
 #include "internal/srv_internal.h"
@@ -249,15 +248,6 @@ CSILK_INTERNAL void on_write_timeout(csilk_io_timer_t* handle);
 CSILK_INTERNAL const char* get_status_text(int status);
 CSILK_INTERNAL void        on_write(csilk_io_write_t* req, int status);
 CSILK_INTERNAL void        _csilk_send_data_owned(csilk_ctx_t* c, char* data, size_t len);
-CSILK_INTERNAL int         on_message_begin(llhttp_t* p);
-CSILK_INTERNAL int         on_url(llhttp_t* p, const char* at, size_t length);
-CSILK_INTERNAL int         on_header_field(llhttp_t* p, const char* at, size_t length);
-CSILK_INTERNAL int         on_header_field_complete(llhttp_t* p);
-CSILK_INTERNAL int         on_header_value(llhttp_t* p, const char* at, size_t length);
-CSILK_INTERNAL int         on_header_value_complete(llhttp_t* p);
-CSILK_INTERNAL int         on_headers_complete(llhttp_t* p);
-CSILK_INTERNAL int         on_body(llhttp_t* p, const char* at, size_t length);
-CSILK_INTERNAL int         on_message_complete(llhttp_t* p);
 CSILK_INTERNAL void        _csilk_handle_post_response(csilk_client_t* client, int keep_alive);
 CSILK_INTERNAL size_t      _csilk_client_get_write_queue_size(csilk_client_t* client);
 CSILK_INTERNAL void        _csilk_check_and_trigger_drain(csilk_client_t* client);

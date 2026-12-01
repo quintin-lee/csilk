@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "internal/ctx_internal.h"
+#include "http/h1/http1_internal.h"
 #include "internal/srv_impl.h"
 #include "internal/srv_internal.h"
 #include "base/header_map.h"
@@ -265,7 +266,7 @@ _csilk_send_response(csilk_ctx_t* c)
     size_t      body_len = is_file ? c->file_size : client->ctx.response.body_len;
     const char* body = client->ctx.response.body ? client->ctx.response.body : "";
 
-    int keep_alive = llhttp_should_keep_alive(&client->parser);
+    int keep_alive = llhttp_should_keep_alive(_csilk_client_parser(client));
     client->keep_alive = (int)keep_alive;
     const char* connection_val = keep_alive ? "keep-alive" : "close";
 

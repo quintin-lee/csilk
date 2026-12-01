@@ -11,6 +11,7 @@
 
 #include "csilk/csilk.h"
 #include "internal/internal.h"
+#include "http/h1/http1_internal.h"
 #include "internal/srv_internal.h"
 #include "internal/srv_impl.h"
 #include "internal/ctx_internal.h"
@@ -83,30 +84,30 @@ test_fuzz_case_content_type_split(void)
     settings.on_header_value = on_header_value;
     settings.on_header_value_complete = on_header_value_complete;
     settings.on_headers_complete = on_headers_complete;
-    s->settings = settings;
+    *_csilk_server_h1_settings(s) = settings;
 
-    llhttp_init(&client.parser, HTTP_REQUEST, &settings);
-    client.parser.data = &client;
+    llhttp_init(_csilk_client_parser(&client), HTTP_REQUEST, &settings);
+    _csilk_client_parser(&client)->data = &client;
 
     /* Feed prefix */
     const char* pfx = "GET / HTTP/1.1\r\n";
-    llhttp_execute(&client.parser, pfx, strlen(pfx));
+    llhttp_execute(_csilk_client_parser(&client), pfx, strlen(pfx));
 
     /* Chunk 1: "Content-T" */
     const char* c1 = "Content-T";
-    llhttp_execute(&client.parser, c1, strlen(c1));
+    llhttp_execute(_csilk_client_parser(&client), c1, strlen(c1));
 
     /* Chunk 2: "ype" */
     const char* c2 = "ype";
-    llhttp_execute(&client.parser, c2, strlen(c2));
+    llhttp_execute(_csilk_client_parser(&client), c2, strlen(c2));
 
     /* Chunk 3: ": application/" */
     const char* c3 = ": application/";
-    llhttp_execute(&client.parser, c3, strlen(c3));
+    llhttp_execute(_csilk_client_parser(&client), c3, strlen(c3));
 
     /* Chunk 4: "json" */
     const char* c4 = "json\r\n\r\n";
-    llhttp_execute(&client.parser, c4, strlen(c4));
+    llhttp_execute(_csilk_client_parser(&client), c4, strlen(c4));
 
     /* Verify Content-Type in header map */
     const char* ct = csilk_get_header(&client.ctx, "Content-Type");
@@ -173,10 +174,10 @@ test_contiguous_chunk_zero_copy(void)
     settings.on_header_value = on_header_value;
     settings.on_header_value_complete = on_header_value_complete;
     settings.on_headers_complete = on_headers_complete;
-    s->settings = settings;
+    *_csilk_server_h1_settings(s) = settings;
 
-    llhttp_init(&client.parser, HTTP_REQUEST, &settings);
-    client.parser.data = &client;
+    llhttp_init(_csilk_client_parser(&client), HTTP_REQUEST, &settings);
+    _csilk_client_parser(&client)->data = &client;
 
     char full_msg[] = "POST /api HTTP/1.1\r\n"
                       "X-Long-Header-Name: Multi-Part-Long-Value-String\r\n"
@@ -184,11 +185,11 @@ test_contiguous_chunk_zero_copy(void)
 
     /* Feed in contiguous slices from the exact same contiguous buffer */
     /* Slice 1: POST /api HTTP/1.1\r\nX-Long- */
-    llhttp_execute(&client.parser, full_msg, 27);
+    llhttp_execute(_csilk_client_parser(&client), full_msg, 27);
     /* Slice 2: Header-Name: Multi- */
-    llhttp_execute(&client.parser, full_msg + 27, 19);
+    llhttp_execute(_csilk_client_parser(&client), full_msg + 27, 19);
     /* Slice 3: Part-Long-Value-String\r\n\r\n */
-    llhttp_execute(&client.parser, full_msg + 46, strlen(full_msg + 46));
+    llhttp_execute(_csilk_client_parser(&client), full_msg + 46, strlen(full_msg + 46));
 
     const char* val = csilk_get_header(&client.ctx, "X-Long-Header-Name");
     if (!val || strcmp(val, "Multi-Part-Long-Value-String") != 0) {
@@ -235,10 +236,10 @@ test_non_contiguous_and_empty_headers(void)
     settings.on_header_value = on_header_value;
     settings.on_header_value_complete = on_header_value_complete;
     settings.on_headers_complete = on_headers_complete;
-    s->settings = settings;
+    *_csilk_server_h1_settings(s) = settings;
 
-    llhttp_init(&client.parser, HTTP_REQUEST, &settings);
-    client.parser.data = &client;
+    llhttp_init(_csilk_client_parser(&client), HTTP_REQUEST, &settings);
+    _csilk_client_parser(&client)->data = &client;
 
     /* Feed non-contiguous buffers */
     const char* chunks[] = {"GET /test HTTP/1.1\r\n",
@@ -253,7 +254,7 @@ test_non_contiguous_and_empty_headers(void)
     for (size_t i = 0; i < sizeof(chunks) / sizeof(chunks[0]); i++) {
         char* buf = strdup(chunks[i]);
         _csilk_ctx_register_pooled_read_buffer(&client.ctx, buf, 0);
-        llhttp_execute(&client.parser, buf, strlen(buf));
+        llhttp_execute(_csilk_client_parser(&client), buf, strlen(buf));
     }
 
     const char* empty_h = csilk_get_header(&client.ctx, "X-Empty-Header");
@@ -317,7 +318,7 @@ test_header_fragment_fuzzing(void)
     settings.on_header_value = on_header_value;
     settings.on_header_value_complete = on_header_value_complete;
     settings.on_headers_complete = on_headers_complete;
-    s->settings = settings;
+    *_csilk_server_h1_settings(s) = settings;
 
     srand(42);
 
@@ -333,8 +334,8 @@ test_header_fragment_fuzzing(void)
         client.ctx.read_buf_sizes = client.ctx.read_buf_sizes_embedded;
         _csilk_set_internal_client(&client.ctx, &client);
 
-        llhttp_init(&client.parser, HTTP_REQUEST, &settings);
-        client.parser.data = &client;
+        llhttp_init(_csilk_client_parser(&client), HTTP_REQUEST, &settings);
+        _csilk_client_parser(&client)->data = &client;
 
         size_t offset = 0;
         while (offset < req_len) {
@@ -348,7 +349,7 @@ test_header_fragment_fuzzing(void)
             buf[chunk] = '\0';
             _csilk_ctx_register_pooled_read_buffer(&client.ctx, buf, 0);
 
-            enum llhttp_errno err = llhttp_execute(&client.parser, buf, chunk);
+            enum llhttp_errno err = llhttp_execute(_csilk_client_parser(&client), buf, chunk);
 
             if (err != HPE_OK) {
                 FAIL("Parse error in header fuzzer");

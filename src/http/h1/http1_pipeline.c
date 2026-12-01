@@ -15,6 +15,7 @@
 #include "internal/ctx_internal.h"
 #include "base/header_map.h"
 #include "csilk/core/http/h2.h"
+#include "http/h1/http1_internal.h"
 #include "internal/srv_impl.h"
 
 /* --- Post-response cleanup --- */
@@ -77,7 +78,7 @@ _csilk_handle_post_response(csilk_client_t* client, int keep_alive)
         _csilk_conn_set_state(client, CSILK_CONN_READING);
         unsigned int idle_timeout = _csilk_server_get_idle_timeout_ms(client->server);
         csilk_io_timer_start(&client->timer, on_idle_timeout, idle_timeout, 0);
-        llhttp_resume(&client->parser);
+        llhttp_resume(_csilk_client_parser(client));
         _csilk_client_read_start(client);
     } else {
         if (client->pending_writes > 0) {

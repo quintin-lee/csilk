@@ -4,6 +4,7 @@
  */
 
 #include <assert.h>
+#include <nghttp2/nghttp2.h>
 #include <openssl/ssl.h>
 #include "internal/srv_internal.h"
 #include "internal/srv_impl.h"

@@ -24,6 +24,7 @@
 #include "csilk/test/test.h"
 #include "internal/internal.h"
 #include "internal/ctx_internal.h"
+#include "http/h1/http1_internal.h"
 #include "internal/srv_impl.h"
 
 /*
@@ -96,8 +97,8 @@ test_oom_http_parser()
      */
     _csilk_ctx_init(&client.ctx, s, nullptr);
 
-    llhttp_init(&client.parser, HTTP_REQUEST, &s->settings);
-    client.parser.data = &client;
+    llhttp_init(_csilk_client_parser(&client), HTTP_REQUEST, _csilk_server_h1_settings(s));
+    _csilk_client_parser(&client)->data = &client;
 
     /*
      * A short HTTP/1.1 GET request with a body ("hello").
@@ -131,8 +132,8 @@ test_oom_http_parser()
         g_oom_count = 0;
 
         /* Reset the llhttp parser state machine for a fresh parse. */
-        llhttp_init(&client.parser, HTTP_REQUEST, &s->settings);
-        client.parser.data = &client;
+        llhttp_init(_csilk_client_parser(&client), HTTP_REQUEST, _csilk_server_h1_settings(s));
+        _csilk_client_parser(&client)->data = &client;
 
         /*
          * Run the parser.  Depending on g_oom_fail_after this may:
@@ -141,7 +142,7 @@ test_oom_http_parser()
          *     callback returns non-zero after an allocation fails
          *   - abort early because llhttp itself runs out of memory
          */
-        enum llhttp_errno err = llhttp_execute(&client.parser, req, strlen(req));
+        enum llhttp_errno err = llhttp_execute(_csilk_client_parser(&client), req, strlen(req));
 
         /*
          * CRITICAL: clean up after every iteration.

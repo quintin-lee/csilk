@@ -13,8 +13,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <llhttp.h>
 
+#include "http/h1/http1_internal.h"
 #include "internal/internal.h"
 #include "internal/srv_internal.h"
 #include "csilk/core/http/h2.h"
@@ -261,15 +261,19 @@ process_tls_read(csilk_client_t* client)
                 break;
             }
         } else {
-            enum llhttp_errno err = llhttp_execute(&client->parser, buf, (size_t)n);
+            enum llhttp_errno err = llhttp_execute(_csilk_client_parser(client), buf, (size_t)n);
             if (err != HPE_OK && err != HPE_PAUSED && err != HPE_PAUSED_UPGRADE) {
                 if (err == HPE_CLOSED_CONNECTION) {
-                    llhttp_init(&client->parser, HTTP_REQUEST, &client->server->settings);
-                    client->parser.data = client;
+                    llhttp_init(_csilk_client_parser(client),
+                                HTTP_REQUEST,
+                                _csilk_server_h1_settings(client->server));
+                    _csilk_client_parser(client)->data = client;
                 } else {
                     CSILK_LOG_E("TLS: Parse error: %s %s",
                                 llhttp_errno_name(err),
-                                client->parser.reason ? client->parser.reason : "unknown reason");
+                                _csilk_client_parser(client)->reason
+                                    ? _csilk_client_parser(client)->reason
+                                    : "unknown reason");
                     if (!csilk_io_is_closing((csilk_io_handle_t*)&client->handle)) {
                         csilk_io_close((csilk_io_handle_t*)&client->handle, on_close);
                     }

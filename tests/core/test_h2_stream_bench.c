@@ -7,6 +7,7 @@
 #include "internal/internal.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
+#include <nghttp2/nghttp2.h>
 #include "internal/srv_internal.h"
 #include "internal/srv_impl.h"
 #include "base/header_map.h"

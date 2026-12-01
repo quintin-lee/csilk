@@ -57,6 +57,7 @@ main(void)
 #include <unistd.h>
 
 #include "internal/ctx_internal.h"
+#include "http/h1/http1_internal.h"
 #include "internal/srv_impl.h"
 #include "internal/srv_internal.h"
 #include "base/header_map.h"
@@ -344,14 +345,14 @@ profile_end_to_end_pipeline(void)
     client->ctx.arena = pool_get_arena(wp);
     client->ctx._internal_client = client;
 
-    llhttp_init(&client->parser, HTTP_REQUEST, &server->settings);
-    client->parser.data = client;
+    llhttp_init(_csilk_client_parser(client), HTTP_REQUEST, _csilk_server_h1_settings(server));
+    _csilk_client_parser(client)->data = client;
 
     for (int i = 0; i < PROFILE_REQUESTS; i++) {
         uint64_t t0 = rdtsc();
 
         /* 1. on_read + llhttp_execute */
-        llhttp_execute(&client->parser, raw_http_req, raw_len);
+        llhttp_execute(_csilk_client_parser(client), raw_http_req, raw_len);
 
         /* 2. Hot response generation */
         csilk_ctx_t* c = &client->ctx;
@@ -363,7 +364,7 @@ profile_end_to_end_pipeline(void)
 
         /* 3. Pipeline serialization + buffer cleanup */
         csilk_ctx_cleanup(c);
-        llhttp_reset(&client->parser);
+        llhttp_reset(_csilk_client_parser(client));
 
         uint64_t t1 = rdtsc();
         latencies[i] = t1 - t0;

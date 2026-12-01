@@ -16,6 +16,7 @@
 #include "internal/ctx_internal.h"
 #include "base/header_map.h"
 #include "csilk/core/http/h2.h"
+#include "http/h1/http1_internal.h"
 #include "internal/srv_impl.h"
 
 /* --- Sendfile completion --- */
@@ -35,7 +36,7 @@ on_sendfile_complete(csilk_io_fs_t* req)
         return;
     }
 
-    int keep_alive = llhttp_should_keep_alive(&client->parser);
+    int keep_alive = llhttp_should_keep_alive(_csilk_client_parser(client));
     client->keep_alive = (int)keep_alive;
 
     if (_csilk_server_get_write_timeout_ms(client->server) > 0) {

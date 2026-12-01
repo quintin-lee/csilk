@@ -24,6 +24,7 @@
 
 #include "internal/ctx_internal.h"
 #include "csilk/core/http/h2.h"
+#include "http/h1/http1_internal.h"
 #include "internal/srv_impl.h"
 #include "internal/srv_internal.h"
 #include "base/header_map.h"
@@ -269,8 +270,8 @@ test_scenario_fragmented_http_parsing(void)
     client->owner_pool = wp;
     client->ctx.arena = pool_get_arena(wp);
 
-    llhttp_init(&client->parser, HTTP_REQUEST, &server->settings);
-    client->parser.data = client;
+    llhttp_init(_csilk_client_parser(client), HTTP_REQUEST, _csilk_server_h1_settings(server));
+    _csilk_client_parser(client)->data = client;
 
     /* Feed request split across 1-byte chunks */
     const char* raw_req = "POST /submit HTTP/1.1\r\n"
@@ -282,7 +283,7 @@ test_scenario_fragmented_http_parsing(void)
 
     size_t len = strlen(raw_req);
     for (size_t i = 0; i < len; i++) {
-        enum llhttp_errno err = llhttp_execute(&client->parser, &raw_req[i], 1);
+        enum llhttp_errno err = llhttp_execute(_csilk_client_parser(client), &raw_req[i], 1);
         ASSERT_TRUE("FragHTTP",
                     err == HPE_OK || (i == len - 1 && err == HPE_PAUSED_UPGRADE),
                     "Fragmented HTTP byte parse failed");

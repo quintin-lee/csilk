@@ -12,7 +12,6 @@
  */
 
 #include <limits.h>
-#include <llhttp.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,6 +35,7 @@
 #include "internal/internal.h"
 #include "csilk/core/sync.h"
 #include "csilk/core/server/hot_reload.h"
+#include "http/h1/http1_internal.h"
 #include "internal/srv_internal.h"
 #include "internal/srv_impl.h"
 
@@ -314,16 +314,17 @@ csilk_server_new(csilk_router_t* router)
 #endif
 
     s->hot_reload_ctx = NULL;
-    llhttp_settings_init(&s->settings);
-    s->settings.on_message_begin = on_message_begin;
-    s->settings.on_url = on_url;
-    s->settings.on_header_field = on_header_field;
-    s->settings.on_header_field_complete = on_header_field_complete;
-    s->settings.on_header_value = on_header_value;
-    s->settings.on_header_value_complete = on_header_value_complete;
-    s->settings.on_headers_complete = on_headers_complete;
-    s->settings.on_body = on_body;
-    s->settings.on_message_complete = on_message_complete;
+    llhttp_settings_t* h1_settings = _csilk_server_h1_settings(s);
+    llhttp_settings_init(h1_settings);
+    h1_settings->on_message_begin = on_message_begin;
+    h1_settings->on_url = on_url;
+    h1_settings->on_header_field = on_header_field;
+    h1_settings->on_header_field_complete = on_header_field_complete;
+    h1_settings->on_header_value = on_header_value;
+    h1_settings->on_header_value_complete = on_header_value_complete;
+    h1_settings->on_headers_complete = on_headers_complete;
+    h1_settings->on_body = on_body;
+    h1_settings->on_message_complete = on_message_complete;
 
     csilk_mutex_init(&s->hook_mutex);
     csilk_mutex_init(&s->config_mutex);

@@ -4,6 +4,7 @@
  */
 
 #include <openssl/ssl.h>
+#include "http/h1/http1_internal.h"
 #include "internal/srv_internal.h"
 #include "internal/srv_impl.h"
 
@@ -136,8 +137,8 @@ on_new_connection(csilk_io_stream_t* server_stream, int status)
             csilk_io_tcp_nodelay(&client->handle, 1);
         }
         client->protocol = CSILK_PROTO_HTTP1;
-        llhttp_init(&client->parser, HTTP_REQUEST, &server->settings);
-        client->parser.data = client;
+        llhttp_init(_csilk_client_parser(client), HTTP_REQUEST, _csilk_server_h1_settings(server));
+        _csilk_client_parser(client)->data = client;
 
         _csilk_trigger_hooks(server, &client->ctx, CSILK_HOOK_CONN_OPEN);
 
@@ -294,14 +295,18 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
             }
             is_registered = 1;
 
-            enum llhttp_errno err = llhttp_execute(&client->parser, base, nread);
+            enum llhttp_errno err = llhttp_execute(_csilk_client_parser(client), base, nread);
             if (err == HPE_CLOSED_CONNECTION) {
-                llhttp_init(&client->parser, HTTP_REQUEST, &client->server->settings);
-                client->parser.data = client;
+                llhttp_init(_csilk_client_parser(client),
+                            HTTP_REQUEST,
+                            _csilk_server_h1_settings(client->server));
+                _csilk_client_parser(client)->data = client;
             } else if (err != HPE_OK && err != HPE_PAUSED && err != HPE_PAUSED_UPGRADE) {
                 CSILK_LOG_E("Connection: HTTP parse error: %s %s",
                             llhttp_errno_name(err),
-                            client->parser.reason ? client->parser.reason : "unknown reason");
+                            _csilk_client_parser(client)->reason
+                                ? _csilk_client_parser(client)->reason
+                                : "unknown reason");
 
                 if (!csilk_io_is_closing((csilk_io_handle_t*)stream)) {
                     extern void on_close(csilk_io_handle_t * handle);

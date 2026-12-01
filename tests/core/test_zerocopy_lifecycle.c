@@ -12,6 +12,7 @@
 
 #include "csilk/csilk.h"
 #include "internal/internal.h"
+#include "http/h1/http1_internal.h"
 #include "internal/srv_internal.h"
 #include "internal/srv_impl.h"
 #include "internal/ctx_internal.h"
@@ -192,12 +193,12 @@ test_single_chunk_body_borrowed_view(void)
     settings.on_headers_complete = on_headers_complete;
     settings.on_body = on_body;
     settings.on_message_complete = test_on_message_complete;
-    s->settings = settings;
+    *_csilk_server_h1_settings(s) = settings;
 
-    llhttp_init(&client.parser, HTTP_REQUEST, &settings);
-    client.parser.data = &client;
+    llhttp_init(_csilk_client_parser(&client), HTTP_REQUEST, &settings);
+    _csilk_client_parser(&client)->data = &client;
 
-    llhttp_execute(&client.parser, read_buf, req_len);
+    llhttp_execute(_csilk_client_parser(&client), read_buf, req_len);
 
     /* Assertions */
     if (!client.ctx.request.body || client.ctx.request.body_len != 13 ||
@@ -269,10 +270,10 @@ test_multi_chunk_body_upgrade(void)
     settings.on_headers_complete = on_headers_complete;
     settings.on_body = on_body;
     settings.on_message_complete = test_on_message_complete;
-    s->settings = settings;
+    *_csilk_server_h1_settings(s) = settings;
 
-    llhttp_init(&client.parser, HTTP_REQUEST, &settings);
-    client.parser.data = &client;
+    llhttp_init(_csilk_client_parser(&client), HTTP_REQUEST, &settings);
+    _csilk_client_parser(&client)->data = &client;
 
     /* Chunk 1: Headers + First part of body */
     char*       buf1 = (char*)wp->read_buf_tiers[0][--wp->read_buf_counts[0]];
@@ -283,7 +284,7 @@ test_multi_chunk_body_upgrade(void)
                         "ABCDE";
     memcpy(buf1, part1, strlen(part1));
     _csilk_ctx_register_pooled_read_buffer(&client.ctx, buf1, CSILK_READ_BUF_4KB);
-    llhttp_execute(&client.parser, buf1, strlen(part1));
+    llhttp_execute(_csilk_client_parser(&client), buf1, strlen(part1));
 
     if (client.ctx.request.body_ownership != CSILK_OWN_BORROWED) {
         FAIL("Chunk 1 body should be borrowed");
@@ -297,7 +298,7 @@ test_multi_chunk_body_upgrade(void)
     const char* part2 = "FGHIJ";
     memcpy(buf2, part2, strlen(part2));
     _csilk_ctx_register_pooled_read_buffer(&client.ctx, buf2, CSILK_READ_BUF_4KB);
-    llhttp_execute(&client.parser, buf2, strlen(part2));
+    llhttp_execute(_csilk_client_parser(&client), buf2, strlen(part2));
 
     /* Verify upgrade to pooled heap */
     if (client.ctx.request.body_ownership != CSILK_OWN_POOL) {
@@ -363,11 +364,11 @@ test_async_response_buffer_safety(void)
     llhttp_settings_init(&settings);
     settings.on_body = on_body;
     settings.on_message_complete = test_on_message_complete;
-    s->settings = settings;
+    *_csilk_server_h1_settings(s) = settings;
 
-    llhttp_init(&client.parser, HTTP_REQUEST, &settings);
-    client.parser.data = &client;
-    llhttp_execute(&client.parser, read_buf, strlen(req));
+    llhttp_init(_csilk_client_parser(&client), HTTP_REQUEST, &settings);
+    _csilk_client_parser(&client)->data = &client;
+    llhttp_execute(_csilk_client_parser(&client), read_buf, strlen(req));
 
     /* Acquire async lease */
     csilk_async_token_t token = csilk_ctx_acquire_async(&client.ctx);
@@ -441,10 +442,10 @@ test_keepalive_multi_cycle_isolation(void)
     settings.on_headers_complete = on_headers_complete;
     settings.on_body = on_body;
     settings.on_message_complete = test_on_message_complete;
-    s->settings = settings;
+    *_csilk_server_h1_settings(s) = settings;
 
-    llhttp_init(&client.parser, HTTP_REQUEST, &settings);
-    client.parser.data = &client;
+    llhttp_init(_csilk_client_parser(&client), HTTP_REQUEST, &settings);
+    _csilk_client_parser(&client)->data = &client;
 
     for (int cycle = 0; cycle < 50; cycle++) {
         char* buf = (char*)wp->read_buf_tiers[0][--wp->read_buf_counts[0]];
@@ -465,7 +466,7 @@ test_keepalive_multi_cycle_isolation(void)
         memcpy(buf, req, len);
         _csilk_ctx_register_pooled_read_buffer(&client.ctx, buf, CSILK_READ_BUF_4KB);
 
-        llhttp_execute(&client.parser, buf, len);
+        llhttp_execute(_csilk_client_parser(&client), buf, len);
 
         /* Verify current cycle values */
         char expected_body[16];
@@ -481,7 +482,7 @@ test_keepalive_multi_cycle_isolation(void)
 
         /* Post-response cleanup and resume for next keep-alive cycle */
         csilk_ctx_cleanup(&client.ctx);
-        llhttp_resume(&client.parser);
+        llhttp_resume(_csilk_client_parser(&client));
 
         if (wp->read_buf_counts[0] != CSILK_READ_BUF_POOL_SIZE) {
             FAIL("Buffer leak in keep-alive cycle");
@@ -527,7 +528,7 @@ test_chunk_boundary_random_fuzzing(void)
     settings.on_headers_complete = on_headers_complete;
     settings.on_body = on_body;
     settings.on_message_complete = test_on_message_complete;
-    s->settings = settings;
+    *_csilk_server_h1_settings(s) = settings;
 
     srand(1337); /* Deterministic seed for reproducible fuzzing */
 
@@ -544,8 +545,8 @@ test_chunk_boundary_random_fuzzing(void)
         client.ctx.read_buf_sizes = client.ctx.read_buf_sizes_embedded;
         _csilk_set_internal_client(&client.ctx, &client);
 
-        llhttp_init(&client.parser, HTTP_REQUEST, &settings);
-        client.parser.data = &client;
+        llhttp_init(_csilk_client_parser(&client), HTTP_REQUEST, &settings);
+        _csilk_client_parser(&client)->data = &client;
 
         size_t offset = 0;
         while (offset < full_len) {
@@ -561,14 +562,16 @@ test_chunk_boundary_random_fuzzing(void)
 
             _csilk_ctx_register_pooled_read_buffer(&client.ctx, chunk_buf, 0);
 
-            enum llhttp_errno err = llhttp_execute(&client.parser, chunk_buf, chunk_size);
+            enum llhttp_errno err =
+                llhttp_execute(_csilk_client_parser(&client), chunk_buf, chunk_size);
             if (err != HPE_OK && err != HPE_PAUSED) {
                 printf("Fuzzing parse error at offset %zu / %zu (chunk_size %zu): %s (%s)\n",
                        offset,
                        full_len,
                        chunk_size,
                        llhttp_errno_name(err),
-                       client.parser.reason ? client.parser.reason : "none");
+                       _csilk_client_parser(&client)->reason ? _csilk_client_parser(&client)->reason
+                                                             : "none");
                 printf("Chunk content: '%.*s'\n", (int)chunk_size, chunk_buf);
                 FAIL("Parse error during chunk boundary fuzzing");
                 csilk_ctx_cleanup(&client.ctx);
