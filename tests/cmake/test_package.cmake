@@ -133,6 +133,9 @@ endif()
 if(NOT EXISTS "${_prefix}/include/csilk/drivers/cipher.h")
   message(FATAL_ERROR "missing Web Core header: drivers/cipher.h")
 endif()
+if(NOT EXISTS "${_prefix}/include/csilk/core/plugin_spi.h")
+  message(FATAL_ERROR "missing Web Core header: core/plugin_spi.h")
+endif()
 if(CSILK_ENABLE_VECTOR)
   if(NOT EXISTS "${_prefix}/include/csilk/drivers/vector.h")
     message(FATAL_ERROR "missing enabled optional header: drivers/vector.h")
@@ -278,9 +281,26 @@ if(_pkg_config_exe AND NOT CSILK_USE_URING)
   endif()
 endif()
 
+if(NOT CSILK_ENABLE_VECTOR AND DEFINED CSILK_SOURCE_DIR)
+  file(GLOB _vec_ext_srcs
+      "${CSILK_SOURCE_DIR}/src/modules/vector/*.c"
+      "${CSILK_SOURCE_DIR}/src/modules/vector/*.h")
+  file(MAKE_DIRECTORY
+      "${_consumer}/ext_vector/src"
+      "${_consumer}/ext_vector/modules/common"
+      "${_consumer}/ext_vector/include/csilk/drivers")
+  file(COPY ${_vec_ext_srcs} DESTINATION "${_consumer}/ext_vector/src")
+  file(COPY "${CSILK_SOURCE_DIR}/src/modules/common/curl_common.h"
+      DESTINATION "${_consumer}/ext_vector/modules/common")
+  file(COPY "${CSILK_SOURCE_DIR}/include/csilk/drivers/vector.h"
+      DESTINATION "${_consumer}/ext_vector/include/csilk/drivers")
+endif()
+
 file(WRITE "${_consumer}/CMakeLists.txt" [=[
 cmake_minimum_required(VERSION 3.17)
 project(csilk_package_consumer C)
+set(CMAKE_C_STANDARD 23)
+set(CMAKE_C_STANDARD_REQUIRED ON)
 
 find_package(csilk CONFIG REQUIRED)
 
@@ -448,11 +468,141 @@ int main(void) {
     target_compile_options(csilk_vector_plugin_consumer PRIVATE -fsanitize=address)
   endif()
 endif()
+
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/plugin_spi_consumer.c" [==[
+#include <assert.h>
+#include <stddef.h>
+#include "csilk/core/ctx/context.h"
+#include "csilk/core/plugin_spi.h"
+#include "csilk/core/server/server.h"
+
+static int g_spi_teardown_calls = 0;
+
+static void spi_metrics_cb(csilk_ctx_t* c, csilk_metrics_emit_fn emit, void* writer) {
+    (void)c; (void)emit; (void)writer;
+}
+static csilk_json_t* spi_admin_stats_cb(csilk_ctx_t* c) {
+    (void)c;
+    return NULL;
+}
+static void spi_admin_mon_cb(csilk_ctx_t* c) {
+    (void)c;
+}
+static void spi_route_cb(csilk_ctx_t* c) {
+    (void)c;
+}
+static void spi_teardown_cb(csilk_server_t* server) {
+    (void)server;
+    g_spi_teardown_calls++;
+}
+
+int main(void) {
+    static const int v1 = 11;
+    static const int v2 = 22;
+
+    assert(csilk_plugin_register_capability("ext.pkg.cap", &v1) == 0);
+    assert(csilk_plugin_get_capability("ext.pkg.cap") == &v1);
+    assert(csilk_plugin_register_capability("ext.pkg.cap", &v2) == 0);
+    assert(csilk_plugin_get_capability("ext.pkg.cap") == &v2);
+    assert(csilk_plugin_register_capability("ext.pkg.cap", NULL) == 0);
+    assert(csilk_plugin_get_capability("ext.pkg.cap") == NULL);
+
+    assert(csilk_obs_register_metrics("ext_pkg_mod", spi_metrics_cb) == 0);
+    assert(csilk_obs_register_admin_stats("ext_pkg_mod", spi_admin_stats_cb) == 0);
+    assert(csilk_obs_register_admin_monitor("ext_pkg_mod", spi_admin_mon_cb, spi_admin_mon_cb) == 0);
+    assert(csilk_obs_register_route("ext_pkg_route", "GET", "/_ext_pkg", spi_route_cb) == 0);
+
+    csilk_server_t* srv = csilk_server_new(NULL);
+    assert(srv != NULL);
+    int payload = 99;
+    assert(csilk_server_set_ext(srv, "ext.pkg.slot", &payload, spi_teardown_cb) == 0);
+    assert(csilk_server_get_ext(srv, "ext.pkg.slot") == &payload);
+    csilk_server_free(srv);
+    assert(g_spi_teardown_calls == 1);
+
+    assert(csilk_ctx_ref(NULL) == -1);
+    csilk_ctx_unref(NULL);
+    assert(csilk_dispatch_try(NULL, NULL, NULL) == -1);
+    return 0;
+}
+]==])
+add_executable(csilk_plugin_spi_consumer "${CMAKE_CURRENT_BINARY_DIR}/plugin_spi_consumer.c")
+if(CSILK_BUILD_SHARED)
+  target_link_libraries(csilk_plugin_spi_consumer PRIVATE csilk::shared)
+  if(DEFINED CSILK_TEST_PREFIX)
+    set_target_properties(csilk_plugin_spi_consumer PROPERTIES
+        BUILD_RPATH "${CSILK_TEST_PREFIX}/lib;${CSILK_TEST_PREFIX}/lib64")
+  endif()
+else()
+  target_link_libraries(csilk_plugin_spi_consumer PRIVATE csilk::http)
+endif()
+if(USE_ASAN)
+  target_compile_options(csilk_plugin_spi_consumer PRIVATE -fsanitize=address)
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/ext_vector")
+  find_package(CURL QUIET)
+  if(TARGET CURL::libcurl)
+    file(GLOB EXT_VECTOR_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/ext_vector/src/*.c")
+    add_library(ext_csilk_vector STATIC ${EXT_VECTOR_SRCS})
+    target_compile_definitions(ext_csilk_vector PRIVATE _GNU_SOURCE)
+    target_include_directories(ext_csilk_vector
+        PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ext_vector"
+        PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/ext_vector/include")
+    target_link_libraries(ext_csilk_vector
+        PUBLIC csilk::base
+        PRIVATE csilk::runtime CURL::libcurl)
+    if(NOT APPLE AND NOT WIN32)
+      target_link_libraries(ext_csilk_vector PRIVATE m)
+    endif()
+    if(USE_ASAN)
+      target_compile_options(ext_csilk_vector PRIVATE -fsanitize=address)
+    endif()
+
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/ext_vector_smoke.c" [==[
+#include <assert.h>
+#include <stddef.h>
+#include <string.h>
+#include "csilk/drivers/vector.h"
+
+int main(void) {
+    csilk_vector_db_t* db = csilk_vector_db_new_embedded(3, 1);
+    assert(db != NULL);
+
+    float vec[3] = {1.0f, 0.0f, 0.5f};
+    csilk_vector_point_t pt = {
+        .id = "ext_vec_1",
+        .vector = vec,
+        .dimension = 3,
+        .payload = NULL,
+    };
+    assert(csilk_vector_db_upsert(db, "default", &pt, 1) == 0);
+
+    csilk_vector_search_response_t res;
+    memset(&res, 0, sizeof(res));
+    assert(csilk_vector_db_search(db, "default", vec, 3, 1, &res) == 0);
+    assert(res.count == 1);
+    assert(res.results != NULL);
+    assert(strcmp(res.results[0].id, "ext_vec_1") == 0);
+
+    csilk_vector_search_response_free(&res);
+    csilk_vector_db_free(db);
+    return 0;
+}
+]==])
+    add_executable(csilk_ext_vector_smoke "${CMAKE_CURRENT_BINARY_DIR}/ext_vector_smoke.c")
+    target_link_libraries(csilk_ext_vector_smoke PRIVATE ext_csilk_vector)
+    if(USE_ASAN)
+      target_compile_options(csilk_ext_vector_smoke PRIVATE -fsanitize=address)
+    endif()
+  endif()
+endif()
 ]=])
 
 set(_consumer_cmake_args
     -S "${_consumer}"
     -B "${_consumer}/build"
+    "-DCSILK_TEST_PREFIX=${_prefix}"
 )
 if(DEFINED CMAKE_PREFIX_PATH AND CMAKE_PREFIX_PATH)
   list(APPEND _consumer_cmake_args "-DCMAKE_PREFIX_PATH=${_prefix};${CMAKE_PREFIX_PATH}")
@@ -518,6 +668,29 @@ if(CSILK_ENABLE_VECTOR)
   if(NOT _vec_plugin_rc EQUAL 0)
     message(FATAL_ERROR "out-of-tree vector plugin consumer failed (rc=${_vec_plugin_rc}):\n${_vec_plugin_out}\n${_vec_plugin_err}")
   endif()
+endif()
+
+execute_process(
+    COMMAND "${_consumer}/build/csilk_plugin_spi_consumer"
+    RESULT_VARIABLE _spi_consumer_rc
+    OUTPUT_VARIABLE _spi_consumer_out
+    ERROR_VARIABLE _spi_consumer_err
+)
+if(NOT _spi_consumer_rc EQUAL 0)
+  message(FATAL_ERROR "out-of-tree plugin SPI consumer failed (rc=${_spi_consumer_rc}):\n${_spi_consumer_out}\n${_spi_consumer_err}")
+endif()
+
+if(EXISTS "${_consumer}/build/csilk_ext_vector_smoke")
+  execute_process(
+      COMMAND "${_consumer}/build/csilk_ext_vector_smoke"
+      RESULT_VARIABLE _ext_vec_rc
+      OUTPUT_VARIABLE _ext_vec_out
+      ERROR_VARIABLE _ext_vec_err
+  )
+  if(NOT _ext_vec_rc EQUAL 0)
+    message(FATAL_ERROR "out-of-tree ext_csilk_vector smoke test failed (rc=${_ext_vec_rc}):\n${_ext_vec_out}\n${_ext_vec_err}")
+  endif()
+  message(STATUS "out-of-tree vector module standalone build + smoke run passed")
 endif()
 
 message(STATUS "installed csilk package target contract passed")
