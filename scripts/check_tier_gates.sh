@@ -21,7 +21,7 @@
 #   --max-sys-io-lines N       Max lines in include/csilk/core/sys_io.h (default: 750)
 #   --max-sys-io-inline N      Max static inline definitions in sys_io.h (default: 20)
 #   --max-db-c-lines N         Max lines in src/modules/db/db.c (default: 900)
-#   --max-core-c-lines N       Max lines for any single T1 Core .c file (default: 1200)
+#   --max-core-c-lines N       Max lines for any single T1 Core .c file (default: 960)
 #   -h, --help                 Show this help
 
 set -euo pipefail
@@ -37,7 +37,7 @@ MIN_T2_COV=70
 MAX_SYS_IO_LINES=750
 MAX_SYS_IO_INLINE=20
 MAX_DB_C_LINES=900
-MAX_CORE_C_LINES=1200
+MAX_CORE_C_LINES=960
 BUILD_DIR=""
 COVERAGE_XML=""
 EXCLUDE_LIVE_DB=0
