@@ -412,6 +412,36 @@ print(f"  {mark} T1 Core .c max lines: {max_core_file[1]} ({max_core_file[0]}; "
 for rel_c, lines in over_core_limit:
     fail(f"T1 Core file {rel_c} has {lines} lines > budget {max_core_c_lines}")
 
+# Public header CSILK_INTERNAL leakage check (only types.h #define + max 2 log macros in log.h)
+pub_internal_leaks = []
+log_h_internal_count = 0
+pub_inc_root = root / "include/csilk"
+if pub_inc_root.is_dir():
+    for path in sorted(pub_inc_root.rglob("*.h")):
+        if not path.is_file():
+            continue
+        rel_path = str(path.relative_to(root)).replace("\\", "/")
+        for idx, line in enumerate(path.open(errors="ignore"), 1):
+            if not re.search(r"\bCSILK_INTERNAL\b", line):
+                continue
+            if rel_path == "include/csilk/core/types.h" and re.match(
+                r"\s*#\s*define\s+CSILK_INTERNAL\b", line
+            ):
+                continue
+            if rel_path == "include/csilk/core/log.h":
+                log_h_internal_count += 1
+                if log_h_internal_count > 2:
+                    pub_internal_leaks.append(f"{rel_path}:{idx}: exceeds max 2 log decls")
+            else:
+                pub_internal_leaks.append(f"{rel_path}:{idx}: {line.strip()}")
+mark = "✔" if not pub_internal_leaks else "✖"
+print(
+    f"  {mark} Public headers non-log CSILK_INTERNAL leaks: {len(pub_internal_leaks)} "
+    f"(budget 0; log.h={log_h_internal_count}/2)"
+)
+for leak in pub_internal_leaks:
+    fail(f"public header exposes CSILK_INTERNAL: {leak}")
+
 # 4. Optional Cobertura XML coverage gate
 if coverage_xml:
     xml_path = pathlib.Path(coverage_xml)
