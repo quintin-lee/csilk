@@ -55,3 +55,6 @@ CSILK_INTERNAL int   _csilk_client_unref(csilk_client_t* client);
 CSILK_INTERNAL int   _csilk_dispatch_try(csilk_ctx_t* c, void (*cb)(void* arg), void* arg);
 CSILK_INTERNAL void  _csilk_send_response(csilk_ctx_t* c);
 CSILK_INTERNAL int   _csilk_server_sse_send(csilk_ctx_t* c, const char* event, const char* data);
+
+/* --- Context accessors (csilk_http) --- */
+CSILK_INTERNAL csilk_storage_driver_t* _csilk_ctx_get_storage_driver(csilk_ctx_t* c);

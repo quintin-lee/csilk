@@ -17,7 +17,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/drivers/db.h"
-#include "internal/ctx_internal.h"
+#include "internal/module_spi.h"
 #include "modules/db/redis_internal.h"
 
 typedef struct {
@@ -67,8 +67,9 @@ _redis_op_get_fn(void* raw_conn, void* user_ctx)
     size_t      lens[] = {3, strlen(op->key)};
     redisReply* reply = redisCommandArgv(conn->c, 2, argv, lens);
     if (reply) {
-        if (reply->type == REDIS_REPLY_STRING && reply->str && op->c->arena) {
-            op->out_ptr = csilk_arena_strdup(op->c->arena, reply->str);
+        csilk_arena_t* arena = csilk_get_arena(op->c);
+        if (reply->type == REDIS_REPLY_STRING && reply->str && arena) {
+            op->out_ptr = csilk_arena_strdup(arena, reply->str);
         }
         freeReplyObject(reply);
     }
@@ -231,7 +232,7 @@ redis_storage_set(csilk_ctx_t* c, const char* key, void* value)
     if (!c || !key || !value) {
         return;
     }
-    redis_storage_driver_t* drv = (redis_storage_driver_t*)c->storage_driver;
+    redis_storage_driver_t* drv = (redis_storage_driver_t*)_csilk_ctx_get_storage_driver(c);
     if (!drv || !drv->pool) {
         return;
     }
@@ -254,7 +255,7 @@ redis_storage_get(csilk_ctx_t* c, const char* key)
     if (!c || !key) {
         return NULL;
     }
-    redis_storage_driver_t* drv = (redis_storage_driver_t*)c->storage_driver;
+    redis_storage_driver_t* drv = (redis_storage_driver_t*)_csilk_ctx_get_storage_driver(c);
     if (!drv || !drv->pool) {
         return NULL;
     }
@@ -290,7 +291,7 @@ redis_storage_set_string(csilk_ctx_t* c, const char* key, const char* value, int
     if (!c || !key || !value) {
         return -1;
     }
-    redis_storage_driver_t* drv = (redis_storage_driver_t*)c->storage_driver;
+    redis_storage_driver_t* drv = (redis_storage_driver_t*)_csilk_ctx_get_storage_driver(c);
     if (!drv || !drv->pool) {
         return -1;
     }
@@ -317,7 +318,7 @@ redis_storage_get_string(csilk_ctx_t* c, const char* key)
     if (!c || !key) {
         return NULL;
     }
-    redis_storage_driver_t* drv = (redis_storage_driver_t*)c->storage_driver;
+    redis_storage_driver_t* drv = (redis_storage_driver_t*)_csilk_ctx_get_storage_driver(c);
     if (!drv || !drv->pool) {
         return NULL;
     }
@@ -348,7 +349,7 @@ redis_storage_incr_with_ttl(csilk_ctx_t* c, const char* key, int ttl_sec, long l
     if (!c || !key) {
         return -1;
     }
-    redis_storage_driver_t* drv = (redis_storage_driver_t*)c->storage_driver;
+    redis_storage_driver_t* drv = (redis_storage_driver_t*)_csilk_ctx_get_storage_driver(c);
     if (!drv || !drv->pool) {
         return -1;
     }
@@ -382,7 +383,7 @@ redis_storage_sync_state(csilk_ctx_t* c, const char* key, int state, int ttl_sec
     if (!c || !key) {
         return -1;
     }
-    redis_storage_driver_t* drv = (redis_storage_driver_t*)c->storage_driver;
+    redis_storage_driver_t* drv = (redis_storage_driver_t*)_csilk_ctx_get_storage_driver(c);
     if (!drv || !drv->pool) {
         return -1;
     }

@@ -15,6 +15,7 @@
 #include <strings.h>
 
 #include "internal/ctx_internal.h"
+#include "internal/module_spi.h"
 #include "base/header_map.h"
 #include "http/ctx/query.h"
 #include "internal/internal.h"
@@ -688,4 +689,15 @@ void (*csilk_get_on_ws_message(csilk_ctx_t* c))(csilk_ctx_t*   c,
                                                 int            opcode)
 {
     return c ? c->on_ws_message : NULL;
+}
+
+/**
+ * @brief Internal: retrieve the active storage driver bound to a context.
+ * @param[in] c Request context (may be NULL).
+ * @return Storage driver vtable pointer, or NULL.
+ */
+CSILK_INTERNAL csilk_storage_driver_t*
+_csilk_ctx_get_storage_driver(csilk_ctx_t* c)
+{
+    return c ? c->storage_driver : NULL;
 }
