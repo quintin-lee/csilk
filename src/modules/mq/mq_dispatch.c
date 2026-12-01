@@ -16,22 +16,21 @@
 #include <string.h>
 #include <time.h>
 
+#include "csilk/core/ctx/context.h"
 #include "csilk/core/json/json.h"
 #include "csilk/core/log.h"
 #include "csilk/core/sync.h"
 #include "csilk/messaging/mq.h"
 #include "csilk/protocols/websocket.h"
-#include "internal/module_spi.h"
 #include "mq_internal.h"
 
 /* Forward declaration for synchronous MQ dispatch in io_uring backend */
 void on_mq_async(csilk_io_async_t* handle);
 
 typedef struct mq_ws_broadcast_task_s {
-    csilk_client_t* client;
-    csilk_ctx_t*    ctx;
-    char*           json;
-    size_t          len;
+    csilk_ctx_t* ctx;
+    char*        json;
+    size_t       len;
 } mq_ws_broadcast_task_t;
 
 static void
@@ -44,7 +43,7 @@ _mq_broadcast_dispatch_cb(void* arg)
     if (!csilk_ctx_is_closed(t->ctx)) {
         csilk_ws_send(t->ctx, (const uint8_t*)t->json, t->len, 0x1);
     }
-    _csilk_client_unref(t->client);
+    csilk_ctx_unref(t->ctx);
     free(t->json);
     free(t);
 }
@@ -87,11 +86,11 @@ _mq_broadcast(csilk_mq_t* mq, const char* event, const char* topic, size_t len)
             mq->monitor_count--;
             continue;
         }
-        csilk_client_t* cl = (csilk_client_t*)_csilk_get_internal_client(mc);
-        if (cl != NULL) {
+        if (csilk_ctx_ref(mc) > 0) {
             if (dispatch_count < dispatch_cap) {
-                _csilk_client_ref(cl);
                 dispatch_targets[dispatch_count++] = mc;
+            } else {
+                csilk_ctx_unref(mc);
             }
         } else if (inline_count < inline_cap) {
             inline_targets[inline_count++] = mc;
@@ -138,26 +137,20 @@ _mq_broadcast(csilk_mq_t* mq, const char* event, const char* topic, size_t len)
         }
         for (size_t i = 0; i < dispatch_count; i++) {
             csilk_ctx_t*            mc = dispatch_targets[i];
-            csilk_client_t*         cl = (csilk_client_t*)_csilk_get_internal_client(mc);
             mq_ws_broadcast_task_t* t = malloc(sizeof(mq_ws_broadcast_task_t));
             char*                   jcopy = malloc(json_len + 1);
             if (!t || !jcopy) {
                 free(t);
                 free(jcopy);
-                if (cl) {
-                    _csilk_client_unref(cl);
-                }
+                csilk_ctx_unref(mc);
                 continue;
             }
             memcpy(jcopy, json, json_len + 1);
-            t->client = cl;
             t->ctx = mc;
             t->json = jcopy;
             t->len = json_len;
-            if (_csilk_dispatch_try(mc, _mq_broadcast_dispatch_cb, t) != 0) {
-                if (cl) {
-                    _csilk_client_unref(cl);
-                }
+            if (csilk_dispatch_try(mc, _mq_broadcast_dispatch_cb, t) != 0) {
+                csilk_ctx_unref(mc);
                 free(t->json);
                 free(t);
             }
@@ -165,10 +158,7 @@ _mq_broadcast(csilk_mq_t* mq, const char* event, const char* topic, size_t len)
         free(json);
     } else {
         for (size_t i = 0; i < dispatch_count; i++) {
-            csilk_client_t* cl = (csilk_client_t*)_csilk_get_internal_client(dispatch_targets[i]);
-            if (cl) {
-                _csilk_client_unref(cl);
-            }
+            csilk_ctx_unref(dispatch_targets[i]);
         }
     }
 

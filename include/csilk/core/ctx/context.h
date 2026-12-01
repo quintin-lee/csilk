@@ -474,6 +474,40 @@ int csilk_ctx_is_closed(csilk_ctx_t* c);
 void csilk_dispatch(csilk_ctx_t* c, void (*cb)(void* arg), void* arg);
 
 /**
+ * @brief Acquire a lifetime reference on @p c's underlying connection.
+ *
+ * Safe to call from any thread while holding a valid context handle. Every call
+ * that returns 1 must be balanced by a matching csilk_ctx_unref().
+ *
+ * @param c The request context.
+ * @return 1 if a connection reference was acquired, 0 for standalone/mock contexts
+ *         without a backing connection, or -1 if @p c is NULL.
+ */
+int csilk_ctx_ref(csilk_ctx_t* c);
+
+/**
+ * @brief Release a lifetime reference acquired via csilk_ctx_ref().
+ *
+ * Safe no-op when @p c is NULL or has no backing connection.
+ *
+ * @param c The request context.
+ */
+void csilk_ctx_unref(csilk_ctx_t* c);
+
+/**
+ * @brief Dispatch a callback onto the context's owning worker event loop, reporting failure.
+ *
+ * Unlike csilk_dispatch(), returns -1 when @p c has no active worker loop or
+ * enqueueing fails so callers can release pending resources cleanly.
+ *
+ * @param c   The request context.
+ * @param cb  The callback function to execute.
+ * @param arg Opaque argument passed to @p cb.
+ * @return 0 on success, -1 on failure or unavailable worker.
+ */
+int csilk_dispatch_try(csilk_ctx_t* c, void (*cb)(void* arg), void* arg);
+
+/**
  * @brief Get the event loop associated with the request context.
  *
  * Resolves the event loop of the worker thread servicing this context.

@@ -16,11 +16,11 @@
 #include <string.h>
 #include <csilk/core/sys_io.h>
 
+#include "csilk/core/ctx/context.h"
 #include "csilk/core/json/json.h"
 #include "csilk/core/log.h"
 #include "csilk/core/sync.h"
 #include "csilk/protocols/websocket.h"
-#include "internal/module_spi.h"
 #include "internal/obs_registry.h"
 
 /* --- Global AI Metrics --- */
@@ -51,10 +51,9 @@ ai_ensure_monitor_init(void)
 }
 
 typedef struct ai_ws_broadcast_task_s {
-    csilk_client_t* client;
-    csilk_ctx_t*    ctx;
-    char*           json;
-    size_t          len;
+    csilk_ctx_t* ctx;
+    char*        json;
+    size_t       len;
 } ai_ws_broadcast_task_t;
 
 static void
@@ -67,7 +66,7 @@ _ai_broadcast_dispatch_cb(void* arg)
     if (!csilk_ctx_is_closed(t->ctx)) {
         csilk_ws_send(t->ctx, (const uint8_t*)t->json, t->len, 0x1);
     }
-    _csilk_client_unref(t->client);
+    csilk_ctx_unref(t->ctx);
     free(t->json);
     free(t);
 }
@@ -103,9 +102,7 @@ _csilk_ai_broadcast(const char* event,
             g_ai_monitor_count--;
             continue;
         }
-        csilk_client_t* client = (csilk_client_t*)_csilk_get_internal_client(mc);
-        if (client != NULL) {
-            _csilk_client_ref(client);
+        if (csilk_ctx_ref(mc) > 0) {
             dispatch_targets[dispatch_count++] = mc;
         } else {
             inline_targets[inline_count++] = mc;
@@ -121,10 +118,7 @@ _csilk_ai_broadcast(const char* event,
     csilk_json_t* root = csilk_json_object();
     if (!root) {
         for (size_t i = 0; i < dispatch_count; i++) {
-            csilk_client_t* cl = (csilk_client_t*)_csilk_get_internal_client(dispatch_targets[i]);
-            if (cl) {
-                _csilk_client_unref(cl);
-            }
+            csilk_ctx_unref(dispatch_targets[i]);
         }
         return;
     }
@@ -153,26 +147,20 @@ _csilk_ai_broadcast(const char* event,
         }
         for (size_t i = 0; i < dispatch_count; i++) {
             csilk_ctx_t*            mc = dispatch_targets[i];
-            csilk_client_t*         cl = (csilk_client_t*)_csilk_get_internal_client(mc);
             ai_ws_broadcast_task_t* t = malloc(sizeof(ai_ws_broadcast_task_t));
             char*                   jcopy = malloc(json_len + 1);
             if (!t || !jcopy) {
                 free(t);
                 free(jcopy);
-                if (cl) {
-                    _csilk_client_unref(cl);
-                }
+                csilk_ctx_unref(mc);
                 continue;
             }
             memcpy(jcopy, json, json_len + 1);
-            t->client = cl;
             t->ctx = mc;
             t->json = jcopy;
             t->len = json_len;
-            if (_csilk_dispatch_try(mc, _ai_broadcast_dispatch_cb, t) != 0) {
-                if (cl) {
-                    _csilk_client_unref(cl);
-                }
+            if (csilk_dispatch_try(mc, _ai_broadcast_dispatch_cb, t) != 0) {
+                csilk_ctx_unref(mc);
                 free(t->json);
                 free(t);
             }
@@ -180,10 +168,7 @@ _csilk_ai_broadcast(const char* event,
         free(json);
     } else {
         for (size_t i = 0; i < dispatch_count; i++) {
-            csilk_client_t* cl = (csilk_client_t*)_csilk_get_internal_client(dispatch_targets[i]);
-            if (cl) {
-                _csilk_client_unref(cl);
-            }
+            csilk_ctx_unref(dispatch_targets[i]);
         }
     }
 }

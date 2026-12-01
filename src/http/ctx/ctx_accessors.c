@@ -479,6 +479,35 @@ csilk_ctx_is_closed(csilk_ctx_t* c)
 }
 
 /**
+ * @brief Acquire a lifetime reference on @p c's underlying connection.
+ */
+int
+csilk_ctx_ref(csilk_ctx_t* c)
+{
+    if (!c) {
+        return -1;
+    }
+    csilk_client_t* client = (csilk_client_t*)c->_internal_client;
+    if (!client) {
+        return 0;
+    }
+    _csilk_client_ref(client);
+    return 1;
+}
+
+/**
+ * @brief Release a lifetime reference acquired via csilk_ctx_ref().
+ */
+void
+csilk_ctx_unref(csilk_ctx_t* c)
+{
+    if (!c || !c->_internal_client) {
+        return;
+    }
+    _csilk_client_unref((csilk_client_t*)c->_internal_client);
+}
+
+/**
  * @brief Get the index of the matched handler.
  * @param[in] c Request context (may be NULL).
  * @return The handler index, or -1 if c is NULL.

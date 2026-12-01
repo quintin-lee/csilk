@@ -206,6 +206,12 @@ _csilk_dispatch_try(csilk_ctx_t* c, void (*cb)(void* arg), void* arg)
     return 0;
 }
 
+int
+csilk_dispatch_try(csilk_ctx_t* c, void (*cb)(void* arg), void* arg)
+{
+    return _csilk_dispatch_try(c, cb, arg);
+}
+
 void
 csilk_dispatch(csilk_ctx_t* c, void (*cb)(void* arg), void* arg)
 {

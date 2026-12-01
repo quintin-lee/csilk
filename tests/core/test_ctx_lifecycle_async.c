@@ -146,6 +146,31 @@ test_ai_and_wf_monitor_lifecycle(void)
     printf("✓ test_ai_and_wf_monitor_lifecycle passed\n");
 }
 
+static void
+noop_dispatch_cb(void* arg)
+{
+    (void)arg;
+}
+
+static void
+test_ctx_ref_and_dispatch_try(void)
+{
+    assert(csilk_ctx_ref(NULL) == -1);
+    csilk_ctx_unref(NULL);
+    assert(csilk_dispatch_try(NULL, noop_dispatch_cb, NULL) == -1);
+
+    csilk_ctx_t* c = csilk_test_ctx_new();
+    assert(c != NULL);
+    /* Standalone/mock context has no underlying client connection */
+    assert(csilk_ctx_ref(c) == 0);
+    csilk_ctx_unref(c);
+    assert(csilk_dispatch_try(c, noop_dispatch_cb, NULL) == -1);
+    assert(csilk_dispatch_try(c, NULL, NULL) == -1);
+
+    csilk_test_ctx_free(c);
+    printf("✓ test_ctx_ref_and_dispatch_try passed\n");
+}
+
 int
 main(void)
 {
@@ -156,6 +181,7 @@ main(void)
     test_async_token_null_safety();
     test_mq_monitor_lifecycle();
     test_ai_and_wf_monitor_lifecycle();
+    test_ctx_ref_and_dispatch_try();
     printf("=== All csilk_ctx_t Async Lifecycle & Ownership Tests PASSED ===\n");
     return 0;
 }

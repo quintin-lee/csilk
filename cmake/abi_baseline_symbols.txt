@@ -179,6 +179,7 @@ csilk_ctx_get_server
 csilk_ctx_get_span_id
 csilk_ctx_get_trace_id
 csilk_ctx_is_closed
+csilk_ctx_ref
 csilk_ctx_release_async
 csilk_ctx_set_async
 csilk_ctx_set_cipher_driver
@@ -186,6 +187,7 @@ csilk_ctx_set_crypto_driver
 csilk_ctx_set_sse
 csilk_ctx_set_storage_driver
 csilk_ctx_set_websocket
+csilk_ctx_unref
 csilk_db_exec
 csilk_db_exec_async
 csilk_db_exec_param
@@ -232,6 +234,7 @@ csilk_dev_hot_reload_start
 csilk_dev_hot_reload_stop
 csilk_dev_hot_reload_trigger
 csilk_dispatch
+csilk_dispatch_try
 csilk_env_get
 csilk_file
 csilk_flamegraph_is_running
