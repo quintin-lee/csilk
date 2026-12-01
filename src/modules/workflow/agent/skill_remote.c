@@ -489,7 +489,8 @@ csilk_ai_skill_invoke_remote(csilk_ai_skill_t* sk,
         if (elapsed_ms >= wait_ms) {
             break;
         }
-        usleep(1000);
+        struct timespec req = {.tv_sec = 0, .tv_nsec = 1000000L};
+        nanosleep(&req, NULL);
     }
 
     int   final_rc = -1;
