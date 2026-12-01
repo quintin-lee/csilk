@@ -253,6 +253,7 @@ set(CSILK_MQ_SOURCES
     src/modules/common/wal_uring.c
     src/modules/mq/raft/raft_wal.c
     src/modules/mq/raft/raft_consensus.c
+    src/modules/mq/raft/raft_transport.c
     src/modules/mq/raft/raft_rpc.c
     src/modules/mq/raft/raft_snapshot.c
     src/modules/mq/raft/raft_membership.c

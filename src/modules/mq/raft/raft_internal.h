@@ -286,16 +286,23 @@ int _raft_rpc_encode_is_resp(const csilk_raft_is_resp_t* resp, uint8_t* out_buf,
 int _raft_rpc_decode_is_resp(const uint8_t* buf, size_t len, csilk_raft_is_resp_t* out_resp);
 
 /* --- Raft Consensus step/dispatch (raft_consensus.c) --- */
-void _raft_apply_committed_locked(csilk_raft_node_t* node);
-void _raft_flush_apply_callbacks(csilk_raft_node_t* node);
-int  _raft_handle_rpc_packet(csilk_raft_node_t*        node,
-                             const uint8_t*            pkt,
-                             size_t                    pkt_len,
-                             const struct sockaddr_in* src_addr,
-                             uint8_t*                  out_reply,
-                             size_t                    out_cap,
-                             size_t*                   out_reply_len);
-void _raft_broadcast_append_entries_locked(csilk_raft_node_t* node);
+void     _raft_apply_committed_locked(csilk_raft_node_t* node);
+void     _raft_flush_apply_callbacks(csilk_raft_node_t* node);
+int      _raft_handle_rpc_packet(csilk_raft_node_t*        node,
+                                 const uint8_t*            pkt,
+                                 size_t                    pkt_len,
+                                 const struct sockaddr_in* src_addr,
+                                 uint8_t*                  out_reply,
+                                 size_t                    out_cap,
+                                 size_t*                   out_reply_len);
+void     _raft_broadcast_append_entries_locked(csilk_raft_node_t* node);
+uint64_t _raft_pick_timeout_locked(csilk_raft_node_t* node);
+void     _raft_start_election_locked(csilk_raft_node_t* node, uint64_t now_ms);
+
+/* --- Raft UDP Transport & Node Lifecycle (raft_transport.c) --- */
+int
+_raft_parse_host_port(const char* addr_str, char* out_host, size_t host_cap, uint16_t* out_port);
+int _raft_resolve_ipv4(const char* host, uint16_t port, int for_bind, struct sockaddr_in* out_addr);
 
 /* --- Raft Membership & Joint Consensus (raft_membership.c) --- */
 void _raft_membership_init_locked(csilk_raft_node_t* node);
