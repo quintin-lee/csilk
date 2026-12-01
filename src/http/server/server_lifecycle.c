@@ -208,13 +208,6 @@ _csilk_server_get_loop(csilk_server_t* server)
     return server ? server->loop : NULL;
 }
 
-CSILK_INTERNAL int
-_csilk_server_sse_send(csilk_ctx_t* c, const char* event, const char* data)
-{
-    csilk_server_t* srv = c ? csilk_ctx_get_server(c) : NULL;
-    return (srv && srv->sse_send_cb) ? srv->sse_send_cb(c, event, data) : -1;
-}
-
 /* --- Centralized Atomic Initializers --- */
 
 /** @brief Centralized initialization for all runtime config atomic fields. */

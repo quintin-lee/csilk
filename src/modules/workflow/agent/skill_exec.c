@@ -9,7 +9,6 @@
 
 #include "skill_internal.h"
 #include "csilk/core/sys_io.h"
-#include "internal/obs_registry.h"
 
 #include <errno.h>
 #include <fcntl.h>

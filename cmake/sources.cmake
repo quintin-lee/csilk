@@ -159,6 +159,7 @@ set(CSILK_PROTOCOLS_SOURCES
     src/http/ws/ws_room.c
     src/http/openapi/openapi_gen.c
     src/http/openapi/swagger_serve.c
+    src/app/middleware/sse.c
 )
 
 # ── MCP Module (Model Context Protocol, optional) ────────────────────────
@@ -197,7 +198,6 @@ set(CSILK_MIDDLEWARE_SOURCES
     src/app/middleware/security_headers.c
     src/app/middleware/session.c
     src/app/middleware/session_store.c
-    src/app/middleware/sse.c
     src/app/middleware/static.c
     src/app/middleware/validate.c
     src/app/middleware/waf.c

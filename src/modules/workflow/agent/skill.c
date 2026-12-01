@@ -11,7 +11,6 @@
 #include "csilk/core/sync.h"
 #include "csilk/core/sys_io.h"
 #include "csilk/messaging/mq.h"
-#include "internal/obs_registry.h"
 
 #include <ctype.h>
 #include <stdio.h>

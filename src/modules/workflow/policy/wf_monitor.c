@@ -4,7 +4,7 @@
  */
 
 #include "../workflow_internal.h"
-#include "internal/module_spi.h"
+#include "csilk/protocols/sse.h"
 
 /* --- Monitoring --- */
 
@@ -102,7 +102,7 @@ broadcast_monitor_event(csilk_wf_t* wf, const char* event, const char* node_id, 
             continue;
         }
         if (csilk_is_sse(mc)) {
-            int sse_result = _csilk_server_sse_send(mc, event, json);
+            int sse_result = csilk_sse_send(mc, event, json);
             if (sse_result < 0) {
                 for (size_t j = i; j + 1 < wf->monitor_count; j++) {
                     wf->monitors[j] = wf->monitors[j + 1];
