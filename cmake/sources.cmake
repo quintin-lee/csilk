@@ -269,6 +269,8 @@ set(CSILK_WORKFLOW_SOURCES
     src/modules/workflow/agent/wf_ai_agents.c
     src/modules/workflow/agent/wf_ai_react_loop.c
     src/modules/workflow/agent/skill.c
+    src/modules/workflow/agent/skill_remote.c
+    src/modules/workflow/agent/skill_exec.c
     src/modules/workflow/agent/wf_tools.c
     src/modules/workflow/wf_ctx.c
     src/modules/workflow/dag/wf_node.c
