@@ -17,11 +17,12 @@
 #include <time.h>
 
 #include "csilk/core/json/json.h"
-#include "internal/internal.h"
-#include "internal/srv_impl.h"
-#include "mq_internal.h"
+#include "csilk/core/log.h"
 #include "csilk/core/sync.h"
 #include "csilk/messaging/mq.h"
+#include "csilk/protocols/websocket.h"
+#include "internal/module_spi.h"
+#include "mq_internal.h"
 
 /* Forward declaration for synchronous MQ dispatch in io_uring backend */
 void on_mq_async(csilk_io_async_t* handle);

@@ -217,6 +217,12 @@ _csilk_server_ensure_ext(csilk_server_t*            server,
     return created;
 }
 
+CSILK_INTERNAL csilk_io_loop_t*
+_csilk_server_get_loop(csilk_server_t* server)
+{
+    return server ? server->loop : NULL;
+}
+
 /* --- Centralized Atomic Initializers --- */
 
 /** @brief Centralized initialization for all runtime config atomic fields. */
@@ -329,7 +335,6 @@ csilk_server_new(csilk_router_t* router)
 
     csilk_mutex_init(&s->hook_mutex);
     csilk_mutex_init(&s->config_mutex);
-    s->mq = NULL;
 
     return s;
 }

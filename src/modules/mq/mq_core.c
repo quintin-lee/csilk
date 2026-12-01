@@ -16,12 +16,12 @@
 #include <string.h>
 
 #include "csilk/core/json/json.h"
-#include "internal/internal.h"
+#include "csilk/core/log.h"
 #include "mq_internal.h"
 #include "csilk/core/sync.h"
 #include "csilk/messaging/mq.h"
+#include "internal/module_spi.h"
 #include "internal/obs_registry.h"
-#include "internal/srv_internal.h"
 
 static _Atomic(csilk_ws_room_deliver_fn) g_ws_room_deliver_cb = nullptr;
 
@@ -169,7 +169,7 @@ static void
 mq_metrics_collect(csilk_ctx_t* c, csilk_metrics_emit_fn emit, void* writer)
 {
     csilk_server_t*  srv = csilk_ctx_get_server(c);
-    csilk_mq_t*      mq_ptr = srv ? atomic_load_explicit(&srv->mq, memory_order_acquire) : NULL;
+    csilk_mq_t*      mq_ptr = srv ? (csilk_mq_t*)_csilk_server_get_ext(srv, "mq") : NULL;
     csilk_mq_stats_t mq = {0};
     csilk_mq_get_stats(mq_ptr, &mq);
     if (mq.published_total > 0) {
@@ -187,7 +187,7 @@ static csilk_json_t*
 mq_admin_stats(csilk_ctx_t* c)
 {
     csilk_server_t*  srv = csilk_ctx_get_server(c);
-    csilk_mq_t*      mq_ptr = srv ? atomic_load_explicit(&srv->mq, memory_order_acquire) : NULL;
+    csilk_mq_t*      mq_ptr = srv ? (csilk_mq_t*)_csilk_server_get_ext(srv, "mq") : NULL;
     csilk_mq_stats_t mq_stats = {0};
     csilk_mq_get_stats(mq_ptr, &mq_stats);
     csilk_json_t* mq = csilk_json_object();
@@ -213,7 +213,7 @@ static void
 mq_admin_monitor_close(csilk_ctx_t* c)
 {
     csilk_server_t* srv = csilk_ctx_get_server(c);
-    csilk_mq_t*     mq = srv ? atomic_load_explicit(&srv->mq, memory_order_acquire) : NULL;
+    csilk_mq_t*     mq = srv ? (csilk_mq_t*)_csilk_server_get_ext(srv, "mq") : NULL;
     if (mq) {
         csilk_mq_unregister_monitor(mq, c);
     }
@@ -223,7 +223,7 @@ static int
 mq_ready_check(csilk_ctx_t* c, const char** reason_out)
 {
     csilk_server_t*  srv = csilk_ctx_get_server(c);
-    csilk_mq_t*      mq_ptr = srv ? atomic_load_explicit(&srv->mq, memory_order_acquire) : NULL;
+    csilk_mq_t*      mq_ptr = srv ? (csilk_mq_t*)_csilk_server_get_ext(srv, "mq") : NULL;
     csilk_mq_stats_t mq = {0};
     csilk_mq_get_stats(mq_ptr, &mq);
     if (mq.queue_depth > 1000) {
@@ -451,16 +451,28 @@ _csilk_mq_free(csilk_mq_t* mq)
     }
 }
 
+static void*
+_csilk_mq_ext_create(void* arg)
+{
+    csilk_server_t* server = (csilk_server_t*)arg;
+    csilk_mq_t*     mq = _csilk_mq_new(_csilk_server_get_loop(server));
+    if (mq) {
+        mq->server = server;
+    }
+    return mq;
+}
+
 static void
 _csilk_mq_server_teardown(csilk_server_t* server)
 {
     if (!server) {
         return;
     }
-    csilk_mq_t* mq = atomic_exchange_explicit(&server->mq, NULL, memory_order_acq_rel);
+    csilk_mq_t* mq = (csilk_mq_t*)_csilk_server_get_ext(server, "mq");
     if (mq) {
+        _csilk_server_set_ext(server, "mq", NULL, NULL);
         _csilk_mq_free(mq);
-        _csilk_server_drain_loop(server->loop);
+        _csilk_server_drain_loop(_csilk_server_get_loop(server));
     }
 }
 
@@ -470,23 +482,8 @@ csilk_server_get_mq(csilk_server_t* server)
     if (!server) {
         return NULL;
     }
-    csilk_mq_t* mq = atomic_load_explicit(&server->mq, memory_order_acquire);
-    if (!mq) {
-        csilk_mutex_lock(&server->config_mutex);
-        mq = atomic_load_explicit(&server->mq, memory_order_relaxed);
-        if (!mq) {
-            mq = _csilk_mq_new(server->loop);
-            if (mq) {
-                mq->server = server;
-            }
-            atomic_store_explicit(&server->mq, mq, memory_order_release);
-        }
-        csilk_mutex_unlock(&server->config_mutex);
-        if (mq) {
-            _csilk_server_register_teardown(server, _csilk_mq_server_teardown);
-        }
-    }
-    return mq;
+    return (csilk_mq_t*)_csilk_server_ensure_ext(
+        server, "mq", _csilk_mq_ext_create, server, _csilk_mq_server_teardown);
 }
 
 csilk_mq_t*

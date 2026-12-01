@@ -14,10 +14,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "internal/internal.h"
+#include "csilk/core/log.h"
 #include "mq_internal.h"
 #include "csilk/messaging/mq.h"
-#include "mq_internal.h"
 
 /* Returns the topic node with the given name, creating it (prepended to the
  * topic linked list) if it does not yet exist.  Returns NULL on allocation

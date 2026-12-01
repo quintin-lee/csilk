@@ -201,8 +201,6 @@ CSILK_INTERNAL void            pool_put_arena(worker_pool_t* wp, csilk_arena_t* 
 CSILK_INTERNAL void            client_list_add(csilk_server_t* server, csilk_client_t* client);
 CSILK_INTERNAL void            client_list_remove(csilk_server_t* server, csilk_client_t* client);
 CSILK_INTERNAL void            client_destroy(csilk_client_t* client);
-CSILK_INTERNAL int             _csilk_client_ref(csilk_client_t* client);
-CSILK_INTERNAL int             _csilk_client_unref(csilk_client_t* client);
 CSILK_INTERNAL int             _csilk_client_pending_io_inc(csilk_client_t* client);
 CSILK_INTERNAL int             _csilk_client_pending_io_dec(csilk_client_t* client);
 CSILK_INTERNAL void            _csilk_client_check_recycle(csilk_client_t* client);
@@ -226,7 +224,6 @@ CSILK_INTERNAL void _csilk_client_atomics_init(csilk_client_t* client);
 
 CSILK_INTERNAL void                   _csilk_worker_set_current_pool(worker_pool_t* wp);
 CSILK_INTERNAL worker_pool_t*         _csilk_worker_get_current_pool(void);
-CSILK_INTERNAL csilk_io_loop_t*       _csilk_worker_get_current_loop(void);
 CSILK_INTERNAL csilk_dispatch_task_t* _csilk_dispatch_task_alloc(void);
 CSILK_INTERNAL void                   _csilk_dispatch_task_free(csilk_dispatch_task_t* task);
 
@@ -234,7 +231,6 @@ CSILK_INTERNAL void _csilk_worker_init_arena_pool(worker_pool_t* wp);
 CSILK_INTERNAL void _csilk_worker_init_read_buf_pool(worker_pool_t* wp);
 CSILK_INTERNAL void _csilk_worker_init_dispatch(worker_pool_t* wp, csilk_io_loop_t* loop);
 CSILK_INTERNAL void _csilk_worker_drain_dispatch(worker_pool_t* wp);
-CSILK_INTERNAL int  _csilk_dispatch_try(csilk_ctx_t* c, void (*cb)(void* arg), void* arg);
 CSILK_INTERNAL void _csilk_dispatch_pool_cleanup(void);
 
 CSILK_INTERNAL void _csilk_arena_flush_free_list(void);
