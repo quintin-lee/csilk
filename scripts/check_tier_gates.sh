@@ -194,7 +194,7 @@ if abi_baseline.is_file():
 # Export-symbol prefixes attributable to each optional module, matched longest-prefix
 # first so e.g. csilk_ai_skill_* attributes to workflow rather than ai.
 api_prefixes = {
-    "db": ["csilk_db_", "csilk_stmt_", "csilk_migration_"],
+    "db": ["csilk_db_", "csilk_stmt_", "csilk_migration_", "csilk_redis_"],
     "mq": ["csilk_mq_", "csilk_raft_", "csilk_wal_", "csilk_ctx_get_mq", "csilk_server_get_mq"],
     "ai": ["csilk_ai_"],
     "vector": ["csilk_vector_", "csilk_simd_"],
