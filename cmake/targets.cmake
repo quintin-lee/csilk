@@ -136,17 +136,11 @@ function(csilk_object_setup TARGET)
   if(CMAKE_INCLUDE_PATH)
     target_include_directories(${TARGET} PRIVATE ${CMAKE_INCLUDE_PATH})
   endif()
-  # Give every module OBJECT library PRIVATE visibility to all discovered
-  # third-party targets so non-default include roots are always present.
+  # Give every module OBJECT library PRIVATE visibility only to the shared
+  # runtime threading/event-loop headers required across core & optional TUs.
   if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.12)
     foreach(_ext_dep
         Threads::Threads
-        OpenSSL::SSL
-        OpenSSL::Crypto
-        ZLIB::ZLIB
-        nghttp2
-        csilk::llhttp
-        csilk::yaml
         csilk::libuv
         uring)
       if(TARGET ${_ext_dep})
@@ -311,6 +305,12 @@ csilk_link_module(csilk_runtime
 )
 if(TARGET csilk::yaml)
   csilk_link_module(csilk_runtime csilk::yaml)
+endif()
+if(TARGET csilk::llhttp)
+  target_link_libraries(csilk_runtime_objects PRIVATE csilk::llhttp)
+endif()
+if(TARGET nghttp2)
+  target_link_libraries(csilk_runtime_objects PRIVATE nghttp2)
 endif()
 if(CSILK_USE_URING)
   csilk_link_module(csilk_runtime uring)
