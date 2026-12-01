@@ -20,7 +20,7 @@
 #include "csilk/app/app.h"
 #include "mcp_internal.h"
 #include "csilk/core/ctx/context.h"
-#include "internal/srv_internal.h"
+#include "internal/module_spi.h"
 
 /**
  * @brief Resolve the per-server MCP server for a request context.

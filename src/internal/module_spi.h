@@ -54,3 +54,4 @@ CSILK_INTERNAL int   _csilk_client_ref(csilk_client_t* client);
 CSILK_INTERNAL int   _csilk_client_unref(csilk_client_t* client);
 CSILK_INTERNAL int   _csilk_dispatch_try(csilk_ctx_t* c, void (*cb)(void* arg), void* arg);
 CSILK_INTERNAL void  _csilk_send_response(csilk_ctx_t* c);
+CSILK_INTERNAL int   _csilk_server_sse_send(csilk_ctx_t* c, const char* event, const char* data);

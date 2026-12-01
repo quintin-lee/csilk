@@ -30,11 +30,11 @@
 #include <csilk/core/sys_io.h>
 
 #include "csilk/core/json/json.h"
+#include "csilk/core/log.h"
 #include "csilk/csilk.h"
 #include "csilk/core/sync.h"
-#include "internal/internal.h"
+#include "internal/module_spi.h"
 #include "internal/obs_registry.h"
-#include "internal/srv_impl.h"
 
 /* --- Global AI Metrics --- */
 static atomic_uint_fast64_t ai_requests_total = 0;

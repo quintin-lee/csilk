@@ -13,10 +13,14 @@
 #include <time.h>
 
 #include "csilk/core/json/json.h"
-#include "internal/internal.h"
+#include "csilk/core/group.h"
+#include "csilk/core/log.h"
+#include "csilk/core/primitives/bounded_buf.h"
 #include "csilk/core/ctx/async.h"
 #include "csilk/core/sync.h"
 #include "csilk/observability/flamegraph.h"
+#include "csilk/protocols/websocket.h"
+#include "internal/module_spi.h"
 #include "internal/obs_registry.h"
 
 /* --- Async flame-graph session state --- */

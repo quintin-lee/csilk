@@ -36,9 +36,8 @@
 #include "csilk/drivers/db.h"
 #include "db_internal.h"
 #include "csilk/csilk.h"
+#include "csilk/core/log.h"
 #include "csilk/core/sync.h"
-#include "internal/internal.h"
-#include "internal/json_ops.h"
 #include "internal/obs_registry.h"
 
 #include <stdatomic.h>

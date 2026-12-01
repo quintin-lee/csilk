@@ -13,10 +13,20 @@
 #include <stdatomic.h>
 
 #include "csilk/workflow/workflow.h"
-#include "internal/internal.h"
+#include "csilk/core/ctx/context.h"
+#include "csilk/core/log.h"
+#include "csilk/core/server/server.h"
 #include "csilk/core/sync.h"
+#include "csilk/core/sys_io.h"
+#include "csilk/crypto/crypto_dispatch.h"
+#include "csilk/protocols/websocket.h"
 #include "csilk/workflow/wal.h"
 #include "csilk/core/json/json.h"
+
+#ifndef CSILK_UUID_BUF_SIZE_DEFINED
+#define CSILK_UUID_BUF_SIZE_DEFINED
+enum { CSILK_UUID_BUF_SIZE = 37 };
+#endif
 
 /** @brief Trace record for a single node execution. */
 typedef struct csilk_wf_trace_node_s {

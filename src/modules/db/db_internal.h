@@ -122,8 +122,6 @@ _db_query_json_locked(csilk_db_pool_t* pool, const char* sql, const char* const*
 CSILK_INTERNAL csilk_db_err_t _csilk_db_classify_error(csilk_db_pool_t* pool, bool had_connection);
 CSILK_INTERNAL void           _csilk_db_record_error(csilk_db_pool_t* pool, bool had_connection);
 
-csilk_io_loop_t* _csilk_worker_get_current_loop(void);
-
 /* Shared state defined in db.c and used by the split db_pool.c / db_query.c
  * translation units. Non-csilk_ symbols are hidden by cmake/libcsilk.map. */
 extern CSILK_INTERNAL atomic_uint_fast64_t           db_queries_total;
