@@ -22,6 +22,7 @@
 #   --max-sys-io-inline N      Max static inline definitions in sys_io.h (default: 20)
 #   --max-db-c-lines N         Max lines in src/modules/db/db.c (default: 900)
 #   --max-core-c-lines N       Max lines for any single T1 Core .c file (default: 960)
+#   --max-t2-c-lines N         Max lines for any single T2 supported .c file (default: 1450)
 #   -h, --help                 Show this help
 
 set -euo pipefail
@@ -38,12 +39,13 @@ MAX_SYS_IO_LINES=750
 MAX_SYS_IO_INLINE=20
 MAX_DB_C_LINES=900
 MAX_CORE_C_LINES=960
+MAX_T2_C_LINES=1450
 BUILD_DIR=""
 COVERAGE_XML=""
 EXCLUDE_LIVE_DB=0
 
 usage() {
-    sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while (( $# > 0 )); do
@@ -58,6 +60,7 @@ while (( $# > 0 )); do
         --max-sys-io-inline) MAX_SYS_IO_INLINE="${2:?}"; shift 2 ;;
         --max-db-c-lines) MAX_DB_C_LINES="${2:?}"; shift 2 ;;
         --max-core-c-lines) MAX_CORE_C_LINES="${2:?}"; shift 2 ;;
+        --max-t2-c-lines) MAX_T2_C_LINES="${2:?}"; shift 2 ;;
         --exclude-live-db-drivers) EXCLUDE_LIVE_DB=1; shift ;;
         -h|--help)      usage; exit 0 ;;
         *)
@@ -68,7 +71,7 @@ while (( $# > 0 )); do
     esac
 done
 
-exec python3 - "$ROOT" "$MIN_T2_TESTS" "$MIN_GLOBAL" "$MIN_CORE" "$MIN_T2_COV" "$COVERAGE_XML" "$EXCLUDE_LIVE_DB" "$MAX_SYS_IO_LINES" "$MAX_SYS_IO_INLINE" "$MAX_DB_C_LINES" "$BUILD_DIR" "$MAX_CORE_C_LINES" <<'PYEOF'
+exec python3 - "$ROOT" "$MIN_T2_TESTS" "$MIN_GLOBAL" "$MIN_CORE" "$MIN_T2_COV" "$COVERAGE_XML" "$EXCLUDE_LIVE_DB" "$MAX_SYS_IO_LINES" "$MAX_SYS_IO_INLINE" "$MAX_DB_C_LINES" "$BUILD_DIR" "$MAX_CORE_C_LINES" "$MAX_T2_C_LINES" <<'PYEOF'
 import glob
 import os
 import pathlib
@@ -90,6 +93,7 @@ max_sys_io_inline = int(sys.argv[9])
 max_db_c_lines = int(sys.argv[10])
 build_dir = sys.argv[11]
 max_core_c_lines = int(sys.argv[12])
+max_t2_c_lines = int(sys.argv[13])
 
 manifest_path = root / "cmake/modules.manifest"
 tests_cmake = (root / "cmake/tests.cmake").read_text()
@@ -411,6 +415,32 @@ print(f"  {mark} T1 Core .c max lines: {max_core_file[1]} ({max_core_file[0]}; "
       f"{len(core_c_files)} files, budget {max_core_c_lines})")
 for rel_c, lines in over_core_limit:
     fail(f"T1 Core file {rel_c} has {lines} lines > budget {max_core_c_lines}")
+
+# T2 Supported single-file LOC ceiling check
+t2_c_files = []
+max_t2_file = ("", 0)
+over_t2_limit = []
+for m in modules:
+    if m["tier"] != "supported":
+        continue
+    sdir = root / "src/modules" / m["short"]
+    if not sdir.is_dir():
+        continue
+    for path in sorted(sdir.rglob("*.c")):
+        if not path.is_file():
+            continue
+        lines = sum(1 for _ in path.open(errors="ignore"))
+        rel_c = str(path.relative_to(root)).replace("\\", "/")
+        t2_c_files.append((lines, rel_c))
+        if lines > max_t2_file[1]:
+            max_t2_file = (rel_c, lines)
+        if lines > max_t2_c_lines:
+            over_t2_limit.append((rel_c, lines))
+mark = "✔" if not over_t2_limit else "✖"
+print(f"  {mark} T2 supported .c max lines: {max_t2_file[1]} ({max_t2_file[0]}; "
+      f"{len(t2_c_files)} files, budget {max_t2_c_lines})")
+for rel_c, lines in over_t2_limit:
+    fail(f"T2 supported file {rel_c} has {lines} lines > budget {max_t2_c_lines}")
 
 # Public header CSILK_INTERNAL leakage check (only types.h #define + max 2 log macros in log.h)
 pub_internal_leaks = []
