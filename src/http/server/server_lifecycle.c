@@ -33,6 +33,7 @@
 
 #include "internal/ctx_internal.h"
 #include "internal/internal.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/core/sync.h"
 #include "csilk/core/server/hot_reload.h"
 #include "http/h1/http1_internal.h"
@@ -206,6 +207,21 @@ CSILK_INTERNAL csilk_io_loop_t*
 _csilk_server_get_loop(csilk_server_t* server)
 {
     return server ? server->loop : NULL;
+}
+
+void*
+csilk_server_get_ext(csilk_server_t* server, const char* key)
+{
+    return _csilk_server_get_ext(server, key);
+}
+
+int
+csilk_server_set_ext(csilk_server_t*          server,
+                     const char*              key,
+                     void*                    value,
+                     csilk_server_teardown_fn teardown)
+{
+    return _csilk_server_set_ext(server, key, value, teardown);
 }
 
 /* --- Centralized Atomic Initializers --- */

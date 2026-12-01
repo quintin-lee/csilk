@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "internal/ext_registry.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/core/server/server.h"
 #include "csilk/core/sync.h"
 #include "internal/srv_internal.h"
@@ -22,6 +23,7 @@
 #define CSILK_EXT_NS_OPS_H3 "ops.h3_response"
 #define CSILK_EXT_NS_OPS_MQ "ops.mq_runtime"
 #define CSILK_EXT_NS_OPS_CTX_REF "ops.ctx_async_ref"
+#define CSILK_EXT_NS_PLUGIN_CAP "plugin.cap"
 
 typedef struct {
     csilk_metrics_collect_fn fn;
@@ -67,6 +69,20 @@ static _Atomic(const csilk_mq_runtime_ops_t*)    g_mq_runtime_ops = nullptr;
 static _Atomic(const csilk_ctx_async_ref_ops_t*) g_ctx_async_ref_ops = nullptr;
 static _Atomic(csilk_ai_trace_attach_fn)         g_ai_trace_attach = nullptr;
 static _Atomic(const csilk_wasm_runtime_ops_t*)  g_wasm_runtime_ops = nullptr;
+
+typedef struct {
+    int (*attach)(csilk_ctx_t* ctx, const void* trace);
+} csilk_ai_trace_cap_ops_t;
+
+static int
+ai_trace_cap_attach(csilk_ctx_t* ctx, const void* trace)
+{
+    return _csilk_obs_attach_ai_trace(ctx, (const struct csilk_ai_trace_s*)trace);
+}
+
+static const csilk_ai_trace_cap_ops_t g_ai_trace_cap_ops = {
+    .attach = ai_trace_cap_attach,
+};
 
 static void
 obs_entry_free_dtor(const void* value, void* user_data)
@@ -384,6 +400,7 @@ _csilk_register_mq_runtime_ops(const csilk_mq_runtime_ops_t* ops)
             (void)_csilk_ext_registry_unregister(reg, NULL, CSILK_EXT_NS_OPS_MQ, "default");
         }
     }
+    (void)csilk_plugin_register_capability(CSILK_CAP_MQ_RUNTIME_OPS, ops);
 }
 
 CSILK_INTERNAL const csilk_mq_runtime_ops_t*
@@ -444,6 +461,8 @@ CSILK_INTERNAL void
 _csilk_obs_register_ai_trace_attach(csilk_ai_trace_attach_fn fn)
 {
     atomic_store_explicit(&g_ai_trace_attach, fn, memory_order_release);
+    (void)csilk_plugin_register_capability(CSILK_CAP_AI_TRACE_ATTACH,
+                                           fn ? &g_ai_trace_cap_ops : NULL);
 }
 
 CSILK_INTERNAL int
@@ -460,10 +479,77 @@ CSILK_INTERNAL void
 _csilk_register_wasm_runtime_ops(const csilk_wasm_runtime_ops_t* ops)
 {
     atomic_store_explicit(&g_wasm_runtime_ops, ops, memory_order_release);
+    (void)csilk_plugin_register_capability(CSILK_CAP_WASM_RUNTIME_OPS, ops);
 }
 
 CSILK_INTERNAL const csilk_wasm_runtime_ops_t*
 _csilk_get_wasm_runtime_ops(void)
 {
     return atomic_load_explicit(&g_wasm_runtime_ops, memory_order_acquire);
+}
+
+/* --- Public Plugin SPI Wrappers --- */
+
+int
+csilk_obs_register_metrics(const char* name, csilk_metrics_collect_fn fn)
+{
+    return _csilk_metrics_register_collector(name, fn);
+}
+
+int
+csilk_obs_register_admin_stats(const char* name, csilk_admin_stats_fn fn)
+{
+    return _csilk_admin_register_stats(name, fn);
+}
+
+int
+csilk_obs_register_admin_monitor(const char*            name,
+                                 csilk_admin_monitor_fn on_open,
+                                 csilk_admin_monitor_fn on_close)
+{
+    return _csilk_admin_register_monitor(name, on_open, on_close);
+}
+
+int
+csilk_obs_register_route(const char*     name,
+                         const char*     method,
+                         const char*     default_path,
+                         csilk_handler_t handler)
+{
+    return _csilk_obs_register_route(name, method, default_path, handler);
+}
+
+int
+csilk_plugin_register_capability(const char* name, const void* ops)
+{
+    if (!name || !name[0]) {
+        return -1;
+    }
+    csilk_ext_registry_t* reg = _csilk_ext_registry_global();
+    if (!reg) {
+        return -1;
+    }
+    if (!ops) {
+        (void)_csilk_ext_registry_unregister(reg, NULL, CSILK_EXT_NS_PLUGIN_CAP, name);
+        return 0;
+    }
+    return _csilk_ext_registry_register(
+        reg, NULL, CSILK_EXT_NS_PLUGIN_CAP, name, ops, NULL, NULL, true);
+}
+
+const void*
+csilk_plugin_get_capability(const char* name)
+{
+    if (!name || !name[0]) {
+        return NULL;
+    }
+    csilk_ext_registry_t* reg = _csilk_ext_registry_global();
+    if (!reg) {
+        return NULL;
+    }
+    const void* ops = NULL;
+    if (_csilk_ext_registry_get(reg, NULL, CSILK_EXT_NS_PLUGIN_CAP, name, &ops, NULL) != 0) {
+        return NULL;
+    }
+    return ops;
 }

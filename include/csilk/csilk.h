@@ -34,6 +34,7 @@
 #include "csilk/core/server/hot_reload.h"
 #include "csilk/core/security.h"
 #include "csilk/core/plugin.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/core/service_locator.h"
 #include "csilk/app/app.h"
 #ifdef CSILK_HAS_DB

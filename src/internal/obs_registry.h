@@ -27,13 +27,17 @@ enum { CSILK_OBS_MAX_COLLECTORS = 8 };
 /** @brief Maximum number of named subsystem HTTP route slots. */
 enum { CSILK_OBS_MAX_ROUTES = 16 };
 
+#ifndef CSILK_OBS_PRINTF_LIKE
 #if defined(__GNUC__) || defined(__clang__)
 #define CSILK_OBS_PRINTF_LIKE(fmt_idx, first_arg)                                                  \
     __attribute__((format(printf, fmt_idx, first_arg)))
 #else
 #define CSILK_OBS_PRINTF_LIKE(fmt_idx, first_arg)
 #endif
+#endif
 
+#ifndef CSILK_OBS_TYPES_DEFINED
+#define CSILK_OBS_TYPES_DEFINED
 /** @brief Writer callback passed to Prometheus metrics collectors. */
 typedef void (*csilk_metrics_emit_fn)(void* writer, const char* fmt, ...)
     CSILK_OBS_PRINTF_LIKE(2, 3);
@@ -44,23 +48,29 @@ typedef void (*csilk_metrics_collect_fn)(csilk_ctx_t* c, csilk_metrics_emit_fn e
 /** @brief Stats snapshot callback invoked by /admin/stats for a subsystem. */
 typedef csilk_json_t* (*csilk_admin_stats_fn)(csilk_ctx_t* c);
 
+/** @brief WebSocket monitor lifecycle callback invoked by /admin/ws. */
+typedef void (*csilk_admin_monitor_fn)(csilk_ctx_t* c);
+#endif
+
 /** @brief Visitor callback for iterating registered admin stats providers. */
 typedef void (*csilk_admin_stats_visit_fn)(const char*          name,
                                            csilk_admin_stats_fn fn,
                                            void*                user_data);
 
-/** @brief WebSocket monitor lifecycle callback invoked by /admin/ws. */
-typedef void (*csilk_admin_monitor_fn)(csilk_ctx_t* c);
-
 /** @brief Readiness check callback; return 0 if healthy, -1 if unhealthy (setting *reason_out). */
 typedef int (*csilk_ready_check_fn)(csilk_ctx_t* c, const char** reason_out);
 
+#ifndef CSILK_WS_ROOM_DELIVER_FN_DEFINED
+#define CSILK_WS_ROOM_DELIVER_FN_DEFINED
 /** @brief Delivery callback invoked by optional MQ broker for WebSocket room messages. */
 typedef void (*csilk_ws_room_deliver_fn)(csilk_server_t* server,
                                          const char*     room_name,
                                          const uint8_t*  payload,
                                          size_t          len);
+#endif
 
+#ifndef CSILK_MQ_RUNTIME_OPS_DEFINED
+#define CSILK_MQ_RUNTIME_OPS_DEFINED
 /**
  * @brief Optional MQ runtime operations table registered by csilk_mq.
  *
@@ -74,6 +84,7 @@ typedef struct {
     void* (*ctx_get_mq)(const void* mq_ctx);
     void (*pump_nowait)(void* mq);
 } csilk_mq_runtime_ops_t;
+#endif
 
 /**
  * @brief Register (idempotently by @p name) a Prometheus metrics collector.

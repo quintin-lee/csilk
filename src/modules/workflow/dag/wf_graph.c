@@ -6,8 +6,8 @@
 
 #include "../workflow_internal.h"
 #include "csilk/csilk.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/core/sync.h"
-#include "internal/obs_registry.h"
 
 #include <stdatomic.h>
 #include <sys/stat.h>
@@ -18,7 +18,7 @@ static csilk_once_t g_wf_ui_route_once = CSILK_ONCE_INIT;
 static void
 wf_register_ui_route_once(void)
 {
-    _csilk_obs_register_route("workflow_ui", "GET", "/workflow/ui", csilk_wf_ui_handler);
+    csilk_obs_register_route("workflow_ui", "GET", "/workflow/ui", csilk_wf_ui_handler);
 }
 
 #if defined(__GNUC__) || defined(__clang__)

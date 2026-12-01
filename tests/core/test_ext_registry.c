@@ -3,9 +3,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "csilk/core/plugin_spi.h"
+#include "csilk/core/server/server.h"
 #include "internal/ext_registry.h"
 
 static int g_dtor_calls = 0;
+static int g_ext_teardown_calls = 0;
 
 static void
 test_dtor(const void* value, void* user_data)
@@ -96,10 +99,80 @@ test_ext_registry_basic(void)
     assert(g_dtor_calls == 4);
 }
 
+static void
+test_metrics_cb(csilk_ctx_t* c, csilk_metrics_emit_fn emit, void* writer)
+{
+    (void)c;
+    (void)emit;
+    (void)writer;
+}
+
+static csilk_json_t*
+test_admin_stats_cb(csilk_ctx_t* c)
+{
+    (void)c;
+    return NULL;
+}
+
+static void
+test_admin_mon_cb(csilk_ctx_t* c)
+{
+    (void)c;
+}
+
+static void
+test_route_cb(csilk_ctx_t* c)
+{
+    (void)c;
+}
+
+static void
+test_ext_teardown_cb(csilk_server_t* server)
+{
+    (void)server;
+    g_ext_teardown_calls++;
+}
+
+static void
+test_plugin_spi_public(void)
+{
+    static const int cap_v1 = 101;
+    static const int cap_v2 = 202;
+
+    assert(csilk_plugin_register_capability(NULL, &cap_v1) == -1);
+    assert(csilk_plugin_register_capability("", &cap_v1) == -1);
+    assert(csilk_plugin_get_capability(NULL) == NULL);
+    assert(csilk_plugin_get_capability("") == NULL);
+
+    assert(csilk_plugin_register_capability("test.cap.spi", &cap_v1) == 0);
+    assert(csilk_plugin_get_capability("test.cap.spi") == &cap_v1);
+    assert(csilk_plugin_register_capability("test.cap.spi", &cap_v2) == 0);
+    assert(csilk_plugin_get_capability("test.cap.spi") == &cap_v2);
+    assert(csilk_plugin_register_capability("test.cap.spi", NULL) == 0);
+    assert(csilk_plugin_get_capability("test.cap.spi") == NULL);
+
+    assert(csilk_obs_register_metrics("test_spi_mod", test_metrics_cb) == 0);
+    assert(csilk_obs_register_admin_stats("test_spi_mod", test_admin_stats_cb) == 0);
+    assert(csilk_obs_register_admin_monitor("test_spi_mod", test_admin_mon_cb, test_admin_mon_cb) ==
+           0);
+    assert(csilk_obs_register_route("test_spi_route", "GET", "/_spi_test", test_route_cb) == 0);
+
+    csilk_server_t* srv = csilk_server_new(NULL);
+    assert(srv != NULL);
+    int dummy = 77;
+    g_ext_teardown_calls = 0;
+    assert(csilk_server_set_ext(NULL, "spi_ext", &dummy, test_ext_teardown_cb) == -1);
+    assert(csilk_server_set_ext(srv, "spi_ext", &dummy, test_ext_teardown_cb) == 0);
+    assert(csilk_server_get_ext(srv, "spi_ext") == &dummy);
+    csilk_server_free(srv);
+    assert(g_ext_teardown_calls == 1);
+}
+
 int
 main(void)
 {
     test_ext_registry_basic();
+    test_plugin_spi_public();
     printf("test_ext_registry: ALL PASSED\n");
     return 0;
 }

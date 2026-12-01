@@ -31,10 +31,14 @@
 
 #include "csilk/core/json/json.h"
 #include "csilk/core/log.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/csilk.h"
-#include "internal/obs_registry.h"
 
-/* --- Global AI driver registry --- */
+/* --- Capability adapter & global AI driver registry --- */
+typedef struct {
+    int (*attach)(csilk_ctx_t* ctx, const void* trace);
+} ai_trace_cap_ops_t;
+
 static const csilk_ai_driver_t* g_drivers[MAX_DRIVERS];
 static size_t                   g_driver_count = 0;
 
@@ -295,7 +299,11 @@ csilk_ai_chat_ctx(csilk_ai_t*                    ai,
                 trace->completion_tokens = res->completion_tokens;
                 trace->total_tokens = res->total_tokens;
             }
-            _csilk_obs_attach_ai_trace(ctx, trace);
+            const ai_trace_cap_ops_t* trace_ops =
+                (const ai_trace_cap_ops_t*)csilk_plugin_get_capability(CSILK_CAP_AI_TRACE_ATTACH);
+            if (trace_ops && trace_ops->attach) {
+                trace_ops->attach(ctx, trace);
+            }
             csilk_ctx_defer(ctx, (void (*)(void*))csilk_ai_trace_free, trace);
         }
     }

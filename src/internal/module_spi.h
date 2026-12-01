@@ -23,9 +23,13 @@
 typedef struct csilk_client_s csilk_client_t;
 #endif
 
+#ifndef CSILK_SERVER_TEARDOWN_FN_DEFINED
+#define CSILK_SERVER_TEARDOWN_FN_DEFINED
+typedef void (*csilk_server_teardown_fn)(csilk_server_t* server);
+#endif
+
 #ifndef CSILK_SERVER_EXT_TYPES_DEFINED
 #define CSILK_SERVER_EXT_TYPES_DEFINED
-typedef void (*csilk_server_teardown_fn)(csilk_server_t* server);
 typedef void* (*csilk_server_ext_create_fn)(void* arg);
 #endif
 

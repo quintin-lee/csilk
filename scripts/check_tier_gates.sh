@@ -393,6 +393,35 @@ print(f"  {mark} T2 modules forbidden core-struct includes: {len(t2_core_struct_
 for leak in t2_core_struct_leaks:
     fail(f"T2 module includes forbidden core struct header: {leak}")
 
+# Candidate extraction modules must not include any src/internal/ header
+candidate_internal_dirs = (
+    "src/modules/ai",
+    "src/modules/mcp",
+    "src/modules/vector",
+    "src/modules/workflow",
+    "src/modules/mq/raft",
+)
+candidate_internal_leaks = []
+for cdir in candidate_internal_dirs:
+    croot = root / cdir
+    if not croot.is_dir():
+        continue
+    for path in sorted(croot.rglob("*")):
+        if path.suffix not in (".c", ".h") or not path.is_file():
+            continue
+        rel_path = str(path.relative_to(root)).replace("\\", "/")
+        for idx, line in enumerate(path.open(errors="ignore"), 1):
+            m_inc = re.search(r'#\s*include\s*"([^"]+)"', line)
+            if not m_inc:
+                continue
+            inc_path = m_inc.group(1)
+            if re.search(r'(?:^|/)internal/', inc_path):
+                candidate_internal_leaks.append(f"{rel_path}:{idx}: {inc_path}")
+mark = "✔" if not candidate_internal_leaks else "✖"
+print(f"  {mark} Candidate modules internal/ includes: {len(candidate_internal_leaks)} (budget 0)")
+for leak in candidate_internal_leaks:
+    fail(f"candidate extraction module includes internal header: {leak}")
+
 # T1 Core single-file LOC ceiling check
 core_c_files = []
 max_core_file = ("", 0)

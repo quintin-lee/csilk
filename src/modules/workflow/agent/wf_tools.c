@@ -8,8 +8,16 @@
 #include <errno.h>
 
 #include "../workflow_internal.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/core/sync.h"
-#include "internal/obs_registry.h"
+
+/* ABI-compatible mirror of csilk_wasm_runtime_ops_t published under CSILK_CAP_WASM_RUNTIME_OPS. */
+typedef struct {
+    void* (*load_file)(const char* filepath, const void* config);
+    void (*free_plugin)(void* plugin);
+    char* (*exec)(
+        void* plugin, const char* func_name, const char* json_input, char* err_buf, size_t err_len);
+} wf_wasm_runtime_ops_t;
 
 typedef struct {
     csilk_wasm_plugin_t* plugin;
@@ -26,7 +34,8 @@ wf_wasm_node_data_free(void* ptr)
         return;
     }
     if (nd->owns_plugin && nd->plugin) {
-        const csilk_wasm_runtime_ops_t* ops = _csilk_get_wasm_runtime_ops();
+        const wf_wasm_runtime_ops_t* ops =
+            (const wf_wasm_runtime_ops_t*)csilk_plugin_get_capability(CSILK_CAP_WASM_RUNTIME_OPS);
         if (ops && ops->free_plugin) {
             ops->free_plugin(nd->plugin);
         }
@@ -41,7 +50,8 @@ csilk_wasm_plugin_node_handler(csilk_wf_ctx_t* ctx, csilk_data_t* input, void* u
     if (!ctx || !user_data) {
         return NULL;
     }
-    const csilk_wasm_runtime_ops_t* ops = _csilk_get_wasm_runtime_ops();
+    const wf_wasm_runtime_ops_t* ops =
+        (const wf_wasm_runtime_ops_t*)csilk_plugin_get_capability(CSILK_CAP_WASM_RUNTIME_OPS);
     if (!ops || !ops->exec) {
         return NULL;
     }
@@ -77,7 +87,8 @@ csilk_wasm_plugin_node_handler(csilk_wf_ctx_t* ctx, csilk_data_t* input, void* u
 int
 csilk_wf_add_wasm_node(csilk_wf_t* wf, const char* node_id, const char* wasm_filepath)
 {
-    const csilk_wasm_runtime_ops_t* ops = _csilk_get_wasm_runtime_ops();
+    const wf_wasm_runtime_ops_t* ops =
+        (const wf_wasm_runtime_ops_t*)csilk_plugin_get_capability(CSILK_CAP_WASM_RUNTIME_OPS);
     if (!ops) {
         errno = ENOTSUP;
         return -1;
@@ -112,7 +123,8 @@ csilk_wf_add_wasm_plugin_node(csilk_wf_t*          wf,
                               csilk_wasm_plugin_t* plugin,
                               const char*          entry_func)
 {
-    const csilk_wasm_runtime_ops_t* ops = _csilk_get_wasm_runtime_ops();
+    const wf_wasm_runtime_ops_t* ops =
+        (const wf_wasm_runtime_ops_t*)csilk_plugin_get_capability(CSILK_CAP_WASM_RUNTIME_OPS);
     if (!ops) {
         errno = ENOTSUP;
         return -1;

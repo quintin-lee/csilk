@@ -11,8 +11,8 @@
 #include "csilk/core/json/json.h"
 #include "csilk/core/sync.h"
 #include "csilk/core/sys_io.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/messaging/mq.h"
-#include "internal/obs_registry.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -176,7 +176,8 @@ skill_mq_on_result(csilk_mq_ctx_t* ctx)
 static void
 skill_mq_on_invoke(csilk_mq_ctx_t* ctx)
 {
-    const csilk_mq_runtime_ops_t* mq_ops = _csilk_get_mq_runtime_ops();
+    const csilk_mq_runtime_ops_t* mq_ops =
+        (const csilk_mq_runtime_ops_t*)csilk_plugin_get_capability(CSILK_CAP_MQ_RUNTIME_OPS);
     csilk_mq_t* mq = (mq_ops && mq_ops->ctx_get_mq) ? (csilk_mq_t*)mq_ops->ctx_get_mq(ctx) : NULL;
     size_t      len = 0;
     const char* payload = (const char*)csilk_mq_get_payload(ctx, &len);
@@ -460,7 +461,8 @@ csilk_ai_skill_invoke_remote(csilk_ai_skill_t* sk,
     struct timespec start_ts;
     clock_gettime(CLOCK_MONOTONIC, &start_ts);
 
-    const csilk_mq_runtime_ops_t* mq_ops = _csilk_get_mq_runtime_ops();
+    const csilk_mq_runtime_ops_t* mq_ops =
+        (const csilk_mq_runtime_ops_t*)csilk_plugin_get_capability(CSILK_CAP_MQ_RUNTIME_OPS);
 
     for (;;) {
         csilk_mutex_lock(&slot->mu);

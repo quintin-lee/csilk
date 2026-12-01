@@ -470,6 +470,10 @@ csilk_mq_unregister_monitor
 csilk_mq_use
 csilk_multipart_parse
 csilk_next
+csilk_obs_register_admin_monitor
+csilk_obs_register_admin_stats
+csilk_obs_register_metrics
+csilk_obs_register_route
 csilk_otlp_apm_spans_handler
 csilk_otlp_apm_ui_handler
 csilk_otlp_ctx_attach_ai_trace
@@ -507,6 +511,8 @@ csilk_perm_set_default
 csilk_perm_simple_allow
 csilk_perm_simple_clear
 csilk_perm_simple_init
+csilk_plugin_get_capability
+csilk_plugin_register_capability
 csilk_process_get_stats
 csilk_push_promise
 csilk_raft_add_node
@@ -614,6 +620,7 @@ csilk_server_check_backpressure
 csilk_server_clear_hooks
 csilk_server_free
 csilk_server_get_config
+csilk_server_get_ext
 csilk_server_get_mq
 csilk_server_get_router
 csilk_server_get_stats
@@ -625,6 +632,7 @@ csilk_server_run
 csilk_server_set_cipher_driver
 csilk_server_set_config
 csilk_server_set_crypto_driver
+csilk_server_set_ext
 csilk_server_set_max_connections
 csilk_server_set_not_found_handler
 csilk_server_set_router

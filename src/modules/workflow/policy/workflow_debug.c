@@ -11,8 +11,8 @@
 
 #include "csilk/core/json/json.h"
 #include "csilk/core/sync.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/workflow/dsl.h"
-#include "internal/obs_registry.h"
 #include "../workflow_internal.h"
 
 static csilk_once_t g_wf_debug_route_once = CSILK_ONCE_INIT;
@@ -20,7 +20,7 @@ static csilk_once_t g_wf_debug_route_once = CSILK_ONCE_INIT;
 static void
 wf_register_debug_route_once(void)
 {
-    _csilk_obs_register_route(
+    csilk_obs_register_route(
         "workflow_debug", "GET", "/api/v1/workflows/debug", csilk_wf_debug_handler);
 }
 

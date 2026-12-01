@@ -204,3 +204,26 @@ void csilk_mq_unregister_monitor(csilk_mq_t* mq, csilk_ctx_t* c);
  * @return 0 on success, non-zero on file-open failure.
  */
 int csilk_mq_set_persistence(csilk_mq_t* mq, const char* wal_path);
+
+#ifndef CSILK_WS_ROOM_DELIVER_FN_DEFINED
+#define CSILK_WS_ROOM_DELIVER_FN_DEFINED
+/** @brief Delivery callback invoked by optional MQ broker for WebSocket room messages. */
+typedef void (*csilk_ws_room_deliver_fn)(csilk_server_t* server,
+                                         const char*     room_name,
+                                         const uint8_t*  payload,
+                                         size_t          len);
+#endif
+
+#ifndef CSILK_MQ_RUNTIME_OPS_DEFINED
+#define CSILK_MQ_RUNTIME_OPS_DEFINED
+/**
+ * @brief Runtime operations vtable published by csilk_mq via csilk_plugin_register_capability().
+ */
+typedef struct {
+    int (*ws_subscribe)(csilk_ctx_t* c, const char* topic, csilk_ws_room_deliver_fn deliver);
+    int (*ws_publish)(csilk_ctx_t* c, const char* topic, const uint8_t* payload, size_t len);
+    int (*publish_raw)(void* mq, const char* topic, const char* payload, size_t len);
+    void* (*ctx_get_mq)(const void* mq_ctx);
+    void (*pump_nowait)(void* mq);
+} csilk_mq_runtime_ops_t;
+#endif

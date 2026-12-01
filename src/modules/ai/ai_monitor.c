@@ -19,9 +19,9 @@
 #include "csilk/core/ctx/context.h"
 #include "csilk/core/json/json.h"
 #include "csilk/core/log.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/core/sync.h"
 #include "csilk/protocols/websocket.h"
-#include "internal/obs_registry.h"
 
 /* --- Global AI Metrics --- */
 static atomic_uint_fast64_t ai_requests_total = 0;
@@ -316,9 +316,9 @@ ai_admin_monitor_close(csilk_ctx_t* c)
 CSILK_INTERNAL void
 _csilk_ai_register_observability(void)
 {
-    _csilk_metrics_register_collector("ai", ai_metrics_collect);
-    _csilk_admin_register_stats("ai", ai_admin_stats);
-    _csilk_admin_register_monitor("ai", ai_admin_monitor_open, ai_admin_monitor_close);
+    csilk_obs_register_metrics("ai", ai_metrics_collect);
+    csilk_obs_register_admin_stats("ai", ai_admin_stats);
+    csilk_obs_register_admin_monitor("ai", ai_admin_monitor_open, ai_admin_monitor_close);
 }
 
 #if defined(__GNUC__) || defined(__clang__)

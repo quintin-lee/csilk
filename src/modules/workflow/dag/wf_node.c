@@ -8,8 +8,9 @@
 
 #include "../workflow_internal.h"
 #include "csilk/csilk.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/core/sync.h"
-#include "internal/obs_registry.h"
+#include "csilk/messaging/mq.h"
 
 /* Forward declarations for cross-module calls */
 extern void _wf_wal_log_event(csilk_wf_ctx_t*       ctx,
@@ -418,7 +419,8 @@ execute_node(csilk_wf_ctx_t* ctx, csilk_wf_node_t* node, csilk_data_t* input)
         }
         char* json = csilk_json_serialize(task, NULL);
 
-        const csilk_mq_runtime_ops_t* mq_ops = _csilk_get_mq_runtime_ops();
+        const csilk_mq_runtime_ops_t* mq_ops =
+            (const csilk_mq_runtime_ops_t*)csilk_plugin_get_capability(CSILK_CAP_MQ_RUNTIME_OPS);
         if (mq_ops && mq_ops->publish_raw) {
             mq_ops->publish_raw(ctx->wf->mq, "csilk.wf.tasks", json, strlen(json));
         } else {
