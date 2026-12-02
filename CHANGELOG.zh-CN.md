@@ -7,6 +7,36 @@
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-02
+
+> 主题：**SOVERSION 3 收口与仓外插件 SPI 就绪发布** —— `v1.4.0` 之后的 53 个提交。正式提供公开不透明插件 SPI，实现全量外移候选域与 `wasm` 对 `src/internal/` 零引用，在 Core-Only 安装前缀上完成仓外独立编译验证，拆分全部超大编译单元，并锁定面向 v2.0（SOVERSION 4）前的架构与 ABI 自动化护栏。按主题分组，括号内为短哈希。
+
+### 新增 — 公开插件 SPI 与仓外构建就绪
+
+- **公开插件 SPI**：新增 [plugin_spi.h](include/csilk/core/plugin_spi.h) 及 11 个公开 SPI 符号（`csilk_server_{get,set}_ext`、`csilk_obs_register_{metrics,admin_stats,admin_monitor,route}`、`csilk_plugin_{register,get}_capability`，以及 `context.h`/`server.h` 中的 `csilk_ctx_{ref,unref}`、`csilk_dispatch_try`），SOVERSION 3 冻结基线由 **834** 平滑扩展至 **845** 个稳定导出符号（`c028224d`、`7b0f6682`）。
+- **仓外独立编译验证**：在 `tests/cmake/test_package.cmake` 为 `plugin_spi` 及 `vector`、`ai`、`raft`、`workflow`、`mcp` 增加仅依赖 Core-Only 安装前缀的仓外消费构建与冒烟测试（`c19b1110`、`6ec9b761`、`3e8e3bc0`）。
+
+### 变更 — 物理分层、解耦与单文件拆分
+
+- **物理分层对齐与头文件边界收口**：将 `src/{base,runtime,http,app}` 对齐 4 层链接依赖图；消除 runtime↔http 环形依赖，解除 `srv_internal.h` 与 `csilk_runtime` 对 `<llhttp.h>`/`<nghttp2/nghttp2.h>` 的依赖；将私有声明与内部头（`crypto_dispatch.h`、`src/internal/`）移出 `include/csilk/`（`2a38eb35`、`2e023346`、`c09fd903`、`52011b96`）。
+- **模块对 `src/internal/` 零侵入收敛**：清除 `ai`、`mcp`、`vector`、`workflow`、`wasm`、`mq/raft`、`csv`、`grpc`、`permission` 对 `src/internal/` 的全部引用，并将 `db`、`mq`、`observability`、`wasm` 剩余挂载钩子迁移至 `plugin_spi.h` / `module_spi.h`（`0c3d7216`、`f92a822a`）。
+- **超大编译单元拆分**：分层整理 `sys_io.h`，并拆出 `response_stream.c`、`server_spa.c`、`vector_hnsw_io.c`、`skill_{remote,exec}.c`、`raft_transport.c`、`ai_{monitor,context}.c`、`db_pool_lifecycle.c`、`db_query_param.c` 与 `mysql_async.c`（`ce9f05f3`、`b801e532`、`28d1d329`、`cc3a0f96`、`1ea16048`、`da41ead4`、`da7f332c`）。
+
+### 变更 — 治理门禁与 v2.0 弃用准备
+
+- **v2.0 弃用预告**：为拟在 SOVERSION 4 外移或退场的模块与辅助接口（`ai`、`vector`、`mcp`、`workflow`、`raft`、`csv` 及 `otlp_ai` 追踪钩子）与对应 Python 绑定补充 `CSILK_DEPRECATED` 和 `DeprecationWarning`（`774a68b6`）。
+- **自动化边界与预算门禁**：新增 `check-layer-deps` 声明式链接图校验（`57239fff`），并在 `scripts/check_tier_gates.sh` 锁定 `<= 845` ABI 符号上限、T1（`<= 960`）/ T2（`<= 1100`）单文件行数上限、`db.c`（`<= 400`）预算、公开头零非日志 `CSILK_INTERNAL` 泄漏（`a2012179`）、下层零 `llhttp`/`nghttp2` 引用（`d1eebeac`）、外移候选与 `wasm` 零 `internal/` 以及 T2 宿主机 SPI 桥接 6 文件精确白名单（`7b2b75a4`）。
+
+### 修复 — CMake 打包与跨平台 CI
+
+- **共享库传递依赖修复**：在 `csilk::shared` 上以 `PUBLIC` 传播 I/O 后端依赖与编译定义（`csilk::libuv` / `CSILK_USE_LIBUV` 或 `uring` 以及 `Threads::Threads`），并在包测试中兼容带命名空间的 `csilk::uring`（`e9ccd3d8`、`d2aaedf0`）。
+- **macOS 动态库 `@rpath` 与可移植性修复**：将 macOS 动态库由 `INSTALL_NAME_DIR "@loader_path"` 调整为 `MACOSX_RPATH TRUE` + `INSTALL_NAME_DIR "@rpath"`（保留 `@loader_path` rpath），修复仓外消费者运行时的 `dyld` 加载失败；`skill_remote.c` 改用 POSIX `nanosleep`、`raft_transport.c` 显式包含 `<time.h>`（`e4b370d7`、`d2aaedf0`）。
+
+### 兼容性说明
+
+- 共享库 **`SOVERSION` 保持 `3`**，未移除或破坏任何既有基线符号（仅新增 11 个公开插件 SPI 符号，基线由 834 增至 **845**）。
+- 已标注 `CSILK_DEPRECATED` / `DeprecationWarning` 的域（`ai`、`vector`、`mcp`、`workflow`、`raft`、`csv` 与 `csilk_otlp_*_ai_trace`）在 `v1.5.0` 中继续完整受支持，计划于 `v2.0`（`SOVERSION 4`）迁出至独立插件仓或退场。
+
 ## [1.4.0] - 2026-11-29
 
 > 主题：**架构收敛发布** —— `v1.3.0` 之后的 26 个提交。将收敛工作正式发版，冻结 SOVERSION 3 ABI 基线，新增分层 CI 门禁，并加固 T2 数据库测试。按主题分组，括号内为短哈希。

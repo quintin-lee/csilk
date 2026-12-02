@@ -1,6 +1,6 @@
 # Security Middleware Deep Dive
 
-> **Version**: 1.4.0 | **Last updated**: 2026-11-29
+> **Version**: 1.5.0 | **Last updated**: 2026-12-02
 
 This document provides deep architectural analysis of csilk's security middleware stack: Circuit Breaker, Sliding Window Rate Limiter, Web Application Firewall (WAF), and eBPF XDP kernel-level firewall.
 

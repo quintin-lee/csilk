@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-02
+
+> Theme: **SOVERSION 3 final convergence & out-of-tree SPI readiness** — 53 commits after `v1.4.0`. Introduces the public opaque Plugin SPI, zeroes out `src/internal/` dependencies across all extraction candidates and `wasm`, verifies out-of-tree module builds against a Core-Only prefix, splits oversized translation units, and locks structural/ABI guardrails ahead of v2.0 (SOVERSION 4). Grouped by theme; short hashes in parentheses.
+
+### Added — public Plugin SPI & out-of-tree readiness
+
+- **Public Plugin SPI**: added `include/csilk/core/plugin_spi.h` and 11 public SPI symbols (`csilk_server_{get,set}_ext`, `csilk_obs_register_{metrics,admin_stats,admin_monitor,route}`, `csilk_plugin_{register,get}_capability`, plus `csilk_ctx_{ref,unref}` and `csilk_dispatch_try` in `context.h`/`server.h`), growing the frozen SOVERSION 3 baseline cleanly from **834** to **845** exported symbols (`c028224d`, `7b0f6682`).
+- **Out-of-tree package verification**: added standalone out-of-tree consumer builds and smoke tests in `tests/cmake/test_package.cmake` for `plugin_spi` plus the `vector`, `ai`, `raft`, `workflow`, and `mcp` modules compiled solely against an installed Core-Only prefix (`c19b1110`, `6ec9b761`, `3e8e3bc0`).
+
+### Changed — layering, decoupling & translation-unit splits
+
+- **Physical layer alignment & header boundaries**: aligned `src/{base,runtime,http,app}` with the 4-layer link graph; broke the runtime↔http circular dependency and decoupled `srv_internal.h` and `csilk_runtime` from `<llhttp.h>` and `<nghttp2/nghttp2.h>`; moved private internal declarations (`crypto_dispatch.h`, `src/internal/`) out of `include/csilk/` (`2a38eb35`, `2e023346`, `c09fd903`, `52011b96`).
+- **Zero-`internal/` module decoupling**: eliminated all `src/internal/` includes across `ai`, `mcp`, `vector`, `workflow`, `wasm`, `mq/raft`, `csv`, `grpc`, and `permission`, and migrated the remaining `db`, `mq`, `observability`, and `wasm` hooks onto `plugin_spi.h` and `module_spi.h` (`0c3d7216`, `f92a822a`).
+- **Translation-unit splits**: layered `sys_io.h` and split oversized files into focused units — `response_stream.c`, `server_spa.c`, `vector_hnsw_io.c`, `skill_{remote,exec}.c`, `raft_transport.c`, `ai_{monitor,context}.c`, `db_pool_lifecycle.c`, `db_query_param.c`, and `mysql_async.c` (`ce9f05f3`, `b801e532`, `28d1d329`, `cc3a0f96`, `1ea16048`, `da41ead4`, `da7f332c`).
+
+### Changed — governance, budgets & v2.0 deprecation prep
+
+- **v2.0 deprecation notices**: annotated candidate extraction/retirement C APIs and Python bindings (`ai`, `vector`, `mcp`, `workflow`, `raft`, `csv`, and `otlp_ai` helpers) with `CSILK_DEPRECATED` and `DeprecationWarning` ahead of SOVERSION 4 (`774a68b6`).
+- **Automated architectural guardrails**: added `check-layer-deps` against the declared link graph (`57239fff`) and tightened `scripts/check_tier_gates.sh` with a `<= 845` ABI symbol ceiling, T1 (`<= 960`) and T2 (`<= 1100`) single-file LOC ceilings, `db.c` (`<= 400`) budget, zero non-log `CSILK_INTERNAL` leaks in public headers (`a2012179`), zero `llhttp`/`nghttp2` in lower layers (`d1eebeac`), zero `internal/` in candidates/`wasm`, and a strict allowlist for the 6 remaining T2 host-SPI bridge files (`7b2b75a4`).
+
+### Fixed — CMake packaging & cross-platform CI
+
+- **Shared library usage requirements**: propagated `PUBLIC` I/O backend targets and defines (`csilk::libuv` / `CSILK_USE_LIBUV` or `uring`, plus `Threads::Threads`) on `csilk::shared` and matched namespaced `csilk::uring` in package verification (`e9ccd3d8`, `d2aaedf0`).
+- **macOS dylib resolution & portability**: switched macOS shared libraries from `INSTALL_NAME_DIR "@loader_path"` to `MACOSX_RPATH TRUE` + `INSTALL_NAME_DIR "@rpath"` (with `@loader_path` build/install rpaths) so out-of-tree consumers resolve `libcsilk.3.dylib` via `LC_RPATH`; switched `skill_remote.c` to POSIX `nanosleep` and added explicit `<time.h>` in `raft_transport.c` (`e4b370d7`, `d2aaedf0`).
+
+### Compatibility notes
+
+- Shared-library **`SOVERSION` remains `3`**; no baseline symbols were removed or modified (834 → **845** exported symbols via additive Plugin SPI entrypoints).
+- Modules marked with `CSILK_DEPRECATED` / `DeprecationWarning` (`ai`, `vector`, `mcp`, `workflow`, `raft`, `csv`, and `csilk_otlp_*_ai_trace`) remain supported in `v1.5.0` and are scheduled for out-of-tree extraction or removal in `v2.0` (`SOVERSION 4`).
+
 ## [1.4.0] - 2026-11-29
 
 > Theme: **architecture convergence release** — 26 commits after `v1.3.0`. Promotes the post-`v1.3.0` convergence work to an official release, freezes the SOVERSION 3 ABI baseline, adds per-tier CI gates, and hardens T2 database tests. Grouped by theme; short hashes in parentheses.

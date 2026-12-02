@@ -7,7 +7,7 @@
  * linking against csilk_observability; csilk_observability registers its
  * backend via csilk_tracer_set_hooks().
  *
- * @version 1.4.0
+ * @version 1.5.0
  * @copyright MIT License
  */
 

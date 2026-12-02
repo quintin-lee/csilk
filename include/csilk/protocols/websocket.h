@@ -3,7 +3,7 @@
  * @file websocket.h
  * @brief WebSocket upgrade, framing, and room management for the csilk framework.
  *
- * @version 1.4.0
+ * @version 1.5.0
  * @copyright MIT License
  */
 

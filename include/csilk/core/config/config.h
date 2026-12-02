@@ -3,7 +3,7 @@
  * @file config.h
  * @brief Server and application configuration for the csilk framework.
  *
- * @version 1.4.0
+ * @version 1.5.0
  * @copyright MIT License
  */
 

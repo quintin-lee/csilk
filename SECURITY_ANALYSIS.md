@@ -1,6 +1,6 @@
 # csilk Security Vulnerability Analysis Report
 
-**Date**: 2026-08-25 (Status synced: 2026-11-29 against v1.4.0 / SOVERSION 3)
+**Date**: 2026-08-25 (Status synced: 2026-12-02 against v1.5.0 / SOVERSION 3)
 **Scope**: Full source code audit across cryptographic, memory safety, input validation, and concurrency subsystems
 **Method**: Static analysis of 40+ source files across 6 vulnerability categories
 **Severity Distribution**: 1 Critical, 7 High, 9 Medium, 5 Low, 11 Informational

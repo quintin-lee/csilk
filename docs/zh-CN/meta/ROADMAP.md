@@ -1,6 +1,6 @@
-# csilk 演进路线图 (v1.4.0 → 下一 LTS)
+# csilk 演进路线图 (v1.5.0 → v2.0)
 
-> **当前版本**: `1.4.0` | **SOVERSION**: `3` | **状态**: 架构收敛已随 v1.4.0 发布，下一 LTS 规划中
+> **当前版本**: `1.5.0` | **SOVERSION**: `3` | **状态**: SOVERSION 3 预外移收敛与护栏已随 v1.5.0 发布，v2.0（SOVERSION 4）规划中
 >
 > [English](../../en/meta/ROADMAP.md) | [中文](ROADMAP.md)
 
@@ -37,6 +37,7 @@
 | v1.2.0 | HTTP/3 数据面、可插拔会话存储、gRPC 编解码与网关、WAMR 真实运行时、AF_XDP 内核旁路、生产强化、"战略功能收敛"里程碑 |
 | **v1.3.0** | **自顶向下功能收敛 + 自底向上架构硬化**：4 层 Web Core、`obs_registry` 运行时解耦、重复子系统合并、删除模拟 stub 与空壳插件包装器、真实 WASM/HTTP3 运行时、安全加固 |
 | **v1.4.0** | **架构收敛发布**：SOVERSION 3 ABI 冻结（834 个稳定符号）、模块清单分层、分层覆盖率门禁、T2 DB 测试加固，以及 MCP SSE 栈 UAF、HTTP/3 OpenSSL 兼容性与 MySQL 8.0 事务修复 |
+| **v1.5.0** | **SOVERSION 3 收口与护栏发布**：公开插件 SPI（`plugin_spi.h`，+11 符号至 845）、外移候选模块与 `wasm` 实现 `src/internal/` 零引用、仓外独立编译验证（`vector`/`ai`/`raft`/`workflow`/`mcp`）、v2.0 弃用公告、T1/T2 超大单文件拆分与自动化门禁（`<= 845` ABI 上限/LOC/allowlist），以及 macOS `@rpath` 与 `csilk::shared` 打包修复 |
 
 ### v1.4.0 架构收敛（已发布）
 

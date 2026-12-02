@@ -4,7 +4,7 @@
  * @brief Distributed Raft consensus WAL log replication engine for csilk.
  * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  *
- * @version 1.4.0
+ * @version 1.5.0
  * @copyright MIT License
  */
 

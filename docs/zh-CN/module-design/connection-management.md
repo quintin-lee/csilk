@@ -1,6 +1,6 @@
 # 连接管理深度解析
 
-> **Version**: 1.4.0 | **Last updated**: 2026-11-29
+> **Version**: 1.5.0 | **Last updated**: 2026-12-02
 
 csilk 的连接管理系统负责 TCP 连接的接受、维护、复用和关闭。
 

@@ -1,7 +1,7 @@
 # ABI Stability Assessment Report
 
-> Updated: 2026-11-29 | Assessment of csilk 3-Tier ABI Architecture & Opaque Type Conversion
-> Current baseline: v1.4.0 / SOVERSION 3 — 834 stable exported symbols (+ 1 `TEST_OOM` variant hook in `cmake/abi_variant_symbols.txt`).
+> Updated: 2026-12-02 | Assessment of csilk 3-Tier ABI Architecture & Opaque Type Conversion
+> Current baseline: v1.5.0 / SOVERSION 3 — 845 stable exported symbols (+ 1 `TEST_OOM` variant hook in `cmake/abi_variant_symbols.txt`).
 > See [SOVERSION 3 Public Symbol Review](ABI_SYMBOL_REVIEW.md) and the canonical [Roadmap](ROADMAP.md) for the ongoing feature convergence plan.
 
 ## Summary
@@ -65,7 +65,7 @@ src/modules/db/db_internal.h          — csilk_db_pool_s backend connections
 ## Migration & Quality Assurance
 
 - [x] All built-in middleware use public accessor APIs exclusively.
-- [x] Core-Only 161/161 and Full 264/264 `ctest` suites pass 100% (v1.4.0 baseline).
+- [x] Core-Only 165/165 and Stable 265+ `ctest` suites pass 100% (v1.5.0 baseline).
 - [x] Examples updated to use clean public APIs and opaque handles.
 - [x] Full clang-format, clang-tidy, version-sync, module-manifest and bidirectional ABI verification in CI matrix.
 - [x] `scripts/check_abi_compatibility.sh` now rejects both removed **and** unregistered new exported symbols; `--update-baseline` regenerates the frozen table intentionally.

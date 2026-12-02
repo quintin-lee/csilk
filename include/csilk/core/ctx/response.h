@@ -6,7 +6,7 @@
  * Provides functions to write status codes, body content, headers,
  * cookies, JSON, redirects, file responses, and streaming responses.
  *
- * @version 1.4.0
+ * @version 1.5.0
  * @copyright MIT License
  */
 

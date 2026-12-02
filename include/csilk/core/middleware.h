@@ -8,7 +8,7 @@
  * static file serving, SSE, metrics, multipart parsing, request
  * validation, session management, panic recovery, and health checks.
  *
- * @version 1.4.0
+ * @version 1.5.0
  * @copyright MIT License
  */
 
