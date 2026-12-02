@@ -125,9 +125,31 @@ test_mq_wal_persistence_recovery()
     printf("test_mq_wal: PASS\n");
 }
 
+static void
+test_mq_wal_async_spi(void)
+{
+    const csilk_wal_async_ops_t* ops =
+        (const csilk_wal_async_ops_t*)csilk_plugin_get_capability(CSILK_CAP_WAL_ASYNC_OPS);
+    assert(ops != nullptr);
+    assert(ops->fnv1a_init != nullptr);
+    assert(ops->fnv1a_update != nullptr);
+    assert(ops->async_new != nullptr);
+    assert(ops->async_free != nullptr);
+    assert(ops->async_enqueue_fd != nullptr);
+    assert(ops->async_flush != nullptr);
+
+    uint32_t h1 = ops->fnv1a_init();
+    assert(h1 == 2166136261U);
+    uint32_t h2 = ops->fnv1a_update(h1, "csilk", 5);
+    assert(h2 != h1);
+    assert(ops->fnv1a_update(ops->fnv1a_init(), "csilk", 5) == h2);
+    printf("test_mq_wal_async_spi: PASS\n");
+}
+
 int
 main()
 {
     test_mq_wal_persistence_recovery();
+    test_mq_wal_async_spi();
     return 0;
 }

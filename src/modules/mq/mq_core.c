@@ -19,6 +19,7 @@
 #include "csilk/core/log.h"
 #include "csilk/core/plugin_spi.h"
 #include "mq_internal.h"
+#include "mq_wal_async.h"
 #include "csilk/core/sync.h"
 #include "csilk/messaging/mq.h"
 
@@ -319,6 +320,15 @@ static const csilk_mq_runtime_ops_t g_mq_runtime_ops = {
     .pump_nowait = mq_pump_nowait,
 };
 
+static const csilk_wal_async_ops_t g_wal_async_ops = {
+    .fnv1a_init = _csilk_wal_fnv1a_init,
+    .fnv1a_update = _csilk_wal_fnv1a_update,
+    .async_new = _csilk_wal_async_new,
+    .async_free = _csilk_wal_async_free,
+    .async_enqueue_fd = _csilk_wal_async_enqueue_fd,
+    .async_flush = _csilk_wal_async_flush,
+};
+
 static void
 mq_register_observability(void)
 {
@@ -327,6 +337,7 @@ mq_register_observability(void)
     (void)csilk_obs_register_admin_monitor("mq", mq_admin_monitor_open, mq_admin_monitor_close);
     (void)csilk_obs_register_ready_check("mq", mq_ready_check);
     (void)csilk_plugin_register_capability(CSILK_CAP_MQ_RUNTIME_OPS, &g_mq_runtime_ops);
+    (void)csilk_plugin_register_capability(CSILK_CAP_WAL_ASYNC_OPS, &g_wal_async_ops);
 }
 
 #if defined(__GNUC__) || defined(__clang__)

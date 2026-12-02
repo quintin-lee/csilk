@@ -14,6 +14,7 @@
 
 #include "csilk/core/types.h"
 #include "csilk/core/sys_io.h"
+#include "csilk/messaging/wal.h"
 
 /**
  * @brief Opaque Message Queue (event bus) instance.
