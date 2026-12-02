@@ -110,8 +110,10 @@ endif()
 # Conditional driver sources
 if(CSILK_ENABLE_DB)
   if(MYSQL_LIB AND MYSQL_INCLUDE_DIR)
-    list(APPEND CSILK_DB_SOURCES src/modules/db/mysql.c)
-    list(APPEND CSILK_SOURCES src/modules/db/mysql.c)
+    list(APPEND CSILK_DB_SOURCES src/modules/db/mysql.c
+                                 src/modules/db/mysql_async.c)
+    list(APPEND CSILK_SOURCES src/modules/db/mysql.c
+                              src/modules/db/mysql_async.c)
     set(CSILK_HAS_MYSQL TRUE)
   endif()
 

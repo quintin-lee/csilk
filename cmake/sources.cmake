@@ -144,7 +144,9 @@ set(CSILK_VECTOR_SOURCES
 set(CSILK_DB_SOURCES
     src/modules/db/db.c
     src/modules/db/db_pool.c
+    src/modules/db/db_pool_lifecycle.c
     src/modules/db/db_query.c
+    src/modules/db/db_query_param.c
     src/modules/db/db_stmt.c
     src/modules/db/sqlite.c
     src/modules/db/tx_scope.c
