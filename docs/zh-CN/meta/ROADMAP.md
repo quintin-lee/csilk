@@ -83,8 +83,8 @@ MQ/Raft 6k）数倍于 HTTP/1.1 核心（2.9k），且部分模块测试覆盖�
 ### 阶段 3 — 硬收敛（下一个 major，SOVERSION 4）
 
 - [x] 外移前置解耦与弃用准备（保持 SOVERSION 3 兼容）：
-  - 新增公开不透明插件 SPI（`include/csilk/core/plugin_spi.h`、`csilk_ctx_ref`/`unref`、`csilk_dispatch_try`），使候选外移模块（`ai`、`mcp`、`vector`、`workflow`、`mq/raft`）对 `src/internal/` 私有头引用降为 **0**，并由 `scripts/check_tier_gates.sh` 强制门禁（同步覆盖 `csv`/`grpc`/`permission`）。
-  - 在 `tests/cmake/test_package.cmake` 验证 `vector` 可基于 Core-Only 安装前缀独立完成仓外构建与冒烟运行。
+  - 新增公开不透明插件 SPI（`include/csilk/core/plugin_spi.h`、`csilk_ctx_ref`/`unref`、`csilk_dispatch_try`），使候选外移模块（`ai`、`mcp`、`vector`、`workflow`、`wasm`、`mq/raft`）对 `src/internal/` 私有头引用降为 **0**，并由 `scripts/check_tier_gates.sh` 强制门禁（同步覆盖 `csv`/`grpc`/`permission`，其余 `db`/`mq`/`observability` 仅允许白名单内的宿主机 SPI 桥接头）。
+  - 在 `tests/cmake/test_package.cmake` 验证 `vector`、`ai`、`raft`、`workflow` 与 `mcp` 可基于 Core-Only 安装前缀独立完成仓外构建与冒烟运行。
   - 收紧 `cmake/modules.manifest` 剩余松弛预算至实测水位，并为拟在 SOVERSION 4 外移/退场的模块补充 `CSILK_DEPRECATED` 与 Python `DeprecationWarning` 弃用提示。
 - [ ] 将低价值密度域移出主仓，改为通过 `plugin_spi.h` / `ext_registry` 挂载的独立插件仓：AI/Workflow/MCP/Vector、Raft 共识。
 - [ ] T3 与薄弱模块（HTTP/3、WASM、gRPC 转码、CSV、permission）二选一：补齐真实 CI 与真实测试，或移除公开头与安装目标。
@@ -95,8 +95,8 @@ MQ/Raft 6k）数倍于 HTTP/1.1 核心（2.9k），且部分模块测试覆盖�
 
 ### 阶段 4 — 长期护栏
 
-- [ ] 将 `AGENTS.md` 的模块边界规则全部脚本化（`check_sync_primitives.sh`、`check_abi_compatibility.sh`、`check_module_manifest.sh`、`check_docs_paths.py`、`check_version_sync.sh`）。
-- [ ] 冻结导出符号数量：新增必须伴随已提交的基线更新。
+- [x] 将 `AGENTS.md` 的模块边界规则全部脚本化（`check_sync_primitives.sh`、`check_abi_compatibility.sh`、`check_module_manifest.sh`、`check_tier_gates.sh`、`check_docs_paths.py`、`check_version_sync.sh` —— 含 T2 `internal/` 白名单、`wasm` 零 `internal/`、`llhttp`/`nghttp2` 下层隔离及 T1/T2 单文件 960 / 1100 行上限）。
+- [x] 冻结导出符号数量（`check_tier_gates.sh` 强制上限 `<= 845` + `check_abi_compatibility.sh` 双向校验）：新增必须伴随已提交的基线更新。
 - [ ] 完成定义：Core `ldd` 零 sqlite/curl、Core/Full/实验变体 CI 全绿、文档路径与版本零漂移、公开符号只减不增。
 
 ---

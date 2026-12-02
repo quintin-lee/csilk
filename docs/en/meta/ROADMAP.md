@@ -84,8 +84,8 @@ than the HTTP/1.1 core (2.9k), and several modules have very thin test coverage.
 ### Phase 3 — Hard consolidation (next major, SOVERSION 4)
 
 - [x] Pre-extraction decoupling & deprecation prep (SOVERSION 3 compatible):
-  - Added public opaque Plugin SPI (`include/csilk/core/plugin_spi.h`, `csilk_ctx_ref`/`unref`, `csilk_dispatch_try`) so candidate extraction modules (`ai`, `mcp`, `vector`, `workflow`, `mq/raft`) have **0** `src/internal/` header includes, enforced by `scripts/check_tier_gates.sh` (`csv`/`grpc`/`permission` also at 0).
-  - Verified out-of-tree standalone build and smoke execution of `vector` against a Core-Only install prefix in `tests/cmake/test_package.cmake`.
+  - Added public opaque Plugin SPI (`include/csilk/core/plugin_spi.h`, `csilk_ctx_ref`/`unref`, `csilk_dispatch_try`) so candidate extraction modules (`ai`, `mcp`, `vector`, `workflow`, `wasm`, `mq/raft`) have **0** `src/internal/` header includes, enforced by `scripts/check_tier_gates.sh` (`csv`/`grpc`/`permission` also at 0; residual `db`/`mq`/`observability` host-SPI bridges locked by an allowlist).
+  - Verified out-of-tree standalone builds and smoke runs against a Core-Only install prefix for `vector`, `ai`, `raft`, `workflow`, and `mcp` in `tests/cmake/test_package.cmake`.
   - Tightened `cmake/modules.manifest` policy thresholds to measured levels and added `CSILK_DEPRECATED` / Python `DeprecationWarning` notices for modules scheduled for SOVERSION 4 extraction/retirement.
 - [ ] Move low-value-density domains out of the main repository into plugin repos that attach through `plugin_spi.h` / `ext_registry`: AI/Workflow/MCP/Vector, Raft consensus.
 - [ ] Graduate or retire T3 and thin modules (HTTP/3, WASM, gRPC transcoding, CSV, permission): either real CI + real tests, or remove public headers and install targets.
@@ -97,8 +97,8 @@ than the HTTP/1.1 core (2.9k), and several modules have very thin test coverage.
 
 ### Phase 4 — Long-term guardrails
 
-- [ ] Keep all `AGENTS.md` module-boundary rules scripted (`check_sync_primitives.sh`, `check_abi_compatibility.sh`, `check_module_manifest.sh`, `check_docs_paths.py`, `check_version_sync.sh`).
-- [ ] Freeze the exported symbol count: only additions with a committed baseline update.
+- [x] Keep all `AGENTS.md` module-boundary rules scripted (`check_sync_primitives.sh`, `check_abi_compatibility.sh`, `check_module_manifest.sh`, `check_tier_gates.sh`, `check_docs_paths.py`, `check_version_sync.sh` — including T2 `internal/` allowlist, `wasm` zero-`internal/`, `llhttp`/`nghttp2` lower-layer boundary, and T1/T2 single-file LOC ceilings 960 / 1100).
+- [x] Freeze the exported symbol count (`<= 845` enforced in `check_tier_gates.sh` + bidirectional baseline check in `check_abi_compatibility.sh`): only additions with a committed baseline update.
 - [ ] Definition of done: zero sqlite/curl in Core `ldd`, Core/Full/experimental CI green, zero doc path or version drift, public symbols only ever decrease.
 
 ---

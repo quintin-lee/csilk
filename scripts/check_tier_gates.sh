@@ -20,9 +20,10 @@
 #   --build-dir PATH           CMake build directory (uses nm on built module archives for exact ABI symbol counts)
 #   --max-sys-io-lines N       Max lines in include/csilk/core/sys_io.h (default: 750)
 #   --max-sys-io-inline N      Max static inline definitions in sys_io.h (default: 20)
-#   --max-db-c-lines N         Max lines in src/modules/db/db.c (default: 900)
+#   --max-db-c-lines N         Max lines in src/modules/db/db.c (default: 400)
 #   --max-core-c-lines N       Max lines for any single T1 Core .c file (default: 960)
-#   --max-t2-c-lines N         Max lines for any single T2 supported .c file (default: 1450)
+#   --max-t2-c-lines N         Max lines for any single T2 supported .c file (default: 1100)
+#   --max-abi-symbols N        Max frozen ABI baseline exported symbols (default: 845)
 #   -h, --help                 Show this help
 
 set -euo pipefail
@@ -37,9 +38,10 @@ MIN_CORE=75
 MIN_T2_COV=70
 MAX_SYS_IO_LINES=750
 MAX_SYS_IO_INLINE=20
-MAX_DB_C_LINES=900
+MAX_DB_C_LINES=400
 MAX_CORE_C_LINES=960
-MAX_T2_C_LINES=1450
+MAX_T2_C_LINES=1100
+MAX_ABI_SYMBOLS=845
 BUILD_DIR=""
 COVERAGE_XML=""
 EXCLUDE_LIVE_DB=0
@@ -61,6 +63,7 @@ while (( $# > 0 )); do
         --max-db-c-lines) MAX_DB_C_LINES="${2:?}"; shift 2 ;;
         --max-core-c-lines) MAX_CORE_C_LINES="${2:?}"; shift 2 ;;
         --max-t2-c-lines) MAX_T2_C_LINES="${2:?}"; shift 2 ;;
+        --max-abi-symbols) MAX_ABI_SYMBOLS="${2:?}"; shift 2 ;;
         --exclude-live-db-drivers) EXCLUDE_LIVE_DB=1; shift ;;
         -h|--help)      usage; exit 0 ;;
         *)
@@ -71,7 +74,7 @@ while (( $# > 0 )); do
     esac
 done
 
-exec python3 - "$ROOT" "$MIN_T2_TESTS" "$MIN_GLOBAL" "$MIN_CORE" "$MIN_T2_COV" "$COVERAGE_XML" "$EXCLUDE_LIVE_DB" "$MAX_SYS_IO_LINES" "$MAX_SYS_IO_INLINE" "$MAX_DB_C_LINES" "$BUILD_DIR" "$MAX_CORE_C_LINES" "$MAX_T2_C_LINES" <<'PYEOF'
+exec python3 - "$ROOT" "$MIN_T2_TESTS" "$MIN_GLOBAL" "$MIN_CORE" "$MIN_T2_COV" "$COVERAGE_XML" "$EXCLUDE_LIVE_DB" "$MAX_SYS_IO_LINES" "$MAX_SYS_IO_INLINE" "$MAX_DB_C_LINES" "$BUILD_DIR" "$MAX_CORE_C_LINES" "$MAX_T2_C_LINES" "$MAX_ABI_SYMBOLS" <<'PYEOF'
 import glob
 import os
 import pathlib
@@ -94,6 +97,7 @@ max_db_c_lines = int(sys.argv[10])
 build_dir = sys.argv[11]
 max_core_c_lines = int(sys.argv[12])
 max_t2_c_lines = int(sys.argv[13])
+max_abi_symbols = int(sys.argv[14])
 
 manifest_path = root / "cmake/modules.manifest"
 tests_cmake = (root / "cmake/tests.cmake").read_text()
@@ -190,6 +194,11 @@ if abi_baseline.is_file():
         sym = raw.strip()
         if sym and not sym.startswith("#"):
             baseline_symbols.add(sym)
+
+abi_mark = "✔" if len(baseline_symbols) <= max_abi_symbols else "✖"
+print(f"  {abi_mark} Frozen ABI baseline symbol ceiling: {len(baseline_symbols)} (budget {max_abi_symbols})")
+if len(baseline_symbols) > max_abi_symbols:
+    fail(f"ABI baseline has {len(baseline_symbols)} symbols > budget {max_abi_symbols}")
 
 # Export-symbol prefixes attributable to each optional module, matched longest-prefix
 # first so e.g. csilk_ai_skill_* attributes to workflow rather than ai.
@@ -401,6 +410,7 @@ candidate_internal_dirs = (
     "src/modules/mcp",
     "src/modules/permission",
     "src/modules/vector",
+    "src/modules/wasm",
     "src/modules/workflow",
     "src/modules/mq/raft",
 )
@@ -424,6 +434,48 @@ mark = "✔" if not candidate_internal_leaks else "✖"
 print(f"  {mark} Candidate modules internal/ includes: {len(candidate_internal_leaks)} (budget 0)")
 for leak in candidate_internal_leaks:
     fail(f"candidate extraction module includes internal header: {leak}")
+
+# Residual T2 supported module internal/ include allowlist (only documented host-SPI bridges)
+t2_allowed_internal = {
+    "src/modules/db/db_query.c": {"internal/module_spi.h"},
+    "src/modules/db/db_query_param.c": {"internal/json_ops.h"},
+    "src/modules/db/redis_storage.c": {"internal/module_spi.h"},
+    "src/modules/mq/mq_core.c": {"internal/module_spi.h", "internal/obs_registry.h"},
+    "src/modules/observability/admin.c": {"internal/module_spi.h", "internal/obs_registry.h"},
+    "src/modules/observability/otlp_trace.c": {"internal/module_spi.h", "internal/obs_registry.h"},
+}
+t2_internal_leaks = []
+seen_t2_internal_files = set()
+for m in modules:
+    if m["tier"] != "supported":
+        continue
+    sdir = root / "src/modules" / m["short"]
+    if not sdir.is_dir():
+        continue
+    for path in sorted(sdir.rglob("*")):
+        if path.suffix not in (".c", ".h") or not path.is_file():
+            continue
+        rel_path = str(path.relative_to(root)).replace("\\", "/")
+        allowed_set = t2_allowed_internal.get(rel_path, set())
+        for idx, line in enumerate(path.open(errors="ignore"), 1):
+            m_inc = re.search(r'#\s*include\s*"([^"]+)"', line)
+            if not m_inc:
+                continue
+            inc_path = m_inc.group(1)
+            if re.search(r'(?:^|/)internal/', inc_path):
+                seen_t2_internal_files.add(rel_path)
+                if inc_path not in allowed_set:
+                    t2_internal_leaks.append(f"{rel_path}:{idx}: {inc_path}")
+stale_allowlist = [
+    f for f in sorted(t2_allowed_internal)
+    if not (root / f).is_file() or f not in seen_t2_internal_files
+]
+mark = "✔" if (not t2_internal_leaks and not stale_allowlist) else "✖"
+print(f"  {mark} T2 unallowlisted internal/ includes: {len(t2_internal_leaks)} (stale allowlist: {len(stale_allowlist)})")
+for leak in t2_internal_leaks:
+    fail(f"T2 module includes unallowlisted internal header: {leak}")
+for stale in stale_allowlist:
+    fail(f"stale t2_allowed_internal entry (missing file or no longer includes internal/): {stale}")
 
 # T1 Core single-file LOC ceiling check
 core_c_files = []
@@ -542,6 +594,7 @@ if coverage_xml:
     live_db_excludes = {
         "src/modules/db/postgres.c",
         "src/modules/db/mysql.c",
+        "src/modules/db/mysql_async.c",
         "src/modules/db/redis.c",
         "src/modules/db/mongodb.c",
     }
