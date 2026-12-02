@@ -7,7 +7,7 @@
 set(CSILK_BASE_SOURCES
     src/base/arena.c
     src/base/bounded_buf.c
-    src/base/kv_store.c
+    src/base/trace_hooks.c
     src/base/header_map.c
     src/base/url.c
     src/base/ssrf.c
@@ -50,11 +50,13 @@ set(CSILK_SERVER_SOURCES
     src/http/ctx/context.c
     src/http/ctx/ctx_accessors.c
     src/http/ctx/ctx_async.c
+    src/http/ctx/ctx_crypto.c
     src/http/ctx/ctx_json.c
     src/http/ctx/recovery.c
     src/http/ctx/query.c
     src/http/ctx/response.c
     src/http/ctx/response_stream.c
+    src/http/ctx/ctx_storage.c
     src/http/server/connection_pool.c
     src/http/server/timer_lifetime.c
     src/http/server/connection_timer.c

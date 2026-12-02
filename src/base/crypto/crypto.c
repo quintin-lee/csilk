@@ -27,7 +27,6 @@
 #include <sys/random.h>
 #endif
 
-#include "internal/ctx_internal.h"
 #include <stdlib.h>
 #include "internal/internal.h"
 #include "csilk/crypto/crypto.h"
@@ -115,22 +114,22 @@ csilk_hmac_sha256(
  * without changing caller code. The default built-in implementation is
  * always available for environments without hardware crypto.
  *
- * @param c        Request context (may be NULL — falls back to built-in).
+ * @param d        Crypto driver (may be NULL — falls back to built-in).
  * @param key      HMAC key.
  * @param key_len  Key length.
  * @param data     Input data.
  * @param data_len Data length.
  * @param out      [out] 32-byte HMAC output buffer. */
 CSILK_INTERNAL void
-_csilk_hmac_sha256(csilk_ctx_t*   c,
-                   const uint8_t* key,
-                   size_t         key_len,
-                   const uint8_t* data,
-                   size_t         data_len,
-                   uint8_t        out[32])
+_csilk_hmac_sha256_with(const csilk_crypto_driver_t* d,
+                        const uint8_t*               key,
+                        size_t                       key_len,
+                        const uint8_t*               data,
+                        size_t                       data_len,
+                        uint8_t                      out[32])
 {
-    if (c && c->crypto_driver && c->crypto_driver->hmac_sha256) {
-        c->crypto_driver->hmac_sha256(key, key_len, data, data_len, out);
+    if (d && d->hmac_sha256) {
+        d->hmac_sha256(key, key_len, data, data_len, out);
     } else {
         csilk_hmac_sha256(key, key_len, data, data_len, out);
     }
@@ -147,13 +146,13 @@ _csilk_hmac_sha256(csilk_ctx_t*   c,
  * The delegation pattern ensures callers always get the best available
  * randomness source without explicit driver management.
  *
- * @param c   Request context (may be NULL — falls back to built-in).
+ * @param d   Crypto driver (may be NULL — falls back to built-in).
  * @param buf [out] 37-byte buffer for the UUID string. */
 CSILK_INTERNAL void
-_csilk_generate_uuid(csilk_ctx_t* c, char buf[CSILK_UUID_BUF_SIZE])
+_csilk_generate_uuid_with(const csilk_crypto_driver_t* d, char buf[CSILK_UUID_BUF_SIZE])
 {
-    if (c && c->crypto_driver && c->crypto_driver->generate_uuid) {
-        c->crypto_driver->generate_uuid(buf);
+    if (d && d->generate_uuid) {
+        d->generate_uuid(buf);
     } else {
         csilk_generate_uuid(buf);
     }
@@ -167,16 +166,16 @@ _csilk_generate_uuid(csilk_ctx_t* c, char buf[CSILK_UUID_BUF_SIZE])
  * arc4random_buf(3) on BSD/macOS, CryptGenRandom on Windows, or
  * /dev/urandom as a final fallback).
  *
- * @param c   Request context (may be NULL — uses platform RNG).
+ * @param d   Crypto driver (may be NULL — uses platform RNG).
  * @param out [out] Buffer to fill with random bytes.
  * @param len Number of random bytes to write.
  * @return 0 on success, or -1 if no entropy source was available.
  */
 CSILK_INTERNAL int
-_csilk_fill_random(csilk_ctx_t* c, void* out, size_t len)
+_csilk_fill_random_with(const csilk_crypto_driver_t* d, void* out, size_t len)
 {
-    if (c && c->crypto_driver && c->crypto_driver->fill_random) {
-        return c->crypto_driver->fill_random(out, len);
+    if (d && d->fill_random) {
+        return d->fill_random(out, len);
     }
 
 #if defined(_WIN32)
@@ -216,7 +215,7 @@ _csilk_fill_random(csilk_ctx_t* c, void* out, size_t len)
 /**
  * @brief Fill a buffer with cryptographically secure random bytes (no context).
  *
- * Convenience wrapper around _csilk_fill_random() that always uses the
+ * Convenience wrapper around _csilk_fill_random_with() that always uses the
  * platform entropy source (no crypto-driver dispatch).  Suitable for callers
  * that do not have a request context available.
  *
@@ -227,7 +226,7 @@ _csilk_fill_random(csilk_ctx_t* c, void* out, size_t len)
 int
 csilk_crypto_fill_random(void* out, size_t len)
 {
-    return _csilk_fill_random(NULL, out, len);
+    return _csilk_fill_random_with(NULL, out, len);
 }
 
 /**
@@ -236,16 +235,16 @@ csilk_crypto_fill_random(void* out, size_t len)
  * Delegates to the context's crypto driver when one is installed, otherwise
  * falls back to the built-in software SHA-1 implementation (csilk_sha1_*).
  *
- * @param c   Request context (may be NULL — uses built-in SHA-1).
+ * @param d   Crypto driver (may be NULL — uses built-in SHA-1).
  * @param data Input message bytes.
  * @param len Length of the input in bytes.
  * @param out [out] 20-byte buffer to receive the SHA-1 digest.
  */
 CSILK_INTERNAL void
-_csilk_sha1(csilk_ctx_t* c, const uint8_t* data, size_t len, uint8_t out[20])
+_csilk_sha1_with(const csilk_crypto_driver_t* d, const uint8_t* data, size_t len, uint8_t out[20])
 {
-    if (c && c->crypto_driver && c->crypto_driver->sha1) {
-        c->crypto_driver->sha1(data, len, out);
+    if (d && d->sha1) {
+        d->sha1(data, len, out);
     } else {
         csilk_sha1_ctx ctx;
         csilk_sha1_init(&ctx);
@@ -260,18 +259,21 @@ _csilk_sha1(csilk_ctx_t* c, const uint8_t* data, size_t len, uint8_t out[20])
  * Delegates to the context's crypto driver when one is installed, otherwise
  * falls back to the built-in bcrypt implementation (csilk_bcrypt_hash).
  *
- * @param c       Request context (may be NULL — uses built-in bcrypt).
+ * @param d       Crypto driver (may be NULL — uses built-in bcrypt).
  * @param password Null-terminated password bytes (truncated to 72 bytes).
  * @param len     Length of the password in bytes.
  * @param cost    bcrypt work factor (10-31); clamped if out of range.
  * @param hash    [out] Buffer of CSILK_BCRYPT_HASH_LEN bytes for the result.
  */
 CSILK_INTERNAL void
-_csilk_bcrypt_hash(
-    csilk_ctx_t* c, const char* password, size_t len, int cost, char hash[CSILK_BCRYPT_HASH_LEN])
+_csilk_bcrypt_hash_with(const csilk_crypto_driver_t* d,
+                        const char*                  password,
+                        size_t                       len,
+                        int                          cost,
+                        char                         hash[CSILK_BCRYPT_HASH_LEN])
 {
-    if (c && c->crypto_driver && c->crypto_driver->bcrypt_hash) {
-        c->crypto_driver->bcrypt_hash(password, len, cost, hash);
+    if (d && d->bcrypt_hash) {
+        d->bcrypt_hash(password, len, cost, hash);
     } else {
         csilk_bcrypt_hash(password, len, cost, hash);
     }

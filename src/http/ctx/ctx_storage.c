@@ -1,28 +1,22 @@
 /**
- * @file kv_store.c
- * @brief Context key-value storage implementation.
+ * @file ctx_storage.c
+ * @brief Per-request context key-value storage (HTTP layer).
  *
  * Provides the default in-memory linked-list storage for per-request
  * key-value pairs, plus delegation to pluggable storage drivers
  * (e.g., Redis).  All local allocations come from the request arena.
  *
+ * Moved out of src/base/ because it depends on the csilk_ctx_s layout.
+ *
  * @copyright MIT License
  */
 
-#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "internal/ctx_internal.h"
 #include "internal/internal.h"
-
-typedef void* (*csilk_trace_start_fn_t)(const char* name, const char* parent_span_id, void* scope);
-typedef void (*csilk_trace_end_fn_t)(void* span, int status_code, void* scope);
-
-/* --- Cross-module lightweight trace hooks --- */
-static _Atomic(csilk_trace_start_fn_t) g_trace_start_hook = NULL;
-static _Atomic(csilk_trace_end_fn_t)   g_trace_end_hook = NULL;
 
 /** @brief Store a value in the context's key-value storage with an optional destructor.
  *
@@ -233,45 +227,4 @@ long long
 csilk_incr(csilk_ctx_t* c, const char* key, int ttl_sec)
 {
     return csilk_incr_with_ttl(c, key, ttl_sec, NULL);
-}
-
-void
-csilk_tracer_set_hooks(const csilk_tracer_hooks_t* hooks)
-{
-    csilk_trace_start_fn_t start_fn = hooks ? hooks->start_span : NULL;
-    csilk_trace_end_fn_t   end_fn = hooks ? hooks->end_span : NULL;
-    atomic_store_explicit(&g_trace_start_hook, start_fn, memory_order_release);
-    atomic_store_explicit(&g_trace_end_hook, end_fn, memory_order_release);
-}
-
-void*
-csilk_trace_span_start(const char* name)
-{
-    return csilk_trace_span_start_scoped(name, NULL, NULL);
-}
-
-void
-csilk_trace_span_end(void* span, int status_code)
-{
-    csilk_trace_span_end_scoped(span, status_code, NULL);
-}
-
-void*
-csilk_trace_span_start_scoped(const char* name, const char* parent_span_id, void* scope)
-{
-    csilk_trace_start_fn_t start_fn =
-        atomic_load_explicit(&g_trace_start_hook, memory_order_acquire);
-    if (start_fn) {
-        return start_fn(name, parent_span_id, scope);
-    }
-    return NULL;
-}
-
-void
-csilk_trace_span_end_scoped(void* span, int status_code, void* scope)
-{
-    csilk_trace_end_fn_t end_fn = atomic_load_explicit(&g_trace_end_hook, memory_order_acquire);
-    if (span && end_fn) {
-        end_fn(span, status_code, scope);
-    }
 }

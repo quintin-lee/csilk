@@ -10,7 +10,6 @@
  * @copyright MIT License
  */
 
-#include "internal/ctx_internal.h"
 #include <stdlib.h>
 #include "internal/internal.h"
 #include "csilk/crypto/crypto.h"
@@ -25,21 +24,21 @@
 
 extern csilk_cipher_driver_t csilk_default_cipher_driver;
 
-/** @brief Resolve the active cipher driver for a given context.
+/** @brief Resolve the active cipher driver.
  *
  * Returns the cipher driver attached to the context, or falls back to the
  * default built-in driver when no context or no driver is set.
  *
- * @param c Server context, may be NULL.
+ * @param d Cipher driver override, may be NULL.
  * @return Pointer to an active csilk_cipher_driver_t (never NULL on its own).
  * @note The fallback driver is declared as a weak symbol so that
  *       applications can override it at link time.
  */
 static csilk_cipher_driver_t*
-resolve_cipher(csilk_ctx_t* c)
+resolve_cipher(csilk_cipher_driver_t* d)
 {
-    if (c && c->cipher_driver) {
-        return c->cipher_driver;
+    if (d) {
+        return d;
     }
     return &csilk_default_cipher_driver;
 }
@@ -49,7 +48,7 @@ resolve_cipher(csilk_ctx_t* c)
  * Resolves the cipher driver via resolve_cipher() and delegates to its
  * symmetric_encrypt callback.
  *
- * @param c              Request context (may be NULL).
+ * @param drv             Cipher driver (may be NULL → default).
  * @param key            Encryption key (must be 32 bytes for AES-256).
  * @param key_len        Key length.
  * @param plaintext      Data to encrypt.
@@ -63,19 +62,19 @@ resolve_cipher(csilk_ctx_t* c)
  * @return 0 on success, -1 on failure.
  */
 CSILK_INTERNAL int
-_csilk_symmetric_encrypt(csilk_ctx_t*   c,
-                         const uint8_t* key,
-                         size_t         key_len,
-                         const uint8_t* plaintext,
-                         size_t         plaintext_len,
-                         const uint8_t* iv,
-                         size_t         iv_len,
-                         uint8_t*       ciphertext,
-                         size_t*        ciphertext_len,
-                         uint8_t*       tag,
-                         size_t         tag_len)
+_csilk_symmetric_encrypt_with(csilk_cipher_driver_t* drv,
+                              const uint8_t*         key,
+                              size_t                 key_len,
+                              const uint8_t*         plaintext,
+                              size_t                 plaintext_len,
+                              const uint8_t*         iv,
+                              size_t                 iv_len,
+                              uint8_t*               ciphertext,
+                              size_t*                ciphertext_len,
+                              uint8_t*               tag,
+                              size_t                 tag_len)
 {
-    csilk_cipher_driver_t* d = resolve_cipher(c);
+    csilk_cipher_driver_t* d = resolve_cipher(drv);
     if (!d || !d->symmetric_encrypt) {
         return -1;
     }
@@ -96,7 +95,7 @@ _csilk_symmetric_encrypt(csilk_ctx_t*   c,
  * Resolves the cipher driver via resolve_cipher() and delegates to its
  * symmetric_decrypt callback.
  *
- * @param c              Request context (may be NULL).
+ * @param drv             Cipher driver (may be NULL → default).
  * @param key            Decryption key (must be 32 bytes for AES-256).
  * @param key_len        Key length.
  * @param ciphertext     Data to decrypt.
@@ -110,19 +109,19 @@ _csilk_symmetric_encrypt(csilk_ctx_t*   c,
  * @return 0 on success, -1 on failure (including tag mismatch).
  */
 CSILK_INTERNAL int
-_csilk_symmetric_decrypt(csilk_ctx_t*   c,
-                         const uint8_t* key,
-                         size_t         key_len,
-                         const uint8_t* ciphertext,
-                         size_t         ciphertext_len,
-                         const uint8_t* iv,
-                         size_t         iv_len,
-                         const uint8_t* tag,
-                         size_t         tag_len,
-                         uint8_t*       plaintext,
-                         size_t*        plaintext_len)
+_csilk_symmetric_decrypt_with(csilk_cipher_driver_t* drv,
+                              const uint8_t*         key,
+                              size_t                 key_len,
+                              const uint8_t*         ciphertext,
+                              size_t                 ciphertext_len,
+                              const uint8_t*         iv,
+                              size_t                 iv_len,
+                              const uint8_t*         tag,
+                              size_t                 tag_len,
+                              uint8_t*               plaintext,
+                              size_t*                plaintext_len)
 {
-    csilk_cipher_driver_t* d = resolve_cipher(c);
+    csilk_cipher_driver_t* d = resolve_cipher(drv);
     if (!d || !d->symmetric_decrypt) {
         return -1;
     }
@@ -143,7 +142,7 @@ _csilk_symmetric_decrypt(csilk_ctx_t*   c,
  * Resolves the cipher driver via resolve_cipher() and delegates to its
  * generate_keypair callback.
  *
- * @param c            Request context (may be NULL).
+ * @param drv           Cipher driver (may be NULL → default).
  * @param[out] public_key   PEM public key buffer.
  * @param[in,out] pub_len   In: capacity, Out: actual PEM length (incl. NUL).
  * @param[out] private_key  PEM private key buffer.
@@ -151,10 +150,13 @@ _csilk_symmetric_decrypt(csilk_ctx_t*   c,
  * @return 0 on success, -1 on failure.
  */
 CSILK_INTERNAL int
-_csilk_generate_keypair(
-    csilk_ctx_t* c, char* public_key, size_t* pub_len, char* private_key, size_t* priv_len)
+_csilk_generate_keypair_with(csilk_cipher_driver_t* drv,
+                             char*                  public_key,
+                             size_t*                pub_len,
+                             char*                  private_key,
+                             size_t*                priv_len)
 {
-    csilk_cipher_driver_t* d = resolve_cipher(c);
+    csilk_cipher_driver_t* d = resolve_cipher(drv);
     if (!d || !d->generate_keypair) {
         return -1;
     }
@@ -166,7 +168,7 @@ _csilk_generate_keypair(
  * Resolves the cipher driver via resolve_cipher() and delegates to its
  * asymmetric_encrypt callback.
  *
- * @param c              Request context (may be NULL).
+ * @param drv             Cipher driver (may be NULL → default).
  * @param public_key     PEM-encoded RSA public key.
  * @param pub_len        Public key length.
  * @param plaintext      Data to encrypt (max ~190 bytes for RSA-2048).
@@ -176,15 +178,15 @@ _csilk_generate_keypair(
  * @return 0 on success, -1 on failure.
  */
 CSILK_INTERNAL int
-_csilk_asymmetric_encrypt(csilk_ctx_t*   c,
-                          const char*    public_key,
-                          size_t         pub_len,
-                          const uint8_t* plaintext,
-                          size_t         plaintext_len,
-                          uint8_t*       ciphertext,
-                          size_t*        ciphertext_len)
+_csilk_asymmetric_encrypt_with(csilk_cipher_driver_t* drv,
+                               const char*            public_key,
+                               size_t                 pub_len,
+                               const uint8_t*         plaintext,
+                               size_t                 plaintext_len,
+                               uint8_t*               ciphertext,
+                               size_t*                ciphertext_len)
 {
-    csilk_cipher_driver_t* d = resolve_cipher(c);
+    csilk_cipher_driver_t* d = resolve_cipher(drv);
     if (!d || !d->asymmetric_encrypt) {
         return -1;
     }
@@ -197,7 +199,7 @@ _csilk_asymmetric_encrypt(csilk_ctx_t*   c,
  * Resolves the cipher driver via resolve_cipher() and delegates to its
  * asymmetric_decrypt callback.
  *
- * @param c              Request context (may be NULL).
+ * @param drv             Cipher driver (may be NULL → default).
  * @param private_key    PEM-encoded RSA private key.
  * @param priv_len       Private key length.
  * @param ciphertext     Data to decrypt (typically 256 bytes for RSA-2048).
@@ -207,15 +209,15 @@ _csilk_asymmetric_encrypt(csilk_ctx_t*   c,
  * @return 0 on success, -1 on failure.
  */
 CSILK_INTERNAL int
-_csilk_asymmetric_decrypt(csilk_ctx_t*   c,
-                          const char*    private_key,
-                          size_t         priv_len,
-                          const uint8_t* ciphertext,
-                          size_t         ciphertext_len,
-                          uint8_t*       plaintext,
-                          size_t*        plaintext_len)
+_csilk_asymmetric_decrypt_with(csilk_cipher_driver_t* drv,
+                               const char*            private_key,
+                               size_t                 priv_len,
+                               const uint8_t*         ciphertext,
+                               size_t                 ciphertext_len,
+                               uint8_t*               plaintext,
+                               size_t*                plaintext_len)
 {
-    csilk_cipher_driver_t* d = resolve_cipher(c);
+    csilk_cipher_driver_t* d = resolve_cipher(drv);
     if (!d || !d->asymmetric_decrypt) {
         return -1;
     }
@@ -228,7 +230,7 @@ _csilk_asymmetric_decrypt(csilk_ctx_t*   c,
  * Resolves the cipher driver via resolve_cipher() and delegates to its
  * sign callback.
  *
- * @param c            Request context (may be NULL).
+ * @param drv           Cipher driver (may be NULL → default).
  * @param private_key  PEM-encoded RSA private key.
  * @param priv_len     Private key length.
  * @param data         Data to sign.
@@ -238,15 +240,15 @@ _csilk_asymmetric_decrypt(csilk_ctx_t*   c,
  * @return 0 on success, -1 on failure.
  */
 CSILK_INTERNAL int
-_csilk_sign(csilk_ctx_t*   c,
-            const char*    private_key,
-            size_t         priv_len,
-            const uint8_t* data,
-            size_t         data_len,
-            uint8_t*       signature,
-            size_t*        sig_len)
+_csilk_sign_with(csilk_cipher_driver_t* drv,
+                 const char*            private_key,
+                 size_t                 priv_len,
+                 const uint8_t*         data,
+                 size_t                 data_len,
+                 uint8_t*               signature,
+                 size_t*                sig_len)
 {
-    csilk_cipher_driver_t* d = resolve_cipher(c);
+    csilk_cipher_driver_t* d = resolve_cipher(drv);
     if (!d || !d->sign) {
         return -1;
     }
@@ -258,7 +260,7 @@ _csilk_sign(csilk_ctx_t*   c,
  * Resolves the cipher driver via resolve_cipher() and delegates to its
  * verify callback.
  *
- * @param c           Request context (may be NULL).
+ * @param drv          Cipher driver (may be NULL → default).
  * @param public_key  PEM-encoded RSA public key.
  * @param pub_len     Public key length.
  * @param data        Original signed data.
@@ -268,15 +270,15 @@ _csilk_sign(csilk_ctx_t*   c,
  * @return 0 on valid signature, -1 on invalid or error.
  */
 CSILK_INTERNAL int
-_csilk_verify(csilk_ctx_t*   c,
-              const char*    public_key,
-              size_t         pub_len,
-              const uint8_t* data,
-              size_t         data_len,
-              const uint8_t* signature,
-              size_t         sig_len)
+_csilk_verify_with(csilk_cipher_driver_t* drv,
+                   const char*            public_key,
+                   size_t                 pub_len,
+                   const uint8_t*         data,
+                   size_t                 data_len,
+                   const uint8_t*         signature,
+                   size_t                 sig_len)
 {
-    csilk_cipher_driver_t* d = resolve_cipher(c);
+    csilk_cipher_driver_t* d = resolve_cipher(drv);
     if (!d || !d->verify) {
         return -1;
     }
@@ -288,7 +290,7 @@ _csilk_verify(csilk_ctx_t*   c,
  * Resolves the cipher driver via resolve_cipher() and delegates to its
  * jwt_sign callback.
  *
- * @param c         Request context (may be NULL).
+ * @param drv        Cipher driver (may be NULL → default).
  * @param key       Signing key.
  * @param key_len   Key length.
  * @param data      Data to sign.
@@ -299,17 +301,16 @@ _csilk_verify(csilk_ctx_t*   c,
  * @return 0 on success, -1 on failure.
  */
 CSILK_INTERNAL int
-_csilk_jwt_sign(csilk_ctx_t*    c,
-                const char*     key,
-                size_t          key_len,
-                const uint8_t*  data,
-                size_t          data_len,
-                uint8_t*        signature,
-                size_t*         sig_len,
-                csilk_jwt_alg_t algorithm)
+_csilk_jwt_sign_with(csilk_cipher_driver_t* drv,
+                     const char*            key,
+                     size_t                 key_len,
+                     const uint8_t*         data,
+                     size_t                 data_len,
+                     uint8_t*               signature,
+                     size_t*                sig_len,
+                     csilk_jwt_alg_t        algorithm)
 {
-    (void)c;
-    csilk_cipher_driver_t* d = resolve_cipher(c);
+    csilk_cipher_driver_t* d = resolve_cipher(drv);
     if (!d || !d->jwt_sign) {
         return -1;
     }
@@ -321,7 +322,7 @@ _csilk_jwt_sign(csilk_ctx_t*    c,
  * Resolves the cipher driver via resolve_cipher() and delegates to its
  * jwt_verify callback.
  *
- * @param c           Request context (may be NULL).
+ * @param drv          Cipher driver (may be NULL → default).
  * @param key         Verification key.
  * @param key_len     Key length.
  * @param data        Signed data.
@@ -332,17 +333,16 @@ _csilk_jwt_sign(csilk_ctx_t*    c,
  * @return 0 on valid signature, -1 on invalid or error.
  */
 CSILK_INTERNAL int
-_csilk_jwt_verify(csilk_ctx_t*    c,
-                  const char*     key,
-                  size_t          key_len,
-                  const uint8_t*  data,
-                  size_t          data_len,
-                  const uint8_t*  signature,
-                  size_t          sig_len,
-                  csilk_jwt_alg_t algorithm)
+_csilk_jwt_verify_with(csilk_cipher_driver_t* drv,
+                       const char*            key,
+                       size_t                 key_len,
+                       const uint8_t*         data,
+                       size_t                 data_len,
+                       const uint8_t*         signature,
+                       size_t                 sig_len,
+                       csilk_jwt_alg_t        algorithm)
 {
-    (void)c;
-    csilk_cipher_driver_t* d = resolve_cipher(c);
+    csilk_cipher_driver_t* d = resolve_cipher(drv);
     if (!d || !d->jwt_verify) {
         return -1;
     }
@@ -400,17 +400,17 @@ csilk_symmetric_encrypt(const uint8_t* key,
         tag_len != CSILK_GCM_TAG_SIZE) {
         return -1;
     }
-    return _csilk_symmetric_encrypt(NULL,
-                                    key,
-                                    key_len,
-                                    plaintext,
-                                    plaintext_len,
-                                    iv,
-                                    iv_len,
-                                    ciphertext,
-                                    ciphertext_len,
-                                    tag,
-                                    tag_len);
+    return _csilk_symmetric_encrypt_with(NULL,
+                                         key,
+                                         key_len,
+                                         plaintext,
+                                         plaintext_len,
+                                         iv,
+                                         iv_len,
+                                         ciphertext,
+                                         ciphertext_len,
+                                         tag,
+                                         tag_len);
 }
 
 /**
@@ -454,17 +454,17 @@ csilk_symmetric_decrypt(const uint8_t* key,
         tag_len != CSILK_GCM_TAG_SIZE) {
         return -1;
     }
-    return _csilk_symmetric_decrypt(NULL,
-                                    key,
-                                    key_len,
-                                    ciphertext,
-                                    ciphertext_len,
-                                    iv,
-                                    iv_len,
-                                    tag,
-                                    tag_len,
-                                    plaintext,
-                                    plaintext_len);
+    return _csilk_symmetric_decrypt_with(NULL,
+                                         key,
+                                         key_len,
+                                         ciphertext,
+                                         ciphertext_len,
+                                         iv,
+                                         iv_len,
+                                         tag,
+                                         tag_len,
+                                         plaintext,
+                                         plaintext_len);
 }
 
 /**
@@ -491,7 +491,7 @@ csilk_rsa_generate_keypair(char* public_key, size_t* pub_len, char* private_key,
     if (!pub_len || !priv_len) {
         return -1;
     }
-    return _csilk_generate_keypair(NULL, public_key, pub_len, private_key, priv_len);
+    return _csilk_generate_keypair_with(NULL, public_key, pub_len, private_key, priv_len);
 }
 
 /**
@@ -520,7 +520,7 @@ csilk_rsa_encrypt(const char*    public_key,
     if (!public_key || !plaintext || !ciphertext || !ciphertext_len) {
         return -1;
     }
-    return _csilk_asymmetric_encrypt(
+    return _csilk_asymmetric_encrypt_with(
         NULL, public_key, pub_len, plaintext, plaintext_len, ciphertext, ciphertext_len);
 }
 
@@ -550,7 +550,7 @@ csilk_rsa_decrypt(const char*    private_key,
     if (!private_key || !ciphertext || !plaintext || !plaintext_len) {
         return -1;
     }
-    return _csilk_asymmetric_decrypt(
+    return _csilk_asymmetric_decrypt_with(
         NULL, private_key, priv_len, ciphertext, ciphertext_len, plaintext, plaintext_len);
 }
 
@@ -581,7 +581,7 @@ csilk_rsa_sign(const char*    private_key,
     if (!private_key || !data || !signature || !sig_len) {
         return -1;
     }
-    return _csilk_sign(NULL, private_key, priv_len, data, data_len, signature, sig_len);
+    return _csilk_sign_with(NULL, private_key, priv_len, data, data_len, signature, sig_len);
 }
 
 /**
@@ -609,5 +609,5 @@ csilk_rsa_verify(const char*    public_key,
     if (!public_key || !data || !signature) {
         return -1;
     }
-    return _csilk_verify(NULL, public_key, pub_len, data, data_len, signature, sig_len);
+    return _csilk_verify_with(NULL, public_key, pub_len, data, data_len, signature, sig_len);
 }

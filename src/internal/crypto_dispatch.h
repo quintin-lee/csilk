@@ -13,9 +13,109 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "csilk/core/types.h"
+#include "csilk/crypto/crypto.h"
+#include "csilk/drivers/cipher.h"
 
 /* Forward declaration — avoids pulling the entire public API via csilk.h. */
 typedef struct csilk_ctx_s csilk_ctx_t;
+
+/* ---------------------------------------------------------------------------
+ * Driver-based dispatchers (base layer, src/base/crypto/).
+ *
+ * These know nothing about csilk_ctx_t: callers pass the driver explicitly
+ * (NULL selects the built-in implementation).  The ctx-based _csilk_*()
+ * wrappers declared further below live in the HTTP layer
+ * (src/http/ctx/ctx_crypto.c) and simply forward c->crypto_driver /
+ * c->cipher_driver.
+ * ------------------------------------------------------------------------- */
+CSILK_INTERNAL void _csilk_hmac_sha256_with(const csilk_crypto_driver_t* d,
+                                            const uint8_t*               key,
+                                            size_t                       key_len,
+                                            const uint8_t*               data,
+                                            size_t                       data_len,
+                                            uint8_t                      out[32]);
+CSILK_INTERNAL void _csilk_generate_uuid_with(const csilk_crypto_driver_t* d, char buf[37]);
+CSILK_INTERNAL int  _csilk_fill_random_with(const csilk_crypto_driver_t* d, void* out, size_t len);
+CSILK_INTERNAL void
+_csilk_sha1_with(const csilk_crypto_driver_t* d, const uint8_t* data, size_t len, uint8_t out[20]);
+CSILK_INTERNAL void _csilk_bcrypt_hash_with(
+    const csilk_crypto_driver_t* d, const char* password, size_t len, int cost, char hash[62]);
+
+CSILK_INTERNAL int _csilk_symmetric_encrypt_with(csilk_cipher_driver_t* d,
+                                                 const uint8_t*         key,
+                                                 size_t                 key_len,
+                                                 const uint8_t*         plaintext,
+                                                 size_t                 plaintext_len,
+                                                 const uint8_t*         iv,
+                                                 size_t                 iv_len,
+                                                 uint8_t*               ciphertext,
+                                                 size_t*                ciphertext_len,
+                                                 uint8_t*               tag,
+                                                 size_t                 tag_len);
+CSILK_INTERNAL int _csilk_symmetric_decrypt_with(csilk_cipher_driver_t* d,
+                                                 const uint8_t*         key,
+                                                 size_t                 key_len,
+                                                 const uint8_t*         ciphertext,
+                                                 size_t                 ciphertext_len,
+                                                 const uint8_t*         iv,
+                                                 size_t                 iv_len,
+                                                 const uint8_t*         tag,
+                                                 size_t                 tag_len,
+                                                 uint8_t*               plaintext,
+                                                 size_t*                plaintext_len);
+CSILK_INTERNAL int _csilk_generate_keypair_with(csilk_cipher_driver_t* d,
+                                                char*                  public_key,
+                                                size_t*                pub_len,
+                                                char*                  private_key,
+                                                size_t*                priv_len);
+CSILK_INTERNAL int _csilk_asymmetric_encrypt_with(csilk_cipher_driver_t* d,
+                                                  const char*            public_key,
+                                                  size_t                 pub_len,
+                                                  const uint8_t*         plaintext,
+                                                  size_t                 plaintext_len,
+                                                  uint8_t*               ciphertext,
+                                                  size_t*                ciphertext_len);
+CSILK_INTERNAL int _csilk_asymmetric_decrypt_with(csilk_cipher_driver_t* d,
+                                                  const char*            private_key,
+                                                  size_t                 priv_len,
+                                                  const uint8_t*         ciphertext,
+                                                  size_t                 ciphertext_len,
+                                                  uint8_t*               plaintext,
+                                                  size_t*                plaintext_len);
+CSILK_INTERNAL int _csilk_sign_with(csilk_cipher_driver_t* d,
+                                    const char*            private_key,
+                                    size_t                 priv_len,
+                                    const uint8_t*         data,
+                                    size_t                 data_len,
+                                    uint8_t*               signature,
+                                    size_t*                sig_len);
+CSILK_INTERNAL int _csilk_verify_with(csilk_cipher_driver_t* d,
+                                      const char*            public_key,
+                                      size_t                 pub_len,
+                                      const uint8_t*         data,
+                                      size_t                 data_len,
+                                      const uint8_t*         signature,
+                                      size_t                 sig_len);
+CSILK_INTERNAL int _csilk_jwt_sign_with(csilk_cipher_driver_t* d,
+                                        const char*            key,
+                                        size_t                 key_len,
+                                        const uint8_t*         data,
+                                        size_t                 data_len,
+                                        uint8_t*               signature,
+                                        size_t*                sig_len,
+                                        csilk_jwt_alg_t        algorithm);
+CSILK_INTERNAL int _csilk_jwt_verify_with(csilk_cipher_driver_t* d,
+                                          const char*            key,
+                                          size_t                 key_len,
+                                          const uint8_t*         data,
+                                          size_t                 data_len,
+                                          const uint8_t*         signature,
+                                          size_t                 sig_len,
+                                          csilk_jwt_alg_t        algorithm);
+
+/* ---------------------------------------------------------------------------
+ * Context-based wrappers and connection helpers (HTTP layer).
+ * ------------------------------------------------------------------------- */
 
 /**
  * @brief Internal: Trigger the response send path.
@@ -272,8 +372,6 @@ CSILK_INTERNAL int _csilk_verify(csilk_ctx_t*   c,
                                  size_t         data_len,
                                  const uint8_t* signature,
                                  size_t         sig_len);
-
-#include "csilk/crypto/crypto.h"
 
 /**
  * @brief Internal: Sign data producing a JWT using the context's cipher
