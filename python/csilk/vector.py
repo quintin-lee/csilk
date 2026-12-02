@@ -7,6 +7,14 @@ similarity search.
 
 import ctypes
 import json
+import warnings
+
+warnings.warn(
+    "csilk.vector is deprecated and scheduled for external plugin extraction in csilk 2.0; "
+    "core bindings will focus on ASGI/HTTP Web Core.",
+    DeprecationWarning,
+    stacklevel=2,
+)
 from csilk.lib import get_bindings, require_symbol, CsilkVectorPoint, CsilkVectorSearchResponse
 
 

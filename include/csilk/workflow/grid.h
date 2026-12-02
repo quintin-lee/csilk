@@ -1,6 +1,7 @@
 /**
  * @file wf_grid.h
  * @brief Decentralized Multi-Agent Task Grid and Work-Stealing Coordinator.
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  * @copyright MIT License
  */
 

@@ -2,6 +2,7 @@
 /**
  * @file vector.h
  * @brief Unified pluggable interface for Vector Database integration.
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  *
  * Provides an abstraction for vector indexing and similarity search (RAG).
  *
@@ -11,6 +12,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "csilk/core/json/json.h"
+#include "csilk/core/types.h"
 
 /** @brief A single vector point. */
 typedef struct {
@@ -83,9 +85,11 @@ typedef struct {
 int csilk_simd_has_avx2(void);
 
 /** @brief Create a native embedded SIMD HNSW vector database driver.
+ *  @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  *  @param dim     Vector dimension (e.g. 1536).
  *  @param metric  Distance metric: 0=COSINE, 1=L2, 2=IP.
  *  @return Handle or NULL. */
+CSILK_DEPRECATED("csilk_vector is scheduled for external plugin extraction in SOVERSION 4 (v2.0)")
 csilk_vector_db_t* csilk_vector_db_new_embedded(size_t dim, int metric);
 
 /**
@@ -109,10 +113,12 @@ csilk_vector_db_t* csilk_vector_db_new_embedded_mmap(const char* filepath);
 int csilk_vector_db_save_embedded(csilk_vector_db_t* db, const char* filepath);
 
 /** @brief Create a new Vector DB instance.
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  * @param driver_name "qdrant", "milvus", "embedded", etc.
  * @param endpoint    API endpoint.
  * @param api_key     Optional API key.
  * @return Handle or NULL. */
+CSILK_DEPRECATED("csilk_vector is scheduled for external plugin extraction in SOVERSION 4 (v2.0)")
 csilk_vector_db_t*
 csilk_vector_db_new(const char* driver_name, const char* endpoint, const char* api_key);
 

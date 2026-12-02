@@ -2,6 +2,7 @@
 /**
  * @file workflow.h
  * @brief AI Workflow engine for the csilk framework.
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  *
  * Provides a graph-based orchestration engine for AI pipelines and agents.
  * Supports sequential execution, parallel fan-out (via multi-input join
@@ -229,7 +230,9 @@ const char* csilk_wf_ctx_get_memory(csilk_wf_ctx_t* ctx, const char* key);
  * @brief Create a new AI workflow instance.
  * @param name Descriptive name for the workflow.
  * @return New workflow handle, or NULL on failure.
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  */
+CSILK_DEPRECATED("csilk_workflow is scheduled for external plugin extraction in SOVERSION 4 (v2.0)")
 csilk_wf_t* csilk_wf_new(const char* name);
 
 /**

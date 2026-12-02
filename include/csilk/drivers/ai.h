@@ -2,6 +2,7 @@
 /**
  * @file ai.h
  * @brief Unified pluggable interface for AI/LLM service integration.
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  *
  * Provides a provider-agnostic abstraction for chat completions, embeddings,
  * streaming, and tool/function calling.  Supports multiple backend drivers
@@ -29,6 +30,7 @@
 #include <time.h>
 #include "csilk/core/ai_trace.h"
 #include "csilk/core/json/json.h"
+#include "csilk/core/types.h"
 
 struct csilk_ctx_s;
 typedef struct csilk_ctx_s csilk_ctx_t;
@@ -223,7 +225,9 @@ typedef struct {
  * @param driver_name "openai", "ollama", or other registered driver names.
  * @param api_key     API key for the provider (may be NULL for Ollama).
  * @param base_url    Optional custom base URL (pass NULL for provider default).
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  * @return New AI handle, or NULL if driver not found or init failed. */
+CSILK_DEPRECATED("csilk_ai is scheduled for external plugin extraction in SOVERSION 4 (v2.0)")
 csilk_ai_t* csilk_ai_new(const char* driver_name, const char* api_key, const char* base_url);
 
 /** @brief Perform a chat completion.

@@ -2,6 +2,7 @@
 /**
  * @file skill.h
  * @brief Standard Agent Skill abstraction (Anthropic Agent Skills semantics).
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  *
  * A *skill* is a capability bundle: a `SKILL.md` (YAML frontmatter +
  * instructions) plus optional resources/scripts, following the three-level
@@ -92,8 +93,10 @@ typedef int (*csilk_skill_load_fn)(csilk_ai_skill_t*   sk,
  * @param backend   LOCAL or REMOTE.
  * @param load      Content loader for L1/L2/L3 (may be NULL → L2/L3 unavailable).
  * @param user_data Opaque pointer forwarded to @p load.
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  * @return Skill handle, or NULL on OOM / metadata validation failure.
  */
+CSILK_DEPRECATED("csilk_ai_skill is scheduled for external plugin extraction in SOVERSION 4 (v2.0)")
 csilk_ai_skill_t* csilk_ai_skill_new(const csilk_skill_meta_t* meta,
                                      csilk_skill_backend_t     backend,
                                      csilk_skill_load_fn       load,

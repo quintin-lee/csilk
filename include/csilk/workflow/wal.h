@@ -2,6 +2,7 @@
 /**
  * @file workflow_wal.h
  * @brief Write-Ahead Log (WAL) persistence for the AI Workflow engine.
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  *
  * Provides fault-tolerant execution logging for csilk_wf_t workflows.
  * Every workflow event (start, node-start, node-finish, end) is appended

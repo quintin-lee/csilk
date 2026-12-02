@@ -1,6 +1,7 @@
 /**
  * @file raft.h
  * @brief Public API header for Raft consensus engine and cluster HA.
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  */
 
 #ifndef CSILK_RAFT_H

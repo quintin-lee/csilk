@@ -393,10 +393,13 @@ print(f"  {mark} T2 modules forbidden core-struct includes: {len(t2_core_struct_
 for leak in t2_core_struct_leaks:
     fail(f"T2 module includes forbidden core struct header: {leak}")
 
-# Candidate extraction modules must not include any src/internal/ header
+# Candidate extraction and decoupled thin modules must not include any src/internal/ header
 candidate_internal_dirs = (
     "src/modules/ai",
+    "src/modules/csv",
+    "src/modules/grpc",
     "src/modules/mcp",
+    "src/modules/permission",
     "src/modules/vector",
     "src/modules/workflow",
     "src/modules/mq/raft",

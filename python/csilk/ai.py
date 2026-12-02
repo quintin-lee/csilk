@@ -6,6 +6,14 @@ Wraps the csilk C AI engine, which supports multiple AI providers
 
 import ctypes
 import json
+import warnings
+
+warnings.warn(
+    "csilk.ai is deprecated and scheduled for external plugin extraction in csilk 2.0; "
+    "core bindings will focus on ASGI/HTTP Web Core.",
+    DeprecationWarning,
+    stacklevel=2,
+)
 from csilk.lib import (
     get_bindings, require_symbol, CsilkAiMessage, CsilkAiChatRequest, CsilkAiChatResponse,
     CsilkAiEmbeddingsResponse, CsilkAiStats, CsilkAiStreamCb, CsilkAiContext

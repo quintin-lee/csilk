@@ -19,8 +19,8 @@
 | 模块单源清单 | `cmake/modules.manifest`（由 `cmake/manifest.cmake` 解析） |
 | 默认构建 | `CSILK_BUILD_STABLE=OFF` — 仅 T1 Web Core，对 `sqlite3` / `libcurl` 零依赖 |
 | Stable / Experimental | `CSILK_BUILD_STABLE=ON` 启用 10 个 T2 `supported` 模块；`CSILK_BUILD_EXPERIMENTAL=ON` 启用 T3 `HTTP3` + `WASM`（保留 `CSILK_BUILD_FULL` 弃用别名） |
-| 测试 | Core-Only 165+、Stable 265+（`ctest` 100% 通过；由 `scripts/check_tier_gates.sh` 分层校验） |
-| ABI | SOVERSION 3，834 个稳定导出符号 + 1 个 `TEST_OOM` 变体钩子（已清理 46 个未声明内部泄漏符号，见 [公开符号审查](ABI_SYMBOL_REVIEW.md)） |
+| 测试 | Core-Only 160+、Stable 265+（`ctest` 100% 通过；由 `scripts/check_tier_gates.sh` 分层校验） |
+| ABI | SOVERSION 3，845 个稳定导出符号 + 1 个 `TEST_OOM` 变体钩子（已清理 46 个未声明内部泄漏符号，并新增 11 个公开插件 SPI 符号，见 [公开符号审查](ABI_SYMBOL_REVIEW.md)） |
 | 实现纪律 | 运行时缺失时 fail-closed（`ENOTSUP`）；无模拟 stub |
 
 ---
@@ -82,7 +82,11 @@ MQ/Raft 6k）数倍于 HTTP/1.1 核心（2.9k），且部分模块测试覆盖�
 
 ### 阶段 3 — 硬收敛（下一个 major，SOVERSION 4）
 
-- [ ] 将低价值密度域移出主仓，改为通过 `obs_registry` 挂载的独立插件仓：Workflow/ReAct、Raft 共识、HNSW/vector。
+- [x] 外移前置解耦与弃用准备（保持 SOVERSION 3 兼容）：
+  - 新增公开不透明插件 SPI（`include/csilk/core/plugin_spi.h`、`csilk_ctx_ref`/`unref`、`csilk_dispatch_try`），使候选外移模块（`ai`、`mcp`、`vector`、`workflow`、`mq/raft`）对 `src/internal/` 私有头引用降为 **0**，并由 `scripts/check_tier_gates.sh` 强制门禁（同步覆盖 `csv`/`grpc`/`permission`）。
+  - 在 `tests/cmake/test_package.cmake` 验证 `vector` 可基于 Core-Only 安装前缀独立完成仓外构建与冒烟运行。
+  - 收紧 `cmake/modules.manifest` 剩余松弛预算至实测水位，并为拟在 SOVERSION 4 外移/退场的模块补充 `CSILK_DEPRECATED` 与 Python `DeprecationWarning` 弃用提示。
+- [ ] 将低价值密度域移出主仓，改为通过 `plugin_spi.h` / `ext_registry` 挂载的独立插件仓：AI/Workflow/MCP/Vector、Raft 共识。
 - [ ] T3 与薄弱模块（HTTP/3、WASM、gRPC 转码、CSV、permission）二选一：补齐真实 CI 与真实测试，或移除公开头与安装目标。
 - [ ] 目标：公开 API 从约 970 个声明压缩到 400–500；Full 构建从 12 个模块压缩到 5–6 个。
 

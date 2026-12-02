@@ -1,6 +1,7 @@
 /**
  * @file workflow_dsl.h
  * @brief Declarative JSON/YAML Workflow DSL & Hot-Reloading Manager interfaces.
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  *
  * Provides functions to parse, validate, and serialize workflows using JSON/YAML
  * formats, as well as zero-downtime hot reloading and WebSocket live debugging.

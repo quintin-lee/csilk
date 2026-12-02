@@ -54,6 +54,10 @@ set(CSILK_DEBUG_FLAGS   "$<$<NOT:$<CONFIG:Release>>:-O2>")
 # Suppress benign third-party warnings (cJSON/yyjson macros, nghttp2/libuv deprecations).
 add_compile_options(-Wno-keyword-macro -Wno-deprecated-declarations)
 
+# Suppress v2.0 extraction/retirement deprecation warnings when building csilk itself,
+# while still surfacing CSILK_DEPRECATED notices to external package consumers.
+add_compile_definitions(CSILK_SUPPRESS_DEPRECATION_WARNINGS=1)
+
 # SIMD acceleration for router path matching (AVX2/AVX-512 on x86_64, NEON on aarch64)
 include(CheckCSourceCompiles)
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")

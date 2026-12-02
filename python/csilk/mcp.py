@@ -8,6 +8,14 @@ with MCP servers over stdio using JSON-RPC 2.0.
 import asyncio
 import json
 import subprocess
+import warnings
+
+warnings.warn(
+    "csilk.mcp is deprecated and scheduled for external plugin extraction in csilk 2.0; "
+    "core bindings will focus on ASGI/HTTP Web Core.",
+    DeprecationWarning,
+    stacklevel=2,
+)
 from typing import Dict, Any, List, Optional
 import os
 

@@ -1,5 +1,13 @@
 import json
 import traceback
+import warnings
+
+warnings.warn(
+    "csilk.worker is deprecated and scheduled for external plugin extraction in csilk 2.0; "
+    "core bindings will focus on ASGI/HTTP Web Core.",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 class WorkflowWorker:
     """A distributed worker that consumes workflow tasks from MQ, executes them,

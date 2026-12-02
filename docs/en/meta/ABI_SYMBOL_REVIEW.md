@@ -1,6 +1,6 @@
 # SOVERSION 3 Public Symbol Review & Extraction Inventory
 
-> **Status**: Frozen for SOVERSION 3 (`v1.3.0+`) | **Baseline**: `cmake/abi_baseline_symbols.txt` (**834** stable symbols)
+> **Status**: Frozen for SOVERSION 3 (`v1.3.0+`) | **Baseline**: `cmake/abi_baseline_symbols.txt` (**845** stable symbols)
 >
 > [English](ABI_SYMBOL_REVIEW.md) | [中文](../../zh-CN/meta/ABI_SYMBOL_REVIEW.md)
 
@@ -12,13 +12,21 @@ Before freezing `SOVERSION 3`, all candidate extraction headers and all exported
 
 ## 1. Candidate Extraction Header Groups
 
+All T2 candidate extraction groups (`workflow`, `ai`, `vector`, `mcp`, `mq/raft`) now have **0** `src/internal/` includes (enforced by `scripts/check_tier_gates.sh`) and carry `CSILK_DEPRECATED` / Python `DeprecationWarning` notices ahead of SOVERSION 4:
+
 | Group | Public Headers | Exported `csilk_*` Symbols | Tier | SOVERSION 3 Disposition | SOVERSION 4 Plan |
 |---|---|---:|:---:|---|---|
-| **Workflow & Agent Skills** | `include/csilk/workflow/{workflow,dsl,grid,wal}.h`, `include/csilk/drivers/ai/skill.h` | **97** | T2 `supported` | **Retain** (in `CSILK_BUILD_STABLE` & ABI baseline; used by Python `csilk.workflow` & examples) | Extract to external plugin repo attached via `obs_registry` / `ext_registry` |
-| **Raft Consensus & WAL Uring** | `include/csilk/messaging/{raft,raft_wal,wal_uring}.h` | **42** | T2 `supported` | **Retain** (in `CSILK_BUILD_STABLE` & ABI baseline; 2 undeclared RPC codec helpers privatized) | Extract Raft consensus out of `csilk_mq` into standalone plugin repo |
-| **Vector Index & Drivers** | `include/csilk/drivers/vector.h` | **10** | T2 `supported` | **Retain** (in `CSILK_BUILD_STABLE` & ABI baseline; 14 undeclared internal HNSW/SIMD helpers privatized; used by Python `test_csilk.py`) | Extract to external vector plugin repo |
+| **Workflow & Agent Skills** | `include/csilk/workflow/{workflow,dsl,grid,wal}.h`, `include/csilk/drivers/ai/skill.h` | **97** | T2 `supported` | **Retain (deprecated)** (in `CSILK_BUILD_STABLE` & ABI baseline) | Extract to external plugin repo attached via `plugin_spi.h` / `ext_registry` |
+| **AI Drivers & Tool Registry** | `include/csilk/drivers/ai.h`, `include/csilk/drivers/ai/tool_registry.h` | **40** | T2 `supported` | **Retain (deprecated)** (in `CSILK_BUILD_STABLE` & ABI baseline) | Extract to external AI plugin repo alongside Workflow |
+| **MCP Server & Client** | `include/csilk/protocols/mcp.h` | **25** | T2 `supported` | **Retain (deprecated)** (in `CSILK_BUILD_STABLE` & ABI baseline) | Extract to external AI/MCP plugin repo |
+| **Raft Consensus & WAL Uring** | `include/csilk/messaging/{raft,raft_wal,wal_uring}.h` | **42** | T2 `supported` | **Retain (deprecated)** (in `CSILK_BUILD_STABLE` & ABI baseline; 2 undeclared RPC codec helpers privatized) | Extract Raft consensus out of `csilk_mq` into standalone plugin repo |
+| **Vector Index & Drivers** | `include/csilk/drivers/vector.h` | **10** | T2 `supported` | **Retain (deprecated)** (in `CSILK_BUILD_STABLE` & ABI baseline; 14 undeclared internal HNSW/SIMD helpers privatized; out-of-tree build verified) | Extract to external vector plugin repo |
+| **CSV Utility** | `include/csilk/util/csv.h` | **4** | T2 `supported` | **Retain (deprecated)** (in `CSILK_BUILD_STABLE` & ABI baseline) | Retire public module / move to examples |
+| **OTLP AI Trace Helpers** | `include/csilk/observability/otlp_trace.h` (`csilk_otlp_*_ai_trace`) | **3** | T2 `supported` | **Retain (deprecated)** (only remaining AI reverse hook in observability) | Remove in favor of generic OTLP span attributes |
 | **HTTP/3 (QUIC)** | `include/csilk/protocols/h3.h` | **23** *(declared)* | T3 `experimental` | **Exclude from Stable & ABI baseline** (opt-in via `-DCSILK_BUILD_EXPERIMENTAL=ON` / `-DCSILK_ENABLE_HTTP3=ON`) | Graduate to T2 or retire |
 | **WASM Sandbox** | `include/csilk/wasm/{wasm,plugin,sdk}.h` | **20** *(declared)* | T3 `experimental` | **Exclude from Stable & ABI baseline** (opt-in via `-DCSILK_BUILD_EXPERIMENTAL=ON` / `-DCSILK_ENABLE_WASM=ON`) | Graduate to T2 or retire |
+
+> **Public Plugin SPI additions (+11 symbols, 834 -> 845)**: `csilk_ctx_ref`, `csilk_ctx_unref`, `csilk_dispatch_try`, `csilk_server_get_ext`, `csilk_server_set_ext`, `csilk_obs_register_metrics`, `csilk_obs_register_admin_stats`, `csilk_obs_register_admin_monitor`, `csilk_obs_register_route`, `csilk_plugin_register_capability`, `csilk_plugin_get_capability` (in `include/csilk/core/plugin_spi.h` and `include/csilk/core/ctx/context.h`).
 
 ---
 

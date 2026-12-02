@@ -7,6 +7,14 @@ nodes with conditional routing, retries, tool calling, and tracing.
 
 import ctypes
 import json
+import warnings
+
+warnings.warn(
+    "csilk.workflow is deprecated and scheduled for external plugin extraction in csilk 2.0; "
+    "core bindings will focus on ASGI/HTTP Web Core.",
+    DeprecationWarning,
+    stacklevel=2,
+)
 from csilk.lib import (
     get_bindings, require_symbol, CsilkAppPtr, CsilkCtxPtr,
     CsilkData, CsilkDataPtr, CsilkAiConfig, CsilkVectorSearchConfig,

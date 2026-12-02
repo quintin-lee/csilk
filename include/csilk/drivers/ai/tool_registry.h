@@ -2,6 +2,7 @@
 /**
  * @file tool_registry.h
  * @brief Unified AI tool registry with JSON Schema parameter validation and dispatch.
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  *
  * @copyright MIT License
  */
@@ -11,6 +12,7 @@
 
 #include "csilk/drivers/ai.h"
 #include "csilk/core/json/json.h"
+#include "csilk/core/types.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -29,8 +31,11 @@ typedef struct csilk_ai_tool_registry_s csilk_ai_tool_registry_t;
 
 /**
  * @brief Create a new AI tool registry.
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  * @return Registry handle, or NULL on failure.
  */
+CSILK_DEPRECATED(
+    "csilk_ai_tool_registry is scheduled for external plugin extraction in SOVERSION 4 (v2.0)")
 csilk_ai_tool_registry_t* csilk_ai_tool_registry_new(void);
 
 /**

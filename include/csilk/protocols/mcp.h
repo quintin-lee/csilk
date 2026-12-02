@@ -1,6 +1,7 @@
 /**
  * @file mcp.h
  * @brief Model Context Protocol (MCP) Server and Client interfaces.
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  *
  * Provides native support for Model Context Protocol (2024-11-05 specification),
  * allowing csilk workflows and tools to be exported to external LLMs/IDEs as
@@ -27,8 +28,10 @@ typedef struct csilk_mcp_client_s csilk_mcp_client_t;
  * @brief Creates a new MCP Server instance.
  * @param name Server identification name.
  * @param version Server version string.
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  * @return Pointer to newly allocated server, or NULL on failure.
  */
+CSILK_DEPRECATED("csilk_mcp is scheduled for external plugin extraction in SOVERSION 4 (v2.0)")
 csilk_mcp_server_t* csilk_mcp_server_new(const char* name, const char* version);
 
 /**
@@ -134,8 +137,10 @@ int csilk_mcp_server_bind_ws(csilk_mcp_server_t* server, csilk_app_t* app, const
  * @brief Connects to an external MCP Server via Stdio pipe.
  * @param command Executable command path.
  * @param argv Command-line arguments array (NULL-terminated).
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  * @return Pointer to connected MCP client, or NULL on failure.
  */
+CSILK_DEPRECATED("csilk_mcp is scheduled for external plugin extraction in SOVERSION 4 (v2.0)")
 csilk_mcp_client_t* csilk_mcp_client_connect_stdio(const char* command, char* const argv[]);
 
 /**

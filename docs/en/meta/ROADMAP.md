@@ -19,8 +19,8 @@ by `scripts/check_version_sync.sh` and `scripts/check_module_manifest.sh`.
 | Module single source of truth | `cmake/modules.manifest` (parsed by `cmake/manifest.cmake`) |
 | Default build | `CSILK_BUILD_STABLE=OFF` — T1 Web Core only, zero `sqlite3` / `libcurl` linkage |
 | Stable / Experimental | `CSILK_BUILD_STABLE=ON` enables 10 T2 `supported` modules; `CSILK_BUILD_EXPERIMENTAL=ON` enables T3 `HTTP3` + `WASM` (`CSILK_BUILD_FULL` retained as deprecated alias) |
-| Tests | Core-Only 165+, Stable 265+ (`ctest`, 100% pass; enforced per tier via `scripts/check_tier_gates.sh`) |
-| ABI | SOVERSION 3, 834 stable exported symbols + 1 `TEST_OOM` variant hook (46 undeclared internals privatized; see [Public Symbol Review](ABI_SYMBOL_REVIEW.md)) |
+| Tests | Core-Only 160+, Stable 265+ (`ctest`, 100% pass; enforced per tier via `scripts/check_tier_gates.sh`) |
+| ABI | SOVERSION 3, 845 stable exported symbols + 1 `TEST_OOM` variant hook (46 undeclared internals privatized, +11 public plugin SPI symbols added; see [Public Symbol Review](ABI_SYMBOL_REVIEW.md)) |
 | Implementation policy | fail-closed (`ENOTSUP`) on missing runtimes; no simulated stubs |
 
 ---
@@ -83,7 +83,11 @@ than the HTTP/1.1 core (2.9k), and several modules have very thin test coverage.
 
 ### Phase 3 — Hard consolidation (next major, SOVERSION 4)
 
-- [ ] Move low-value-density domains out of the main repository into plugin repos that attach through `obs_registry`: Workflow/ReAct, Raft consensus, HNSW/vector.
+- [x] Pre-extraction decoupling & deprecation prep (SOVERSION 3 compatible):
+  - Added public opaque Plugin SPI (`include/csilk/core/plugin_spi.h`, `csilk_ctx_ref`/`unref`, `csilk_dispatch_try`) so candidate extraction modules (`ai`, `mcp`, `vector`, `workflow`, `mq/raft`) have **0** `src/internal/` header includes, enforced by `scripts/check_tier_gates.sh` (`csv`/`grpc`/`permission` also at 0).
+  - Verified out-of-tree standalone build and smoke execution of `vector` against a Core-Only install prefix in `tests/cmake/test_package.cmake`.
+  - Tightened `cmake/modules.manifest` policy thresholds to measured levels and added `CSILK_DEPRECATED` / Python `DeprecationWarning` notices for modules scheduled for SOVERSION 4 extraction/retirement.
+- [ ] Move low-value-density domains out of the main repository into plugin repos that attach through `plugin_spi.h` / `ext_registry`: AI/Workflow/MCP/Vector, Raft consensus.
 - [ ] Graduate or retire T3 and thin modules (HTTP/3, WASM, gRPC transcoding, CSV, permission): either real CI + real tests, or remove public headers and install targets.
 - [ ] Target: public API from ~970 declarations down to ~400–500; Full build from 12 modules down to 5–6.
 

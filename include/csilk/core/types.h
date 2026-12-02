@@ -37,6 +37,18 @@ typedef struct csilk_json_s csilk_json_t;
 #define CSILK_CACHE_ALIGNED
 #endif
 
+/** @brief Marks an API scheduled for external plugin extraction or retirement in SOVERSION 4 (v2.0).
+ *  Define CSILK_SUPPRESS_DEPRECATION_WARNINGS before including csilk headers to silence notices. */
+#if defined(CSILK_SUPPRESS_DEPRECATION_WARNINGS)
+#define CSILK_DEPRECATED(msg)
+#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L
+#define CSILK_DEPRECATED(msg) [[deprecated(msg)]]
+#elif defined(__GNUC__) || defined(__clang__)
+#define CSILK_DEPRECATED(msg) __attribute__((deprecated(msg)))
+#else
+#define CSILK_DEPRECATED(msg)
+#endif
+
 /**
  * @brief Maximum number of URL path parameters that can be extracted from a
  * single request.  Parameters beyond this limit are silently ignored.

@@ -2,10 +2,13 @@
 /**
  * @file csilk/util/csv.h
  * @brief RFC 4180 compliant CSV string escaping and streaming parsing engine.
+ * @deprecated Scheduled for retirement in SOVERSION 4 (v2.0).
  * @copyright MIT License
  */
 
 #include <stddef.h>
+
+#include "csilk/core/types.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -20,8 +23,10 @@ extern "C" {
  * @param[out] out     Output buffer.
  * @param[in]  out_sz  Output buffer capacity.
  * @param[in]  in      Input string (if NULL, outputs empty string).
+ * @deprecated Scheduled for retirement in SOVERSION 4 (v2.0).
  * @return Number of characters written (or would be written).
  */
+CSILK_DEPRECATED("csilk_csv is scheduled for retirement in SOVERSION 4 (v2.0)")
 int csilk_csv_escape(char* out, size_t out_sz, const char* in);
 
 /**
@@ -46,8 +51,10 @@ int csilk_csv_parse_field(
  * @param[in]  len   Length of line (including optional CRLF).
  * @param[out] out   12 x 512 array of field buffers.
  * @param[out] count Pointer to receive number of parsed fields.
+ * @deprecated Scheduled for retirement in SOVERSION 4 (v2.0).
  * @return Number of fields parsed (*count).
  */
+CSILK_DEPRECATED("csilk_csv is scheduled for retirement in SOVERSION 4 (v2.0)")
 int csilk_csv_parse_row(const char* line, size_t len, char out[12][512], int* count);
 
 /**

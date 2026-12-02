@@ -2,6 +2,7 @@
 /**
  * @file raft_wal.h
  * @brief Distributed Raft consensus WAL log replication engine for csilk.
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  *
  * @version 1.4.0
  * @copyright MIT License
@@ -9,6 +10,8 @@
 
 #include <stddef.h>
 #include <stdint.h>
+
+#include "csilk/core/types.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -52,8 +55,10 @@ typedef struct {
 /**
  * @brief Create a new Raft consensus WAL node.
  * @param config Node configuration options.
+ * @deprecated Scheduled for external plugin extraction in SOVERSION 4 (v2.0).
  * @return New Raft node instance, or NULL on failure.
  */
+CSILK_DEPRECATED("csilk_raft is scheduled for external plugin extraction in SOVERSION 4 (v2.0)")
 csilk_raft_node_t* csilk_raft_node_new(const csilk_raft_config_t* config);
 
 /**
