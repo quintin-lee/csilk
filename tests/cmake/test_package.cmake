@@ -478,6 +478,23 @@ foreach(_target IN LISTS _required_targets)
   endif()
 endforeach()
 
+if(CSILK_BUILD_SHARED)
+  get_target_property(_shared_iface_libs csilk::csilk_shared INTERFACE_LINK_LIBRARIES)
+  get_target_property(_shared_iface_defs csilk::csilk_shared INTERFACE_COMPILE_DEFINITIONS)
+  if(CSILK_USE_URING)
+    if(NOT _shared_iface_libs MATCHES "(^|;)uring($|;)")
+      message(FATAL_ERROR "csilk::shared missing PUBLIC uring in INTERFACE_LINK_LIBRARIES: ${_shared_iface_libs}")
+    endif()
+  else()
+    if(NOT _shared_iface_libs MATCHES "(^|;)csilk::libuv($|;)")
+      message(FATAL_ERROR "csilk::shared missing PUBLIC csilk::libuv in INTERFACE_LINK_LIBRARIES: ${_shared_iface_libs}")
+    endif()
+    if(NOT _shared_iface_defs MATCHES "(^|;)CSILK_USE_LIBUV($|;)")
+      message(FATAL_ERROR "csilk::shared missing PUBLIC CSILK_USE_LIBUV in INTERFACE_COMPILE_DEFINITIONS: ${_shared_iface_defs}")
+    endif()
+  endif()
+endif()
+
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/consumer.c" [==[
 #include <stddef.h>
 #include "csilk/core/server/server.h"

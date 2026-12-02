@@ -532,7 +532,6 @@ if(CSILK_BUILD_SHARED)
   set_target_properties(csilk_shared PROPERTIES OUTPUT_NAME "csilk")
   csilk_target_setup(csilk_shared PUBLIC SHARED)
   target_link_libraries(csilk_shared PRIVATE
-      Threads::Threads
       OpenSSL::SSL
       OpenSSL::Crypto
       ZLIB::ZLIB
@@ -563,9 +562,10 @@ if(CSILK_BUILD_SHARED)
     target_link_libraries(csilk_shared PRIVATE csilk::llhttp)
   endif()
   if(CSILK_USE_URING)
-    target_link_libraries(csilk_shared PRIVATE uring)
+    target_link_libraries(csilk_shared PUBLIC uring Threads::Threads)
   else()
-    target_link_libraries(csilk_shared PRIVATE csilk::libuv)
+    target_link_libraries(csilk_shared PUBLIC csilk::libuv Threads::Threads)
+    target_compile_definitions(csilk_shared PUBLIC CSILK_USE_LIBUV)
   endif()
   if(NOT APPLE AND NOT WIN32)
     target_link_libraries(csilk_shared PRIVATE m ${CMAKE_DL_LIBS})
