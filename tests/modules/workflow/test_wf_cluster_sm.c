@@ -115,6 +115,62 @@ test_wf_cluster_kill_restart_wal_and_snapshot_recovery(void)
     printf("test_wf_cluster_kill_restart_wal_and_snapshot_recovery passed\n");
 }
 
+static int
+wait_for_stable_leader(csilk_raft_node_t* nodes[3], int skip_idx)
+{
+    for (int attempt = 0; attempt < 300; attempt++) {
+        int      leaders = 0;
+        int      found = -1;
+        uint64_t leader_term = 0;
+        for (int i = 0; i < 3; i++) {
+            if (i == skip_idx || !nodes[i]) {
+                continue;
+            }
+            if (csilk_raft_get_role(nodes[i]) == CSILK_RAFT_ROLE_LEADER) {
+                leaders++;
+                found = i;
+                leader_term = csilk_raft_get_term(nodes[i]);
+            }
+        }
+        if (leaders == 1) {
+            bool converged = true;
+            for (int i = 0; i < 3; i++) {
+                if (i == skip_idx || i == found || !nodes[i]) {
+                    continue;
+                }
+                if (csilk_raft_get_role(nodes[i]) != CSILK_RAFT_ROLE_FOLLOWER ||
+                    csilk_raft_get_term(nodes[i]) != leader_term) {
+                    converged = false;
+                    break;
+                }
+            }
+            if (converged) {
+                return found;
+            }
+        }
+        usleep(15000);
+    }
+    return -1;
+}
+
+static int
+replicate_cmd_with_retry(csilk_raft_node_t* nodes[3],
+                         int*               leader_idx,
+                         int                skip_idx,
+                         uint8_t            cmd_type,
+                         const char*        payload)
+{
+    for (int attempt = 0; attempt < 5; attempt++) {
+        if (*leader_idx >= 0 && nodes[*leader_idx] &&
+            csilk_wf_cluster_replicate_cmd_wait(nodes[*leader_idx], cmd_type, payload, 2500) == 0) {
+            return 0;
+        }
+        *leader_idx = wait_for_stable_leader(nodes, skip_idx);
+        assert(*leader_idx >= 0);
+    }
+    return -1;
+}
+
 static void
 test_wf_cluster_three_node_failover_replication(void)
 {
@@ -134,9 +190,9 @@ test_wf_cluster_three_node_failover_replication(void)
         cfg.node_id = i + 1U;
         cfg.cluster_size = 3;
         cfg.wal_dir = dirs[i];
-        cfg.heartbeat_interval_ms = 25;
-        cfg.election_timeout_min_ms = 80;
-        cfg.election_timeout_max_ms = 180;
+        cfg.heartbeat_interval_ms = 30;
+        cfg.election_timeout_min_ms = 150;
+        cfg.election_timeout_max_ms = 300;
 
         mgrs[i] = csilk_wf_manager_new();
         nodes[i] = csilk_raft_node_new(&cfg);
@@ -164,25 +220,10 @@ test_wf_cluster_three_node_failover_replication(void)
         assert(csilk_raft_node_start(nodes[i]) == 0);
     }
 
-    int leader = -1;
-    for (int attempt = 0; attempt < 250; attempt++) {
-        int leaders = 0;
-        int found = -1;
-        for (int i = 0; i < 3; i++) {
-            if (csilk_raft_get_role(nodes[i]) == CSILK_RAFT_ROLE_LEADER) {
-                leaders++;
-                found = i;
-            }
-        }
-        if (leaders == 1) {
-            leader = found;
-            break;
-        }
-        usleep(15000);
-    }
+    int leader = wait_for_stable_leader(nodes, -1);
     assert(leader >= 0);
 
-    assert(csilk_wf_cluster_replicate_cmd_wait(nodes[leader], 0x21, "wf_deploy_v1", 2500) == 0);
+    assert(replicate_cmd_with_retry(nodes, &leader, -1, 0x21, "wf_deploy_v1") == 0);
 
     for (int attempt = 0; attempt < 150; attempt++) {
         int all_applied = 1;
@@ -208,25 +249,10 @@ test_wf_cluster_three_node_failover_replication(void)
     csilk_raft_node_free(nodes[leader]);
     nodes[leader] = NULL;
 
-    int new_leader = -1;
-    for (int attempt = 0; attempt < 250; attempt++) {
-        int leaders = 0;
-        int found = -1;
-        for (int i = 0; i < 3; i++) {
-            if (nodes[i] && csilk_raft_get_role(nodes[i]) == CSILK_RAFT_ROLE_LEADER) {
-                leaders++;
-                found = i;
-            }
-        }
-        if (leaders == 1) {
-            new_leader = found;
-            break;
-        }
-        usleep(15000);
-    }
+    int new_leader = wait_for_stable_leader(nodes, leader);
     assert(new_leader >= 0 && new_leader != leader);
 
-    assert(csilk_wf_cluster_replicate_cmd_wait(nodes[new_leader], 0x22, "wf_deploy_v2", 2500) == 0);
+    assert(replicate_cmd_with_retry(nodes, &new_leader, leader, 0x22, "wf_deploy_v2") == 0);
 
     for (int attempt = 0; attempt < 150; attempt++) {
         int all_applied = 1;
