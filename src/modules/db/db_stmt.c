@@ -9,7 +9,6 @@
 #include "csilk/csilk.h"
 #include "csilk/core/log.h"
 #include "csilk/core/sync.h"
-#include "internal/obs_registry.h"
 
 #include <stdatomic.h>
 #include <stdio.h>

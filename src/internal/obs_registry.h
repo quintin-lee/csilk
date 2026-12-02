@@ -186,23 +186,4 @@ CSILK_INTERNAL void _csilk_obs_register_ai_trace_attach(csilk_ai_trace_attach_fn
 CSILK_INTERNAL int _csilk_obs_attach_ai_trace(csilk_ctx_t*                   ctx,
                                               const struct csilk_ai_trace_s* trace);
 
-/**
- * @brief Optional WASM plugin runtime operations registered by csilk_wasm.
- *
- * Allows T2 csilk_workflow to delegate WASM node loading/execution at runtime
- * without compile-time #include "csilk/wasm/wasm.h" or linking T3 csilk_wasm.
- */
-typedef struct {
-    void* (*load_file)(const char* filepath, const void* config);
-    void (*free_plugin)(void* plugin);
-    char* (*exec)(
-        void* plugin, const char* func_name, const char* json_input, char* err_buf, size_t err_len);
-} csilk_wasm_runtime_ops_t;
-
-/** @brief Register (or clear with NULL) the optional WASM runtime operations table. */
-CSILK_INTERNAL void _csilk_register_wasm_runtime_ops(const csilk_wasm_runtime_ops_t* ops);
-
-/** @brief Retrieve the currently registered WASM runtime operations table (or NULL). */
-CSILK_INTERNAL const csilk_wasm_runtime_ops_t* _csilk_get_wasm_runtime_ops(void);
-
 #endif /* CSILK_OBS_REGISTRY_H */

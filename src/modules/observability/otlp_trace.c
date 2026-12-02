@@ -14,6 +14,7 @@
 #include "csilk/core/json/json.h"
 #include "csilk/core/log.h"
 #include "csilk/core/middleware.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/core/ai_trace.h"
 #include "csilk/core/sync.h"
 #include "csilk/core/trace_hooks.h"
@@ -176,7 +177,7 @@ _otlp_state_for_ctx(csilk_ctx_t* c)
 static void
 _csilk_otlp_state_free(csilk_server_t* server)
 {
-    otlp_state_t* st = (otlp_state_t*)_csilk_server_get_ext(server, "otlp");
+    otlp_state_t* st = (otlp_state_t*)csilk_server_get_ext(server, "otlp");
     if (!st) {
         return;
     }
@@ -191,7 +192,7 @@ _csilk_otlp_state_free(csilk_server_t* server)
     csilk_mutex_destroy(&st->buffer_mutex);
     csilk_mutex_destroy(&st->sidecar_mutex);
     free(st);
-    _csilk_server_set_ext(server, "otlp", NULL, NULL);
+    (void)csilk_server_set_ext(server, "otlp", NULL, NULL);
 }
 
 static void

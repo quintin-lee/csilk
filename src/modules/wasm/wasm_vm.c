@@ -12,10 +12,17 @@
 #include <string.h>
 #include <stdint.h>
 
+#include "csilk/core/plugin_spi.h"
 #include "csilk/wasm/plugin.h"
-#include "internal/obs_registry.h"
 #include "wasm_internal.h"
 #include "wasm_export.h"
+
+typedef struct {
+    void* (*load_file)(const char* filepath, const void* config);
+    void (*free_plugin)(void* plugin);
+    char* (*exec)(
+        void* plugin, const char* func_name, const char* json_input, char* err_buf, size_t err_len);
+} wasm_runtime_ops_t;
 
 static csilk_once_t s_wamr_init_once = CSILK_ONCE_INIT;
 static bool         s_wamr_init_ok = false;
@@ -40,7 +47,7 @@ _wasm_ops_exec(
         (csilk_wasm_plugin_t*)plugin, func_name, json_input, err_buf, err_len);
 }
 
-static const csilk_wasm_runtime_ops_t g_wasm_runtime_ops = {
+static const wasm_runtime_ops_t g_wasm_runtime_ops = {
     .load_file = _wasm_ops_load_file,
     .free_plugin = _wasm_ops_free_plugin,
     .exec = _wasm_ops_exec,
@@ -49,7 +56,7 @@ static const csilk_wasm_runtime_ops_t g_wasm_runtime_ops = {
 static void
 wasm_register_runtime_ops(void)
 {
-    _csilk_register_wasm_runtime_ops(&g_wasm_runtime_ops);
+    (void)csilk_plugin_register_capability(CSILK_CAP_WASM_RUNTIME_OPS, &g_wasm_runtime_ops);
 }
 
 #if defined(__GNUC__) || defined(__clang__)

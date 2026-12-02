@@ -68,7 +68,6 @@ static _Atomic(const csilk_h3_response_ops_t*)   g_h3_response_ops = nullptr;
 static _Atomic(const csilk_mq_runtime_ops_t*)    g_mq_runtime_ops = nullptr;
 static _Atomic(const csilk_ctx_async_ref_ops_t*) g_ctx_async_ref_ops = nullptr;
 static _Atomic(csilk_ai_trace_attach_fn)         g_ai_trace_attach = nullptr;
-static _Atomic(const csilk_wasm_runtime_ops_t*)  g_wasm_runtime_ops = nullptr;
 
 typedef struct {
     int (*attach)(csilk_ctx_t* ctx, const void* trace);
@@ -473,19 +472,6 @@ _csilk_obs_attach_ai_trace(csilk_ctx_t* ctx, const struct csilk_ai_trace_s* trac
         return 0;
     }
     return fn(ctx, trace);
-}
-
-CSILK_INTERNAL void
-_csilk_register_wasm_runtime_ops(const csilk_wasm_runtime_ops_t* ops)
-{
-    atomic_store_explicit(&g_wasm_runtime_ops, ops, memory_order_release);
-    (void)csilk_plugin_register_capability(CSILK_CAP_WASM_RUNTIME_OPS, ops);
-}
-
-CSILK_INTERNAL const csilk_wasm_runtime_ops_t*
-_csilk_get_wasm_runtime_ops(void)
-{
-    return atomic_load_explicit(&g_wasm_runtime_ops, memory_order_acquire);
 }
 
 /* --- Public Plugin SPI Wrappers --- */

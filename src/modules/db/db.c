@@ -37,8 +37,8 @@
 #include "db_internal.h"
 #include "csilk/csilk.h"
 #include "csilk/core/log.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/core/sync.h"
-#include "internal/obs_registry.h"
 
 #include <stdatomic.h>
 #include <stdio.h>
@@ -185,8 +185,8 @@ db_admin_stats(csilk_ctx_t* c)
 static void
 db_register_observability(void)
 {
-    _csilk_metrics_register_collector("db", db_metrics_collect);
-    _csilk_admin_register_stats("db", db_admin_stats);
+    (void)csilk_obs_register_metrics("db", db_metrics_collect);
+    (void)csilk_obs_register_admin_stats("db", db_admin_stats);
 }
 
 #if defined(__GNUC__) || defined(__clang__)

@@ -17,6 +17,7 @@
 
 #include "csilk/core/json/json.h"
 #include "csilk/core/log.h"
+#include "csilk/core/plugin_spi.h"
 #include "mq_internal.h"
 #include "csilk/core/sync.h"
 #include "csilk/messaging/mq.h"
@@ -169,7 +170,7 @@ static void
 mq_metrics_collect(csilk_ctx_t* c, csilk_metrics_emit_fn emit, void* writer)
 {
     csilk_server_t*  srv = csilk_ctx_get_server(c);
-    csilk_mq_t*      mq_ptr = srv ? (csilk_mq_t*)_csilk_server_get_ext(srv, "mq") : NULL;
+    csilk_mq_t*      mq_ptr = srv ? (csilk_mq_t*)csilk_server_get_ext(srv, "mq") : NULL;
     csilk_mq_stats_t mq = {0};
     csilk_mq_get_stats(mq_ptr, &mq);
     if (mq.published_total > 0) {
@@ -187,7 +188,7 @@ static csilk_json_t*
 mq_admin_stats(csilk_ctx_t* c)
 {
     csilk_server_t*  srv = csilk_ctx_get_server(c);
-    csilk_mq_t*      mq_ptr = srv ? (csilk_mq_t*)_csilk_server_get_ext(srv, "mq") : NULL;
+    csilk_mq_t*      mq_ptr = srv ? (csilk_mq_t*)csilk_server_get_ext(srv, "mq") : NULL;
     csilk_mq_stats_t mq_stats = {0};
     csilk_mq_get_stats(mq_ptr, &mq_stats);
     csilk_json_t* mq = csilk_json_object();
@@ -213,7 +214,7 @@ static void
 mq_admin_monitor_close(csilk_ctx_t* c)
 {
     csilk_server_t* srv = csilk_ctx_get_server(c);
-    csilk_mq_t*     mq = srv ? (csilk_mq_t*)_csilk_server_get_ext(srv, "mq") : NULL;
+    csilk_mq_t*     mq = srv ? (csilk_mq_t*)csilk_server_get_ext(srv, "mq") : NULL;
     if (mq) {
         csilk_mq_unregister_monitor(mq, c);
     }
@@ -223,7 +224,7 @@ static int
 mq_ready_check(csilk_ctx_t* c, const char** reason_out)
 {
     csilk_server_t*  srv = csilk_ctx_get_server(c);
-    csilk_mq_t*      mq_ptr = srv ? (csilk_mq_t*)_csilk_server_get_ext(srv, "mq") : NULL;
+    csilk_mq_t*      mq_ptr = srv ? (csilk_mq_t*)csilk_server_get_ext(srv, "mq") : NULL;
     csilk_mq_stats_t mq = {0};
     csilk_mq_get_stats(mq_ptr, &mq);
     if (mq.queue_depth > 1000) {
@@ -323,9 +324,9 @@ static const csilk_mq_runtime_ops_t g_mq_runtime_ops = {
 static void
 mq_register_observability(void)
 {
-    _csilk_metrics_register_collector("mq", mq_metrics_collect);
-    _csilk_admin_register_stats("mq", mq_admin_stats);
-    _csilk_admin_register_monitor("mq", mq_admin_monitor_open, mq_admin_monitor_close);
+    (void)csilk_obs_register_metrics("mq", mq_metrics_collect);
+    (void)csilk_obs_register_admin_stats("mq", mq_admin_stats);
+    (void)csilk_obs_register_admin_monitor("mq", mq_admin_monitor_open, mq_admin_monitor_close);
     _csilk_ready_register_check("mq", mq_ready_check);
     _csilk_register_mq_runtime_ops(&g_mq_runtime_ops);
 }
@@ -468,9 +469,9 @@ _csilk_mq_server_teardown(csilk_server_t* server)
     if (!server) {
         return;
     }
-    csilk_mq_t* mq = (csilk_mq_t*)_csilk_server_get_ext(server, "mq");
+    csilk_mq_t* mq = (csilk_mq_t*)csilk_server_get_ext(server, "mq");
     if (mq) {
-        _csilk_server_set_ext(server, "mq", NULL, NULL);
+        (void)csilk_server_set_ext(server, "mq", NULL, NULL);
         _csilk_mq_free(mq);
         _csilk_server_drain_loop(_csilk_server_get_loop(server));
     }

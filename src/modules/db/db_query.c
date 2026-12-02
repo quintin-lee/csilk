@@ -12,7 +12,6 @@
 #include "csilk/core/trace_hooks.h"
 #include "internal/json_ops.h"
 #include "internal/module_spi.h"
-#include "internal/obs_registry.h"
 
 #include <stdatomic.h>
 #include <stdio.h>
