@@ -55,7 +55,7 @@ class TestPythonCAbiLayout(unittest.TestCase):
             env=probe_env,
         )
         c_structs = json.loads(proc.stdout)
-        self.assertGreaterEqual(len(c_structs), 23)
+        self.assertEqual(len(c_structs), 7)
 
         # Every non-opaque ctypes.Structure defined in csilk.lib must be covered.
         py_named_structs = {}

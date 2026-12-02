@@ -14,8 +14,6 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 import csilk
 import csilk.lib as csilk_lib
 from csilk import (
-    AI,
-    AIContext,
     ASGIAdapter,
     App,
     Context,
@@ -24,12 +22,6 @@ from csilk import (
     MQ,
     MqContext,
     Perm,
-    VectorDB,
-    Workflow,
-    WorkflowContext,
-    WorkflowData,
-    WorkflowNode,
-    WorkflowWorker,
     cors,
     jwt_middleware,
     logger_middleware,
@@ -47,9 +39,6 @@ OPTIONAL_CORE_ABSENT_SYMBOLS = (
     ("csilk_db_init", "CSILK_ENABLE_DB"),
     ("csilk_server_get_mq", "CSILK_ENABLE_MQ"),
     ("csilk_mq_publish", "CSILK_ENABLE_MQ"),
-    ("csilk_ai_new", "CSILK_ENABLE_AI"),
-    ("csilk_vector_db_new", "CSILK_ENABLE_VECTOR"),
-    ("csilk_wf_new", "CSILK_ENABLE_WORKFLOW"),
     ("csilk_perm_init", "CSILK_ENABLE_PERM"),
     ("csilk_trace_middleware", "CSILK_ENABLE_OBSERVABILITY"),
     ("csilk_ctx_get_trace_id", "CSILK_ENABLE_OBSERVABILITY"),
@@ -69,7 +58,7 @@ class TestWebCoreCompatibility(unittest.TestCase):
         self.assertTrue(csilk_lib.has_symbol(lib, "csilk_app_free"))
         self.assertFalse(csilk_lib.has_symbol(lib, "csilk_nonexistent_symbol_xyz"))
 
-        if not csilk_lib.has_symbol(lib, "csilk_ai_new"):
+        if not csilk_lib.has_symbol(lib, "csilk_db_init"):
             for sym, _feature in OPTIONAL_CORE_ABSENT_SYMBOLS:
                 with self.subTest(symbol=sym):
                     self.assertFalse(csilk_lib.has_symbol(lib, sym))
@@ -85,12 +74,12 @@ class TestWebCoreCompatibility(unittest.TestCase):
         ):
             csilk_lib.require_symbol(lib, "csilk_nonexistent_symbol_xyz", "TEST_FEATURE")
 
-        if not csilk_lib.has_symbol(lib, "csilk_ai_new"):
+        if not csilk_lib.has_symbol(lib, "csilk_db_init"):
             with self.assertRaisesRegex(
                 NotImplementedError,
-                r"csilk built without CSILK_ENABLE_AI support \(missing csilk_ai_new\)",
+                r"csilk built without CSILK_ENABLE_DB support \(missing csilk_db_init\)",
             ):
-                csilk_lib.require_symbol(lib, "csilk_ai_new", "CSILK_ENABLE_AI")
+                csilk_lib.require_symbol(lib, "csilk_db_init", "CSILK_ENABLE_DB")
 
     def test_core_app_lifecycle_works_with_loaded_bindings(self):
         lib = csilk_lib.get_bindings()
@@ -103,16 +92,8 @@ class TestWebCoreCompatibility(unittest.TestCase):
         self.assertIs(csilk.App, App)
         self.assertIs(csilk.Context, Context)
         self.assertIs(csilk.Group, Group)
-        self.assertIs(csilk.AI, AI)
-        self.assertIs(csilk.AIContext, AIContext)
         self.assertIs(csilk.DBPool, DBPool)
         self.assertIs(csilk.Perm, Perm)
-        self.assertIs(csilk.VectorDB, VectorDB)
-        self.assertIs(csilk.Workflow, Workflow)
-        self.assertIs(csilk.WorkflowNode, WorkflowNode)
-        self.assertIs(csilk.WorkflowContext, WorkflowContext)
-        self.assertIs(csilk.WorkflowData, WorkflowData)
-        self.assertIs(csilk.WorkflowWorker, WorkflowWorker)
         self.assertIs(csilk.MQ, MQ)
         self.assertIs(csilk.MqContext, MqContext)
         self.assertIs(csilk.ASGIAdapter, ASGIAdapter)
@@ -122,26 +103,19 @@ class TestWebCoreCompatibility(unittest.TestCase):
 
     def test_optional_features_raise_not_implemented_in_web_core(self):
         lib = csilk_lib.get_bindings()
-        if csilk_lib.has_symbol(lib, "csilk_ai_new"):
+        if csilk_lib.has_symbol(lib, "csilk_db_init"):
             self.skipTest("Running against Full build; optional features are enabled")
 
         app = App()
         ctx = Context.create_test_context()
         try:
             cases = [
-                ("AI()", lambda: csilk.AI()),
-                ("AI('openai')", lambda: AI("openai")),
-                ("AIContext()", lambda: AIContext()),
                 ("DBPool()", lambda: csilk.DBPool()),
                 ("DBPool('sqlite', ':memory:')", lambda: DBPool("sqlite", ":memory:")),
                 ("MQ()", lambda: csilk.MQ()),
                 ("MQ(None)", lambda: MQ(None)),
                 ("MqContext()", lambda: csilk.MqContext()),
                 ("MqContext(None)", lambda: MqContext(None)),
-                ("Workflow()", lambda: csilk.Workflow()),
-                ("Workflow('test')", lambda: Workflow("test")),
-                ("VectorDB()", lambda: csilk.VectorDB()),
-                ("VectorDB('qdrant', 'http://127.0.0.1:6333')", lambda: VectorDB("qdrant", "http://127.0.0.1:6333")),
                 ("Perm()", lambda: csilk.Perm()),
                 ("Perm.init()", lambda: Perm.init()),
                 ("app.mq", lambda: app.mq),

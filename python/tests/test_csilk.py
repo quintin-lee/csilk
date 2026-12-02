@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 from csilk import (
     App, Context, Group,
     request_id_middleware, cors, jwt_middleware,
-    AI, AIContext, DBPool, Crypto, Perm, VectorDB
+    DBPool, Crypto, Perm
 )
 
 
@@ -596,39 +596,6 @@ class TestCsilkIntegration(unittest.TestCase):
             self.assertFalse(t.is_alive(), "server thread did not stop before app cleanup")
             app.free()
 
-class TestCsilkAi(unittest.TestCase):
-    def test_ai_lifecycle(self):
-        ai = AI("openai", "mock-key")
-        self.assertIsNotNone(ai)
-        
-        stats = AI.get_stats()
-        self.assertIn("requests_total", stats)
-        
-        ai.free()
-
-        with self.assertRaises(RuntimeError):
-            AI("non-existent", "key")
-
-    def test_ai_context(self):
-        ctx = AIContext(2)
-        self.assertEqual(ctx.count, 0)
-        
-        ctx.add("user", "msg1")
-        ctx.add("assistant", "msg2")
-        self.assertEqual(ctx.count, 2)
-        self.assertEqual(ctx.messages[0]["content"], "msg1")
-        self.assertEqual(ctx.messages[1]["content"], "msg2")
-
-        ctx.add("user", "msg3")
-        self.assertEqual(ctx.count, 2)
-        self.assertEqual(ctx.messages[0]["content"], "msg2")
-        self.assertEqual(ctx.messages[1]["content"], "msg3")
-
-        ctx.clear()
-        self.assertEqual(ctx.count, 0)
-        
-        ctx.free()
-
 class TestCsilkDb(unittest.TestCase):
     def test_db_lifecycle_and_queries(self):
         # 1. Initialize SQLite in-memory DB pool
@@ -735,53 +702,6 @@ class TestCsilkPerm(unittest.TestCase):
 
         ctx.free_test_context()
         ctx2.free_test_context()
-
-class TestCsilkVector(unittest.TestCase):
-    def test_vector_db_lifecycle_and_error(self):
-        db = VectorDB("qdrant", "http://localhost:6333")
-        self.assertIsNotNone(db)
-
-        points = [
-            {
-                "id": "5ae35d5b-607a-470e-ac97-63ddee295837",
-                "vector": [0.1, 0.2, 0.3],
-                "payload": {"name": "test"}
-            }
-        ]
-        with self.assertRaises(RuntimeError):
-            db.upsert("test_collection", points)
-
-        with self.assertRaises(RuntimeError):
-            db.search("test_collection", [0.1, 0.2, 0.3])
-
-        db.free()
-
-    def test_vector_db_mmap_save_load(self):
-        import tempfile
-        import os
-        db = VectorDB("embedded", "")
-        self.assertIsNotNone(db)
-
-        points = [
-            {"id": "doc_py_1", "vector": [0.1] * 1536, "payload": {"tag": "first"}},
-            {"id": "doc_py_2", "vector": [0.2] * 1536, "payload": {"tag": "second"}},
-        ]
-        db.upsert("default", points)
-
-        tmp_snap = tempfile.mktemp(suffix=".bin")
-        try:
-            db.save(tmp_snap)
-            db.free()
-
-            mmap_db = VectorDB.open_mmap(tmp_snap)
-            self.assertIsNotNone(mmap_db)
-            res = mmap_db.search("default", [0.1] * 1536, limit=2)
-            self.assertEqual(len(res), 2)
-            self.assertEqual(res[0]["id"], "doc_py_1")
-            mmap_db.free()
-        finally:
-            if os.path.exists(tmp_snap):
-                os.remove(tmp_snap)
 
 class TestCsilkGroups(unittest.TestCase):
     def test_route_groups_and_middleware(self):

@@ -6,7 +6,7 @@ types (``CFUNCTYPE``), and the ``get_bindings()`` function that lazily loads the
 shared library and assigns ``argtypes`` / ``restype`` on every C function.
 
 Most users should **not** import this module directly; use the high-level
-wrappers in ``app``, ``context``, ``db``, ``ai``, ``workflow``, etc.
+wrappers in ``app``, ``context``, ``db``, etc.
 """
 
 import ctypes
@@ -59,156 +59,6 @@ class CsilkCorsConfig(ctypes.Structure):
         ("echo_origin", ctypes.c_int),
     ]
 
-class CsilkData(ctypes.Structure):
-    _fields_ = [
-        ("type", ctypes.c_char_p),
-        ("value", ctypes.c_void_p),
-        ("free_fn", ctypes.c_void_p),
-        ("meta", ctypes.c_void_p)
-    ]
-CsilkDataPtr = ctypes.POINTER(CsilkData)
-
-class CsilkAiMeta(ctypes.Structure):
-    _fields_ = [
-        ("model", ctypes.c_char_p),
-        ("prompt_tokens", ctypes.c_int),
-        ("completion_tokens", ctypes.c_int)
-    ]
-CsilkAiMetaPtr = ctypes.POINTER(CsilkAiMeta)
-
-
-class CsilkAiConfig(ctypes.Structure):
-    _fields_ = [
-        ("model", ctypes.c_char_p),
-        ("system_msg", ctypes.c_char_p),
-        ("prompt", ctypes.c_char_p),
-        ("temperature", ctypes.c_double),
-        ("max_tokens", ctypes.c_int),
-        ("stream", ctypes.c_int),
-        ("max_history_messages", ctypes.c_int),
-        ("driver", ctypes.c_char_p),
-    ]
-CsilkAiConfigPtr = ctypes.POINTER(CsilkAiConfig)
-
-class CsilkVectorSearchConfig(ctypes.Structure):
-    _fields_ = [
-        ("ai", ctypes.c_void_p),
-        ("embedding_model", ctypes.c_char_p),
-        ("db", ctypes.c_void_p),
-        ("collection", ctypes.c_char_p),
-        ("limit", ctypes.c_int),
-        ("input_template", ctypes.c_char_p)
-    ]
-CsilkVectorSearchConfigPtr = ctypes.POINTER(CsilkVectorSearchConfig)
-
-class CsilkWfToolEntry(ctypes.Structure):
-    _fields_ = [
-        ("name", ctypes.c_char_p),
-        ("description", ctypes.c_char_p),
-        ("parameters_json", ctypes.c_char_p),
-        ("fn", ctypes.c_void_p),
-        ("user_data", ctypes.c_void_p)
-    ]
-CsilkWfToolEntryPtr = ctypes.POINTER(CsilkWfToolEntry)
-class CsilkAiToolCall(ctypes.Structure):
-    _fields_ = [
-        ("id", ctypes.c_char_p),
-        ("name", ctypes.c_char_p),
-        ("arguments", ctypes.c_char_p)
-    ]
-CsilkAiToolCallPtr = ctypes.POINTER(CsilkAiToolCall)
-
-class CsilkAiMessage(ctypes.Structure):
-    _fields_ = [
-        ("role", ctypes.c_char_p),
-        ("content", ctypes.c_char_p),
-        ("tool_calls", CsilkAiToolCallPtr),
-        ("tool_call_count", ctypes.c_size_t),
-        ("tool_call_id", ctypes.c_char_p),
-    ]
-
-class CsilkAiChatResponse(ctypes.Structure):
-    _fields_ = [
-        ("content", ctypes.c_char_p),
-        ("reasoning_content", ctypes.c_char_p),
-        ("tool_calls", CsilkAiToolCallPtr),
-        ("tool_call_count", ctypes.c_size_t),
-        ("prompt_tokens", ctypes.c_int),
-        ("completion_tokens", ctypes.c_int),
-        ("total_tokens", ctypes.c_int),
-        ("raw_response", ctypes.c_char_p),
-        ("error_message", ctypes.c_char_p)
-    ]
-
-class CsilkAiEmbeddingsResponse(ctypes.Structure):
-    _fields_ = [
-        ("values", ctypes.POINTER(ctypes.c_float)),
-        ("dimension", ctypes.c_size_t),
-        ("count", ctypes.c_size_t),
-        ("prompt_tokens", ctypes.c_int),
-        ("total_tokens", ctypes.c_int),
-        ("error_message", ctypes.c_char_p)
-    ]
-
-class CsilkAiToolFunction(ctypes.Structure):
-    _fields_ = [
-        ("name", ctypes.c_char_p),
-        ("description", ctypes.c_char_p),
-        ("parameters_json", ctypes.c_void_p)
-    ]
-
-class CsilkAiTool(ctypes.Structure):
-    _fields_ = [
-        ("type", ctypes.c_char_p),
-        ("function", CsilkAiToolFunction)
-    ]
-CsilkAiToolPtr = ctypes.POINTER(CsilkAiTool)
-
-class CsilkAiChatRequest(ctypes.Structure):
-    _fields_ = [
-        ("model", ctypes.c_char_p),
-        ("messages", ctypes.POINTER(CsilkAiMessage)),
-        ("message_count", ctypes.c_size_t),
-        ("temperature", ctypes.c_double),
-        ("top_p", ctypes.c_double),
-        ("presence_penalty", ctypes.c_double),
-        ("frequency_penalty", ctypes.c_double),
-        ("max_tokens", ctypes.c_int),
-        ("stop", ctypes.POINTER(ctypes.c_char_p)),
-        ("stop_count", ctypes.c_size_t),
-        ("user", ctypes.c_char_p),
-        ("stream", ctypes.c_bool),
-        ("on_chunk", ctypes.c_void_p),
-        ("on_reasoning_chunk", ctypes.c_void_p),
-        ("user_data", ctypes.c_void_p),
-        ("timeout_ms", ctypes.c_int),
-        ("tools", CsilkAiToolPtr),
-        ("tool_count", ctypes.c_size_t),
-        ("tool_choice", ctypes.c_char_p),
-        ("reasoning_effort", ctypes.c_char_p),
-        ("has_enable_thinking", ctypes.c_bool),
-        ("enable_thinking", ctypes.c_bool),
-        ("chat_template_kwargs", ctypes.c_void_p)
-    ]
-
-class CsilkAiContext(ctypes.Structure):
-    _fields_ = [
-        ("messages", ctypes.POINTER(CsilkAiMessage)),
-        ("count", ctypes.c_size_t),
-        ("capacity", ctypes.c_size_t),
-        ("max_history", ctypes.c_size_t)
-    ]
-
-class CsilkAiStats(ctypes.Structure):
-    _fields_ = [
-        ("requests_total", ctypes.c_uint64),
-        ("tokens_total", ctypes.c_uint64),
-        ("prompt_tokens", ctypes.c_uint64),
-        ("completion_tokens", ctypes.c_uint64),
-        ("errors_total", ctypes.c_uint64),
-        ("duration_us_total", ctypes.c_uint64)
-    ]
-
 class CsilkDbStats(ctypes.Structure):
     _fields_ = [
         ("queries_total", ctypes.c_uint64),
@@ -217,28 +67,11 @@ class CsilkDbStats(ctypes.Structure):
         ("duration_us_total", ctypes.c_uint64)
     ]
 
-CsilkAiStreamCb = ctypes.CFUNCTYPE(None, ctypes.c_char_p, ctypes.c_void_p)
-
 CsilkHandler = ctypes.CFUNCTYPE(None, CsilkCtxPtr)
 CsilkWsMessageCallback = ctypes.CFUNCTYPE(None, CsilkCtxPtr, ctypes.POINTER(ctypes.c_uint8), ctypes.c_size_t, ctypes.c_int)
 CsilkHeaderCb = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_void_p)
 CsilkMqHandler = ctypes.CFUNCTYPE(None, ctypes.c_void_p)
 CsilkDispatchCb = ctypes.CFUNCTYPE(None, ctypes.c_void_p)
-
-CsilkWfHandler = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, CsilkDataPtr, ctypes.c_void_p)
-CsilkWfRouter = ctypes.CFUNCTYPE(ctypes.c_void_p, CsilkDataPtr)
-CsilkWfToolFn = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p)
-CsilkWfRunCallback = ctypes.CFUNCTYPE(None, CsilkDataPtr)
-CsilkWfRunTracedCallback = ctypes.CFUNCTYPE(None, CsilkDataPtr, ctypes.c_void_p)
-CsilkWfToolDiscovery = ctypes.CFUNCTYPE(
-    ctypes.c_int,
-    ctypes.c_void_p,
-    ctypes.c_void_p,
-    ctypes.c_size_t,
-    ctypes.POINTER(ctypes.c_void_p),
-    ctypes.POINTER(ctypes.c_size_t),
-    ctypes.c_void_p
-)
 
 class CsilkMultipartPart(ctypes.Structure):
     _fields_ = [
@@ -260,28 +93,6 @@ class CsilkMqStats(ctypes.Structure):
         ("failed_total", ctypes.c_uint64),
         ("queue_depth", ctypes.c_uint32),
         ("topic_count", ctypes.c_uint32)
-    ]
-
-class CsilkVectorPoint(ctypes.Structure):
-    _fields_ = [
-        ("id", ctypes.c_char_p),
-        ("vector", ctypes.POINTER(ctypes.c_float)),
-        ("dimension", ctypes.c_size_t),
-        ("payload", ctypes.c_void_p)
-    ]
-
-class CsilkVectorSearchResult(ctypes.Structure):
-    _fields_ = [
-        ("id", ctypes.c_char_p),
-        ("score", ctypes.c_float),
-        ("payload", ctypes.c_void_p)
-    ]
-
-class CsilkVectorSearchResponse(ctypes.Structure):
-    _fields_ = [
-        ("results", ctypes.POINTER(CsilkVectorSearchResult)),
-        ("count", ctypes.c_size_t),
-        ("error_message", ctypes.c_char_p)
     ]
 
 class CsilkServerConfig(ctypes.Structure):
@@ -685,75 +496,6 @@ _OPTIONAL_SYMBOL_GROUPS = {
         ("csilk_mq_get_stats", None, [ctypes.c_void_p, ctypes.POINTER(CsilkMqStats)]),
         ("csilk_mq_set_persistence", ctypes.c_int, [ctypes.c_void_p, ctypes.c_char_p]),
     ),
-    "ai": (
-        ("csilk_ai_new", ctypes.c_void_p, [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p]),
-        ("csilk_ai_chat", ctypes.c_int, [ctypes.c_void_p, ctypes.POINTER(CsilkAiChatRequest), ctypes.POINTER(CsilkAiChatResponse)]),
-        ("csilk_ai_embeddings", ctypes.c_int, [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_char_p), ctypes.c_size_t, ctypes.POINTER(CsilkAiEmbeddingsResponse)]),
-        ("csilk_ai_free", None, [ctypes.c_void_p]),
-        ("csilk_ai_chat_response_free", None, [ctypes.POINTER(CsilkAiChatResponse)]),
-        ("csilk_ai_embeddings_response_free", None, [ctypes.POINTER(CsilkAiEmbeddingsResponse)]),
-        ("csilk_ai_context_new", ctypes.c_void_p, [ctypes.c_size_t]),
-        ("csilk_ai_context_add", None, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p]),
-        ("csilk_ai_context_clear", None, [ctypes.c_void_p]),
-        ("csilk_ai_context_free", None, [ctypes.c_void_p]),
-        ("csilk_ai_get_stats", None, [ctypes.POINTER(CsilkAiStats)]),
-        ("csilk_ai_stats_to_json", ctypes.c_char_p, [ctypes.POINTER(CsilkAiStats)]),
-        ("csilk_ai_register_monitor", None, [ctypes.c_void_p]),
-    ),
-    "vector": (
-        ("csilk_vector_db_new", ctypes.c_void_p, [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p]),
-        ("csilk_vector_db_upsert", ctypes.c_int, [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(CsilkVectorPoint), ctypes.c_size_t]),
-        ("csilk_vector_db_search", ctypes.c_int, [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_float), ctypes.c_size_t, ctypes.c_int, ctypes.POINTER(CsilkVectorSearchResponse)]),
-        ("csilk_vector_db_free", None, [ctypes.c_void_p]),
-        ("csilk_vector_db_new_embedded_mmap", ctypes.c_void_p, [ctypes.c_char_p]),
-        ("csilk_vector_db_save_embedded", ctypes.c_int, [ctypes.c_void_p, ctypes.c_char_p]),
-        ("csilk_vector_search_response_free", None, [ctypes.POINTER(CsilkVectorSearchResponse)]),
-    ),
-    "mcp": (),
-    "workflow": (
-        ("csilk_wf_ui_handler", None, [CsilkCtxPtr]),
-        ("csilk_wf_debug_handler", None, [CsilkCtxPtr]),
-        ("csilk_wf_new", ctypes.c_void_p, [ctypes.c_char_p]),
-        ("csilk_wf_free", None, [ctypes.c_void_p]),
-        ("csilk_wf_add", ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p]),
-        ("csilk_wf_add_ai", ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]),
-        ("csilk_wf_add_vector_search", ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]),
-        ("csilk_wf_register_tool", None, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p]),
-        ("csilk_wf_set_tool_discovery", None, [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]),
-        ("csilk_wf_get_node", ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_char_p]),
-        ("csilk_wf_node_set_entry", None, [ctypes.c_void_p, ctypes.c_int]),
-        ("csilk_wf_bind", None, [ctypes.c_void_p, ctypes.c_void_p]),
-        ("csilk_wf_on", None, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]),
-        ("csilk_wf_on_loop", None, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]),
-        ("csilk_wf_on_error", None, [ctypes.c_void_p, ctypes.c_void_p]),
-        ("csilk_wf_route", None, [ctypes.c_void_p, ctypes.c_void_p]),
-        ("csilk_wf_node_set_join", None, [ctypes.c_void_p, ctypes.c_int]),
-        ("csilk_wf_node_set_interactive", None, [ctypes.c_void_p, ctypes.c_int]),
-        ("csilk_wf_node_set_schema", None, [ctypes.c_void_p, ctypes.c_char_p]),
-        ("csilk_wf_signal_continue", None, [ctypes.c_void_p, ctypes.c_char_p, CsilkDataPtr, ctypes.c_void_p]),
-        ("csilk_wf_node_set_timeout", None, [ctypes.c_void_p, ctypes.c_int]),
-        ("csilk_wf_set_ttl", None, [ctypes.c_void_p, ctypes.c_int]),
-        ("csilk_wf_node_set_retry", None, [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]),
-        ("csilk_wf_node_set_remote", None, [ctypes.c_void_p, ctypes.c_int]),
-        ("csilk_wf_enable_distributed", None, [ctypes.c_void_p, ctypes.c_void_p]),
-        ("csilk_wf_set_persistence", None, [ctypes.c_void_p, ctypes.c_char_p]),
-        ("csilk_wf_run", ctypes.c_char_p, [ctypes.c_void_p, CsilkDataPtr, ctypes.c_void_p]),
-        ("csilk_wf_resume", None, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]),
-        ("csilk_wf_run_traced", None, [ctypes.c_void_p, CsilkDataPtr, ctypes.c_void_p]),
-        ("csilk_wf_trace_to_json", ctypes.c_void_p, [ctypes.c_void_p]),
-        ("csilk_wf_trace_free", None, [ctypes.c_void_p]),
-        # Memory Helpers (Arena-backed)
-        ("csilk_wf_data_new", CsilkDataPtr, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]),
-        ("csilk_wf_strdup", ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_char_p]),
-        ("csilk_wf_alloc", ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_size_t]),
-        # Declarative API
-        ("csilk_wf_register_handler", None, [ctypes.c_char_p, ctypes.c_void_p]),
-        ("csilk_wf_load_yaml", ctypes.c_void_p, [ctypes.c_char_p]),
-        ("csilk_wf_from_json", ctypes.c_void_p, [ctypes.c_char_p]),
-        ("csilk_wf_to_mermaid", ctypes.c_void_p, [ctypes.c_void_p]),
-        ("csilk_wf_register_monitor", None, [ctypes.c_void_p, CsilkCtxPtr]),
-        ("csilk_wf_set_budget", None, [ctypes.c_void_p, ctypes.c_int]),
-    ),
     "perm": (
         ("csilk_perm_init", None, []),
         ("csilk_perm_set_default", ctypes.c_int, [ctypes.c_char_p]),
@@ -772,7 +514,6 @@ _OPTIONAL_SYMBOL_GROUPS = {
         ("csilk_ctx_get_span_id", ctypes.c_char_p, [CsilkCtxPtr]),
     ),
     "grpc": (),
-    "wasm": (),
     "http3": (),
 }
 

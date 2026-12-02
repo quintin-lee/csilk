@@ -2,8 +2,8 @@
 csilk — Python bindings for the csilk C web framework.
 
 Provides high-level Pythonic wrappers around the native csilk C library,
-exposing routing, middleware, WebSocket, SSE, database pools, AI workflows,
-vector search, cryptography, permissions, and the internal event bus.
+exposing routing, middleware, WebSocket, SSE, database pools, cryptography,
+permissions, and the internal event bus.
 
 Typical usage::
 
@@ -47,16 +47,8 @@ from csilk._version import __version__  # noqa: F401
 _OPTIONAL_EXPORTS = {
     "MQ": ("csilk.app", "MQ"),
     "MqContext": ("csilk.app", "MqContext"),
-    "Workflow": ("csilk.workflow", "Workflow"),
-    "WorkflowNode": ("csilk.workflow", "WorkflowNode"),
-    "WorkflowContext": ("csilk.workflow", "WorkflowContext"),
-    "WorkflowData": ("csilk.workflow", "WorkflowData"),
-    "WorkflowWorker": ("csilk.worker", "WorkflowWorker"),
-    "AI": ("csilk.ai", "AI"),
-    "AIContext": ("csilk.ai", "AIContext"),
     "DBPool": ("csilk.db", "DBPool"),
     "Perm": ("csilk.perm", "Perm"),
-    "VectorDB": ("csilk.vector", "VectorDB"),
 }
 
 __all__ = [
