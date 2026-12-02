@@ -23,7 +23,8 @@
 #   --max-db-c-lines N         Max lines in src/modules/db/db.c (default: 400)
 #   --max-core-c-lines N       Max lines for any single T1 Core .c file (default: 960)
 #   --max-t2-c-lines N         Max lines for any single T2 supported .c file (default: 1100)
-#   --max-abi-symbols N        Max frozen ABI baseline exported symbols (default: 845)
+#   --max-abi-symbols N        Max frozen ABI baseline exported symbols (default: 620)
+#   --max-core-abi-symbols N   Max T1 Web Core exported symbols (default: 510)
 #   -h, --help                 Show this help
 
 set -euo pipefail
@@ -42,12 +43,13 @@ MAX_DB_C_LINES=400
 MAX_CORE_C_LINES=960
 MAX_T2_C_LINES=1100
 MAX_ABI_SYMBOLS=620
+MAX_CORE_ABI_SYMBOLS=510
 BUILD_DIR=""
 COVERAGE_XML=""
 EXCLUDE_LIVE_DB=0
 
 usage() {
-    sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while (( $# > 0 )); do
@@ -64,6 +66,7 @@ while (( $# > 0 )); do
         --max-core-c-lines) MAX_CORE_C_LINES="${2:?}"; shift 2 ;;
         --max-t2-c-lines) MAX_T2_C_LINES="${2:?}"; shift 2 ;;
         --max-abi-symbols) MAX_ABI_SYMBOLS="${2:?}"; shift 2 ;;
+        --max-core-abi-symbols) MAX_CORE_ABI_SYMBOLS="${2:?}"; shift 2 ;;
         --exclude-live-db-drivers) EXCLUDE_LIVE_DB=1; shift ;;
         -h|--help)      usage; exit 0 ;;
         *)
@@ -74,7 +77,7 @@ while (( $# > 0 )); do
     esac
 done
 
-exec python3 - "$ROOT" "$MIN_T2_TESTS" "$MIN_GLOBAL" "$MIN_CORE" "$MIN_T2_COV" "$COVERAGE_XML" "$EXCLUDE_LIVE_DB" "$MAX_SYS_IO_LINES" "$MAX_SYS_IO_INLINE" "$MAX_DB_C_LINES" "$BUILD_DIR" "$MAX_CORE_C_LINES" "$MAX_T2_C_LINES" "$MAX_ABI_SYMBOLS" <<'PYEOF'
+exec python3 - "$ROOT" "$MIN_T2_TESTS" "$MIN_GLOBAL" "$MIN_CORE" "$MIN_T2_COV" "$COVERAGE_XML" "$EXCLUDE_LIVE_DB" "$MAX_SYS_IO_LINES" "$MAX_SYS_IO_INLINE" "$MAX_DB_C_LINES" "$BUILD_DIR" "$MAX_CORE_C_LINES" "$MAX_T2_C_LINES" "$MAX_ABI_SYMBOLS" "$MAX_CORE_ABI_SYMBOLS" <<'PYEOF'
 import glob
 import os
 import pathlib
@@ -98,6 +101,7 @@ build_dir = sys.argv[11]
 max_core_c_lines = int(sys.argv[12])
 max_t2_c_lines = int(sys.argv[13])
 max_abi_symbols = int(sys.argv[14])
+max_core_abi_symbols = int(sys.argv[15])
 
 manifest_path = root / "cmake/modules.manifest"
 tests_cmake = (root / "cmake/tests.cmake").read_text()
@@ -195,7 +199,7 @@ if len(baseline_symbols) > max_abi_symbols:
     fail(f"ABI baseline has {len(baseline_symbols)} symbols > budget {max_abi_symbols}")
 
 # Export-symbol prefixes attributable to each optional module, matched longest-prefix
-# first so e.g. csilk_ai_skill_* attributes to workflow rather than ai.
+# first so overlapping module prefixes resolve deterministically.
 api_prefixes = {
     "db": ["csilk_db_", "csilk_stmt_", "csilk_migration_", "csilk_redis_"],
     "mq": ["csilk_mq_", "csilk_wal_", "csilk_ctx_get_mq", "csilk_server_get_mq"],
@@ -216,19 +220,24 @@ for sym in baseline_symbols:
                 prefix_counts[mod_short] += 1
             break
 
+core_prefix_count = len(baseline_symbols) - sum(prefix_counts.values())
+
 nm_counts = {}
+core_nm_defined = set()
+core_layer_nm_counts = {}
 if build_dir:
     graph_file = pathlib.Path(build_dir) / "csilk_link_graph.txt"
     nm_bin = shutil.which("nm") or "nm"
     if graph_file.is_file():
-        target_to_short = {m["target"]: m["short"] for m in modules if m["tier"] != "core"}
+        target_info = {m["target"]: (m["short"], m["tier"]) for m in modules}
         for raw in graph_file.read_text().splitlines():
             if not raw.strip() or "|" not in raw:
                 continue
             target, archive = (raw.split("|") + [""])[:2]
-            short_name = target_to_short.get(target)
+            info = target_info.get(target)
             arch_path = pathlib.Path(archive)
-            if short_name and arch_path.is_file():
+            if info and arch_path.is_file():
+                short_name, tier = info
                 res = subprocess.run([nm_bin, "-g", str(arch_path)], capture_output=True, text=True, check=True)
                 defined = set()
                 for line in res.stdout.splitlines():
@@ -238,7 +247,25 @@ if build_dir:
                     kind, sym = parts[-2], parts[-1]
                     if kind not in ("U", "w", "v") and sym in baseline_symbols:
                         defined.add(sym)
-                nm_counts[short_name] = len(defined)
+                if tier == "core":
+                    core_nm_defined.update(defined)
+                    core_layer_nm_counts[short_name] = len(defined)
+                else:
+                    nm_counts[short_name] = len(defined)
+
+if core_layer_nm_counts:
+    core_api = len(core_nm_defined)
+    core_src = "nm"
+else:
+    core_api = core_prefix_count
+    core_src = "prefix-remainder"
+core_mark = "✔" if core_api <= max_core_abi_symbols else "✖"
+print(f"  {core_mark} T1 core exported symbols: {core_api} (budget {max_core_abi_symbols}, {core_src})")
+if core_layer_nm_counts:
+    layer_summary = ", ".join(f"{k}={v}" for k, v in sorted(core_layer_nm_counts.items()))
+    print(f"    ℹ T1 core per-layer (nm): {layer_summary}")
+if core_api > max_core_abi_symbols:
+    fail(f"T1 core exports {core_api} symbols > budget {max_core_abi_symbols}")
 
 def loc_of(directory):
     total = 0
@@ -248,10 +275,9 @@ def loc_of(directory):
     return total
 
 # Derive each module's include namespace from its manifest umbrella header with
-# the ".h" suffix removed, e.g. csilk/drivers/ai.h -> "csilk/drivers/ai". Using
+# the ".h" suffix removed, e.g. csilk/drivers/db.h -> "csilk/drivers/db". Using
 # the full path (not just the parent dir) avoids collisions between modules that
-# share a directory (db/ai/vector under drivers, mcp/grpc/h3 under protocols)
-# and excludes core headers such as csilk/core/ai_trace.h.
+# share a directory (drivers/, protocols/, etc.) and excludes core headers.
 module_namespace = {
     m["short"]: m["header"][:-2] if m["header"].endswith(".h") else m["header"]
     for m in modules if m["tier"] != "core"
@@ -261,10 +287,8 @@ for m in modules:
     if m["tier"] == "core":
         continue
     short = m["short"]
-    sdir = "src/modules/" + ("http3" if short == "h3" else short)
-    tdir = "src/modules/"  # placeholder; test dir resolved below
-    test_short = "http3" if short == "h3" else short
-    tdir = "tests/modules/" + test_short
+    sdir = f"src/modules/{short}"
+    tdir = f"tests/modules/{short}"
 
     # test-density ratio
     src_loc = loc_of(sdir) if pathlib.Path(sdir).is_dir() else 0
