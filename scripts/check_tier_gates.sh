@@ -41,7 +41,7 @@ MAX_SYS_IO_INLINE=20
 MAX_DB_C_LINES=400
 MAX_CORE_C_LINES=960
 MAX_T2_C_LINES=1100
-MAX_ABI_SYMBOLS=845
+MAX_ABI_SYMBOLS=640
 BUILD_DIR=""
 COVERAGE_XML=""
 EXCLUDE_LIVE_DB=0
@@ -204,17 +204,11 @@ if len(baseline_symbols) > max_abi_symbols:
 # first so e.g. csilk_ai_skill_* attributes to workflow rather than ai.
 api_prefixes = {
     "db": ["csilk_db_", "csilk_stmt_", "csilk_migration_", "csilk_redis_"],
-    "mq": ["csilk_mq_", "csilk_raft_", "csilk_wal_", "csilk_ctx_get_mq", "csilk_server_get_mq"],
-    "ai": ["csilk_ai_"],
-    "vector": ["csilk_vector_", "csilk_simd_"],
-    "mcp": ["csilk_mcp_"],
-    "workflow": ["csilk_wf_", "csilk_workflow_", "csilk_agent_", "csilk_skill_", "csilk_ai_skill_", "csilk_ai_react_"],
+    "mq": ["csilk_mq_", "csilk_wal_", "csilk_ctx_get_mq", "csilk_server_get_mq"],
     "grpc": ["csilk_grpc_"],
     "permission": ["csilk_perm_", "csilk_permission_"],
     "observability": ["csilk_admin_", "csilk_otlp_", "csilk_flamegraph_", "csilk_ctx_get_span_id", "csilk_ctx_get_trace_id", "csilk_trace_middleware"],
-    "csv": ["csilk_csv_"],
     "h3": ["csilk_h3_"],
-    "wasm": ["csilk_wasm_"],
 }
 
 prefix_owner = []
@@ -404,15 +398,8 @@ for leak in t2_core_struct_leaks:
 
 # Candidate extraction and decoupled thin modules must not include any src/internal/ header
 candidate_internal_dirs = (
-    "src/modules/ai",
-    "src/modules/csv",
     "src/modules/grpc",
-    "src/modules/mcp",
     "src/modules/permission",
-    "src/modules/vector",
-    "src/modules/wasm",
-    "src/modules/workflow",
-    "src/modules/mq/raft",
 )
 candidate_internal_leaks = []
 for cdir in candidate_internal_dirs:
@@ -589,7 +576,6 @@ if coverage_xml:
     canonical_excludes = {
         "src/modules/observability/flamegraph.c",
         "src/modules/db/redis_storage.c",
-        "src/modules/workflow/workflow_debug.c",
     }
     live_db_excludes = {
         "src/modules/db/postgres.c",

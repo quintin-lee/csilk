@@ -1,5 +1,5 @@
 # Build-variant-only exported symbols — intentionally NOT part of the stable
-# SOVERSION 3 ABI baseline (cmake/abi_baseline_symbols.txt).
+# SOVERSION 4 ABI baseline (cmake/abi_baseline_symbols.txt).
 #
 # These symbols exist only in specific build configurations (e.g. TEST_OOM
 # test hooks) and are therefore allowed to appear in a shared library without

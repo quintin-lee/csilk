@@ -214,7 +214,7 @@ is_known() {
     for v in "$@"; do [[ "$v" == "$needle" ]] && return 0; done
     return 1
 }
-NON_MODULE_OPTIONS=(CSILK_ENABLE_NATIVE_ARCH CSILK_ENABLE_SECCOMP_SANDBOX)
+NON_MODULE_OPTIONS=(CSILK_ENABLE_NATIVE_ARCH)
 
 while IFS= read -r sym; do
     if ! is_known "$sym" "${OPT_MOD_OPTS[@]}" "${NON_MODULE_OPTIONS[@]}"; then

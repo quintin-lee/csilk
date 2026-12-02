@@ -106,13 +106,12 @@ jobs:
 
     - name: Generate coverage report
       # Excludes mirror the coverage-campaign excludes in AGENTS.md (flamegraph /
-      # redis_storage / workflow_debug), consistent with the
+      # redis_storage), consistent with the
       # local `cmake --build build --target coverage` gate.
       run: |
         mkdir -p build/coverage
         gcovr -r . build/ --filter src/ --gcov-ignore-parse-errors=negative_hits.warn \
           --exclude 'src/modules/observability/flamegraph.c' --exclude 'src/modules/db/redis_storage.c' \
-          --exclude 'src/modules/workflow/workflow_debug.c' \
           --html-details build/coverage/index.html --xml build/coverage/coverage.xml --print-summary
 
     - name: Check coverage threshold (74%) & per-tier gates
@@ -124,7 +123,6 @@ jobs:
       run: |
         gcovr -r . build/ --filter src/ --gcov-ignore-parse-errors=negative_hits.warn \
           --exclude 'src/modules/observability/flamegraph.c' --exclude 'src/modules/db/redis_storage.c' \
-          --exclude 'src/modules/workflow/workflow_debug.c' \
           --fail-under-line 74
         bash ./scripts/check_tier_gates.sh --coverage-xml build/coverage/coverage.xml
       if: always()

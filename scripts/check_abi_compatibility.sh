@@ -144,7 +144,7 @@ if [[ -n "$EXTRA_SYMBOLS" ]]; then
     echo "❌ ABI Gate Failure: unregistered NEW exported symbols detected:" >&2
     echo "$EXTRA_SYMBOLS" >&2
     echo "" >&2
-    echo "Adding or removing a public symbol changes the frozen SOVERSION 3 ABI. Either:" >&2
+    echo "Adding or removing a public symbol changes the frozen SOVERSION 4 ABI. Either:" >&2
     echo "  * intentionally add them, then run: $0 --update-baseline <lib>" >&2
     echo "    and commit the regenerated $BASELINE_FILE together with the API change;" >&2
     echo "  * or list genuinely build-variant-only hooks in $VARIANT_FILE." >&2
@@ -178,5 +178,5 @@ if command -v abidiff >/dev/null 2>&1 && command -v abidw >/dev/null 2>&1; then
     echo "  ✔ libabigail ABI signature successfully extracted."
 fi
 
-echo "✅ ABI compatibility gate PASSED: $LIB_PATH complies with SOVERSION 3 stability policy."
+echo "✅ ABI compatibility gate PASSED: $LIB_PATH complies with SOVERSION 4 stability policy."
 exit 0
