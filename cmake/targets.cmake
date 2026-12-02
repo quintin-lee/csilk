@@ -386,12 +386,30 @@ endif()
 
 # The Web Core layers are strictly acyclic (base <- runtime <- http <- app);
 # a linker group still lets consumers list CSILK_ENABLED_MODULES in any order.
-if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.24 AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT APPLE)
+#
+# The OpenAPI module registers CSILK_CAP_OPENAPI_OPS from a constructor in
+# swagger_serve.c. No consumer references its symbols directly, so the linker
+# may dead-strip the whole archive and the built-in /openapi.json, /docs and
+# /swagger routes are never registered. WHOLE_ARCHIVE is supported on Apple
+# too (CMake emits -force_load there), so apply it independently of RESCAN.
+# LINK_GROUP:RESCAN itself is only available on GNU/Clang non-Apple toolchains.
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.24 AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+  if(APPLE AND NOT CMAKE_C_LINK_LIBRARY_USING_WHOLE_ARCHIVE_SUPPORTED)
+    # CMake before 3.29 derives linker features from the compiler ID. On Apple
+    # with a non-AppleClang compiler (e.g. Homebrew LLVM) the feature is not
+    # auto-detected, even though ld64 supports -force_load.
+    set(CMAKE_C_LINK_LIBRARY_USING_WHOLE_ARCHIVE "LINKER:-force_load,<LIB_ITEM>")
+    set(CMAKE_C_LINK_LIBRARY_USING_WHOLE_ARCHIVE_SUPPORTED TRUE)
+    set(CMAKE_C_LINK_LIBRARY_WHOLE_ARCHIVE_ATTRIBUTES
+        LIBRARY_TYPE=STATIC DEDUPLICATION=YES OVERRIDE=DEFAULT)
+  endif()
   if(CSILK_ENABLE_OPENAPI)
     target_link_libraries(csilk INTERFACE
         "$<LINK_LIBRARY:WHOLE_ARCHIVE,csilk_openapi>"
     )
   endif()
+endif()
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.24 AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT APPLE)
   target_link_libraries(csilk INTERFACE
       "$<LINK_GROUP:RESCAN;${CSILK_ENABLED_MODULES}>"
   )

@@ -166,6 +166,26 @@ if(CSILK_HAS_POSTGRES AND NOT TARGET csilk::pq)
   endif()
 endif()
 
+# ── Apple WHOLE_ARCHIVE Linker Feature Fallback ───────────────────────────
+# csilk::csilk exports $<LINK_LIBRARY:WHOLE_ARCHIVE,csilk::csilk_openapi> so
+# swagger_serve.c's constructor is not dead-stripped from the static archive.
+# On Apple with non-AppleClang compilers (e.g. Homebrew LLVM) and CMake < 3.29,
+# WHOLE_ARCHIVE is not auto-detected even though ld64 supports -force_load.
+if(APPLE AND CSILK_ENABLE_OPENAPI)
+  if(NOT CMAKE_C_LINK_LIBRARY_USING_WHOLE_ARCHIVE_SUPPORTED)
+    set(CMAKE_C_LINK_LIBRARY_USING_WHOLE_ARCHIVE "LINKER:-force_load,<LIB_ITEM>")
+    set(CMAKE_C_LINK_LIBRARY_USING_WHOLE_ARCHIVE_SUPPORTED TRUE)
+    set(CMAKE_C_LINK_LIBRARY_WHOLE_ARCHIVE_ATTRIBUTES
+        LIBRARY_TYPE=STATIC DEDUPLICATION=YES OVERRIDE=DEFAULT)
+  endif()
+  if(NOT CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE_SUPPORTED)
+    set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE "LINKER:-force_load,<LIB_ITEM>")
+    set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE_SUPPORTED TRUE)
+    set(CMAKE_LINK_LIBRARY_WHOLE_ARCHIVE_ATTRIBUTES
+        LIBRARY_TYPE=STATIC DEDUPLICATION=YES OVERRIDE=DEFAULT)
+  endif()
+endif()
+
 # ── Include Exported Targets ──────────────────────────────────────────────
 include("${CMAKE_CURRENT_LIST_DIR}/csilk-targets.cmake")
 
