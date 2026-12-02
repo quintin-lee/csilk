@@ -205,7 +205,7 @@ csilk_get_query_view(csilk_ctx_t* c, const char* key)
 void
 csilk_set_request_header(csilk_ctx_t* c, const char* key, const char* value)
 {
-    map_set(c, &c->request.headers, key, value);
+    map_set(c->arena, &c->request.headers, key, value);
 }
 
 /**

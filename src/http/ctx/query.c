@@ -55,7 +55,7 @@ parse_key_value_pairs(csilk_ctx_t* c, char* qs, csilk_kv_map_t* target_map)
             if (value && *value != '\0') {
                 csilk_url_decode(value, strlen(value) * 3 + 1);
             }
-            map_kv_add(c, target_map, key, value);
+            map_kv_add(c->arena, target_map, key, value);
             CSILK_LOG_T("Context: parsed %s = %s", key, value);
         }
 

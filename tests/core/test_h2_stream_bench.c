@@ -531,8 +531,8 @@ test_h2_stream_full_field_reset_contract(void)
     c1->request.body_ownership = CSILK_OWN_HEAP;
     csilk_set_request_header(c1, "X-Request-Dirty", "dirty-value");
     csilk_set_header(c1, "X-Response-Dirty", "dirty-response");
-    map_set(c1, (csilk_header_map_t*)&c1->request.query_params, "q", "search");
-    map_set(c1, (csilk_header_map_t*)&c1->request.form_params, "user", "admin");
+    map_set(c1->arena, (csilk_header_map_t*)&c1->request.query_params, "q", "search");
+    map_set(c1->arena, (csilk_header_map_t*)&c1->request.form_params, "user", "admin");
     c1->response.status = 404;
     c1->response.body = "error";
     c1->response.body_len = 5;

@@ -17,7 +17,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "internal/ctx_internal.h"
 #include "internal/internal.h"
 
 /** @brief Helper: convert a hexadecimal character to its integer value.

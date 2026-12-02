@@ -654,7 +654,7 @@ _spi_ctx_dispatch_stream(void*              client_arg,
 
     for (uint32_t i = 0; i < num_headers; i++) {
         if (header_names && header_values && header_names[i] && header_values[i]) {
-            map_set(ctx, &ctx->request.headers, header_names[i], header_values[i]);
+            map_set(ctx->arena, &ctx->request.headers, header_names[i], header_values[i]);
         }
     }
 

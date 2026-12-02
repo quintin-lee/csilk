@@ -82,7 +82,7 @@ csilk_string(csilk_ctx_t* c, int status, const char* msg)
 void
 csilk_set_header(csilk_ctx_t* c, const char* key, const char* value)
 {
-    map_set(c, &c->response.headers, key, value);
+    map_set(c->arena, &c->response.headers, key, value);
 }
 
 /** @brief Add a response header (allows multiple values for the same key).
@@ -96,7 +96,7 @@ csilk_set_header(csilk_ctx_t* c, const char* key, const char* value)
 void
 csilk_add_header(csilk_ctx_t* c, const char* key, const char* value)
 {
-    map_add(c, &c->response.headers, key, value);
+    map_add(c->arena, &c->response.headers, key, value);
 }
 
 /* --- Redirect --- */

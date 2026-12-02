@@ -40,7 +40,7 @@ _csilk_persist_header(csilk_ctx_t* c, const csilk_str_view_t* field, const csilk
         return;
     }
     /* Use the zero-copy-aware map_set variant that copies from views. */
-    map_set_view(c, &c->request.headers, field, value);
+    map_set_view(c->arena, &c->request.headers, field, value);
 }
 
 /* --- llHTTP parser callbacks --- */

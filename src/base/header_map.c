@@ -20,7 +20,7 @@
 #include <string.h>
 #include <strings.h>
 
-#include "internal/ctx_internal.h"
+#include "internal/header_map_types.h"
 #include "internal/internal.h"
 #include "base/header_map.h"
 
@@ -441,12 +441,12 @@ map_get_view(csilk_header_map_t* map, const char* key)
  * -------------------------------------------------------------------------*/
 
 void
-map_set_view(csilk_ctx_t*            c,
+map_set_view(csilk_arena_t*          arena,
              csilk_header_map_t*     map,
              const csilk_str_view_t* key,
              const csilk_str_view_t* value)
 {
-    if (!c || !c->arena || !map || !key || !key->data || !value || !value->data) {
+    if (!arena || !map || !key || !key->data || !value || !value->data) {
         return;
     }
     map->used = 1;
@@ -459,7 +459,7 @@ map_set_view(csilk_ctx_t*            c,
     /* Check if existing slot exists for known ID */
     if (id != CSILK_HDR_UNKNOWN && map->known[id]) {
         csilk_header_t* h = map->known[id];
-        h->value = csilk_arena_strndup(c->arena, value->data, value->len);
+        h->value = csilk_arena_strndup(arena, value->data, value->len);
         h->value_len = value->len;
         return;
     }
@@ -469,7 +469,7 @@ map_set_view(csilk_ctx_t*            c,
         if (h->hash == hash && h->key_len == key_len) {
             if (memcmp(h->key, key->data, key_len) == 0 ||
                 strncasecmp(h->key, key->data, key_len) == 0) {
-                h->value = csilk_arena_strndup(c->arena, value->data, value->len);
+                h->value = csilk_arena_strndup(arena, value->data, value->len);
                 h->value_len = value->len;
                 if (id != CSILK_HDR_UNKNOWN) {
                     map->known[id] = h;
@@ -480,14 +480,14 @@ map_set_view(csilk_ctx_t*            c,
         h = h->next;
     }
 
-    csilk_header_t* new_h = csilk_arena_alloc(c->arena, sizeof(csilk_header_t));
+    csilk_header_t* new_h = csilk_arena_alloc(arena, sizeof(csilk_header_t));
     if (!new_h) {
         return;
     }
 
-    new_h->key = csilk_arena_strndup(c->arena, key->data, key_len);
+    new_h->key = csilk_arena_strndup(arena, key->data, key_len);
     new_h->key_len = key_len;
-    new_h->value = csilk_arena_strndup(c->arena, value->data, value->len);
+    new_h->value = csilk_arena_strndup(arena, value->data, value->len);
     new_h->value_len = value->len;
     if (!new_h->key || !new_h->value) {
         return;
@@ -534,21 +534,21 @@ _csilk_sanitize_header_str(csilk_arena_t* arena, const char* str, size_t len, si
 }
 
 void
-map_set(csilk_ctx_t* c, csilk_header_map_t* map, const char* key, const char* value)
+map_set(csilk_arena_t* arena, csilk_header_map_t* map, const char* key, const char* value)
 {
-    if (!c || !c->arena || !map || !key || !value) {
+    if (!arena || !map || !key || !value) {
         return;
     }
     map->used = 1;
 
     size_t clean_key_len = 0;
-    char*  clean_key = _csilk_sanitize_header_str(c->arena, key, strlen(key), &clean_key_len);
+    char*  clean_key = _csilk_sanitize_header_str(arena, key, strlen(key), &clean_key_len);
     if (!clean_key || clean_key_len == 0) {
         return;
     }
 
     size_t clean_val_len = 0;
-    char*  clean_val = _csilk_sanitize_header_str(c->arena, value, strlen(value), &clean_val_len);
+    char*  clean_val = _csilk_sanitize_header_str(arena, value, strlen(value), &clean_val_len);
     if (!clean_val) {
         return;
     }
@@ -581,7 +581,7 @@ map_set(csilk_ctx_t* c, csilk_header_map_t* map, const char* key, const char* va
         h = h->next;
     }
 
-    csilk_header_t* new_h = csilk_arena_alloc(c->arena, sizeof(csilk_header_t));
+    csilk_header_t* new_h = csilk_arena_alloc(arena, sizeof(csilk_header_t));
     if (!new_h) {
         return;
     }
@@ -602,21 +602,21 @@ map_set(csilk_ctx_t* c, csilk_header_map_t* map, const char* key, const char* va
 }
 
 void
-map_add(csilk_ctx_t* c, csilk_header_map_t* map, const char* key, const char* value)
+map_add(csilk_arena_t* arena, csilk_header_map_t* map, const char* key, const char* value)
 {
-    if (!c || !c->arena || !map || !key || !value) {
+    if (!arena || !map || !key || !value) {
         return;
     }
     map->used = 1;
 
     size_t clean_key_len = 0;
-    char*  clean_key = _csilk_sanitize_header_str(c->arena, key, strlen(key), &clean_key_len);
+    char*  clean_key = _csilk_sanitize_header_str(arena, key, strlen(key), &clean_key_len);
     if (!clean_key || clean_key_len == 0) {
         return;
     }
 
     size_t clean_val_len = 0;
-    char*  clean_val = _csilk_sanitize_header_str(c->arena, value, strlen(value), &clean_val_len);
+    char*  clean_val = _csilk_sanitize_header_str(arena, value, strlen(value), &clean_val_len);
     if (!clean_val) {
         return;
     }
@@ -625,7 +625,7 @@ map_add(csilk_ctx_t* c, csilk_header_map_t* map, const char* key, const char* va
     csilk_header_id_t id = csilk_header_id_from_name(clean_key, clean_key_len);
     uint32_t          bucket = hash & (CSILK_HEADER_BUCKETS - 1);
 
-    csilk_header_t* new_h = csilk_arena_alloc(c->arena, sizeof(csilk_header_t));
+    csilk_header_t* new_h = csilk_arena_alloc(arena, sizeof(csilk_header_t));
     if (!new_h) {
         return;
     }
@@ -705,21 +705,21 @@ map_kv_get_view(const csilk_kv_map_t* map, const char* key)
 }
 
 void
-map_kv_add(csilk_ctx_t* c, csilk_kv_map_t* map, const char* key, const char* value)
+map_kv_add(csilk_arena_t* arena, csilk_kv_map_t* map, const char* key, const char* value)
 {
-    if (!c || !c->arena || !map || !key || !value) {
+    if (!arena || !map || !key || !value) {
         return;
     }
     map->used = 1;
 
     size_t clean_key_len = 0;
-    char*  clean_key = _csilk_sanitize_header_str(c->arena, key, strlen(key), &clean_key_len);
+    char*  clean_key = _csilk_sanitize_header_str(arena, key, strlen(key), &clean_key_len);
     if (!clean_key || clean_key_len == 0) {
         return;
     }
 
     size_t clean_val_len = 0;
-    char*  clean_val = _csilk_sanitize_header_str(c->arena, value, strlen(value), &clean_val_len);
+    char*  clean_val = _csilk_sanitize_header_str(arena, value, strlen(value), &clean_val_len);
     if (!clean_val) {
         return;
     }
@@ -727,7 +727,7 @@ map_kv_add(csilk_ctx_t* c, csilk_kv_map_t* map, const char* key, const char* val
     uint32_t hash = header_hash_view(clean_key, clean_key_len);
     uint32_t bucket = hash & (CSILK_KV_BUCKETS - 1);
 
-    csilk_header_t* new_h = csilk_arena_alloc(c->arena, sizeof(csilk_header_t));
+    csilk_header_t* new_h = csilk_arena_alloc(arena, sizeof(csilk_header_t));
     if (!new_h) {
         return;
     }
