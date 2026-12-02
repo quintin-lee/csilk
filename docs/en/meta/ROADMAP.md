@@ -20,7 +20,7 @@ by `scripts/check_version_sync.sh` and `scripts/check_module_manifest.sh`.
 | Default build | `CSILK_BUILD_STABLE=OFF` — T1 Web Core only, zero `sqlite3` / `libcurl` linkage |
 | Stable / Experimental | `CSILK_BUILD_STABLE=ON` enables 5 T2 `supported` modules (`db`, `mq`, `grpc`, `permission`, `observability`); `CSILK_BUILD_EXPERIMENTAL=ON` enables T3 `HTTP3` (`CSILK_BUILD_FULL` retained as deprecated alias) |
 | Tests | Core-Only 161/161, Stable 197/197 (`ctest`, 100% pass; enforced per tier via `scripts/check_tier_gates.sh`) |
-| ABI | SOVERSION 4, 621 stable exported symbols + 1 `TEST_OOM` variant hook (see [Public Symbol Review](ABI_SYMBOL_REVIEW.md)) |
+| ABI | SOVERSION 4, 624 stable exported symbols + 1 `TEST_OOM` variant hook (see [Public Symbol Review](ABI_SYMBOL_REVIEW.md)) |
 | Implementation policy | fail-closed (`ENOTSUP`) on missing runtimes; no simulated stubs |
 
 ---
@@ -86,13 +86,13 @@ than the HTTP/1.1 core (2.9k), and several modules have very thin test coverage.
 
 - [x] Pre-extraction decoupling & deprecation prep (`SOVERSION 3` compatible):
   - Added public opaque Plugin SPI (`include/csilk/core/plugin_spi.h`, `csilk_ctx_ref`/`unref`, `csilk_dispatch_try`) so candidate extraction modules have **0** `src/internal/` header includes.
-- [x] Move `csv`, `vector`, `raft`, `ai`, `workflow`, `mcp`, `wasm`, and deprecated `python` wrappers out of the main build into standalone CMake packages under `contrib/`, reducing `libcsilk.so` `SOVERSION 4` baseline symbols (`845 → 621`, gate ceiling `<= 640`) and optional modules in `cmake/modules.manifest` (`12 → 6`).
+- [x] Move `csv`, `vector`, `raft`, `ai`, `workflow`, `mcp`, `wasm`, and deprecated `python` wrappers out of the main build into standalone CMake packages under `contrib/`, reducing `libcsilk.so` `SOVERSION 4` baseline symbols (`845 → 624`, gate ceiling `<= 640`) and optional modules in `cmake/modules.manifest` (`12 → 6`).
 - [ ] Graduate or retire remaining T3/thin modules (`HTTP/3`, `gRPC`, `permission`): either real CI + real tests, or extract/retire.
 
 ### Phase 4 — Long-term guardrails
 
 - [x] Keep all `AGENTS.md` module-boundary rules scripted (`check_sync_primitives.sh`, `check_abi_compatibility.sh`, `check_module_manifest.sh`, `check_tier_gates.sh`, `check_docs_paths.py`, `check_version_sync.sh`).
-- [x] Enforce tightened `SOVERSION 4` baseline ceiling (`<= 640` symbols in `check_tier_gates.sh`, `621` frozen in `cmake/abi_baseline_symbols.txt`).
+- [x] Enforce tightened `SOVERSION 4` baseline ceiling (`<= 640` symbols in `check_tier_gates.sh`, `624` frozen in `cmake/abi_baseline_symbols.txt`).
 - [x] Core `ldd` zero sqlite/curl (and Stable `ldd` zero curl), Core/Stable/Contrib CI checks, zero doc path or version drift.
 
 ---

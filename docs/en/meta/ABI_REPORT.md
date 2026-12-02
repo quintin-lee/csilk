@@ -1,7 +1,7 @@
 # ABI Stability Assessment Report
 
 > Updated: 2026-12-02 | Assessment of csilk 3-Tier ABI Architecture & Opaque Type Conversion
-> Current baseline: v1.5.0 / SOVERSION 4 — 621 stable exported symbols (+ 1 `TEST_OOM` variant hook in `cmake/abi_variant_symbols.txt`).
+> Current baseline: v1.5.0 / SOVERSION 4 — 624 stable exported symbols (+ 1 `TEST_OOM` variant hook in `cmake/abi_variant_symbols.txt`).
 > See [SOVERSION 4 Public Symbol Review](ABI_SYMBOL_REVIEW.md) and the canonical [Roadmap](ROADMAP.md) for the convergence plan.
 
 ## Summary
@@ -74,7 +74,7 @@ src/modules/db/db_internal.h          — csilk_db_pool_s backend connections
 
 ## SOVERSION 4 Consolidation
 
-- Extracted 7 non-core domain modules (`csv`, `vector`, `raft`, `ai`, `workflow`, `mcp`, `wasm`) and deprecated Python wrappers into standalone CMake packages under `contrib/`, linked through `include/csilk/core/plugin_spi.h` and reducing `cmake/abi_baseline_symbols.txt` from `845` to `621` stable symbols.
+- Extracted 7 non-core domain modules (`csv`, `vector`, `raft`, `ai`, `workflow`, `mcp`, `wasm`) and deprecated Python wrappers into standalone CMake packages under `contrib/`, linked through `include/csilk/core/plugin_spi.h` and reducing `cmake/abi_baseline_symbols.txt` from `845` to `624` stable symbols.
 - Removed deprecated AI OTLP reverse hooks (`csilk_otlp_*_ai_trace`, `CSILK_CAP_AI_TRACE_ATTACH`); `libcurl` is no longer linked by Core or Stable in-repo targets.
 - Enforced `SOVERSION 4` symbol exports and baseline verification via `scripts/check_abi_compatibility.sh`.
 

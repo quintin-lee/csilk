@@ -1,12 +1,103 @@
+#include <arpa/inet.h>
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <unistd.h>
 
+#include "csilk/core/sync.h"
 #include "csilk/csilk.h"
 #include "csilk/observability/otlp_trace.h"
 #include "csilk/test/test.h"
+
+#define OTLP_TEST_PORT 18397
+static _Atomic(csilk_server_t*) g_test_srv = nullptr;
+static _Atomic int              g_srv_ready = 0;
+
+static void
+trace_route_handler(csilk_ctx_t* c)
+{
+    const char* tid = csilk_ctx_get_trace_id(c);
+    const char* sid = csilk_ctx_get_span_id(c);
+    assert(tid != nullptr && strlen(tid) == 32);
+    assert(sid != nullptr && strlen(sid) == 16);
+    csilk_otlp_span_t* inner = csilk_otlp_tracer_start_span_ctx(c, "db:op");
+    assert(inner != nullptr);
+    csilk_otlp_tracer_end_span(inner, 1);
+    csilk_string(c, 200, tid);
+}
+
+static void
+trace_err_handler(csilk_ctx_t* c)
+{
+    csilk_string(c, 404, "missing");
+}
+
+static void
+otlp_srv_thread(void* arg)
+{
+    (void)arg;
+    csilk_app_t* app = csilk_app_new(nullptr);
+    assert(app != nullptr);
+    csilk_server_t* srv = csilk_app_server(app);
+    csilk_app_use(app, csilk_trace_middleware);
+    csilk_app_get(app, "/v1/trace", trace_route_handler);
+    csilk_app_get(app, "/v1/missing", trace_err_handler);
+    csilk_otlp_serve_apm_ui(app, "/apm/");
+    atomic_store(&g_test_srv, srv);
+    atomic_store(&g_srv_ready, 1);
+    csilk_app_run(app, OTLP_TEST_PORT);
+    atomic_store(&g_test_srv, nullptr);
+    csilk_app_free(app);
+}
+
+static int
+otlp_http_exchange(const char* raw_req, char* resp_buf, size_t resp_cap)
+{
+    int fd = -1;
+    for (int tries = 0; tries < 50; tries++) {
+        fd = socket(AF_INET, SOCK_STREAM, 0);
+        if (fd < 0) {
+            return -1;
+        }
+        struct sockaddr_in addr = {
+            .sin_family = AF_INET,
+            .sin_port = htons(OTLP_TEST_PORT),
+        };
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1");
+        if (connect(fd, (struct sockaddr*)&addr, sizeof(addr)) == 0) {
+            break;
+        }
+        close(fd);
+        fd = -1;
+        usleep(20000);
+    }
+    if (fd < 0) {
+        return -1;
+    }
+    size_t req_len = strlen(raw_req);
+    size_t sent = 0;
+    while (sent < req_len) {
+        ssize_t n = send(fd, raw_req + sent, req_len - sent, 0);
+        if (n <= 0) {
+            close(fd);
+            return -1;
+        }
+        sent += (size_t)n;
+    }
+    size_t total = 0;
+    while (total + 1 < resp_cap) {
+        ssize_t n = recv(fd, resp_buf + total, resp_cap - 1 - total, 0);
+        if (n <= 0) {
+            break;
+        }
+        total += (size_t)n;
+    }
+    resp_buf[total] = '\0';
+    close(fd);
+    return (int)total;
+}
 
 static void
 test_otlp_trace_span_lifecycle(void)
@@ -179,6 +270,130 @@ test_otlp_batch_exporter_lifecycle(void)
     printf("test_otlp_batch_exporter_lifecycle passed\n");
 }
 
+static void
+test_otlp_trace_context_and_middleware(void)
+{
+    char tid[33] = {0};
+    char sid[17] = {0};
+    assert(csilk_otlp_get_current_trace_context(tid, sizeof(tid), sid, sizeof(sid)) == -1);
+    csilk_otlp_pop_trace_context();
+
+    csilk_otlp_push_trace_context(nullptr, nullptr);
+    csilk_otlp_pop_trace_context();
+    csilk_otlp_push_trace_context("0123456789abcdef0123456789abcdef", "fedcba9876543210");
+    assert(csilk_otlp_get_current_trace_context(tid, sizeof(tid), sid, sizeof(sid)) == 0);
+    assert(strcmp(tid, "0123456789abcdef0123456789abcdef") == 0);
+    assert(strcmp(sid, "fedcba9876543210") == 0);
+    csilk_otlp_pop_trace_context();
+
+    csilk_trace_middleware(nullptr);
+    assert(csilk_ctx_get_trace_id(nullptr) == nullptr);
+    assert(csilk_ctx_get_span_id(nullptr) == nullptr);
+
+    csilk_ctx_t* ctx = csilk_test_ctx_new();
+    assert(ctx != nullptr);
+    csilk_test_ctx_set_request(ctx, "GET", "/v1/trace");
+    csilk_trace_middleware(ctx);
+    csilk_otlp_span_t* s_null = csilk_otlp_tracer_start_span_ctx(nullptr, "anon:op");
+    assert(s_null != nullptr);
+    csilk_otlp_tracer_end_span(s_null, 1);
+    csilk_otlp_span_t* s_plain = csilk_otlp_tracer_start_span_ctx(ctx, "plain:op");
+    assert(s_plain != nullptr);
+    csilk_otlp_tracer_end_span(s_plain, 1);
+    csilk_test_ctx_free(ctx);
+
+    atomic_store(&g_srv_ready, 0);
+    csilk_thread_t srv_thr;
+    assert(csilk_thread_create(&srv_thr, otlp_srv_thread, nullptr) == 0);
+    while (!atomic_load(&g_srv_ready)) {
+        usleep(5000);
+    }
+
+    char        resp[8192];
+    const char* req_valid =
+        "GET /v1/trace HTTP/1.1\r\nHost: localhost\r\n"
+        "traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01\r\n"
+        "Connection: close\r\n\r\n";
+    assert(otlp_http_exchange(req_valid, resp, sizeof(resp)) > 0);
+    assert(strstr(resp, "4bf92f3577b34da6a3ce929d0e0e4736") != nullptr);
+
+    const char* req_bad = "GET /v1/trace HTTP/1.1\r\nHost: localhost\r\n"
+                          "traceparent: 00-zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-00f067aa0ba902b7-01\r\n"
+                          "Connection: close\r\n\r\n";
+    assert(otlp_http_exchange(req_bad, resp, sizeof(resp)) > 0);
+    assert(strstr(resp, "200 OK") != nullptr);
+
+    const char* req_err =
+        "GET /v1/missing HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
+    assert(otlp_http_exchange(req_err, resp, sizeof(resp)) > 0);
+    assert(strstr(resp, "404") != nullptr);
+
+    const char* req_spans =
+        "GET /apm/spans HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
+    assert(otlp_http_exchange(req_spans, resp, sizeof(resp)) > 0);
+    assert(strstr(resp, "200 OK") != nullptr);
+    assert(strstr(resp, "[") != nullptr);
+
+    const char* req_ui = "GET /apm/ HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
+    assert(otlp_http_exchange(req_ui, resp, sizeof(resp)) > 0);
+    assert(strstr(resp, "csilk APM") != nullptr);
+
+    csilk_server_t* srv = atomic_load(&g_test_srv);
+    if (srv != nullptr) {
+        csilk_server_stop(srv);
+    }
+    csilk_thread_join(&srv_thr);
+    printf("test_otlp_trace_context_and_middleware passed\n");
+}
+
+static void
+test_otlp_export_ui_and_sampling(void)
+{
+    csilk_otlp_tracer_set_buffer_size(64);
+    csilk_otlp_tracer_end_span(nullptr, 0);
+
+    csilk_otlp_span_t* root = csilk_otlp_tracer_start_span("root:export", nullptr);
+    csilk_otlp_span_t* child = csilk_otlp_tracer_start_span("child:export", root->span_id);
+    assert(child != nullptr);
+
+    char   small[8];
+    size_t out_len = 0;
+    assert(csilk_otlp_export_span_json(nullptr, small, sizeof(small), &out_len) == -1);
+    assert(csilk_otlp_export_span_json(child, small, sizeof(small), &out_len) == -1);
+
+    char json_buf[2048];
+    assert(csilk_otlp_export_span_json(child, json_buf, sizeof(json_buf), &out_len) == 0);
+    assert(out_len > 0);
+    assert(strstr(json_buf, "parentSpanId") != nullptr);
+    assert(strstr(json_buf, "durationMs") != nullptr);
+    csilk_otlp_tracer_end_span(child, 1);
+    csilk_otlp_tracer_end_span(root, 1);
+
+    csilk_ctx_t* ui_ctx = csilk_test_ctx_new();
+    assert(ui_ctx != nullptr);
+    csilk_test_ctx_set_request(ui_ctx, "GET", "/apm");
+    csilk_otlp_apm_ui_handler(ui_ctx);
+    assert(csilk_get_status(ui_ctx) == 200);
+    size_t      body_len = 0;
+    const char* body = csilk_get_response_body(ui_ctx, &body_len);
+    assert(body != nullptr && strstr(body, "csilk APM") != nullptr);
+    csilk_test_ctx_free(ui_ctx);
+
+    csilk_otlp_serve_apm_ui(nullptr, nullptr);
+    csilk_app_t* app = csilk_app_new(nullptr);
+    assert(app != nullptr);
+    csilk_otlp_serve_apm_ui(app, "/apm/");
+    csilk_app_free(app);
+
+    csilk_otlp_tracer_set_sample_rate(2);
+    for (int i = 0; i < 2050; i++) {
+        csilk_otlp_span_t* s = csilk_otlp_tracer_start_span("bulk", nullptr);
+        assert(s != nullptr);
+        csilk_otlp_tracer_end_span(s, 1);
+    }
+    printf("test_otlp_export_ui_and_sampling passed\n");
+}
+
 int
 main(void)
 {
@@ -187,6 +402,8 @@ main(void)
     test_otlp_apm_spans_json_handler();
     test_otlp_cross_module_span_chaining();
     test_otlp_batch_exporter_lifecycle();
+    test_otlp_trace_context_and_middleware();
+    test_otlp_export_ui_and_sampling();
     printf("All test_otlp_trace_span tests passed successfully!\n");
     return 0;
 }

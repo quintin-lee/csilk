@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -153,11 +154,111 @@ test_mq_offload()
     printf("test_mq_offload: PASS\n");
 }
 
+static int abort_mw_called = 0;
+static int post_abort_called = 0;
+static int multi_handler_called = 0;
+
+void
+abort_mw(csilk_mq_ctx_t* ctx)
+{
+    const char* topic = csilk_mq_get_topic(ctx);
+    assert(topic != nullptr && strcmp(topic, "abort.topic") == 0);
+    abort_mw_called++;
+    csilk_mq_abort(ctx);
+    csilk_mq_next(ctx);
+}
+
+void
+post_abort_sub(csilk_mq_ctx_t* ctx)
+{
+    (void)ctx;
+    post_abort_called++;
+}
+
+void
+noop_mw(csilk_mq_ctx_t* ctx)
+{
+    csilk_mq_next(ctx);
+}
+
+void
+multi_sub(csilk_mq_ctx_t* ctx)
+{
+    multi_handler_called++;
+    csilk_mq_next(ctx);
+}
+
+void
+test_mq_abort_and_stats(void)
+{
+    printf("Testing MQ abort, null guards, growth, and stats JSON...\n");
+    assert(csilk_server_get_mq(nullptr) == nullptr);
+    assert(csilk_ctx_get_mq(nullptr) == nullptr);
+    csilk_mq_next(nullptr);
+    csilk_mq_abort(nullptr);
+    assert(csilk_mq_get_topic(nullptr) == nullptr);
+    assert(csilk_mq_get_payload(nullptr, nullptr) == nullptr);
+    assert(csilk_mq_stats_to_json(nullptr) == nullptr);
+
+    csilk_mq_stats_t empty_stats;
+    memset(&empty_stats, 0xA5, sizeof(empty_stats));
+    csilk_mq_get_stats(nullptr, &empty_stats);
+    assert(empty_stats.published_total == 0 && empty_stats.topic_count == 0);
+
+    csilk_io_loop_t* loop = csilk_io_default_loop();
+    csilk_router_t*  router = csilk_router_new();
+    csilk_server_t*  server = csilk_server_new(router);
+    csilk_mq_t*      mq = csilk_server_get_mq(server);
+    assert(mq != nullptr);
+
+    csilk_mq_use(nullptr, "abort.topic", noop_mw);
+    csilk_mq_use(mq, "abort.topic", nullptr);
+
+    for (int i = 0; i < 5; i++) {
+        csilk_mq_use(mq, nullptr, noop_mw);
+        csilk_mq_subscribe(mq, "multi.topic", multi_sub);
+    }
+
+    abort_mw_called = 0;
+    post_abort_called = 0;
+    multi_handler_called = 0;
+    csilk_mq_use(mq, "abort.topic", abort_mw);
+    csilk_mq_subscribe(mq, "abort.topic", post_abort_sub);
+
+    assert(csilk_mq_publish(mq, "abort.topic", "stop", 4) == 0);
+    assert(csilk_mq_publish(mq, "multi.topic", "go", 2) == 0);
+
+    for (int i = 0; i < 10; i++) {
+        csilk_io_run(loop, CSILK_IO_RUN_NOWAIT);
+    }
+
+    assert(abort_mw_called == 1);
+    assert(post_abort_called == 0);
+    assert(multi_handler_called == 5);
+
+    csilk_mq_stats_t stats = {0};
+    csilk_mq_get_stats(mq, nullptr);
+    csilk_mq_get_stats(mq, &stats);
+    assert(stats.published_total >= 2);
+    assert(stats.topic_count >= 2);
+
+    char* json = csilk_mq_stats_to_json(&stats);
+    assert(json != nullptr);
+    assert(strstr(json, "published_total") != nullptr);
+    assert(strstr(json, "topic_count") != nullptr);
+    free(json);
+
+    csilk_server_free(server);
+    csilk_router_free(router);
+    printf("test_mq_abort_and_stats: PASS\n");
+}
+
 int
 main()
 {
     test_mq_flow();
     test_mq_wildcard();
     test_mq_offload();
+    test_mq_abort_and_stats();
     return 0;
 }

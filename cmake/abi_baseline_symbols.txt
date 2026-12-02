@@ -151,6 +151,7 @@ csilk_db_pool_on_open
 csilk_db_pool_put
 csilk_db_pool_put_async
 csilk_db_pool_set_connection
+csilk_db_postgres_init
 csilk_db_query_async
 csilk_db_query_json
 csilk_db_query_json_async
@@ -159,6 +160,7 @@ csilk_db_query_param_json
 csilk_db_query_param_json_async
 csilk_db_query_param_json_typed
 csilk_db_query_param_json_with_columns
+csilk_db_redis_init
 csilk_db_register_driver
 csilk_db_set_nonblocking
 csilk_db_set_pragma
@@ -433,6 +435,7 @@ csilk_ready_check_handler
 csilk_recovery_handler
 csilk_redirect
 csilk_redirect_simple
+csilk_redis_storage_driver_new
 csilk_reflect_find
 csilk_reflect_foreach
 csilk_reflect_init

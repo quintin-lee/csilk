@@ -11,25 +11,36 @@
 #include "modules/mq/mq_internal.h"
 
 static void
-test_mq_monitoring_logic()
+test_mq_monitoring_logic(void)
 {
     printf("Testing MQ real-time monitoring logic...\n");
 
     csilk_mq_t* mq = _csilk_mq_new(csilk_io_default_loop());
 
-    // Create a dummy context for the monitor
-    csilk_ctx_t* mock_ctx = csilk_test_ctx_new();
+    /* Register 5 mock contexts to exercise capacity growth and unregistration. */
+    csilk_ctx_t* ctxs[5];
+    for (int i = 0; i < 5; i++) {
+        ctxs[i] = csilk_test_ctx_new();
+        assert(ctxs[i] != nullptr);
+        csilk_mq_register_monitor(mq, ctxs[i]);
+    }
+    assert(csilk_ctx_get_mq(ctxs[0]) == nullptr);
+    csilk_mq_register_monitor(nullptr, ctxs[0]);
+    csilk_mq_register_monitor(mq, nullptr);
+    csilk_mq_unregister_monitor(nullptr, ctxs[0]);
+    csilk_mq_unregister_monitor(mq, nullptr);
 
-    csilk_mq_register_monitor(mq, mock_ctx);
-
-    // Instead of full E2E, we verify no crashes during publish
     csilk_mq_publish(mq, "test.topic", (uint8_t*)"payload", 7);
-
-    // Let the loop process the async send
     csilk_io_run((csilk_io_loop_t*)csilk_io_default_loop(), CSILK_IO_RUN_NOWAIT);
 
+    csilk_mq_unregister_monitor(mq, ctxs[2]);
+    csilk_mq_unregister_monitor(mq, ctxs[0]);
+
     _csilk_mq_free(mq);
-    csilk_test_ctx_free(mock_ctx);
+    csilk_io_run((csilk_io_loop_t*)csilk_io_default_loop(), CSILK_IO_RUN_NOWAIT);
+    for (int i = 0; i < 5; i++) {
+        csilk_test_ctx_free(ctxs[i]);
+    }
     printf("test_mq_monitoring_logic: PASS\n");
 }
 

@@ -1,6 +1,6 @@
 # SOVERSION 4 公开符号审查与外移清单
 
-> **状态**: SOVERSION 4 已完成外移（`v1.5.0+`） | **基线**: `cmake/abi_baseline_symbols.txt`（**621** 个稳定符号）
+> **状态**: SOVERSION 4 已完成外移（`v1.5.0+`） | **基线**: `cmake/abi_baseline_symbols.txt`（**624** 个稳定符号）
 >
 > [English](../../en/meta/ABI_SYMBOL_REVIEW.md) | [中文](ABI_SYMBOL_REVIEW.md)
 

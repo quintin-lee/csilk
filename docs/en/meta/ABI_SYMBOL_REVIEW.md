@@ -1,6 +1,6 @@
 # SOVERSION 4 Public Symbol Review & Extraction Inventory
 
-> **Status**: Extracted in SOVERSION 4 (`v1.5.0+`) | **Baseline**: `cmake/abi_baseline_symbols.txt` (**621** stable symbols)
+> **Status**: Extracted in SOVERSION 4 (`v1.5.0+`) | **Baseline**: `cmake/abi_baseline_symbols.txt` (**624** stable symbols)
 >
 > [English](ABI_SYMBOL_REVIEW.md) | [中文](../../zh-CN/meta/ABI_SYMBOL_REVIEW.md)
 
