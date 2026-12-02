@@ -211,7 +211,7 @@ set(CSILK_MQ_SOURCES
     src/modules/mq/mq_offload.c
     src/modules/mq/mq_pubsub.c
     src/modules/mq/mq_wal.c
-    src/modules/common/wal.c
+    src/modules/mq/mq_wal_async.c
 )
 
 # ── Combined Source List (Built conditionally from enabled modules) ──────

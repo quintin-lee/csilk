@@ -16,6 +16,7 @@
 
 #include "csilk/core/json/json.h"
 #include "csilk/core/server/server.h"
+#include "csilk/core/sys_io.h"
 #include "csilk/core/types.h"
 
 #ifdef __cplusplus
@@ -32,6 +33,12 @@ extern "C" {
 #define CSILK_SERVER_TEARDOWN_FN_DEFINED
 /** @brief Server shutdown teardown callback invoked LIFO during csilk_server_free(). */
 typedef void (*csilk_server_teardown_fn)(csilk_server_t* server);
+#endif
+
+#ifndef CSILK_SERVER_EXT_TYPES_DEFINED
+#define CSILK_SERVER_EXT_TYPES_DEFINED
+/** @brief Lazy allocator callback for csilk_server_ensure_ext(). */
+typedef void* (*csilk_server_ext_create_fn)(void* arg);
 #endif
 
 #ifndef CSILK_OBS_PRINTF_LIKE
@@ -59,6 +66,40 @@ typedef csilk_json_t* (*csilk_admin_stats_fn)(csilk_ctx_t* c);
 typedef void (*csilk_admin_monitor_fn)(csilk_ctx_t* c);
 #endif
 
+#ifndef CSILK_OBS_EXTRA_TYPES_DEFINED
+#define CSILK_OBS_EXTRA_TYPES_DEFINED
+/** @brief Visitor callback for iterating registered admin stats providers. */
+typedef void (*csilk_admin_stats_visit_fn)(const char*          name,
+                                           csilk_admin_stats_fn fn,
+                                           void*                user_data);
+
+/** @brief Readiness check callback; return 0 if healthy, -1 if unhealthy (setting *reason_out). */
+typedef int (*csilk_ready_check_fn)(csilk_ctx_t* c, const char** reason_out);
+#endif
+
+#ifndef CSILK_WS_ROOM_DELIVER_FN_DEFINED
+#define CSILK_WS_ROOM_DELIVER_FN_DEFINED
+/** @brief Delivery callback invoked by optional MQ broker for WebSocket room messages. */
+typedef void (*csilk_ws_room_deliver_fn)(csilk_server_t* server,
+                                         const char*     room_name,
+                                         const uint8_t*  payload,
+                                         size_t          len);
+#endif
+
+#ifndef CSILK_MQ_RUNTIME_OPS_DEFINED
+#define CSILK_MQ_RUNTIME_OPS_DEFINED
+/**
+ * @brief Optional MQ runtime operations table registered via CSILK_CAP_MQ_RUNTIME_OPS.
+ */
+typedef struct {
+    int (*ws_subscribe)(csilk_ctx_t* c, const char* topic, csilk_ws_room_deliver_fn deliver);
+    int (*ws_publish)(csilk_ctx_t* c, const char* topic, const uint8_t* payload, size_t len);
+    int (*publish_raw)(void* mq, const char* topic, const char* payload, size_t len);
+    void* (*ctx_get_mq)(const void* mq_ctx);
+    void (*pump_nowait)(void* mq);
+} csilk_mq_runtime_ops_t;
+#endif
+
 /**
  * @brief Retrieve a named extension pointer stored on @p server.
  *
@@ -84,6 +125,91 @@ int csilk_server_set_ext(csilk_server_t*          server,
                          const char*              key,
                          void*                    value,
                          csilk_server_teardown_fn teardown);
+
+/**
+ * @brief Lazily get or create a named per-server extension pointer.
+ *
+ * Atomically checks @p key under server configuration lock; if absent, invokes
+ * @p create_fn(@p create_arg) and stores the result with optional @p teardown.
+ *
+ * @param server     Server instance.
+ * @param key        Static non-empty extension key string.
+ * @param create_fn  Constructor invoked at most once if slot is unset.
+ * @param create_arg Opaque argument passed to @p create_fn.
+ * @param teardown   Optional teardown callback invoked LIFO on server shutdown.
+ * @return Stored or newly created extension pointer, or NULL on error.
+ */
+void* csilk_server_ensure_ext(csilk_server_t*            server,
+                              const char*                key,
+                              csilk_server_ext_create_fn create_fn,
+                              void*                      create_arg,
+                              csilk_server_teardown_fn   teardown);
+
+/**
+ * @brief Return the primary I/O event loop bound to @p server.
+ *
+ * @param server Server instance.
+ * @return Event loop pointer, or NULL if @p server is NULL.
+ */
+csilk_io_loop_t* csilk_server_get_loop(csilk_server_t* server);
+
+/**
+ * @brief Drain pending non-blocking callbacks on @p loop during shutdown.
+ *
+ * @param loop Event loop pointer (no-op if NULL).
+ */
+void csilk_server_drain_loop(csilk_io_loop_t* loop);
+
+/**
+ * @brief Return the event loop belonging to the calling worker thread, or NULL.
+ */
+csilk_io_loop_t* csilk_worker_get_current_loop(void);
+
+/**
+ * @brief Retrieve the active storage driver attached to request context @p c.
+ *
+ * @param c Request context.
+ * @return Storage driver pointer, or NULL if unset or @p c is NULL.
+ */
+csilk_storage_driver_t* csilk_ctx_get_storage_driver(csilk_ctx_t* c);
+
+/**
+ * @brief Flush the serialized response for an asynchronously completed context @p c.
+ *
+ * @param c Request context.
+ */
+void csilk_ctx_send_response(csilk_ctx_t* c);
+
+/**
+ * @brief Register (idempotently by @p name) a readiness probe callback.
+ *
+ * @param name Static subsystem identifier.
+ * @param fn   Readiness probe callback.
+ * @return 0 on success, -1 on invalid arguments or slot exhaustion.
+ */
+int csilk_obs_register_ready_check(const char* name, csilk_ready_check_fn fn);
+
+/**
+ * @brief Iterate all registered admin /stats JSON providers.
+ *
+ * @param visitor   Callback invoked once per provider.
+ * @param user_data Opaque pointer passed through to @p visitor.
+ */
+void csilk_obs_foreach_admin_stats(csilk_admin_stats_visit_fn visitor, void* user_data);
+
+/**
+ * @brief Notify registered subsystem monitors that an admin WebSocket opened.
+ *
+ * @param c Upgrade request context.
+ */
+void csilk_obs_notify_admin_monitor_open(csilk_ctx_t* c);
+
+/**
+ * @brief Notify registered subsystem monitors that an admin WebSocket closed.
+ *
+ * @param c Request context.
+ */
+void csilk_obs_notify_admin_monitor_close(csilk_ctx_t* c);
 
 /**
  * @brief Register (idempotently by @p name) a Prometheus metrics collector.

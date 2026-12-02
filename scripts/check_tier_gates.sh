@@ -143,8 +143,6 @@ def test_dir_for_short(short):
 def src_prefixes_for_short(short):
     if short == "h3":
         return ["src/modules/http3/"]
-    if short == "mq":
-        return ["src/modules/mq/", "src/modules/common/"]
     return [f"src/modules/{short}/"]
 
 # 1. Test count & CMake registration gate
@@ -422,15 +420,8 @@ print(f"  {mark} Candidate modules internal/ includes: {len(candidate_internal_l
 for leak in candidate_internal_leaks:
     fail(f"candidate extraction module includes internal header: {leak}")
 
-# Residual T2 supported module internal/ include allowlist (only documented host-SPI bridges)
-t2_allowed_internal = {
-    "src/modules/db/db_query.c": {"internal/module_spi.h"},
-    "src/modules/db/db_query_param.c": {"internal/json_ops.h"},
-    "src/modules/db/redis_storage.c": {"internal/module_spi.h"},
-    "src/modules/mq/mq_core.c": {"internal/module_spi.h", "internal/obs_registry.h"},
-    "src/modules/observability/admin.c": {"internal/module_spi.h", "internal/obs_registry.h"},
-    "src/modules/observability/otlp_trace.c": {"internal/module_spi.h", "internal/obs_registry.h"},
-}
+# Residual T2 supported module internal/ include allowlist (empty — 0 leaks permitted)
+t2_allowed_internal = {}
 t2_internal_leaks = []
 seen_t2_internal_files = set()
 for m in modules:

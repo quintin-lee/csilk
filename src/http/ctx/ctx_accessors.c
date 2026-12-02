@@ -14,6 +14,7 @@
 #include <string.h>
 #include <strings.h>
 
+#include "csilk/core/plugin_spi.h"
 #include "internal/ctx_internal.h"
 #include "internal/module_spi.h"
 #include "base/header_map.h"
@@ -729,4 +730,10 @@ CSILK_INTERNAL csilk_storage_driver_t*
 _csilk_ctx_get_storage_driver(csilk_ctx_t* c)
 {
     return c ? c->storage_driver : NULL;
+}
+
+csilk_storage_driver_t*
+csilk_ctx_get_storage_driver(csilk_ctx_t* c)
+{
+    return _csilk_ctx_get_storage_driver(c);
 }

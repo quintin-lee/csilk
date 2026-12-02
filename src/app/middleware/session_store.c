@@ -11,8 +11,8 @@
 
 #include "csilk/core/session_store.h"
 #include "csilk/csilk.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/core/sync.h"
-#include "internal/obs_registry.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -597,7 +597,8 @@ _mq_set(csilk_session_store_t* store,
 {
     int rc = _mem_table_set(store ? store->mq.table : NULL, session_id, data, len, ttl_sec);
     if (rc == 0 && store && store->mq.mq) {
-        const csilk_mq_runtime_ops_t* ops = _csilk_get_mq_runtime_ops();
+        const csilk_mq_runtime_ops_t* ops =
+            (const csilk_mq_runtime_ops_t*)csilk_plugin_get_capability(CSILK_CAP_MQ_RUNTIME_OPS);
         if (ops && ops->publish_raw) {
             char topic[256];
             snprintf(topic, sizeof(topic), "%s%s", store->mq.prefix, session_id ? session_id : "");

@@ -3,6 +3,7 @@
  * @brief Connection lifecycle state machine.
  */
 
+#include "csilk/core/plugin_spi.h"
 #include "internal/srv_internal.h"
 #include "internal/srv_impl.h"
 
@@ -243,4 +244,10 @@ _csilk_worker_get_current_loop(void)
                                                : &g_current_worker_pool->loop;
     }
     return NULL;
+}
+
+csilk_io_loop_t*
+csilk_worker_get_current_loop(void)
+{
+    return _csilk_worker_get_current_loop();
 }

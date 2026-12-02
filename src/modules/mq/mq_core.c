@@ -21,8 +21,6 @@
 #include "mq_internal.h"
 #include "csilk/core/sync.h"
 #include "csilk/messaging/mq.h"
-#include "internal/module_spi.h"
-#include "internal/obs_registry.h"
 
 static _Atomic(csilk_ws_room_deliver_fn) g_ws_room_deliver_cb = nullptr;
 
@@ -327,8 +325,8 @@ mq_register_observability(void)
     (void)csilk_obs_register_metrics("mq", mq_metrics_collect);
     (void)csilk_obs_register_admin_stats("mq", mq_admin_stats);
     (void)csilk_obs_register_admin_monitor("mq", mq_admin_monitor_open, mq_admin_monitor_close);
-    _csilk_ready_register_check("mq", mq_ready_check);
-    _csilk_register_mq_runtime_ops(&g_mq_runtime_ops);
+    (void)csilk_obs_register_ready_check("mq", mq_ready_check);
+    (void)csilk_plugin_register_capability(CSILK_CAP_MQ_RUNTIME_OPS, &g_mq_runtime_ops);
 }
 
 #if defined(__GNUC__) || defined(__clang__)
@@ -456,7 +454,7 @@ static void*
 _csilk_mq_ext_create(void* arg)
 {
     csilk_server_t* server = (csilk_server_t*)arg;
-    csilk_mq_t*     mq = _csilk_mq_new(_csilk_server_get_loop(server));
+    csilk_mq_t*     mq = _csilk_mq_new(csilk_server_get_loop(server));
     if (mq) {
         mq->server = server;
     }
@@ -473,7 +471,7 @@ _csilk_mq_server_teardown(csilk_server_t* server)
     if (mq) {
         (void)csilk_server_set_ext(server, "mq", NULL, NULL);
         _csilk_mq_free(mq);
-        _csilk_server_drain_loop(_csilk_server_get_loop(server));
+        csilk_server_drain_loop(csilk_server_get_loop(server));
     }
 }
 
@@ -483,7 +481,7 @@ csilk_server_get_mq(csilk_server_t* server)
     if (!server) {
         return NULL;
     }
-    return (csilk_mq_t*)_csilk_server_ensure_ext(
+    return (csilk_mq_t*)csilk_server_ensure_ext(
         server, "mq", _csilk_mq_ext_create, server, _csilk_mq_server_teardown);
 }
 

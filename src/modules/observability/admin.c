@@ -17,11 +17,10 @@
 #include "csilk/core/log.h"
 #include "csilk/core/primitives/bounded_buf.h"
 #include "csilk/core/ctx/async.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/core/sync.h"
 #include "csilk/observability/flamegraph.h"
 #include "csilk/protocols/websocket.h"
-#include "internal/module_spi.h"
-#include "internal/obs_registry.h"
 
 /* --- Async flame-graph session state --- */
 
@@ -115,7 +114,7 @@ admin_fg_on_complete(csilk_ctx_t* c, void* result)
     } else {
         csilk_json_error(c, 500, "No samples collected");
     }
-    _csilk_send_response(c);
+    csilk_ctx_send_response(c);
 }
 
 /** @brief Flame-graph done callback (runs on sampler thread).
@@ -283,7 +282,7 @@ admin_stats_handler(csilk_ctx_t* c)
 
     // 2. Registered Sub-system Stats (MQ, AI, DB, etc.)
     admin_stats_visit_ctx_t visit_ctx = {c, root};
-    _csilk_admin_foreach_stats(admin_stats_collect_cb, &visit_ctx);
+    csilk_obs_foreach_admin_stats(admin_stats_collect_cb, &visit_ctx);
 
     if (!csilk_json_get(root, "mq")) {
         csilk_json_t* mq = csilk_json_object();
@@ -430,7 +429,7 @@ admin_monitor_on_close(void* arg)
 {
     csilk_ctx_t* c = (csilk_ctx_t*)arg;
     if (c) {
-        _csilk_admin_notify_monitor_close(c);
+        csilk_obs_notify_admin_monitor_close(c);
     }
 }
 
@@ -441,7 +440,7 @@ admin_ws_handler(csilk_ctx_t* c)
     csilk_ws_handshake(c);
     if (csilk_is_websocket(c)) {
         csilk_ctx_defer(c, admin_monitor_on_close, c);
-        _csilk_admin_notify_monitor_open(c);
+        csilk_obs_notify_admin_monitor_open(c);
 
         CSILK_LOG_I("Admin Dashboard connected via WebSocket");
     }

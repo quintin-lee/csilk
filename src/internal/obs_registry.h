@@ -50,6 +50,8 @@ typedef csilk_json_t* (*csilk_admin_stats_fn)(csilk_ctx_t* c);
 typedef void (*csilk_admin_monitor_fn)(csilk_ctx_t* c);
 #endif
 
+#ifndef CSILK_OBS_EXTRA_TYPES_DEFINED
+#define CSILK_OBS_EXTRA_TYPES_DEFINED
 /** @brief Visitor callback for iterating registered admin stats providers. */
 typedef void (*csilk_admin_stats_visit_fn)(const char*          name,
                                            csilk_admin_stats_fn fn,
@@ -57,6 +59,7 @@ typedef void (*csilk_admin_stats_visit_fn)(const char*          name,
 
 /** @brief Readiness check callback; return 0 if healthy, -1 if unhealthy (setting *reason_out). */
 typedef int (*csilk_ready_check_fn)(csilk_ctx_t* c, const char** reason_out);
+#endif
 
 #ifndef CSILK_WS_ROOM_DELIVER_FN_DEFINED
 #define CSILK_WS_ROOM_DELIVER_FN_DEFINED

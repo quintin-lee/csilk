@@ -1,7 +1,7 @@
 /**
  * @file mq_wal.c
  * @brief MQ Write-Ahead Log policy layer — framed persistence & recovery on
- *        top of the shared _csilk_wal primitive (src/modules/common/wal.c).
+ *        top of the async WAL helper (mq_wal_async.c).
  *
  * WAL frame format: [topic_len:4][topic:N][payload_len:4][payload:M][fnv1a:4]
  * @copyright MIT License
@@ -15,8 +15,8 @@
 #include "csilk/core/sync.h"
 #include "csilk/csilk.h"
 #include "csilk/messaging/mq.h"
-#include "modules/common/wal.h"
 #include "mq_internal.h"
+#include "mq_wal_async.h"
 
 enum {
     MQ_WAL_FLUSH_TIMEOUT_MS = 1,

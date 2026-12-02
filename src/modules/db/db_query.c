@@ -8,9 +8,9 @@
 #include "db_internal.h"
 #include "csilk/csilk.h"
 #include "csilk/core/log.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/core/sync.h"
 #include "csilk/core/trace_hooks.h"
-#include "internal/module_spi.h"
 
 #include <stdatomic.h>
 #include <stdio.h>
@@ -234,7 +234,7 @@ db_async_submit_ex(db_async_op_t           op,
     }
 
     if (!target_loop) {
-        target_loop = _csilk_worker_get_current_loop();
+        target_loop = csilk_worker_get_current_loop();
     }
     if (!target_loop) {
         target_loop = csilk_io_default_loop();

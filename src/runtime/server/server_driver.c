@@ -473,6 +473,30 @@ csilk_obs_register_route(const char*     name,
 }
 
 int
+csilk_obs_register_ready_check(const char* name, csilk_ready_check_fn fn)
+{
+    return _csilk_ready_register_check(name, fn);
+}
+
+void
+csilk_obs_foreach_admin_stats(csilk_admin_stats_visit_fn visitor, void* user_data)
+{
+    _csilk_admin_foreach_stats(visitor, user_data);
+}
+
+void
+csilk_obs_notify_admin_monitor_open(csilk_ctx_t* c)
+{
+    _csilk_admin_notify_monitor_open(c);
+}
+
+void
+csilk_obs_notify_admin_monitor_close(csilk_ctx_t* c)
+{
+    _csilk_admin_notify_monitor_close(c);
+}
+
+int
 csilk_plugin_register_capability(const char* name, const void* ops)
 {
     if (!name || !name[0]) {

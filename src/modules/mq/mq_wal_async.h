@@ -1,11 +1,11 @@
 /**
- * @file wal.h
+ * @file mq_wal_async.h
  * @brief Write-Ahead Log (WAL) hashing and async group-commit helper for csilk_mq.
  * @copyright MIT License
  */
 
-#ifndef CSILK_COMMON_WAL_H
-#define CSILK_COMMON_WAL_H
+#ifndef CSILK_MQ_WAL_ASYNC_H
+#define CSILK_MQ_WAL_ASYNC_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -26,4 +26,4 @@ CSILK_INTERNAL int
 _csilk_wal_async_enqueue_fd(_csilk_wal_async_t* writer, int fd, void* frame_buf, size_t len);
 CSILK_INTERNAL void _csilk_wal_async_flush(_csilk_wal_async_t* writer);
 
-#endif /* CSILK_COMMON_WAL_H */
+#endif /* CSILK_MQ_WAL_ASYNC_H */

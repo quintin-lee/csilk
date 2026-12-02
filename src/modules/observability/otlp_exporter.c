@@ -152,7 +152,6 @@ csilk_otlp_exporter_export_json(csilk_otlp_exporter_t* exp, char* out_buf, size_
     return exported_count;
 }
 
-#ifdef CSILK_HAS_GRPC
 static int
 otlp_wrap_grpc_frame(const uint8_t* payload, size_t payload_len, uint8_t* out_buf, size_t out_cap)
 {
@@ -170,7 +169,6 @@ otlp_wrap_grpc_frame(const uint8_t* payload, size_t payload_len, uint8_t* out_bu
     }
     return (int)(payload_len + 5);
 }
-#endif
 
 /**
  * @brief Serialize buffered spans into an OTLP/gRPC binary frame.
@@ -193,7 +191,6 @@ csilk_otlp_exporter_export_grpc(csilk_otlp_exporter_t* exp, uint8_t* out_buf, si
         return -1;
     }
 
-#ifdef CSILK_HAS_GRPC
     char json_buf[4096] = {0};
     int  count = csilk_otlp_exporter_export_json(exp, json_buf, sizeof(json_buf));
     if (count <= 0) {
@@ -202,12 +199,6 @@ csilk_otlp_exporter_export_grpc(csilk_otlp_exporter_t* exp, uint8_t* out_buf, si
 
     size_t json_len = strlen(json_buf);
     return otlp_wrap_grpc_frame((const uint8_t*)json_buf, json_len, out_buf, buf_size);
-#else
-    (void)exp;
-    (void)out_buf;
-    (void)buf_size;
-    return -1;
-#endif
 }
 
 static void

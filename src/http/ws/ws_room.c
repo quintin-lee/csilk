@@ -18,8 +18,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "internal/internal.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/core/sync.h"
-#include "internal/obs_registry.h"
 #include "internal/srv_internal.h"
 #include "internal/srv_impl.h"
 
@@ -447,7 +447,8 @@ csilk_ws_join_room(csilk_ctx_t* c, const char* room_name)
 
         mgr->rooms[mgr->rooms_count++] = room;
 
-        const csilk_mq_runtime_ops_t* mq_ops = _csilk_get_mq_runtime_ops();
+        const csilk_mq_runtime_ops_t* mq_ops =
+            (const csilk_mq_runtime_ops_t*)csilk_plugin_get_capability(CSILK_CAP_MQ_RUNTIME_OPS);
         if (mq_ops && mq_ops->ws_subscribe) {
             char topic[256];
             snprintf(topic, sizeof(topic), "ws.room.%s", room_name);
@@ -547,7 +548,8 @@ csilk_ws_broadcast_room(csilk_ctx_t* c, const char* room_name, const char* messa
     if (!c || !room_name || !message) {
         return;
     }
-    const csilk_mq_runtime_ops_t* mq_ops = _csilk_get_mq_runtime_ops();
+    const csilk_mq_runtime_ops_t* mq_ops =
+        (const csilk_mq_runtime_ops_t*)csilk_plugin_get_capability(CSILK_CAP_MQ_RUNTIME_OPS);
     if (mq_ops && mq_ops->ws_publish) {
         char topic[256];
         snprintf(topic, sizeof(topic), "ws.room.%s", room_name);

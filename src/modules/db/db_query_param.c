@@ -10,7 +10,6 @@
 #include "csilk/core/log.h"
 #include "csilk/core/sync.h"
 #include "csilk/core/trace_hooks.h"
-#include "internal/json_ops.h"
 
 #include <stdatomic.h>
 #include <stdio.h>
@@ -491,7 +490,7 @@ _csilk_db_detect_json_columns(csilk_json_t* result, const char* const* json_colu
                  * entry via yyjson_mut_obj_put) while copying/re-binding the
                  * immutable parsed node onto the row document.
                  */
-                (void)_csilk_json_replace_object(row, col, parsed);
+                (void)csilk_json_replace_object(row, col, parsed);
             }
         }
     }

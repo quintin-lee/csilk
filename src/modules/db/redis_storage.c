@@ -15,9 +15,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "csilk/core/plugin_spi.h"
 #include "csilk/csilk.h"
 #include "csilk/drivers/db.h"
-#include "internal/module_spi.h"
 #include "modules/db/redis_internal.h"
 
 typedef struct {
@@ -232,7 +232,7 @@ redis_storage_set(csilk_ctx_t* c, const char* key, void* value)
     if (!c || !key || !value) {
         return;
     }
-    redis_storage_driver_t* drv = (redis_storage_driver_t*)_csilk_ctx_get_storage_driver(c);
+    redis_storage_driver_t* drv = (redis_storage_driver_t*)csilk_ctx_get_storage_driver(c);
     if (!drv || !drv->pool) {
         return;
     }
@@ -255,7 +255,7 @@ redis_storage_get(csilk_ctx_t* c, const char* key)
     if (!c || !key) {
         return NULL;
     }
-    redis_storage_driver_t* drv = (redis_storage_driver_t*)_csilk_ctx_get_storage_driver(c);
+    redis_storage_driver_t* drv = (redis_storage_driver_t*)csilk_ctx_get_storage_driver(c);
     if (!drv || !drv->pool) {
         return NULL;
     }
@@ -291,7 +291,7 @@ redis_storage_set_string(csilk_ctx_t* c, const char* key, const char* value, int
     if (!c || !key || !value) {
         return -1;
     }
-    redis_storage_driver_t* drv = (redis_storage_driver_t*)_csilk_ctx_get_storage_driver(c);
+    redis_storage_driver_t* drv = (redis_storage_driver_t*)csilk_ctx_get_storage_driver(c);
     if (!drv || !drv->pool) {
         return -1;
     }
@@ -318,7 +318,7 @@ redis_storage_get_string(csilk_ctx_t* c, const char* key)
     if (!c || !key) {
         return NULL;
     }
-    redis_storage_driver_t* drv = (redis_storage_driver_t*)_csilk_ctx_get_storage_driver(c);
+    redis_storage_driver_t* drv = (redis_storage_driver_t*)csilk_ctx_get_storage_driver(c);
     if (!drv || !drv->pool) {
         return NULL;
     }
@@ -349,7 +349,7 @@ redis_storage_incr_with_ttl(csilk_ctx_t* c, const char* key, int ttl_sec, long l
     if (!c || !key) {
         return -1;
     }
-    redis_storage_driver_t* drv = (redis_storage_driver_t*)_csilk_ctx_get_storage_driver(c);
+    redis_storage_driver_t* drv = (redis_storage_driver_t*)csilk_ctx_get_storage_driver(c);
     if (!drv || !drv->pool) {
         return -1;
     }
@@ -383,7 +383,7 @@ redis_storage_sync_state(csilk_ctx_t* c, const char* key, int state, int ttl_sec
     if (!c || !key) {
         return -1;
     }
-    redis_storage_driver_t* drv = (redis_storage_driver_t*)_csilk_ctx_get_storage_driver(c);
+    redis_storage_driver_t* drv = (redis_storage_driver_t*)csilk_ctx_get_storage_driver(c);
     if (!drv || !drv->pool) {
         return -1;
     }

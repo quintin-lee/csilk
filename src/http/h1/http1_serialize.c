@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "csilk/core/plugin_spi.h"
 #include "internal/ctx_internal.h"
 #include "http/h1/http1_internal.h"
 #include "internal/srv_impl.h"
@@ -303,4 +304,12 @@ _csilk_send_response(csilk_ctx_t* c)
     }
 
     _csilk_handle_post_response(client, keep_alive);
+}
+
+void
+csilk_ctx_send_response(csilk_ctx_t* c)
+{
+    if (c) {
+        _csilk_send_response(c);
+    }
 }

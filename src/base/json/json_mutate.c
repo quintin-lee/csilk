@@ -137,6 +137,12 @@ _csilk_json_replace_object(csilk_json_t* obj, const char* key, csilk_json_t* ite
 }
 
 bool
+csilk_json_replace_object(csilk_json_t* obj, const char* key, csilk_json_t* item)
+{
+    return json_put_or_add_obj(obj, key, item, true);
+}
+
+bool
 csilk_json_add_object(csilk_json_t* obj, const char* key, csilk_json_t* item)
 {
     return json_add_to_obj(obj, key, item);

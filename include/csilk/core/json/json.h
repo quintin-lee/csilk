@@ -78,6 +78,19 @@ csilk_json_t* csilk_json_null(void);
 bool csilk_json_add_object(csilk_json_t* obj, const char* key, csilk_json_t* item);
 
 /**
+ * @brief Insert or replace @p key in mutable JSON object @p obj with @p item.
+ *
+ * Removes any existing entry for @p key before inserting @p item, avoiding
+ * duplicate keys when updating parsed JSON rows in place.
+ *
+ * @param[in,out] obj  Target object (takes ownership of @p item).
+ * @param[in]     key  Object key (copied).
+ * @param[in]     item Value to insert or replace with.
+ * @return true on success, false on failure.
+ */
+bool csilk_json_replace_object(csilk_json_t* obj, const char* key, csilk_json_t* item);
+
+/**
  * @brief Add @p item as an array under @p key to an object.
  * @param[in,out] obj Target object (takes ownership of @p item).
  * @param[in] key Object key (copied).

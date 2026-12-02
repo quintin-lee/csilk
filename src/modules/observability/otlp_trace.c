@@ -19,8 +19,6 @@
 #include "csilk/core/trace_hooks.h"
 #include "csilk/csilk.h"
 #include "csilk/observability/otlp_trace.h"
-#include "internal/module_spi.h"
-#include "internal/obs_registry.h"
 
 #define OTLP_SPAN_BUF_CAP 2048 /* default; overridable via csilk_otlp_tracer_set_buffer_size */
 #define OTLP_SAMPLE_RATE_DEFAULT 1000 /* sample 1/1000 when buffer is full */
@@ -145,7 +143,7 @@ _otlp_state_create(void* arg)
 static otlp_state_t*
 _otlp_state_ensure_server(csilk_server_t* server)
 {
-    return (otlp_state_t*)_csilk_server_ensure_ext(
+    return (otlp_state_t*)csilk_server_ensure_ext(
         server, "otlp", _otlp_state_create, NULL, _csilk_otlp_state_free);
 }
 

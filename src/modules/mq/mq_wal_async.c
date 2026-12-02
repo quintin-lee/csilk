@@ -1,5 +1,5 @@
 /**
- * @file wal.c
+ * @file mq_wal_async.c
  * @brief Write-Ahead Log (WAL) hashing and async group-commit helper for csilk_mq.
  * @copyright MIT License
  */
@@ -9,7 +9,7 @@
 #include <unistd.h>
 
 #include "csilk/core/sync.h"
-#include "modules/common/wal.h"
+#include "mq_wal_async.h"
 
 typedef struct _csilk_wal_async_task_s {
     int                             fd;

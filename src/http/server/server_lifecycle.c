@@ -224,6 +224,28 @@ csilk_server_set_ext(csilk_server_t*          server,
     return _csilk_server_set_ext(server, key, value, teardown);
 }
 
+void*
+csilk_server_ensure_ext(csilk_server_t*            server,
+                        const char*                key,
+                        csilk_server_ext_create_fn create_fn,
+                        void*                      create_arg,
+                        csilk_server_teardown_fn   teardown)
+{
+    return _csilk_server_ensure_ext(server, key, create_fn, create_arg, teardown);
+}
+
+csilk_io_loop_t*
+csilk_server_get_loop(csilk_server_t* server)
+{
+    return _csilk_server_get_loop(server);
+}
+
+void
+csilk_server_drain_loop(csilk_io_loop_t* loop)
+{
+    _csilk_server_drain_loop(loop);
+}
+
 /* --- Centralized Atomic Initializers --- */
 
 /** @brief Centralized initialization for all runtime config atomic fields. */
