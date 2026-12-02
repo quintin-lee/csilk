@@ -89,8 +89,10 @@ function(csilk_target_setup TARGET VISIBILITY TYPE)
     endif()
     if(APPLE)
       set_target_properties(${TARGET} PROPERTIES
-          INSTALL_NAME_DIR         "@loader_path"
+          MACOSX_RPATH             TRUE
+          INSTALL_NAME_DIR         "@rpath"
           BUILD_RPATH_USE_ORIGIN   TRUE
+          BUILD_RPATH              "@loader_path"
           INSTALL_RPATH            "@loader_path"
       )
       target_link_options(${TARGET} PRIVATE "-undefined" "dynamic_lookup")
