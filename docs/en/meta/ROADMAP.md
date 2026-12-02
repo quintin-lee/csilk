@@ -91,7 +91,8 @@ than the HTTP/1.1 core (2.9k), and several modules have very thin test coverage.
 ### Phase 4 — Long-term guardrails
 
 - [x] Keep all `AGENTS.md` module-boundary rules scripted (`check_sync_primitives.sh`, `check_abi_compatibility.sh`, `check_module_manifest.sh`, `check_tier_gates.sh`, `check_docs_paths.py`, `check_version_sync.sh`).
-- [x] Enforce tightened `SOVERSION 4` baseline ceiling (`<= 620` symbols in `check_tier_gates.sh`, `613` frozen in `cmake/abi_baseline_symbols.txt`).
+- [x] Enforce tightened `SOVERSION 4` baseline ceiling (`<= 620` symbols in `check_tier_gates.sh`, `613` frozen in `cmake/abi_baseline_symbols.txt`) and T1 Web Core ceiling (`<= 510` symbols, `505` current).
+- [x] Classify in-repo `contrib/` packages into explicit lifecycle tiers (Active Web/Protocol: `http3`/`grpc`/`permission`; Maintenance AI/Agent/Consensus: `ai`/`workflow`/`mcp`/`vector`/`raft`; Experimental: `wasm`; Retired/Deprecated: `csv`/`python`), with `./contrib/build_all.sh --web-only` for Web-only extension verification.
 - [x] Core `ldd` zero sqlite/curl (and Stable `ldd` zero curl), Core/Stable/Contrib CI checks, zero doc path or version drift.
 
 ---

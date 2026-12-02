@@ -90,7 +90,8 @@ MQ/Raft 6k）数倍于 HTTP/1.1 核心（2.9k），且部分模块测试覆盖�
 ### 阶段 4 — 长期护栏
 
 - [x] 将 `AGENTS.md` 的模块边界规则全部脚本化（`check_sync_primitives.sh`、`check_abi_compatibility.sh`、`check_module_manifest.sh`、`check_tier_gates.sh`、`check_docs_paths.py`、`check_version_sync.sh`）。
-- [x] 执行收紧后的 `SOVERSION 4` 符号门禁（`check_tier_gates.sh` 上限 `<= 620`，`cmake/abi_baseline_symbols.txt` 冻结 `613` 个符号）。
+- [x] 执行收紧后的 `SOVERSION 4` 符号门禁（`check_tier_gates.sh` 全局上限 `<= 620`，`cmake/abi_baseline_symbols.txt` 冻结 `613` 个符号）与 T1 Web Core 符号上限（`<= 510`，当前 `505`）。
+- [x] 将仓内 `contrib/` 扩展划分为明确维护分级（Active Web/Protocol：`http3`/`grpc`/`permission`；Maintenance AI/Agent/Consensus：`ai`/`workflow`/`mcp`/`vector`/`raft`；Experimental：`wasm`；Retired/Deprecated：`csv`/`python`），支持 `./contrib/build_all.sh --web-only` 仅构建 Web 扩展。
 - [x] Core `ldd` 零 sqlite/curl（Stable `ldd` 零 curl）、Core/Stable/Contrib CI 校验、文档路径与版本零漂移。
 
 ---

@@ -5,15 +5,19 @@ set -euo pipefail
 # against an installed csilk prefix.
 #
 # Usage:
-#   ./contrib/build_all.sh [--with-wasm] [--shared] [PREFIX]
+#   ./contrib/build_all.sh [--web-only] [--with-wasm] [--shared] [PREFIX]
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WEB_ONLY=0
 WITH_WASM=0
 BUILD_SHARED="OFF"
 PREFIX=""
 
 for arg in "$@"; do
   case "$arg" in
+    --web-only)
+      WEB_ONLY=1
+      ;;
     --with-wasm)
       WITH_WASM=1
       ;;
@@ -21,7 +25,10 @@ for arg in "$@"; do
       BUILD_SHARED="ON"
       ;;
     -h|--help)
-      echo "Usage: $0 [--with-wasm] [--shared] [PREFIX]"
+      echo "Usage: $0 [--web-only] [--with-wasm] [--shared] [PREFIX]"
+      echo "  --web-only   Build only active Web/Protocol extensions (grpc, permission, http3)"
+      echo "  --with-wasm  Also build experimental WAMR package"
+      echo "  --shared     Build shared libraries"
       exit 0
       ;;
     *)
@@ -39,7 +46,11 @@ mkdir -p "$PREFIX" "$BUILD_ROOT"
 
 NPROC="$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
 
-PACKAGES=(csv vector raft grpc permission http3 ai workflow mcp)
+if [ "$WEB_ONLY" -eq 1 ]; then
+  PACKAGES=(grpc permission http3)
+else
+  PACKAGES=(csv vector raft grpc permission http3 ai workflow mcp)
+fi
 if [ "$WITH_WASM" -eq 1 ]; then
   PACKAGES+=(wasm)
 fi

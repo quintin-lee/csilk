@@ -35,6 +35,17 @@ flowchart BT
     mcp --> workflow
 ```
 
+## Lifecycle & Maintenance Tiers (In-Repo)
+
+All extracted packages stay in-repo under `contrib/` and are governed by four explicit maintenance tiers:
+
+| Tier | Packages | Policy |
+|---|---|---|
+| **Web & Protocol Extensions (Active)** | `http3`, `grpc`, `permission` | Core-adjacent HTTP/gateway extensions; actively evolved alongside Web Core SPIs. |
+| **AI, Agent & Consensus Ecosystem (Maintenance)** | `ai`, `workflow`, `mcp`, `vector`, `raft` | Feature-complete in-repo extensions; bugfix and SPI-compatibility maintenance only. |
+| **Experimental** | `wasm` | Requires WAMR (`WAMR-2.4.4`); opt-in build (`--with-wasm`). |
+| **Retired / Deprecated** | `csv`, `python` | Frozen/legacy reference wrappers; no new features planned. |
+
 ## Packages & Dependencies
 
 | Package | CMake Target | Dependencies on `csilk` | Upstream `contrib/` Deps | External Libraries | Stability |
@@ -71,6 +82,8 @@ Or build, test, and install all contrib packages automatically:
 
 ```bash
 ./contrib/build_all.sh /tmp/csilk-prefix
+# Build only active Web & Protocol extensions (grpc, permission, http3):
+./contrib/build_all.sh --web-only /tmp/csilk-prefix
 # Include experimental WAMR package:
 ./contrib/build_all.sh --with-wasm /tmp/csilk-prefix
 ```
