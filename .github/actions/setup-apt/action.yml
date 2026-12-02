@@ -21,26 +21,48 @@ runs:
         export DEBIAN_FRONTEND=noninteractive
         sudo sed -i 's|azure.archive.ubuntu.com|archive.ubuntu.com|g' /etc/apt/sources.list /etc/apt/sources.list.d/* /etc/apt/apt-mirrors.txt 2>/dev/null || true
 
-        if [ "${ENABLE_ARM64_PORTS}" = "true" ]; then
-          # Restrict default sources to amd64 to avoid 404s on arm64 package lists
-          sudo sed -i 's/Types: deb/Types: deb\nArchitectures: amd64/g' /etc/apt/sources.list.d/ubuntu.sources
+        PORTS_MIRRORS=(
+          "http://ports.ubuntu.com/ubuntu-ports/"
+          "https://mirrors.ocf.berkeley.edu/ubuntu-ports/"
+          "http://mirrors.mit.edu/ubuntu-ports/"
+        )
+        APT_OPTS=(
+          -o Acquire::Retries=3
+          -o Acquire::By-Hash=yes
+          -o Acquire::Languages=none
+          -o Acquire::http::No-Cache=true
+          -o Acquire::http::No-Store=true
+          -o Acquire::http::Pipeline-Depth=0
+          -o Acquire::BrokenProxy=true
+        )
 
-          # Add ports repository for arm64 architecture
+        write_ports_source() {
+          local uri="$1"
           printf "%s\n" \
             "Types: deb" \
-            "URIs: http://ports.ubuntu.com/ubuntu-ports/" \
+            "URIs: ${uri}" \
             "Suites: noble noble-updates noble-backports noble-security" \
             "Components: main restricted universe multiverse" \
             "Architectures: arm64" \
             "Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg" | sudo tee /etc/apt/sources.list.d/ports.sources >/dev/null
+        }
 
+        if [ "${ENABLE_ARM64_PORTS}" = "true" ]; then
+          # Restrict default sources to amd64 to avoid 404s on arm64 package lists
+          sudo sed -i 's/Types: deb/Types: deb\nArchitectures: amd64/g' /etc/apt/sources.list.d/ubuntu.sources
+          write_ports_source "${PORTS_MIRRORS[0]}"
           sudo dpkg --add-architecture arm64
         fi
 
         apt_update() {
-          local attempt
-          for attempt in 1 2 3; do
-            if sudo apt-get update -o Acquire::Retries=3 -o Acquire::By-Hash=yes -o Acquire::Languages=none; then
+          local start_idx="${1:-0}"
+          local offset idx
+          for offset in 0 1 2; do
+            idx=$(( (start_idx + offset) % ${#PORTS_MIRRORS[@]} ))
+            if [ "${ENABLE_ARM64_PORTS}" = "true" ]; then
+              write_ports_source "${PORTS_MIRRORS[$idx]}"
+            fi
+            if sudo apt-get update "${APT_OPTS[@]}"; then
               return 0
             fi
             sudo rm -rf /var/lib/apt/lists/*
@@ -49,13 +71,13 @@ runs:
           return 1
         }
 
-        apt_update
-        for attempt in 1 2 3; do
+        apt_update 0
+        for attempt in 0 1 2; do
           # shellcheck disable=SC2086
-          if sudo apt-get install -y -o Acquire::Retries=3 -o Acquire::Languages=none --no-install-recommends ${APT_PACKAGES}; then
+          if sudo apt-get install -y "${APT_OPTS[@]}" --no-install-recommends ${APT_PACKAGES}; then
             exit 0
           fi
           sleep 5
-          apt_update
+          apt_update $((attempt + 1))
         done
         exit 1
