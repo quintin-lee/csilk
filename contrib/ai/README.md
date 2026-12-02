@@ -1,5 +1,11 @@
 # csilk-ai (`csilk_ai`)
 
+<!-- csilk-contrib-meta
+Owner: quintin
+Tier: maintenance
+Review-By: 2027-06-30
+-->
+
 Standalone LLM client drivers (OpenAI, Anthropic, Ollama), AI conversation context manager, AI trace structures, and JSON-Schema tool registry extracted from `csilk`.
 
 ## Dependencies

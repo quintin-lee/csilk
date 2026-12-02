@@ -1,5 +1,11 @@
 # csilk-mcp (`csilk_mcp`)
 
+<!-- csilk-contrib-meta
+Owner: quintin
+Tier: maintenance
+Review-By: 2027-06-30
+-->
+
 Standalone Model Context Protocol (MCP) JSON-RPC 2.0 server, client, SSE/WebSocket bridge, and stdio subprocess pool extracted from `csilk`.
 
 ## Dependencies

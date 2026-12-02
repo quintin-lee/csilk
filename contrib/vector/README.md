@@ -1,5 +1,11 @@
 # csilk-vector (`csilk_vector`)
 
+<!-- csilk-contrib-meta
+Owner: quintin
+Tier: maintenance
+Review-By: 2027-06-30
+-->
+
 Standalone embedded HNSW vector index, SIMD distance kernels, and Milvus/Qdrant HTTP drivers extracted from `csilk`.
 
 ## Dependencies

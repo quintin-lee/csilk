@@ -1,5 +1,11 @@
 # csilk-workflow (`csilk_workflow`)
 
+<!-- csilk-contrib-meta
+Owner: quintin
+Tier: maintenance
+Review-By: 2027-06-30
+-->
+
 Standalone AI Workflow DAG engine, YAML DSL loader, distributed Grid scheduler, Agent Skill sandbox, and ReAct loop extracted from `csilk`.
 
 ## Dependencies

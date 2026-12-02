@@ -1,5 +1,11 @@
 # csilk-wasm (`csilk_wasm`) [Experimental]
 
+<!-- csilk-contrib-meta
+Owner: quintin
+Tier: experimental
+Review-By: 2027-06-30
+-->
+
 Standalone WebAssembly plugin & WASI sandbox runtime backed by Bytecode Alliance **WAMR (`WAMR-2.4.4`)**, extracted from `csilk`.
 
 ## Dependencies

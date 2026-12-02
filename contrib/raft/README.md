@@ -1,5 +1,11 @@
 # csilk-raft (`csilk_raft`)
 
+<!-- csilk-contrib-meta
+Owner: quintin
+Tier: maintenance
+Review-By: 2027-06-30
+-->
+
 Standalone Raft consensus engine (leader election, log replication, WAL + io_uring, snapshots, and membership reconfiguration) extracted from `csilk`.
 
 ## Dependencies

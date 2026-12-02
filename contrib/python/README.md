@@ -1,5 +1,11 @@
 # contrib/python — Deprecated Python Wrappers
 
+<!-- csilk-contrib-meta
+Owner: quintin
+Tier: deprecated
+Review-By: 2027-06-30
+-->
+
 This directory holds the experimental/deprecated `ctypes` Python bindings extracted from the main `csilk` Python package alongside their C modules (`ai`, `vector`, `workflow`, `worker`, `mcp`, `permission`).
 
 ## Status

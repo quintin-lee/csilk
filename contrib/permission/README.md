@@ -1,5 +1,11 @@
 # csilk-permission (`csilk_permission`)
 
+<!-- csilk-contrib-meta
+Owner: quintin
+Tier: active
+Review-By: 2027-06-30
+-->
+
 Standalone pluggable RBAC permission facade, route-metadata auto-middleware, and built-in `simple` rule driver extracted from `csilk`.
 
 ## Dependencies

@@ -1,5 +1,11 @@
 # csilk-h3 (`csilk_http3`)
 
+<!-- csilk-contrib-meta
+Owner: quintin
+Tier: active
+Review-By: 2027-06-30
+-->
+
 Experimental HTTP/3 (RFC 9114) and QUIC transport package extracted from `csilk`. Builds against system `ngtcp2` / `ngtcp2_crypto_ossl` / `nghttp3` when available, or compiles cleanly in fail-closed (`ENOTSUP`) mode when absent. Integrates with `csilk` via the public `CSILK_CAP_H3_TRANSPORT_SPI` (`<csilk/core/h3_spi.h>`).
 
 ## Dependencies

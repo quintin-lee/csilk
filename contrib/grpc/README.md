@@ -1,5 +1,11 @@
 # csilk-grpc (`csilk_grpc`)
 
+<!-- csilk-contrib-meta
+Owner: quintin
+Tier: active
+Review-By: 2027-06-30
+-->
+
 Standalone gRPC wire framing codec, metadata/trailer parser, streaming reader, and HTTP/JSON transcoding gateway middleware extracted from `csilk`.
 
 ## Dependencies

@@ -49,7 +49,7 @@ NPROC="$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
 if [ "$WEB_ONLY" -eq 1 ]; then
   PACKAGES=(grpc permission http3)
 else
-  PACKAGES=(csv vector raft grpc permission http3 ai workflow mcp)
+  PACKAGES=(vector raft grpc permission http3 ai workflow mcp)
 fi
 if [ "$WITH_WASM" -eq 1 ]; then
   PACKAGES+=(wasm)
