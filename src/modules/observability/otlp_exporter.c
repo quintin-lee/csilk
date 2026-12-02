@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "otlp_internal.h"
 
 /**
  * @brief Internal OTLP Exporter state structure.
@@ -99,8 +100,8 @@ csilk_otlp_exporter_record_span(csilk_otlp_exporter_t* exp, const csilk_otlp_spa
  * @param buf_size Capacity of @p out_buf.
  * @return Number of exported spans, or -1 on error.
  */
-int
-csilk_otlp_exporter_export_json(csilk_otlp_exporter_t* exp, char* out_buf, size_t buf_size)
+CSILK_INTERNAL int
+_csilk_otlp_exporter_export_json(csilk_otlp_exporter_t* exp, char* out_buf, size_t buf_size)
 {
     if (!exp || !out_buf || buf_size == 0) {
         return -1;
@@ -173,7 +174,7 @@ otlp_wrap_grpc_frame(const uint8_t* payload, size_t payload_len, uint8_t* out_bu
 /**
  * @brief Serialize buffered spans into an OTLP/gRPC binary frame.
  *
- * First renders the spans to OTLP/JSON via csilk_otlp_exporter_export_json()
+ * First renders the spans to OTLP/JSON via _csilk_otlp_exporter_export_json()
  * (which also flushes the buffer), then wraps that JSON in a standard 5-byte
  * gRPC frame (uncompressed, big-endian length prefix).
  *
@@ -192,7 +193,7 @@ csilk_otlp_exporter_export_grpc(csilk_otlp_exporter_t* exp, uint8_t* out_buf, si
     }
 
     char json_buf[4096] = {0};
-    int  count = csilk_otlp_exporter_export_json(exp, json_buf, sizeof(json_buf));
+    int  count = _csilk_otlp_exporter_export_json(exp, json_buf, sizeof(json_buf));
     if (count <= 0) {
         return -1;
     }
@@ -222,7 +223,7 @@ _exporter_worker_fn(void* arg)
             break;
         }
 
-        int exported = csilk_otlp_exporter_export_json(exp, batch_buf, sizeof(batch_buf));
+        int exported = _csilk_otlp_exporter_export_json(exp, batch_buf, sizeof(batch_buf));
         if (exported > 0 && cb) {
             cb(batch_buf, udata);
         }

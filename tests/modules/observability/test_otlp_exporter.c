@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "csilk/csilk.h"
+#include "modules/observability/otlp_internal.h"
 
 static void
 test_otlp_exporter_basic()
@@ -25,7 +26,7 @@ test_otlp_exporter_basic()
     csilk_otlp_exporter_record_span(exp, &span1);
 
     char json_buf[1024] = {0};
-    int  count = csilk_otlp_exporter_export_json(exp, json_buf, sizeof(json_buf));
+    int  count = _csilk_otlp_exporter_export_json(exp, json_buf, sizeof(json_buf));
 
     assert(count == 1);
     assert(strstr(json_buf, "resourceSpans") != NULL);

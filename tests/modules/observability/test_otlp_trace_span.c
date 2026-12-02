@@ -10,6 +10,7 @@
 #include "csilk/csilk.h"
 #include "csilk/observability/otlp_trace.h"
 #include "csilk/test/test.h"
+#include "modules/observability/otlp_internal.h"
 
 #define OTLP_TEST_PORT 18397
 static _Atomic(csilk_server_t*) g_test_srv = nullptr;
@@ -239,7 +240,7 @@ test_otlp_batch_exporter_lifecycle(void)
 
     /* Export JSON */
     char out_buf[8192];
-    int  exported = csilk_otlp_exporter_export_json(exp, out_buf, sizeof(out_buf));
+    int  exported = _csilk_otlp_exporter_export_json(exp, out_buf, sizeof(out_buf));
     assert(exported >= 0);
 
     /* Record more spans, then gRPC frame export */
@@ -354,11 +355,11 @@ test_otlp_export_ui_and_sampling(void)
 
     char   small[8];
     size_t out_len = 0;
-    assert(csilk_otlp_export_span_json(nullptr, small, sizeof(small), &out_len) == -1);
-    assert(csilk_otlp_export_span_json(child, small, sizeof(small), &out_len) == -1);
+    assert(_csilk_otlp_export_span_json(nullptr, small, sizeof(small), &out_len) == -1);
+    assert(_csilk_otlp_export_span_json(child, small, sizeof(small), &out_len) == -1);
 
     char json_buf[2048];
-    assert(csilk_otlp_export_span_json(child, json_buf, sizeof(json_buf), &out_len) == 0);
+    assert(_csilk_otlp_export_span_json(child, json_buf, sizeof(json_buf), &out_len) == 0);
     assert(out_len > 0);
     assert(strstr(json_buf, "parentSpanId") != nullptr);
     assert(strstr(json_buf, "durationMs") != nullptr);

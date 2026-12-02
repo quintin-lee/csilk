@@ -19,6 +19,7 @@
 #include "csilk/core/trace_hooks.h"
 #include "csilk/csilk.h"
 #include "csilk/observability/otlp_trace.h"
+#include "otlp_internal.h"
 
 #define OTLP_SPAN_BUF_CAP 2048 /* default; overridable via csilk_otlp_tracer_set_buffer_size */
 #define OTLP_SAMPLE_RATE_DEFAULT 1000 /* sample 1/1000 when buffer is full */
@@ -741,11 +742,11 @@ csilk_otlp_serve_apm_ui(csilk_app_t* app, const char* path)
     csilk_app_add_route(app, "GET", "/admin/api/telemetry/spans", csilk_otlp_apm_spans_handler);
 }
 
-int
-csilk_otlp_export_span_json(const csilk_otlp_span_t* span,
-                            char*                    out_buf,
-                            size_t                   cap,
-                            size_t*                  out_len)
+CSILK_INTERNAL int
+_csilk_otlp_export_span_json(const csilk_otlp_span_t* span,
+                             char*                    out_buf,
+                             size_t                   cap,
+                             size_t*                  out_len)
 {
     if (!span || !out_buf || cap == 0) {
         return -1;

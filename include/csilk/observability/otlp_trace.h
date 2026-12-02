@@ -17,6 +17,20 @@
 extern "C" {
 #endif
 
+/** @brief OpenTelemetry Span record structure. */
+typedef struct {
+    char     trace_id[33];       /**< Hex 16-byte Trace ID. */
+    char     span_id[17];        /**< Hex 8-byte Span ID. */
+    char     parent_span_id[17]; /**< Parent Span ID or empty string. */
+    char     name[128];          /**< Span operation name (e.g., "GET /api/v1/users"). */
+    uint64_t start_time_ns;      /**< Start timestamp in nanoseconds. */
+    uint64_t end_time_ns;        /**< End timestamp in nanoseconds. */
+    int      status_code;        /**< HTTP status code (200, 500, etc.). */
+} csilk_otlp_span_t;
+
+/** @brief Opaque OTLP Exporter instance handle. */
+typedef struct csilk_otlp_exporter_s csilk_otlp_exporter_t;
+
 /**
  * @brief Starts a new OpenTelemetry Trace Span.
  * @param name Operation name.
@@ -96,19 +110,65 @@ void csilk_otlp_tracer_set_sample_rate(int rate);
  */
 void csilk_otlp_tracer_set_buffer_size(size_t cap);
 
-/**
- * @brief Export a single OTLP span and its sidecar attributes to JSON format.
- *
- * @param span Span handle.
- * @param out_buf Destination JSON buffer.
- * @param cap Capacity of out_buf.
- * @param out_len Destination pointer to receive the written string length.
- * @return 0 on success, -1 on buffer overflow or serialization error.
- */
-int csilk_otlp_export_span_json(const csilk_otlp_span_t* span,
-                                char*                    out_buf,
-                                size_t                   cap,
-                                size_t*                  out_len);
+/* --- OpenTelemetry (OTLP) Tracing Middleware --- */
+
+/** @brief OpenTelemetry W3C Trace Context middleware.
+ * Parses incoming W3C 'traceparent' header or generates a new trace ID & span ID,
+ * sets response headers ('traceparent' & 'X-Trace-Id'), and stores trace context in storage.
+ * @param c Request context. */
+void csilk_trace_middleware(csilk_ctx_t* c);
+
+/** @brief Get the active W3C trace ID from request context.
+ * @param c Request context.
+ * @return Hex string of the 16-byte trace_id. */
+const char* csilk_ctx_get_trace_id(csilk_ctx_t* c);
+
+/** @brief Get the active W3C span ID from request context.
+ * @param c Request context.
+ * @return Hex string of the 8-byte span_id. */
+const char* csilk_ctx_get_span_id(csilk_ctx_t* c);
+
+/* --- OpenTelemetry (OTLP) Span Exporter --- */
+
+/** @brief Create a new OTLP Span Exporter instance.
+ * @param endpoint_url Collector endpoint URL (e.g., "http://localhost:4318/v1/traces").
+ * @param batch_size Maximum spans to buffer before flush.
+ * @return Exporter handle. */
+csilk_otlp_exporter_t* csilk_otlp_exporter_new(const char* endpoint_url, int batch_size);
+
+/** @brief Buffer a span for export.
+ * @param exp Exporter handle.
+ * @param span Span data to record. */
+void csilk_otlp_exporter_record_span(csilk_otlp_exporter_t* exp, const csilk_otlp_span_t* span);
+
+/** @brief Encapsulate buffered OTLP spans into a 5-byte gRPC binary frame for OTLP/gRPC collectors.
+ * @param exp Exporter handle.
+ * @param[out] out_buf Output binary buffer.
+ * @param buf_size Capacity of output buffer.
+ * @return Total binary gRPC frame length in bytes, or -1 on error. */
+int csilk_otlp_exporter_export_grpc(csilk_otlp_exporter_t* exp, uint8_t* out_buf, size_t buf_size);
+
+/** @brief Start background asynchronous span export worker thread.
+ * @param exp Exporter handle.
+ * @param flush_interval_ms Flush interval in milliseconds (defaults to 1000 if <= 0).
+ * @return 0 on success, -1 on error. */
+int csilk_otlp_exporter_start(csilk_otlp_exporter_t* exp, int flush_interval_ms);
+
+/** @brief Stop background asynchronous span export worker thread.
+ * @param exp Exporter handle. */
+void csilk_otlp_exporter_stop(csilk_otlp_exporter_t* exp);
+
+/** @brief Set custom flush callback invoked by the background worker.
+ * @param exp Exporter handle.
+ * @param cb Callback receiving serialized OTLP JSON string and user data.
+ * @param user_data User context pointer. */
+void csilk_otlp_exporter_set_flush_cb(csilk_otlp_exporter_t* exp,
+                                      void (*cb)(const char* json, void* user_data),
+                                      void* user_data);
+
+/** @brief Free an OTLP Exporter instance.
+ * @param exp Exporter handle. */
+void csilk_otlp_exporter_free(csilk_otlp_exporter_t* exp);
 
 #ifdef __cplusplus
 }
