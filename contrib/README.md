@@ -7,23 +7,23 @@ Standalone extension packages extracted from the `csilk` core repository ahead o
 ```mermaid
 flowchart BT
     csilk["csilk (Core + mq + http + app)"]
-    csv["contrib/csv"]
     vector["contrib/vector"]
     raft["contrib/raft"]
     grpc["contrib/grpc"]
     permission["contrib/permission"]
     http3["contrib/http3"]
+    dbdrv["contrib/db-drivers"]
     ai["contrib/ai"]
     wasm["contrib/wasm (experimental)"]
     workflow["contrib/workflow"]
     mcp["contrib/mcp"]
 
-    csv --> csilk
     vector --> csilk
     raft --> csilk
     grpc --> csilk
     permission --> csilk
     http3 --> csilk
+    dbdrv --> csilk
     ai --> csilk
     wasm --> csilk
     workflow --> csilk
@@ -41,21 +41,35 @@ All extracted packages stay in-repo under `contrib/` and are governed by four ex
 
 | Tier | Packages | Policy |
 |---|---|---|
-| **Web & Protocol Extensions (Active)** | `http3`, `grpc`, `permission` | Core-adjacent HTTP/gateway extensions; actively evolved alongside Web Core SPIs. |
+| **Web & Protocol Extensions (Active)** | `http3`, `grpc`, `permission`, `db-drivers` | Core-adjacent HTTP/gateway/DB extensions; actively evolved alongside Web Core & `csilk_db` SPIs. |
 | **AI, Agent & Consensus Ecosystem (Maintenance)** | `ai`, `workflow`, `mcp`, `vector`, `raft` | Feature-complete in-repo extensions; bugfix and SPI-compatibility maintenance only. |
 | **Experimental** | `wasm` | Requires WAMR (`WAMR-2.4.4`); opt-in build (`--with-wasm`). |
-| **Retired / Deprecated** | `csv`, `python` | Frozen/legacy reference wrappers; no new features planned. |
+| **Retired / Deprecated** | `python` | Frozen legacy Python wrappers for the AI/agent packages; no new features planned. (`csv` was removed from the repository.) |
+
+## Package Metadata (enforced)
+
+Every package README carries a machine-readable block that `scripts/check_tier_gates.sh` validates:
+
+```
+<!-- csilk-contrib-meta
+Owner: <maintainer>
+Tier: active | maintenance | experimental | deprecated
+Review-By: YYYY-MM-DD
+-->
+```
+
+The gate fails when the block is missing, the tier is unknown, or `Review-By` is in the past. At each review the owner either renews the date, changes the tier, or proposes removal (deprecated packages are removed at the next SOVERSION bump).
 
 ## Packages & Dependencies
 
 | Package | CMake Target | Dependencies on `csilk` | Upstream `contrib/` Deps | External Libraries | Stability |
 |---|---|---|---|---|---|
-| [`csv/`](csv/README.md) | `csilk_csv::csv` | `csilk::base` | None | None | Retired / Standalone |
 | [`vector/`](vector/README.md) | `csilk_vector::vector` | `csilk::runtime`, `csilk::base` | None | `CURL::libcurl`, `libm` | Contrib |
 | [`raft/`](raft/README.md) | `csilk_raft::raft` | `csilk::runtime`, `csilk::base` | None | `Threads`, `libm` | Contrib |
 | [`grpc/`](grpc/README.md) | `csilk_grpc::grpc` | `csilk::http`, `csilk::runtime`, `csilk::base` | None | None | Contrib |
 | [`permission/`](permission/README.md) | `csilk_permission::permission` | `csilk::http`, `csilk::runtime`, `csilk::base` | None | None | Contrib |
 | [`http3/`](http3/README.md) | `csilk_http3::http3` | `csilk::http`, `csilk::runtime`, `csilk::base` (`h3_spi.h`) | None | `ngtcp2`, `nghttp3`, `OpenSSL` | Contrib |
+| [`db-drivers/`](db-drivers/README.md) | `csilk_db_drivers::db_drivers` | `csilk::db` | None | Optional `libmysqlclient`, `hiredis`, `libmongoc-1.0` | Active |
 | [`ai/`](ai/README.md) | `csilk_ai::ai` | `csilk::http`, `csilk::runtime`, `csilk::base` | None | `CURL::libcurl`, `libm`, `libdl` | Contrib |
 | [`wasm/`](wasm/README.md) | `csilk_wasm::wasm` | `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base` | Optional: `csilk_workflow` (tests only) | WAMR (`WAMR-2.4.4`), `Threads` | Experimental |
 | [`workflow/`](workflow/README.md) | `csilk_workflow::workflow` | `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base`, `csilk::mq` | `csilk_ai`, `csilk_vector`, `csilk_raft` | `libyaml`, `Threads`, `libm` | Contrib |
@@ -74,7 +88,7 @@ cmake --install build_csilk --prefix /tmp/csilk-prefix
 
 Then build any individual package in topological order:
 
-1. Leaf packages (depend only on `csilk`): `csv`, `vector`, `raft`, `grpc`, `permission`, `http3`, `ai`, `wasm`
+1. Leaf packages (depend only on `csilk`): `vector`, `raft`, `grpc`, `permission`, `http3`, `db-drivers`, `ai`, `wasm`
 2. Composite tier 1 (depends on `csilk` + `ai` + `vector` + `raft`): `workflow`
 3. Composite tier 2 (depends on `csilk` + `ai` + `workflow`): `mcp`
 

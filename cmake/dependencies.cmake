@@ -268,29 +268,8 @@ configure_file(
   @ONLY
 )
 
-# ── Optional Database Client Drivers ──────────────────────────────────────
+# ── Optional Database Client Drivers (built-in: PostgreSQL; MySQL/Redis/MongoDB live in contrib/db-drivers) ──
 if(CSILK_ENABLE_DB)
-# Find MySQL
-find_library(MYSQL_LIB NAMES mysqlclient libmysqlclient)
-if(MYSQL_LIB)
-  message(STATUS "Found MySQL client library: ${MYSQL_LIB}")
-  find_path(MYSQL_INCLUDE_DIR mysql.h PATHS /usr/include/mysql /usr/local/include/mysql)
-  if(MYSQL_INCLUDE_DIR)
-    include_directories(${MYSQL_INCLUDE_DIR})
-    message(STATUS "Found MySQL include dir: ${MYSQL_INCLUDE_DIR}")
-    if(NOT TARGET csilk::mysql)
-      add_library(csilk::mysql INTERFACE IMPORTED)
-      set_target_properties(csilk::mysql PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${MYSQL_INCLUDE_DIR}"
-        INTERFACE_LINK_LIBRARIES "${MYSQL_LIB}"
-      )
-    endif()
-    set(CSILK_HAS_MYSQL TRUE)
-  endif()
-else()
-  message(STATUS "MySQL client library not found — mysql driver will not build")
-endif()
-
 # Find PostgreSQL
 find_library(PQ_LIB NAMES pq libpq)
 if(PQ_LIB)
@@ -310,51 +289,5 @@ if(PQ_LIB)
   endif()
 else()
   message(STATUS "PostgreSQL client library not found — postgres driver will not build")
-endif()
-
-# Find MongoDB
-find_library(MONGOC_LIB NAMES mongoc-1.0)
-find_library(BSON_LIB NAMES bson-1.0)
-if(MONGOC_LIB AND BSON_LIB)
-  message(STATUS "Found MongoDB client library: ${MONGOC_LIB}")
-  find_path(MONGOC_INCLUDE_DIR mongoc/mongoc.h PATHS /usr/include/libmongoc-1.0 /usr/local/include/libmongoc-1.0)
-  find_path(BSON_INCLUDE_DIR bson/bson.h PATHS /usr/include/libbson-1.0 /usr/local/include/libbson-1.0)
-  if(MONGOC_INCLUDE_DIR AND BSON_INCLUDE_DIR)
-    include_directories(${MONGOC_INCLUDE_DIR})
-    include_directories(${BSON_INCLUDE_DIR})
-    message(STATUS "Found MongoDB include dir: ${MONGOC_INCLUDE_DIR}")
-    if(NOT TARGET csilk::mongoc)
-      add_library(csilk::mongoc INTERFACE IMPORTED)
-      set_target_properties(csilk::mongoc PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${MONGOC_INCLUDE_DIR};${BSON_INCLUDE_DIR}"
-        INTERFACE_LINK_LIBRARIES "${MONGOC_LIB};${BSON_LIB}"
-      )
-    endif()
-    set(HAS_MONGODB TRUE)
-    set(CSILK_HAS_MONGODB TRUE)
-  endif()
-else()
-  message(STATUS "MongoDB client library not found — mongodb driver will not build")
-endif()
-
-# Find Redis (hiredis)
-find_library(HIREDIS_LIB NAMES hiredis)
-if(HIREDIS_LIB)
-  message(STATUS "Found hiredis library: ${HIREDIS_LIB}")
-  find_path(HIREDIS_INCLUDE_DIR hiredis/hiredis.h PATHS /usr/include /usr/local/include)
-  if(HIREDIS_INCLUDE_DIR)
-    include_directories(${HIREDIS_INCLUDE_DIR})
-    message(STATUS "Found hiredis include dir: ${HIREDIS_INCLUDE_DIR}")
-    if(NOT TARGET csilk::hiredis)
-      add_library(csilk::hiredis INTERFACE IMPORTED)
-      set_target_properties(csilk::hiredis PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${HIREDIS_INCLUDE_DIR}"
-        INTERFACE_LINK_LIBRARIES "${HIREDIS_LIB}"
-      )
-    endif()
-    set(CSILK_HAS_REDIS TRUE)
-  endif()
-else()
-  message(STATUS "hiredis library not found — redis driver will not build")
 endif()
 endif() # CSILK_ENABLE_DB

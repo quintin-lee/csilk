@@ -18,7 +18,8 @@
 #include "csilk/core/plugin_spi.h"
 #include "csilk/csilk.h"
 #include "csilk/drivers/db.h"
-#include "modules/db/redis_internal.h"
+#include "csilk/drivers/db_extra.h"
+#include "redis_internal.h"
 
 typedef struct {
     csilk_storage_driver_t base;

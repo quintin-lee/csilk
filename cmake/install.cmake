@@ -14,6 +14,8 @@ foreach(_opt_mod
     csilk_db
     csilk_mq
     csilk_observability
+    csilk_openapi
+    csilk_middleware
 )
   if(TARGET ${_opt_mod})
     list(APPEND CSILK_INSTALL_TARGETS ${_opt_mod})
@@ -52,6 +54,8 @@ if(CSILK_BUILD_SHARED)
         csilk_db_shared
         csilk_mq_shared
         csilk_observability_shared
+        csilk_openapi_shared
+        csilk_middleware_shared
     )
       if(TARGET ${_opt_mod_shared})
         list(APPEND CSILK_SHARED_INSTALL_TARGETS ${_opt_mod_shared})
@@ -79,6 +83,12 @@ endif()
 if(NOT CSILK_ENABLE_OBSERVABILITY)
     list(APPEND _csilk_header_excludes REGEX "/csilk/observability(/|$)" EXCLUDE)
 endif()
+if(NOT CSILK_ENABLE_MIDDLEWARE)
+    list(APPEND _csilk_header_excludes REGEX "/csilk/middleware(/|$)" EXCLUDE)
+endif()
+if(NOT CSILK_ENABLE_OPENAPI)
+    list(APPEND _csilk_header_excludes REGEX "/csilk/openapi(/|$)" EXCLUDE)
+endif()
 install(DIRECTORY include/
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
     ${_csilk_header_excludes}
@@ -92,7 +102,9 @@ endif()
 # template).
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/include/csilk/version.h
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/csilk)
-install(DIRECTORY share/swagger-ui/ DESTINATION ${CMAKE_INSTALL_DATADIR}/csilk/swagger-ui)
+if(CSILK_ENABLE_OPENAPI)
+    install(DIRECTORY share/swagger-ui/ DESTINATION ${CMAKE_INSTALL_DATADIR}/csilk/swagger-ui)
+endif()
 
 # ── CMake Package Configuration (csilk-targets.cmake & csilk-config.cmake) ──
 install(EXPORT csilk-targets
@@ -174,20 +186,9 @@ set(CSILK_MQ_PC_LIBS_PRIVATE "")
 # DB
 set(CSILK_DB_PC_REQUIRES_PRIVATE "sqlite3")
 set(CSILK_DB_PC_LIBS_PRIVATE "-lsqlite3")
-if(CSILK_HAS_MYSQL)
-  string(APPEND CSILK_DB_PC_LIBS_PRIVATE " -lmysqlclient")
-endif()
 if(CSILK_HAS_POSTGRES)
   string(APPEND CSILK_DB_PC_REQUIRES_PRIVATE " libpq")
   string(APPEND CSILK_DB_PC_LIBS_PRIVATE " -lpq")
-endif()
-if(CSILK_HAS_REDIS)
-  string(APPEND CSILK_DB_PC_REQUIRES_PRIVATE " hiredis")
-  string(APPEND CSILK_DB_PC_LIBS_PRIVATE " -lhiredis")
-endif()
-if(CSILK_HAS_MONGODB)
-  string(APPEND CSILK_DB_PC_REQUIRES_PRIVATE " libmongoc-1.0")
-  string(APPEND CSILK_DB_PC_LIBS_PRIVATE " -lmongoc-1.0 -lbson-1.0")
 endif()
 
 # Observability
@@ -198,6 +199,22 @@ if(NOT APPLE AND NOT WIN32)
   set(CSILK_OBSERVABILITY_PC_LIBS_PRIVATE "-lpthread")
 endif()
 
+# middleware
+set(CSILK_MIDDLEWARE_PC_REQUIRES "csilk-app csilk-http csilk-runtime csilk-base")
+set(CSILK_MIDDLEWARE_PC_REQUIRES_PRIVATE "")
+set(CSILK_MIDDLEWARE_PC_LIBS_PRIVATE "")
+if(NOT APPLE AND NOT WIN32)
+  set(CSILK_MIDDLEWARE_PC_LIBS_PRIVATE "-lpthread")
+endif()
+
+# openapi
+set(CSILK_OPENAPI_PC_REQUIRES "csilk-app csilk-http csilk-runtime csilk-base")
+set(CSILK_OPENAPI_PC_REQUIRES_PRIVATE "")
+set(CSILK_OPENAPI_PC_LIBS_PRIVATE "")
+if(NOT APPLE AND NOT WIN32)
+  set(CSILK_OPENAPI_PC_LIBS_PRIVATE "-lpthread")
+endif()
+
 # Umbrella static closure. Requires lists pull the enabled CSilk archives;
 # Libs.private supplies implementation dependencies for --static consumers.
 set(CSILK_PC_REQUIRES "csilk-app csilk-http csilk-runtime csilk-base")
@@ -206,17 +223,8 @@ set(CSILK_PC_CFLAGS "")
 if(CSILK_ENABLE_DB)
   string(APPEND CSILK_PC_REQUIRES " csilk-db")
   string(APPEND CSILK_PC_LIBS_PRIVATE " -lsqlite3")
-  if(CSILK_HAS_MYSQL)
-    string(APPEND CSILK_PC_LIBS_PRIVATE " -lmysqlclient")
-  endif()
   if(CSILK_HAS_POSTGRES)
     string(APPEND CSILK_PC_LIBS_PRIVATE " -lpq")
-  endif()
-  if(CSILK_HAS_REDIS)
-    string(APPEND CSILK_PC_LIBS_PRIVATE " -lhiredis")
-  endif()
-  if(CSILK_HAS_MONGODB)
-    string(APPEND CSILK_PC_LIBS_PRIVATE " -lmongoc-1.0 -lbson-1.0")
   endif()
 endif()
 if(CSILK_ENABLE_MQ)
@@ -224,6 +232,12 @@ if(CSILK_ENABLE_MQ)
 endif()
 if(CSILK_ENABLE_OBSERVABILITY)
   string(APPEND CSILK_PC_REQUIRES " csilk-observability")
+endif()
+if(CSILK_ENABLE_MIDDLEWARE)
+  string(APPEND CSILK_PC_REQUIRES " csilk-middleware")
+endif()
+if(CSILK_ENABLE_OPENAPI)
+  string(APPEND CSILK_PC_REQUIRES " csilk-openapi")
 endif()
 if(CSILK_USE_URING)
   string(APPEND CSILK_PC_LIBS_PRIVATE " -luring -lpthread -lm")

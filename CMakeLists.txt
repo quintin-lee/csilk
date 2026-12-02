@@ -107,33 +107,12 @@ if(LLHTTP_SOURCES)
   list(APPEND CSILK_SOURCES ${LLHTTP_SOURCES})
 endif()
 
-# Conditional driver sources
+# Conditional driver sources (PostgreSQL built-in; MySQL/Redis/MongoDB live in contrib/db-drivers)
 if(CSILK_ENABLE_DB)
-  if(MYSQL_LIB AND MYSQL_INCLUDE_DIR)
-    list(APPEND CSILK_DB_SOURCES src/modules/db/mysql.c
-                                 src/modules/db/mysql_async.c)
-    list(APPEND CSILK_SOURCES src/modules/db/mysql.c
-                              src/modules/db/mysql_async.c)
-    set(CSILK_HAS_MYSQL TRUE)
-  endif()
-
   if(PQ_LIB AND PQ_INCLUDE_DIR)
     list(APPEND CSILK_DB_SOURCES src/modules/db/postgres.c)
     list(APPEND CSILK_SOURCES src/modules/db/postgres.c)
     set(CSILK_HAS_POSTGRES TRUE)
-  endif()
-
-  if(HAS_MONGODB)
-    list(APPEND CSILK_DB_SOURCES src/modules/db/mongodb.c)
-    list(APPEND CSILK_SOURCES src/modules/db/mongodb.c)
-  endif()
-
-  if(HIREDIS_LIB AND HIREDIS_INCLUDE_DIR)
-    list(APPEND CSILK_DB_SOURCES src/modules/db/redis.c
-                                 src/modules/db/redis_storage.c)
-    list(APPEND CSILK_SOURCES src/modules/db/redis.c
-                              src/modules/db/redis_storage.c)
-    set(CSILK_HAS_REDIS TRUE)
   endif()
 endif()
 
@@ -249,6 +228,8 @@ if(CSILK_BUILD_TESTS AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
           -DCSILK_ENABLE_DB=${CSILK_ENABLE_DB}
           -DCSILK_ENABLE_MQ=${CSILK_ENABLE_MQ}
           -DCSILK_ENABLE_OBSERVABILITY=${CSILK_ENABLE_OBSERVABILITY}
+          -DCSILK_ENABLE_MIDDLEWARE=${CSILK_ENABLE_MIDDLEWARE}
+          -DCSILK_ENABLE_OPENAPI=${CSILK_ENABLE_OPENAPI}
           -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
           -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
           -DUSE_ASAN=${USE_ASAN}

@@ -184,45 +184,51 @@ set(CSILK_APP_TESTS
 
 # -- Middleware tests --
 set(CSILK_MIDDLEWARE_TESTS
-    test_auth
     test_cors
     test_cors_ext
-    test_csrf
-    test_csrf_ext
-    test_csrf_whitelist
     test_gzip
     test_jwt
     test_logger
     test_logger_ext
     test_metrics
     test_multipart
-    test_ratelimit
-    test_sliding_ratelimit
-    test_ratelimit_distributed
-    test_keyed_ratelimit_security_headers
     test_security_headers
     test_recovery
     test_recovery_ext
     test_request_id
-    test_session
-    test_session_ext
-    test_session_store
     test_sse
     test_sse_concurrent
     test_static
-    test_circuit_breaker
     test_file
     test_validate
-    test_waf
-    test_waf_filter
 )
+
+# -- Optional middleware suite (T2 csilk_middleware) tests --
+set(CSILK_MW_MODULE_TESTS)
+if(CSILK_ENABLE_MIDDLEWARE)
+  set(CSILK_MW_MODULE_TESTS
+      test_auth
+      test_csrf
+      test_csrf_ext
+      test_csrf_whitelist
+      test_ratelimit
+      test_sliding_ratelimit
+      test_ratelimit_distributed
+      test_keyed_ratelimit_security_headers
+      test_session
+      test_session_ext
+      test_session_store
+      test_circuit_breaker
+      test_waf
+      test_waf_filter
+  )
+endif()
 
 # -- Protocol tests --
 if(NOT TARGET CURL::libcurl)
   find_package(CURL QUIET)
 endif()
 set(CSILK_PROTOCOL_TESTS
-    test_swagger
     test_ws
     test_ws_room
     test_ws_concurrent
@@ -230,6 +236,14 @@ set(CSILK_PROTOCOL_TESTS
     test_h2_dispatch_lifecycle
     test_h2_header_bench
 )
+
+# -- OpenAPI / Swagger UI module (T2 csilk_openapi) tests --
+set(CSILK_OPENAPI_TESTS)
+if(CSILK_ENABLE_OPENAPI)
+  set(CSILK_OPENAPI_TESTS
+      test_swagger
+  )
+endif()
 
 # -- Security tests --
 set(CSILK_SECURITY_TESTS
@@ -261,12 +275,9 @@ if(CSILK_ENABLE_DB)
       test_db_typed_binding
       test_db_error_codes
       test_db_postgres
-      test_db_mysql
-      test_db_redis
       test_db_abstraction
       test_db_nonblocking
       test_db
-      test_mongodb
   )
 endif()
 
@@ -299,23 +310,28 @@ if(CSILK_ENABLE_OBSERVABILITY)
       test_otlp_exporter
       test_otlp_trace_span
       test_apm_dashboard_route
-      test_trace_circuit_breaker
   )
+  if(CSILK_ENABLE_MIDDLEWARE)
+    list(APPEND CSILK_OBSERVABILITY_TESTS test_trace_circuit_breaker)
+  endif()
 endif()
 
 # -- Extra / integration tests --
 set(CSILK_EXTRA_TESTS
     test_extra
     test_integration
-    test_session_integration
-    test_session_store_lifecycle
     test_middleware_chain_integration
-    test_openapi_integration
     test_sse_integration
     test_ws_integration
 )
+if(CSILK_ENABLE_OPENAPI)
+  list(APPEND CSILK_EXTRA_TESTS test_openapi_integration)
+endif()
 if(CSILK_ENABLE_OBSERVABILITY)
   list(APPEND CSILK_EXTRA_TESTS test_admin_integration)
+endif()
+if(CSILK_ENABLE_MIDDLEWARE)
+  list(APPEND CSILK_EXTRA_TESTS test_session_integration test_session_store_lifecycle)
 endif()
 if(CSILK_ENABLE_MQ AND CSILK_ENABLE_OBSERVABILITY)
   list(APPEND CSILK_EXTRA_TESTS test_integration_ext)
@@ -326,7 +342,9 @@ set(CSILK_ALL_TEST_NAMES
     ${CSILK_CORE_TESTS}
     ${CSILK_APP_TESTS}
     ${CSILK_MIDDLEWARE_TESTS}
+    ${CSILK_MW_MODULE_TESTS}
     ${CSILK_PROTOCOL_TESTS}
+    ${CSILK_OPENAPI_TESTS}
     ${CSILK_SECURITY_TESTS}
     ${CSILK_DATA_TESTS}
     ${CSILK_REFLECTION_TESTS}
@@ -374,8 +392,8 @@ target_compile_definitions(test_plugin PRIVATE
 )
 list(APPEND CSILK_ALL_TEST_NAMES test_plugin)
 
-if(TARGET CURL::libcurl)
-  add_csilk_test(test_openapi "${CMAKE_CURRENT_SOURCE_DIR}/tests/protocols/test_openapi.c")
+if(CSILK_ENABLE_OPENAPI AND TARGET CURL::libcurl)
+  add_csilk_test(test_openapi "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/openapi/test_openapi.c")
   target_link_libraries(test_openapi CURL::libcurl)
   list(APPEND CSILK_ALL_TEST_NAMES test_openapi)
 endif()
@@ -388,8 +406,16 @@ foreach(_name IN LISTS CSILK_MIDDLEWARE_TESTS)
     add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/middleware/${_name}.c")
 endforeach()
 
+foreach(_name IN LISTS CSILK_MW_MODULE_TESTS)
+    add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/middleware/${_name}.c")
+endforeach()
+
 foreach(_name IN LISTS CSILK_PROTOCOL_TESTS)
     add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/protocols/${_name}.c")
+endforeach()
+
+foreach(_name IN LISTS CSILK_OPENAPI_TESTS)
+    add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/openapi/${_name}.c")
 endforeach()
 
 foreach(_name _dir IN ZIP_LISTS CSILK_SECURITY_TESTS CSILK_SECURITY_TEST_DIRS)

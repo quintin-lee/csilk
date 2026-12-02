@@ -1,0 +1,8 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(csilk)
+
+include("${CMAKE_CURRENT_LIST_DIR}/csilk_db_drivers-targets.cmake")
+
+check_required_components(csilk_db_drivers)

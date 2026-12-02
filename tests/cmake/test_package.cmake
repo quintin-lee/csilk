@@ -26,6 +26,12 @@ endif()
 if(CSILK_ENABLE_OBSERVABILITY)
   list(APPEND _install_targets csilk_observability)
 endif()
+if(CSILK_ENABLE_MIDDLEWARE)
+  list(APPEND _install_targets csilk_middleware)
+endif()
+if(CSILK_ENABLE_OPENAPI)
+  list(APPEND _install_targets csilk_openapi)
+endif()
 
 if(CSILK_USE_URING)
   list(APPEND _install_targets uring)
@@ -46,6 +52,12 @@ if(CSILK_BUILD_SHARED)
   endif()
   if(CSILK_ENABLE_OBSERVABILITY)
     list(APPEND _install_targets csilk_observability_shared)
+  endif()
+  if(CSILK_ENABLE_MIDDLEWARE)
+    list(APPEND _install_targets csilk_middleware_shared)
+  endif()
+  if(CSILK_ENABLE_OPENAPI)
+    list(APPEND _install_targets csilk_openapi_shared)
   endif()
 endif()
 
@@ -122,11 +134,15 @@ set(_optional_pc_flags
     CSILK_ENABLE_MQ
     CSILK_ENABLE_DB
     CSILK_ENABLE_OBSERVABILITY
+    CSILK_ENABLE_MIDDLEWARE
+    CSILK_ENABLE_OPENAPI
 )
 set(_optional_pc_names
     csilk-mq
     csilk-db
     csilk-observability
+    csilk-middleware
+    csilk-openapi
 )
 
 foreach(_mod IN LISTS _expected_pc_modules)
@@ -200,7 +216,6 @@ endif()
 
 set(_verify_contrib OFF)
 if(DEFINED CSILK_SOURCE_DIR
-   AND EXISTS "${CSILK_SOURCE_DIR}/contrib/csv/CMakeLists.txt"
    AND EXISTS "${CSILK_SOURCE_DIR}/contrib/raft/CMakeLists.txt")
   set(_verify_contrib ON)
   set(_contrib_cmake_args
@@ -222,7 +237,7 @@ if(DEFINED CSILK_SOURCE_DIR
     list(APPEND _contrib_cmake_args "-DCMAKE_C_FLAGS=-fsanitize=address")
   endif()
 
-  foreach(_contrib_pkg IN ITEMS csv raft)
+  foreach(_contrib_pkg IN ITEMS raft)
     set(_contrib_bld "${CSILK_TEST_BINARY_DIR}/contrib_${_contrib_pkg}_build")
     execute_process(
         COMMAND "${CMAKE_COMMAND}" -S "${CSILK_SOURCE_DIR}/contrib/${_contrib_pkg}" -B "${_contrib_bld}" ${_contrib_cmake_args}
@@ -296,11 +311,15 @@ endif()
 set(_optional_flags
     CSILK_ENABLE_DB
     CSILK_ENABLE_MQ
-    CSILK_ENABLE_OBSERVABILITY)
+    CSILK_ENABLE_OBSERVABILITY
+    CSILK_ENABLE_MIDDLEWARE
+    CSILK_ENABLE_OPENAPI)
 set(_optional_aliases
     db
     mq
-    observability)
+    observability
+    middleware
+    openapi)
 
 foreach(_flag _alias IN ZIP_LISTS _optional_flags _optional_aliases)
   if(${_flag})
@@ -434,27 +453,7 @@ if(USE_ASAN)
 endif()
 
 if(CSILK_VERIFY_CONTRIB)
-  find_package(csilk_csv CONFIG REQUIRED)
   find_package(csilk_raft CONFIG REQUIRED)
-
-  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/ext_csv_smoke.c" [==[
-#include <assert.h>
-#include <string.h>
-#include "csilk/util/csv.h"
-
-int main(void) {
-    char buf[64];
-    int n = csilk_csv_escape(buf, sizeof(buf), "a,b");
-    assert(n > 0);
-    assert(strcmp(buf, "\"a,b\"") == 0);
-    return 0;
-}
-]==])
-  add_executable(csilk_ext_csv_smoke "${CMAKE_CURRENT_BINARY_DIR}/ext_csv_smoke.c")
-  target_link_libraries(csilk_ext_csv_smoke PRIVATE csilk_csv::csv)
-  if(USE_ASAN)
-    target_compile_options(csilk_ext_csv_smoke PRIVATE -fsanitize=address)
-  endif()
 
   file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/ext_raft_smoke.c" [==[
 #include <assert.h>
@@ -506,7 +505,9 @@ foreach(_flag IN ITEMS
     CSILK_USE_URING
     CSILK_ENABLE_DB
     CSILK_ENABLE_MQ
-    CSILK_ENABLE_OBSERVABILITY)
+    CSILK_ENABLE_OBSERVABILITY
+    CSILK_ENABLE_MIDDLEWARE
+    CSILK_ENABLE_OPENAPI)
   if(DEFINED ${_flag})
     list(APPEND _consumer_cmake_args "-DCSILK_EXPECTED_${_flag}=${${_flag}}")
   endif()
@@ -543,7 +544,7 @@ if(NOT _spi_consumer_rc EQUAL 0)
 endif()
 
 if(_verify_contrib)
-  foreach(_contrib_smoke IN ITEMS csilk_ext_csv_smoke csilk_ext_raft_smoke)
+  foreach(_contrib_smoke IN ITEMS csilk_ext_raft_smoke)
     execute_process(
         COMMAND "${_consumer}/build/${_contrib_smoke}"
         RESULT_VARIABLE _smoke_rc
@@ -554,7 +555,7 @@ if(_verify_contrib)
       message(FATAL_ERROR "out-of-tree ${_contrib_smoke} failed (rc=${_smoke_rc}):\n${_smoke_out}\n${_smoke_err}")
     endif()
   endforeach()
-  message(STATUS "contrib/csv and contrib/raft find_package + smoke run passed")
+  message(STATUS "contrib/raft find_package + smoke run passed")
 endif()
 
 message(STATUS "installed csilk package target contract passed")

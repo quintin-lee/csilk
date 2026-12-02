@@ -33,7 +33,8 @@
 
 #include "csilk/csilk.h"
 #include "csilk/drivers/db.h"
-#include "modules/db/redis_internal.h"
+#include "csilk/drivers/db_extra.h"
+#include "redis_internal.h"
 
 /**
  * @brief Parse a semicolon-delimited DSN string into connection parameters.

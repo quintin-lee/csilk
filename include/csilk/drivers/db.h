@@ -517,6 +517,36 @@ csilk_json_t* csilk_stmt_query_json(csilk_stmt_t* stmt);
 void csilk_stmt_close(csilk_stmt_t* stmt);
 
 /**
+ * @brief Allocate an opaque prepared statement wrapper for driver implementations.
+ *
+ * Used by built-in and out-of-tree DB drivers (e.g. `contrib/db-drivers`)
+ * to associate a driver-private statement handle with @p pool.
+ *
+ * @param pool    Owning connection pool (must not be NULL).
+ * @param handle  Driver-private statement handle.
+ * @return Allocated statement wrapper, or NULL on allocation failure / NULL pool.
+ */
+csilk_stmt_t* csilk_stmt_alloc(csilk_db_pool_t* pool, void* handle);
+
+/**
+ * @brief Retrieve the driver-private handle stored inside a prepared statement.
+ *
+ * @param stmt Prepared statement handle.
+ * @return Driver-private handle pointer, or NULL if @p stmt is NULL.
+ */
+void* csilk_stmt_get_handle(const csilk_stmt_t* stmt);
+
+/**
+ * @brief Release a prepared statement wrapper allocated by csilk_stmt_alloc().
+ *
+ * Intended to be called from a driver's @c stmt_close callback after freeing
+ * the driver-private handle.  Safe if @p stmt is NULL.
+ *
+ * @param stmt Prepared statement wrapper to free.
+ */
+void csilk_stmt_free(csilk_stmt_t* stmt);
+
+/**
  * @brief Create a new database pool and connect using the named driver.
  *
  * Looks up the driver by @p driver_name (must have been registered via
@@ -940,16 +970,6 @@ csilk_db_driver_t* csilk_db_get_driver(const char* name);
 void csilk_db_sqlite_init(void);
 
 /**
- * @brief Internal: Register the built-in MySQL driver.
- *
- * Called automatically by csilk_db_init.  Requires libmysqlclient.
- * Not intended for direct use.
- */
-#ifdef HAS_MYSQL
-void csilk_db_mysql_init(void);
-#endif
-
-/**
  * @brief Internal: Register the built-in PostgreSQL driver.
  *
  * Called automatically by csilk_db_init.  Requires libpq.
@@ -960,41 +980,13 @@ void csilk_db_postgres_init(void);
 #endif
 
 /**
- * @brief Internal: Register the built-in MongoDB driver.
- *
- * Called automatically by csilk_db_init. Requires libmongoc.
- * Not intended for direct use.
- */
-#ifdef HAS_MONGODB
-void csilk_db_mongodb_init(void);
-#endif
-
-/**
- * @brief Internal: Register the built-in Redis driver.
- *
- * Called automatically by csilk_db_init. Requires hiredis.
- * Not intended for direct use.
- */
-#ifdef HAS_REDIS
-void csilk_db_redis_init(void);
-
-/**
- * @brief Create a storage driver backed by a Redis connection pool.
- *
- * This allows using Redis as the backend for context storage, distributed
- * session management, and rate limiting via the csilk_storage_driver_t interface.
- *
- * @param pool  The Redis database pool (must be initialized and connected).
- * @return A heap-allocated storage driver instance, or NULL on failure.
- *         The caller is responsible for freeing the driver when shutting down.
- */
-csilk_storage_driver_t* csilk_redis_storage_driver_new(csilk_db_pool_t* pool);
-#endif
-
-/**
  * @brief Initialise the database subsystem.
  *
- * Registers all built-in drivers (SQLite3, MySQL, PostgreSQL, MongoDB, Redis).
+ * Registers the built-in drivers (SQLite3 and, when libpq is available,
+ * PostgreSQL).  Additional drivers (MySQL, Redis, MongoDB) live in the
+ * standalone `contrib/db-drivers` package and register via
+ * csilk_db_register_driver().
+ *
  * Must be called once before any csilk_db_pool_new call.
  * Safe to call multiple times.
  */

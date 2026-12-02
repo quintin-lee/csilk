@@ -26,6 +26,7 @@
 #include "csilk/core/sys_io.h"
 #include "csilk/csilk.h"
 #include "csilk/drivers/db.h"
+#include "csilk/drivers/db_extra.h"
 #include "mysql_internal.h"
 
 /* MySQL 8.0+ removed `my_bool` in favour of standard C `bool`, while MariaDB
@@ -475,7 +476,7 @@ mysql_drv_stmt_prepare(csilk_db_pool_t* pool, const char* sql, csilk_stmt_t** ou
         }
     }
 
-    csilk_stmt_t* stmt = calloc(1, sizeof(csilk_stmt_t));
+    csilk_stmt_t* stmt = csilk_stmt_alloc(pool, wrap);
     if (!stmt) {
         free(wrap->binds);
         free(wrap->slots);
@@ -483,8 +484,6 @@ mysql_drv_stmt_prepare(csilk_db_pool_t* pool, const char* sql, csilk_stmt_t** ou
         mysql_stmt_close(mstmt);
         return -1;
     }
-    stmt->pool = pool;
-    stmt->handle = wrap;
     *out_stmt = stmt;
     return 0;
 }
@@ -492,11 +491,11 @@ mysql_drv_stmt_prepare(csilk_db_pool_t* pool, const char* sql, csilk_stmt_t** ou
 static int
 mysql_drv_stmt_bind_int64(csilk_stmt_t* stmt, int index, int64_t val)
 {
-    if (!stmt || !stmt->handle || index < 1) {
+    mysql_stmt_wrap_t* w = (mysql_stmt_wrap_t*)csilk_stmt_get_handle(stmt);
+    if (!w || index < 1) {
         return -1;
     }
-    mysql_stmt_wrap_t* w = (mysql_stmt_wrap_t*)stmt->handle;
-    unsigned int       i = (unsigned int)(index - 1);
+    unsigned int i = (unsigned int)(index - 1);
     if (i >= w->param_count) {
         return -1;
     }
@@ -515,11 +514,11 @@ mysql_drv_stmt_bind_int64(csilk_stmt_t* stmt, int index, int64_t val)
 static int
 mysql_drv_stmt_bind_double(csilk_stmt_t* stmt, int index, double val)
 {
-    if (!stmt || !stmt->handle || index < 1) {
+    mysql_stmt_wrap_t* w = (mysql_stmt_wrap_t*)csilk_stmt_get_handle(stmt);
+    if (!w || index < 1) {
         return -1;
     }
-    mysql_stmt_wrap_t* w = (mysql_stmt_wrap_t*)stmt->handle;
-    unsigned int       i = (unsigned int)(index - 1);
+    unsigned int i = (unsigned int)(index - 1);
     if (i >= w->param_count) {
         return -1;
     }
@@ -537,11 +536,11 @@ mysql_drv_stmt_bind_double(csilk_stmt_t* stmt, int index, double val)
 static int
 mysql_drv_stmt_bind_text(csilk_stmt_t* stmt, int index, const char* val)
 {
-    if (!stmt || !stmt->handle || index < 1) {
+    mysql_stmt_wrap_t* w = (mysql_stmt_wrap_t*)csilk_stmt_get_handle(stmt);
+    if (!w || index < 1) {
         return -1;
     }
-    mysql_stmt_wrap_t* w = (mysql_stmt_wrap_t*)stmt->handle;
-    unsigned int       i = (unsigned int)(index - 1);
+    unsigned int i = (unsigned int)(index - 1);
     if (i >= w->param_count) {
         return -1;
     }
@@ -575,11 +574,11 @@ mysql_drv_stmt_bind_text(csilk_stmt_t* stmt, int index, const char* val)
 static int
 mysql_drv_stmt_bind_null(csilk_stmt_t* stmt, int index)
 {
-    if (!stmt || !stmt->handle || index < 1) {
+    mysql_stmt_wrap_t* w = (mysql_stmt_wrap_t*)csilk_stmt_get_handle(stmt);
+    if (!w || index < 1) {
         return -1;
     }
-    mysql_stmt_wrap_t* w = (mysql_stmt_wrap_t*)stmt->handle;
-    unsigned int       i = (unsigned int)(index - 1);
+    unsigned int i = (unsigned int)(index - 1);
     if (i >= w->param_count) {
         return -1;
     }
@@ -596,10 +595,10 @@ mysql_drv_stmt_bind_null(csilk_stmt_t* stmt, int index)
 static int
 mysql_drv_stmt_execute(csilk_stmt_t* stmt, int64_t* out_affected_rows)
 {
-    if (!stmt || !stmt->handle) {
+    mysql_stmt_wrap_t* w = (mysql_stmt_wrap_t*)csilk_stmt_get_handle(stmt);
+    if (!w) {
         return -1;
     }
-    mysql_stmt_wrap_t* w = (mysql_stmt_wrap_t*)stmt->handle;
     if (w->param_count > 0 && mysql_stmt_bind_param(w->stmt, w->binds) != 0) {
         CSILK_LOG_E("csilk_db_mysql: mysql_stmt_bind_param failed: %s", mysql_stmt_error(w->stmt));
         return -1;
@@ -618,10 +617,10 @@ mysql_drv_stmt_execute(csilk_stmt_t* stmt, int64_t* out_affected_rows)
 static csilk_json_t*
 mysql_drv_stmt_query_json(csilk_stmt_t* stmt)
 {
-    if (!stmt || !stmt->handle) {
+    mysql_stmt_wrap_t* w = (mysql_stmt_wrap_t*)csilk_stmt_get_handle(stmt);
+    if (!w) {
         return NULL;
     }
-    mysql_stmt_wrap_t* w = (mysql_stmt_wrap_t*)stmt->handle;
     if (w->param_count > 0 && mysql_stmt_bind_param(w->stmt, w->binds) != 0) {
         CSILK_LOG_E("csilk_db_mysql: mysql_stmt_bind_param failed: %s", mysql_stmt_error(w->stmt));
         return NULL;
@@ -806,8 +805,8 @@ mysql_drv_stmt_close(csilk_stmt_t* stmt)
     if (!stmt) {
         return;
     }
-    if (stmt->handle) {
-        mysql_stmt_wrap_t* w = (mysql_stmt_wrap_t*)stmt->handle;
+    mysql_stmt_wrap_t* w = (mysql_stmt_wrap_t*)csilk_stmt_get_handle(stmt);
+    if (w) {
         mysql_stmt_free_param_storage(w);
         free(w->binds);
         free(w->slots);
@@ -815,9 +814,8 @@ mysql_drv_stmt_close(csilk_stmt_t* stmt)
             mysql_stmt_close(w->stmt);
         }
         free(w);
-        stmt->handle = NULL;
     }
-    free(stmt);
+    csilk_stmt_free(stmt);
 }
 
 static int

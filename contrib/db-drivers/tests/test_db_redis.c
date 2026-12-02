@@ -5,6 +5,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/drivers/db.h"
+#include "csilk/drivers/db_extra.h"
 
 void
 test_redis_real_connection(void)
@@ -14,6 +15,7 @@ test_redis_real_connection(void)
     return;
 #else
     csilk_db_init();
+    csilk_db_drivers_init();
 
     const char* dsn = getenv("CSILK_TEST_REDIS_DSN");
     if (!dsn || strlen(dsn) == 0) {

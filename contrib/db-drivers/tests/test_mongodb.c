@@ -5,6 +5,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/drivers/db.h"
+#include "csilk/drivers/db_extra.h"
 
 void
 test_mongodb_basic(void)
@@ -14,6 +15,7 @@ test_mongodb_basic(void)
     return;
 #else
     csilk_db_init();
+    csilk_db_drivers_init();
 
     // Standard local MongoDB URI
     const char* uri = getenv("CSILK_TEST_MONGODB_URI");

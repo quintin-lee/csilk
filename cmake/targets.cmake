@@ -16,23 +16,19 @@ function(csilk_compile_setup TARGET)
   )
   target_compile_definitions(${TARGET} PRIVATE
       CSILK_SWAGGER_UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/share/swagger-ui"
-      "$<$<BOOL:${CSILK_HAS_MYSQL}>:HAS_MYSQL>"
       "$<$<BOOL:${CSILK_HAS_POSTGRES}>:HAS_POSTGRES>"
-      "$<$<BOOL:${HAS_MONGODB}>:HAS_MONGODB>"
-      "$<$<BOOL:${CSILK_HAS_REDIS}>:HAS_REDIS>"
       "$<$<BOOL:${ENABLE_OOM_TEST}>:TEST_OOM>"
       "$<$<BOOL:${DEBUG_ARENA}>:DEBUG_ARENA>"
   )
   target_compile_definitions(${TARGET} PUBLIC
       _GNU_SOURCE
-      "$<$<BOOL:${CSILK_HAS_MYSQL}>:HAS_MYSQL>"
       "$<$<BOOL:${CSILK_HAS_POSTGRES}>:HAS_POSTGRES>"
-      "$<$<BOOL:${HAS_MONGODB}>:HAS_MONGODB>"
-      "$<$<BOOL:${CSILK_HAS_REDIS}>:HAS_REDIS>"
       "$<$<BOOL:${CSILK_USE_URING_ONLY}>:CSILK_USE_URING>"
       "$<$<BOOL:${CSILK_ENABLE_DB}>:CSILK_HAS_DB=1>"
       "$<$<BOOL:${CSILK_ENABLE_MQ}>:CSILK_HAS_MQ=1>"
       "$<$<BOOL:${CSILK_ENABLE_OBSERVABILITY}>:CSILK_HAS_OBSERVABILITY=1>"
+      "$<$<BOOL:${CSILK_ENABLE_OPENAPI}>:CSILK_HAS_OPENAPI=1>"
+      "$<$<BOOL:${CSILK_ENABLE_MIDDLEWARE}>:CSILK_HAS_MIDDLEWARE=1>"
       "CSILK_HEADER_BUCKETS=${CSILK_HEADER_BUCKETS}"
       "CSILK_MAX_PARAMS=${CSILK_MAX_PARAMS}"
       "CSILK_MAX_STORAGE=${CSILK_MAX_STORAGE}"
@@ -248,6 +244,12 @@ endif()
 if(CSILK_ENABLE_OBSERVABILITY)
   csilk_add_module(csilk_observability CSILK_OBSERVABILITY_SOURCES "csilk-observability")
 endif()
+if(CSILK_ENABLE_OPENAPI)
+  csilk_add_module(csilk_openapi CSILK_OPENAPI_MODULE_SOURCES "csilk-openapi")
+endif()
+if(CSILK_ENABLE_MIDDLEWARE)
+  csilk_add_module(csilk_middleware CSILK_MIDDLEWARE_MODULE_SOURCES "csilk-middleware")
+endif()
 
 # ── Static module dependencies ────────────────────────────────────────────
 if(CSILK_USE_URING)
@@ -320,14 +322,18 @@ if(CSILK_ENABLE_MQ)
 endif()
 if(CSILK_ENABLE_DB)
   csilk_link_module(csilk_db csilk_http csilk_runtime csilk_base SQLite3::SQLite3)
-  foreach(DB_TARGET csilk::mysql csilk::pq csilk::hiredis csilk::mongoc)
-    if(TARGET ${DB_TARGET})
-      csilk_link_module(csilk_db ${DB_TARGET})
-    endif()
-  endforeach()
+  if(TARGET csilk::pq)
+    csilk_link_module(csilk_db csilk::pq)
+  endif()
 endif()
 if(CSILK_ENABLE_OBSERVABILITY)
   csilk_link_module(csilk_observability csilk_app csilk_http csilk_runtime csilk_base Threads::Threads)
+endif()
+if(CSILK_ENABLE_OPENAPI)
+  csilk_link_module(csilk_openapi csilk_app csilk_http csilk_runtime csilk_base Threads::Threads)
+endif()
+if(CSILK_ENABLE_MIDDLEWARE)
+  csilk_link_module(csilk_middleware csilk_app csilk_http csilk_runtime csilk_base Threads::Threads)
 endif()
 
 # ── Declared link graph (consumed by scripts/check_layer_deps.py) ─────────
@@ -368,6 +374,12 @@ endif()
 if(CSILK_ENABLE_OBSERVABILITY)
   list(APPEND CSILK_ENABLED_MODULES csilk_observability)
 endif()
+if(CSILK_ENABLE_OPENAPI)
+  list(APPEND CSILK_ENABLED_MODULES csilk_openapi)
+endif()
+if(CSILK_ENABLE_MIDDLEWARE)
+  list(APPEND CSILK_ENABLED_MODULES csilk_middleware)
+endif()
 if(CSILK_USE_URING AND TARGET uring)
   list(APPEND CSILK_ENABLED_MODULES uring)
 endif()
@@ -375,6 +387,11 @@ endif()
 # The Web Core layers are strictly acyclic (base <- runtime <- http <- app);
 # a linker group still lets consumers list CSILK_ENABLED_MODULES in any order.
 if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.24 AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT APPLE)
+  if(CSILK_ENABLE_OPENAPI)
+    target_link_libraries(csilk INTERFACE
+        "$<LINK_LIBRARY:WHOLE_ARCHIVE,csilk_openapi>"
+    )
+  endif()
   target_link_libraries(csilk INTERFACE
       "$<LINK_GROUP:RESCAN;${CSILK_ENABLED_MODULES}>"
   )
@@ -414,11 +431,9 @@ if(CSILK_BUILD_SHARED)
   )
   if(CSILK_ENABLE_DB)
     target_link_libraries(csilk_shared PRIVATE SQLite3::SQLite3)
-    foreach(_db_target csilk::mysql csilk::pq csilk::hiredis csilk::mongoc)
-      if(TARGET ${_db_target})
-        target_link_libraries(csilk_shared PRIVATE ${_db_target})
-      endif()
-    endforeach()
+    if(TARGET csilk::pq)
+      target_link_libraries(csilk_shared PRIVATE csilk::pq)
+    endif()
   endif()
   if(TARGET csilk::yaml)
     target_link_libraries(csilk_shared PRIVATE csilk::yaml)

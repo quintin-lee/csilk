@@ -12,10 +12,6 @@
 extern csilk_db_driver_t csilk_db_postgres_driver;
 #endif
 
-#ifdef HAS_MYSQL
-extern csilk_db_driver_t csilk_db_mysql_driver;
-#endif
-
 static int              s_mock_set_nb_called = 0;
 static int              s_mock_query_async_called = 0;
 static int              s_mock_exec_async_called = 0;
@@ -229,14 +225,6 @@ test_driver_vtables(void)
     assert(csilk_db_postgres_driver.query_async != NULL);
     assert(csilk_db_postgres_driver.exec_async != NULL);
     printf("test_driver_vtables: PostgreSQL non-blocking hooks verified\n");
-#endif
-
-#ifdef HAS_MYSQL
-    assert(csilk_db_mysql_driver.set_nonblocking != NULL);
-    if (csilk_db_mysql_driver.query_async != NULL) {
-        assert(csilk_db_mysql_driver.exec_async != NULL);
-    }
-    printf("test_driver_vtables: MySQL non-blocking hooks verified\n");
 #endif
 
     printf("test_driver_vtables: PASS\n");

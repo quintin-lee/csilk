@@ -5,7 +5,8 @@
 
 #include "csilk/csilk.h"
 #include "csilk/drivers/db.h"
-#include "modules/db/db_internal.h"
+#include "csilk/drivers/db_extra.h"
+#include "mysql_internal.h"
 
 static void
 test_mysql_interpolate_params_unit(void)
@@ -85,6 +86,7 @@ test_mysql_real_connection(void)
     return;
 #else
     csilk_db_init();
+    csilk_db_drivers_init();
 
     const char* dsn = getenv("CSILK_TEST_MYSQL_DSN");
     if (!dsn || strlen(dsn) == 0) {

@@ -23,6 +23,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/drivers/db.h"
+#include "csilk/drivers/db_extra.h"
 
 /** @brief Per-connection data for the MongoDB driver. */
 typedef struct {

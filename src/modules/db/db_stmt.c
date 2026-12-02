@@ -121,3 +121,34 @@ csilk_stmt_close(csilk_stmt_t* stmt)
         free(stmt);
     }
 }
+
+csilk_stmt_t*
+csilk_stmt_alloc(csilk_db_pool_t* pool, void* handle)
+{
+    if (!pool) {
+        return NULL;
+    }
+    csilk_stmt_t* stmt = calloc(1, sizeof(csilk_stmt_t));
+    if (!stmt) {
+        return NULL;
+    }
+    stmt->pool = pool;
+    stmt->handle = handle;
+    return stmt;
+}
+
+void*
+csilk_stmt_get_handle(const csilk_stmt_t* stmt)
+{
+    return stmt ? stmt->handle : NULL;
+}
+
+void
+csilk_stmt_free(csilk_stmt_t* stmt)
+{
+    if (!stmt) {
+        return;
+    }
+    stmt->handle = NULL;
+    free(stmt);
+}

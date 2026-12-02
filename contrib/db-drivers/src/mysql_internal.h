@@ -17,7 +17,9 @@
 
 #include "csilk/core/sys_io.h"
 #include "csilk/drivers/db.h"
-#include "db_internal.h"
+
+CSILK_INTERNAL char*
+_csilk_mysql_interpolate_params(void* mysql, const char* sql, const char** params);
 
 /** @brief Per-connection data for the MySQL driver. */
 typedef struct {

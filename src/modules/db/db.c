@@ -117,17 +117,6 @@ _csilk_sql_rewrite_placeholders(const char* sql, int* out_param_count)
     return out;
 }
 
-#ifndef HAS_MYSQL
-char*
-_csilk_mysql_interpolate_params(void* mysql_ptr, const char* sql, const char** params)
-{
-    (void)mysql_ptr;
-    (void)sql;
-    (void)params;
-    return NULL;
-}
-#endif
-
 /** @brief Read aggregated database metrics atomically.
  * @param stats [out] Pointer to a csilk_db_stats_t struct to populate.
  * @note Safe to call from any thread. */
@@ -226,7 +215,7 @@ ensure_registry_init(void)
 
 /** @brief Initialise the database subsystem.
  *
- * Registers all built-in drivers (SQLite3, MySQL, PostgreSQL, etc.).
+ * Registers built-in drivers (SQLite3 and, when libpq is available, PostgreSQL).
  * Must be called once before any csilk_db_pool_new call.
  * Safe to call multiple times. */
 void
@@ -235,17 +224,8 @@ csilk_db_init(void)
     db_register_observability();
     ensure_registry_init();
     csilk_db_sqlite_init();
-#ifdef HAS_MYSQL
-    csilk_db_mysql_init();
-#endif
 #ifdef HAS_POSTGRES
     csilk_db_postgres_init();
-#endif
-#ifdef HAS_MONGODB
-    csilk_db_mongodb_init();
-#endif
-#ifdef HAS_REDIS
-    csilk_db_redis_init();
 #endif
 }
 
