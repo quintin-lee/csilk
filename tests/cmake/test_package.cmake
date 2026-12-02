@@ -296,6 +296,83 @@ if(NOT CSILK_ENABLE_VECTOR AND DEFINED CSILK_SOURCE_DIR)
       DESTINATION "${_consumer}/ext_vector/include/csilk/drivers")
 endif()
 
+if(NOT CSILK_ENABLE_MQ AND NOT CSILK_ENABLE_AI AND DEFINED CSILK_SOURCE_DIR)
+  file(GLOB _raft_ext_srcs
+      "${CSILK_SOURCE_DIR}/src/modules/mq/raft/*.c"
+      "${CSILK_SOURCE_DIR}/src/modules/mq/raft/*.h")
+  file(MAKE_DIRECTORY
+      "${_consumer}/ext_raft/src"
+      "${_consumer}/ext_raft/modules/common"
+      "${_consumer}/ext_raft/include/csilk/messaging"
+      "${_consumer}/ext_raft/include/csilk/workflow"
+      "${_consumer}/ext_raft/include/csilk/drivers/ai")
+  file(COPY ${_raft_ext_srcs} DESTINATION "${_consumer}/ext_raft/src")
+  file(COPY
+      "${CSILK_SOURCE_DIR}/src/modules/common/wal.h"
+      "${CSILK_SOURCE_DIR}/src/modules/common/wal.c"
+      "${CSILK_SOURCE_DIR}/src/modules/common/wal_uring.c"
+      DESTINATION "${_consumer}/ext_raft/modules/common")
+  file(COPY
+      "${CSILK_SOURCE_DIR}/include/csilk/messaging/raft.h"
+      "${CSILK_SOURCE_DIR}/include/csilk/messaging/raft_wal.h"
+      "${CSILK_SOURCE_DIR}/include/csilk/messaging/wal_uring.h"
+      DESTINATION "${_consumer}/ext_raft/include/csilk/messaging")
+  file(COPY
+      "${CSILK_SOURCE_DIR}/include/csilk/workflow/dsl.h"
+      "${CSILK_SOURCE_DIR}/include/csilk/workflow/workflow.h"
+      "${CSILK_SOURCE_DIR}/include/csilk/workflow/grid.h"
+      DESTINATION "${_consumer}/ext_raft/include/csilk/workflow")
+  file(COPY
+      "${CSILK_SOURCE_DIR}/include/csilk/drivers/ai.h"
+      "${CSILK_SOURCE_DIR}/include/csilk/drivers/vector.h"
+      DESTINATION "${_consumer}/ext_raft/include/csilk/drivers")
+  file(COPY "${CSILK_SOURCE_DIR}/include/csilk/drivers/ai/tool_registry.h"
+      DESTINATION "${_consumer}/ext_raft/include/csilk/drivers/ai")
+
+  file(GLOB _ai_ext_srcs
+      "${CSILK_SOURCE_DIR}/src/modules/ai/*.c"
+      "${CSILK_SOURCE_DIR}/src/modules/ai/*.h")
+  file(GLOB _ai_ext_hdrs "${CSILK_SOURCE_DIR}/include/csilk/drivers/ai/*.h")
+  file(MAKE_DIRECTORY
+      "${_consumer}/ext_ai/src"
+      "${_consumer}/ext_ai/modules/common"
+      "${_consumer}/ext_ai/include/csilk/drivers/ai")
+  file(COPY ${_ai_ext_srcs} DESTINATION "${_consumer}/ext_ai/src")
+  file(COPY "${CSILK_SOURCE_DIR}/src/modules/common/curl_common.h"
+      DESTINATION "${_consumer}/ext_ai/modules/common")
+  file(COPY "${CSILK_SOURCE_DIR}/include/csilk/drivers/ai.h"
+      DESTINATION "${_consumer}/ext_ai/include/csilk/drivers")
+  file(COPY ${_ai_ext_hdrs} DESTINATION "${_consumer}/ext_ai/include/csilk/drivers/ai")
+endif()
+
+if(CSILK_ENABLE_MQ AND DEFINED CSILK_SOURCE_DIR)
+  file(GLOB _stack_vec_srcs
+      "${CSILK_SOURCE_DIR}/src/modules/vector/*.c"
+      "${CSILK_SOURCE_DIR}/src/modules/vector/*.h")
+  file(GLOB _stack_ai_srcs
+      "${CSILK_SOURCE_DIR}/src/modules/ai/*.c"
+      "${CSILK_SOURCE_DIR}/src/modules/ai/*.h")
+  file(GLOB _stack_mcp_srcs
+      "${CSILK_SOURCE_DIR}/src/modules/mcp/*.c"
+      "${CSILK_SOURCE_DIR}/src/modules/mcp/*.h")
+  file(MAKE_DIRECTORY
+      "${_consumer}/ext_ai_stack/vector"
+      "${_consumer}/ext_ai_stack/ai"
+      "${_consumer}/ext_ai_stack/workflow"
+      "${_consumer}/ext_ai_stack/mcp"
+      "${_consumer}/ext_ai_stack/modules/common")
+  file(COPY ${_stack_vec_srcs} DESTINATION "${_consumer}/ext_ai_stack/vector")
+  file(COPY ${_stack_ai_srcs} DESTINATION "${_consumer}/ext_ai_stack/ai")
+  file(COPY "${CSILK_SOURCE_DIR}/src/modules/workflow/"
+      DESTINATION "${_consumer}/ext_ai_stack/workflow"
+      FILES_MATCHING PATTERN "*.c" PATTERN "*.h")
+  file(COPY ${_stack_mcp_srcs} DESTINATION "${_consumer}/ext_ai_stack/mcp")
+  file(COPY
+      "${CSILK_SOURCE_DIR}/src/modules/common/curl_common.h"
+      "${CSILK_SOURCE_DIR}/src/modules/common/wal.h"
+      DESTINATION "${_consumer}/ext_ai_stack/modules/common")
+endif()
+
 file(WRITE "${_consumer}/CMakeLists.txt" [=[
 cmake_minimum_required(VERSION 3.17)
 project(csilk_package_consumer C)
@@ -463,6 +540,7 @@ int main(void) {
 }
 ]==])
   add_executable(csilk_vector_plugin_consumer "${CMAKE_CURRENT_BINARY_DIR}/plugin_vector.c")
+  target_compile_definitions(csilk_vector_plugin_consumer PRIVATE CSILK_SUPPRESS_DEPRECATION_WARNINGS=1)
   target_link_libraries(csilk_vector_plugin_consumer PRIVATE csilk::vector)
   if(USE_ASAN)
     target_compile_options(csilk_vector_plugin_consumer PRIVATE -fsanitize=address)
@@ -545,7 +623,8 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/ext_vector")
   if(TARGET CURL::libcurl)
     file(GLOB EXT_VECTOR_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/ext_vector/src/*.c")
     add_library(ext_csilk_vector STATIC ${EXT_VECTOR_SRCS})
-    target_compile_definitions(ext_csilk_vector PRIVATE _GNU_SOURCE)
+    target_compile_definitions(ext_csilk_vector
+        PRIVATE _GNU_SOURCE CSILK_SUPPRESS_DEPRECATION_WARNINGS=1)
     target_include_directories(ext_csilk_vector
         PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ext_vector"
         PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/ext_vector/include")
@@ -591,9 +670,203 @@ int main(void) {
 }
 ]==])
     add_executable(csilk_ext_vector_smoke "${CMAKE_CURRENT_BINARY_DIR}/ext_vector_smoke.c")
+    target_compile_definitions(csilk_ext_vector_smoke PRIVATE CSILK_SUPPRESS_DEPRECATION_WARNINGS=1)
     target_link_libraries(csilk_ext_vector_smoke PRIVATE ext_csilk_vector)
     if(USE_ASAN)
       target_compile_options(csilk_ext_vector_smoke PRIVATE -fsanitize=address)
+    endif()
+  endif()
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/ext_raft")
+  file(GLOB EXT_RAFT_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/ext_raft/src/*.c")
+  list(APPEND EXT_RAFT_SRCS
+      "${CMAKE_CURRENT_SOURCE_DIR}/ext_raft/modules/common/wal.c"
+      "${CMAKE_CURRENT_SOURCE_DIR}/ext_raft/modules/common/wal_uring.c")
+  add_library(ext_csilk_raft STATIC ${EXT_RAFT_SRCS})
+  target_compile_definitions(ext_csilk_raft
+      PRIVATE _GNU_SOURCE CSILK_SUPPRESS_DEPRECATION_WARNINGS=1)
+  target_include_directories(ext_csilk_raft
+      PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ext_raft"
+      PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/ext_raft/include")
+  target_link_libraries(ext_csilk_raft
+      PUBLIC csilk::base
+      PRIVATE csilk::runtime Threads::Threads)
+  if(NOT APPLE AND NOT WIN32)
+    target_link_libraries(ext_csilk_raft PRIVATE m)
+  endif()
+  if(USE_ASAN)
+    target_compile_options(ext_csilk_raft PRIVATE -fsanitize=address)
+  endif()
+
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/ext_raft_smoke.c" [==[
+#include <assert.h>
+#include <stddef.h>
+#include "csilk/messaging/raft.h"
+
+int main(void) {
+    csilk_raft_config_t cfg = {
+        .node_id = 1,
+        .cluster_size = 1,
+        .wal_dir = NULL,
+    };
+    csilk_raft_node_t* node = csilk_raft_node_new(&cfg);
+    assert(node != NULL);
+    csilk_raft_node_free(node);
+    return 0;
+}
+]==])
+  add_executable(csilk_ext_raft_smoke "${CMAKE_CURRENT_BINARY_DIR}/ext_raft_smoke.c")
+  target_compile_definitions(csilk_ext_raft_smoke PRIVATE CSILK_SUPPRESS_DEPRECATION_WARNINGS=1)
+  target_link_libraries(csilk_ext_raft_smoke PRIVATE ext_csilk_raft)
+  if(USE_ASAN)
+    target_compile_options(csilk_ext_raft_smoke PRIVATE -fsanitize=address)
+  endif()
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/ext_ai")
+  find_package(CURL QUIET)
+  if(TARGET CURL::libcurl)
+    file(GLOB EXT_AI_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/ext_ai/src/*.c")
+    add_library(ext_csilk_ai STATIC ${EXT_AI_SRCS})
+    target_compile_definitions(ext_csilk_ai
+        PRIVATE _GNU_SOURCE CSILK_SUPPRESS_DEPRECATION_WARNINGS=1)
+    target_include_directories(ext_csilk_ai
+        PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ext_ai"
+        PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/ext_ai/include")
+    target_link_libraries(ext_csilk_ai
+        PUBLIC csilk::http csilk::base
+        PRIVATE csilk::runtime CURL::libcurl)
+    if(NOT APPLE AND NOT WIN32)
+      target_link_libraries(ext_csilk_ai PRIVATE m ${CMAKE_DL_LIBS})
+    endif()
+    if(USE_ASAN)
+      target_compile_options(ext_csilk_ai PRIVATE -fsanitize=address)
+    endif()
+
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/ext_ai_smoke.c" [==[
+#include <assert.h>
+#include <stdlib.h>
+#include <string.h>
+#include "csilk/drivers/ai/tool_registry.h"
+
+static char* smoke_echo_tool(const char* args_json, void* user_data) {
+    (void)args_json;
+    (void)user_data;
+    return strdup("{\"ok\":true}");
+}
+
+int main(void) {
+    csilk_ai_tool_registry_t* reg = csilk_ai_tool_registry_new();
+    assert(reg != NULL);
+    assert(csilk_ai_tool_registry_register(reg, "echo", "Echo smoke tool", NULL, smoke_echo_tool, NULL) == 0);
+    assert(csilk_ai_tool_registry_get_count(reg) == 1);
+    char* out = csilk_ai_tool_dispatch(reg, "echo", "{}");
+    assert(out != NULL && strcmp(out, "{\"ok\":true}") == 0);
+    free(out);
+    assert(csilk_ai_tool_registry_unregister(reg, "echo") == 0);
+    csilk_ai_tool_registry_free(reg);
+    return 0;
+}
+]==])
+    add_executable(csilk_ext_ai_smoke "${CMAKE_CURRENT_BINARY_DIR}/ext_ai_smoke.c")
+    target_compile_definitions(csilk_ext_ai_smoke PRIVATE CSILK_SUPPRESS_DEPRECATION_WARNINGS=1)
+    target_link_libraries(csilk_ext_ai_smoke PRIVATE ext_csilk_ai)
+    if(USE_ASAN)
+      target_compile_options(csilk_ext_ai_smoke PRIVATE -fsanitize=address)
+    endif()
+  endif()
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/ext_ai_stack")
+  find_package(CURL QUIET)
+  if(TARGET CURL::libcurl AND TARGET csilk::mq AND TARGET csilk::yaml)
+    file(GLOB_RECURSE EXT_AI_STACK_SRCS
+        "${CMAKE_CURRENT_SOURCE_DIR}/ext_ai_stack/vector/*.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/ext_ai_stack/ai/*.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/ext_ai_stack/workflow/*.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/ext_ai_stack/mcp/*.c")
+    add_library(ext_csilk_ai_stack STATIC ${EXT_AI_STACK_SRCS})
+    target_compile_definitions(ext_csilk_ai_stack
+        PRIVATE _GNU_SOURCE CSILK_SUPPRESS_DEPRECATION_WARNINGS=1)
+    target_include_directories(ext_csilk_ai_stack
+        PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ext_ai_stack")
+    target_link_libraries(ext_csilk_ai_stack
+        PUBLIC csilk::app csilk::http csilk::runtime csilk::base csilk::mq
+        PRIVATE csilk::yaml CURL::libcurl)
+    if(NOT APPLE AND NOT WIN32)
+      target_link_libraries(ext_csilk_ai_stack PRIVATE m ${CMAKE_DL_LIBS})
+    endif()
+    if(USE_ASAN)
+      target_compile_options(ext_csilk_ai_stack PRIVATE -fsanitize=address)
+    endif()
+
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/ext_ai_stack_smoke.c" [==[
+#include <assert.h>
+#include <stdlib.h>
+#include <string.h>
+#include "csilk/app/app.h"
+#include "csilk/core/plugin_spi.h"
+#include "csilk/drivers/ai/tool_registry.h"
+#include "csilk/drivers/vector.h"
+#include "csilk/protocols/mcp.h"
+#include "csilk/workflow/workflow.h"
+
+static char* stack_tool(const char* args_json, void* user_data) {
+    (void)args_json; (void)user_data;
+    return strdup("{\"stack\":true}");
+}
+static csilk_data_t* stack_node(csilk_wf_ctx_t* ctx, csilk_data_t* in, void* ud) {
+    (void)ctx; (void)ud;
+    return in;
+}
+
+int main(void) {
+    /* 1. Vector */
+    csilk_vector_db_t* vdb = csilk_vector_db_new_embedded(3, 1);
+    assert(vdb != NULL);
+    float vec[3] = {1.0f, 0.0f, 0.5f};
+    csilk_vector_point_t pt = {.id = "p1", .vector = vec, .dimension = 3, .payload = NULL};
+    assert(csilk_vector_db_upsert(vdb, "default", &pt, 1) == 0);
+    csilk_vector_search_response_t vres;
+    memset(&vres, 0, sizeof(vres));
+    assert(csilk_vector_db_search(vdb, "default", vec, 3, 1, &vres) == 0);
+    assert(vres.count == 1 && strcmp(vres.results[0].id, "p1") == 0);
+    csilk_vector_search_response_free(&vres);
+    csilk_vector_db_free(vdb);
+
+    /* 2. AI tool registry */
+    csilk_ai_tool_registry_t* reg = csilk_ai_tool_registry_new();
+    assert(reg != NULL);
+    assert(csilk_ai_tool_registry_register(reg, "ping", "Stack ping", NULL, stack_tool, NULL) == 0);
+    char* out = csilk_ai_tool_dispatch(reg, "ping", "{}");
+    assert(out != NULL && strcmp(out, "{\"stack\":true}") == 0);
+    free(out);
+    csilk_ai_tool_registry_free(reg);
+
+    /* 3. Workflow DAG */
+    csilk_wf_t* wf = csilk_wf_new("ext_stack_wf");
+    assert(wf != NULL);
+    assert(csilk_wf_add(wf, "n1", stack_node, NULL) != NULL);
+    csilk_wf_free(wf);
+
+    /* 4. MCP Server + Plugin SPI server extension slot */
+    csilk_app_t* app = csilk_app_new(NULL);
+    assert(app != NULL);
+    csilk_mcp_server_t* mcp = csilk_mcp_server_new("ext-mcp", "1.0");
+    assert(mcp != NULL);
+    assert(csilk_mcp_server_bind_app(mcp, app, "/mcp") == 0);
+    assert(csilk_server_get_ext(csilk_app_server(app), "mcp") == mcp);
+    csilk_mcp_server_free(mcp);
+    csilk_app_free(app);
+    return 0;
+}
+]==])
+    add_executable(csilk_ext_ai_stack_smoke "${CMAKE_CURRENT_BINARY_DIR}/ext_ai_stack_smoke.c")
+    target_compile_definitions(csilk_ext_ai_stack_smoke PRIVATE CSILK_SUPPRESS_DEPRECATION_WARNINGS=1)
+    target_link_libraries(csilk_ext_ai_stack_smoke PRIVATE ext_csilk_ai_stack)
+    if(USE_ASAN)
+      target_compile_options(csilk_ext_ai_stack_smoke PRIVATE -fsanitize=address)
     endif()
   endif()
 endif()
@@ -691,6 +964,45 @@ if(EXISTS "${_consumer}/build/csilk_ext_vector_smoke")
     message(FATAL_ERROR "out-of-tree ext_csilk_vector smoke test failed (rc=${_ext_vec_rc}):\n${_ext_vec_out}\n${_ext_vec_err}")
   endif()
   message(STATUS "out-of-tree vector module standalone build + smoke run passed")
+endif()
+
+if(EXISTS "${_consumer}/build/csilk_ext_raft_smoke")
+  execute_process(
+      COMMAND "${_consumer}/build/csilk_ext_raft_smoke"
+      RESULT_VARIABLE _ext_raft_rc
+      OUTPUT_VARIABLE _ext_raft_out
+      ERROR_VARIABLE _ext_raft_err
+  )
+  if(NOT _ext_raft_rc EQUAL 0)
+    message(FATAL_ERROR "out-of-tree ext_csilk_raft smoke test failed (rc=${_ext_raft_rc}):\n${_ext_raft_out}\n${_ext_raft_err}")
+  endif()
+  message(STATUS "out-of-tree raft module standalone build + smoke run passed")
+endif()
+
+if(EXISTS "${_consumer}/build/csilk_ext_ai_smoke")
+  execute_process(
+      COMMAND "${_consumer}/build/csilk_ext_ai_smoke"
+      RESULT_VARIABLE _ext_ai_rc
+      OUTPUT_VARIABLE _ext_ai_out
+      ERROR_VARIABLE _ext_ai_err
+  )
+  if(NOT _ext_ai_rc EQUAL 0)
+    message(FATAL_ERROR "out-of-tree ext_csilk_ai smoke test failed (rc=${_ext_ai_rc}):\n${_ext_ai_out}\n${_ext_ai_err}")
+  endif()
+  message(STATUS "out-of-tree ai module standalone build + smoke run passed")
+endif()
+
+if(EXISTS "${_consumer}/build/csilk_ext_ai_stack_smoke")
+  execute_process(
+      COMMAND "${_consumer}/build/csilk_ext_ai_stack_smoke"
+      RESULT_VARIABLE _ext_stack_rc
+      OUTPUT_VARIABLE _ext_stack_out
+      ERROR_VARIABLE _ext_stack_err
+  )
+  if(NOT _ext_stack_rc EQUAL 0)
+    message(FATAL_ERROR "out-of-tree ext_csilk_ai_stack smoke test failed (rc=${_ext_stack_rc}):\n${_ext_stack_out}\n${_ext_stack_err}")
+  endif()
+  message(STATUS "out-of-tree combined ai/vector/workflow/mcp bundle build + smoke run passed")
 endif()
 
 message(STATUS "installed csilk package target contract passed")
