@@ -1,0 +1,13 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+exec_prefix=${prefix}
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: csilk-vector
+Description: Embedded HNSW index and Milvus/Qdrant vector database drivers for csilk
+Version: @PROJECT_VERSION@
+Requires: csilk-runtime csilk-base
+Requires.private: libcurl
+Libs: -L${libdir} -lcsilk_vector
+Libs.private: -lcurl -lm
+Cflags: -I${includedir}

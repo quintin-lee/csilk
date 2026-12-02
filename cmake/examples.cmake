@@ -7,22 +7,6 @@ configure_file(${CMAKE_CURRENT_SOURCE_DIR}/examples/advanced/config_multi.yaml $
 add_executable(example_app examples/basic/example_app.c)
 target_link_libraries(example_app csilk)
 
-if(CSILK_ENABLE_AI)
-  add_executable(example_ai examples/ai/example_ai.c)
-  target_link_libraries(example_ai csilk)
-
-  add_executable(example_ai_providers examples/ai/example_ai_providers.c)
-  target_link_libraries(example_ai_providers csilk)
-endif()
-
-if(CSILK_ENABLE_WORKFLOW)
-  add_executable(example_ai_workflow examples/ai/example_ai_workflow.c)
-  target_link_libraries(example_ai_workflow csilk)
-
-  add_executable(example_workflow_ui examples/ai/example_workflow_ui.c)
-  target_link_libraries(example_workflow_ui csilk)
-endif()
-
 if(CSILK_ENABLE_DB)
   add_executable(example_db examples/database/example_db.c)
   target_link_libraries(example_db csilk)

@@ -212,32 +212,11 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
         target_link_options(fuzz_websocket PRIVATE -fsanitize=fuzzer)
         target_link_libraries(fuzz_websocket csilk)
 
-        if(CSILK_ENABLE_MQ)
-          add_executable(fuzz_raft_rpc fuzz/fuzz_raft_rpc.c)
-          target_compile_options(fuzz_raft_rpc PRIVATE -fsanitize=fuzzer -std=c23)
-          target_link_options(fuzz_raft_rpc PRIVATE -fsanitize=fuzzer)
-          target_link_libraries(fuzz_raft_rpc csilk)
-        endif()
-
-        if(CSILK_ENABLE_MCP)
-          add_executable(fuzz_mcp fuzz/fuzz_mcp.c)
-          target_compile_options(fuzz_mcp PRIVATE -fsanitize=fuzzer -std=c23)
-          target_link_options(fuzz_mcp PRIVATE -fsanitize=fuzzer)
-          target_link_libraries(fuzz_mcp csilk)
-        endif()
-
         if(CSILK_ENABLE_DB)
           add_executable(fuzz_sql_rewrite fuzz/fuzz_sql_rewrite.c)
           target_compile_options(fuzz_sql_rewrite PRIVATE -fsanitize=fuzzer -std=c23)
           target_link_options(fuzz_sql_rewrite PRIVATE -fsanitize=fuzzer)
           target_link_libraries(fuzz_sql_rewrite csilk)
-        endif()
-
-        if(CSILK_ENABLE_WASM)
-          add_executable(fuzz_wasm fuzz/fuzz_wasm.c)
-          target_compile_options(fuzz_wasm PRIVATE -fsanitize=fuzzer -std=c23)
-          target_link_options(fuzz_wasm PRIVATE -fsanitize=fuzzer)
-          target_link_libraries(fuzz_wasm csilk)
         endif()
 
         if(CSILK_ENABLE_HTTP3)
@@ -276,16 +255,10 @@ if(CSILK_BUILD_TESTS AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
           -DCSILK_USE_URING=${CSILK_USE_URING}
           -DCSILK_ENABLE_DB=${CSILK_ENABLE_DB}
           -DCSILK_ENABLE_MQ=${CSILK_ENABLE_MQ}
-          -DCSILK_ENABLE_AI=${CSILK_ENABLE_AI}
-          -DCSILK_ENABLE_VECTOR=${CSILK_ENABLE_VECTOR}
-          -DCSILK_ENABLE_MCP=${CSILK_ENABLE_MCP}
-          -DCSILK_ENABLE_WORKFLOW=${CSILK_ENABLE_WORKFLOW}
           -DCSILK_ENABLE_GRPC=${CSILK_ENABLE_GRPC}
-          -DCSILK_ENABLE_WASM=${CSILK_ENABLE_WASM}
           -DCSILK_ENABLE_PERM=${CSILK_ENABLE_PERM}
           -DCSILK_ENABLE_HTTP3=${CSILK_ENABLE_HTTP3}
           -DCSILK_ENABLE_OBSERVABILITY=${CSILK_ENABLE_OBSERVABILITY}
-          -DCSILK_ENABLE_CSV=${CSILK_ENABLE_CSV}
           -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
           -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
           -DUSE_ASAN=${USE_ASAN}

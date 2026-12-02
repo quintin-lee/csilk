@@ -51,18 +51,12 @@ option(DEBUG_ARENA "Enable arena redzone guards for buffer overflow detection" O
 option(CSILK_BUILD_SHARED "Build shared library (in addition to static)" ON)
 option(CSILK_DEPRECATE_CTX_TYPES "Enable compiler deprecation warnings for direct internal context struct access" ON)
 
-# Linux seccomp/namespaces micro-sandbox for Agent Skills (v1.2)
-option(CSILK_ENABLE_SECCOMP_SANDBOX "Enable Linux seccomp/namespaces isolation for Agent Skills" ON)
-if(CSILK_ENABLE_SECCOMP_SANDBOX)
-    add_compile_definitions(CSILK_HAS_SECCOMP_SANDBOX=1)
-endif()
-
 # ── Modular domain feature toggles ─────────────────────────────────────────
 # By default, csilk builds only the T1 Web Core (zero SQLite3 or libcurl hard
 # dependencies). Enable individual domain modules, -DCSILK_BUILD_STABLE=ON for
 # all T2 supported modules, or -DCSILK_BUILD_EXPERIMENTAL=ON for T3 modules.
-option(CSILK_BUILD_STABLE "Enable all T2 supported optional domain modules (DB, MQ, AI, Vector, MCP, Workflow, gRPC, Perm, Observability, CSV)" OFF)
-option(CSILK_BUILD_EXPERIMENTAL "Enable T3 experimental optional domain modules requiring external runtimes (HTTP/3, WASM)" OFF)
+option(CSILK_BUILD_STABLE "Enable all T2 supported optional domain modules (DB, MQ, gRPC, Perm, Observability)" OFF)
+option(CSILK_BUILD_EXPERIMENTAL "Enable T3 experimental optional domain modules requiring external runtimes (HTTP/3)" OFF)
 
 if(DEFINED CSILK_BUILD_FULL)
     message(DEPRECATION "CSILK_BUILD_FULL is deprecated; use CSILK_BUILD_STABLE (and optionally CSILK_BUILD_EXPERIMENTAL) instead.")
@@ -72,35 +66,11 @@ if(DEFINED CSILK_BUILD_FULL)
 endif()
 
 option(CSILK_ENABLE_DB            "Build database drivers, migrations, and connection pools (requires SQLite3)" ${CSILK_BUILD_STABLE})
-option(CSILK_ENABLE_MQ            "Build message queue, PubSub, WAL, and Raft consensus" ${CSILK_BUILD_STABLE})
-option(CSILK_ENABLE_AI            "Build LLM client drivers, AI trace, and tool registry (requires libcurl)" ${CSILK_BUILD_STABLE})
-option(CSILK_ENABLE_VECTOR        "Build embedded HNSW and Milvus/Qdrant vector drivers (requires libcurl)" ${CSILK_BUILD_STABLE})
-option(CSILK_ENABLE_MCP           "Build Model Context Protocol server/client/stdio pool (requires Workflow + libcurl)" ${CSILK_BUILD_STABLE})
-option(CSILK_ENABLE_WORKFLOW      "Build AI workflow DAG engine, DSL, grid, and skill sandbox (requires AI + MQ + Vector)" ${CSILK_BUILD_STABLE})
+option(CSILK_ENABLE_MQ            "Build message queue, PubSub, and WAL" ${CSILK_BUILD_STABLE})
 option(CSILK_ENABLE_GRPC          "Build gRPC wire codec and HTTP/JSON transcoding gateway" ${CSILK_BUILD_STABLE})
 option(CSILK_ENABLE_PERM          "Build RBAC permission module" ${CSILK_BUILD_STABLE})
 option(CSILK_ENABLE_OBSERVABILITY "Build OTLP tracing, CPU flamegraph profiler, and Admin/APM dashboard" ${CSILK_BUILD_STABLE})
-option(CSILK_ENABLE_CSV           "Build RFC 4180 CSV parser/serializer utility" ${CSILK_BUILD_STABLE})
 option(CSILK_ENABLE_HTTP3         "Build ngtcp2/nghttp3 HTTP/3 QUIC transport (T3 experimental)" ${CSILK_BUILD_EXPERIMENTAL})
-option(CSILK_ENABLE_WASM          "Build WASM plugin module with WAMR runtime (T3 experimental)" ${CSILK_BUILD_EXPERIMENTAL})
-
-# Enforce transitive feature dependencies (MCP -> WORKFLOW -> AI + MQ + VECTOR).
-# csilk/protocols/mcp.h exposes csilk_wf_t / csilk_wf_tool_entry_t and
-# csilk/workflow/workflow.h exposes csilk_vector_db_t, so these are API edges.
-if(CSILK_ENABLE_MCP AND NOT CSILK_ENABLE_WORKFLOW)
-    set(CSILK_ENABLE_WORKFLOW ON CACHE BOOL "Build AI workflow engine (enabled by CSILK_ENABLE_MCP)" FORCE)
-endif()
-if(CSILK_ENABLE_WORKFLOW)
-    if(NOT CSILK_ENABLE_AI)
-        set(CSILK_ENABLE_AI ON CACHE BOOL "Build LLM client drivers (enabled by CSILK_ENABLE_WORKFLOW)" FORCE)
-    endif()
-    if(NOT CSILK_ENABLE_MQ)
-        set(CSILK_ENABLE_MQ ON CACHE BOOL "Build message queue (enabled by CSILK_ENABLE_WORKFLOW)" FORCE)
-    endif()
-    if(NOT CSILK_ENABLE_VECTOR)
-        set(CSILK_ENABLE_VECTOR ON CACHE BOOL "Build vector drivers (enabled by CSILK_ENABLE_WORKFLOW)" FORCE)
-    endif()
-endif()
 
 # ── Configurable compile-time constants ────────────────────────────────────
 set(CSILK_HEADER_BUCKETS 16  CACHE STRING "Header hash-table bucket count")
@@ -111,4 +81,3 @@ set(CSILK_ARENA_TIER_COUNT 3   CACHE STRING "Number of arena chunk size tiers")
 set(CSILK_MAX_TLS_CHUNKS          16  CACHE STRING "Max total cached arena chunks across all tiers")
 set(CSILK_MAX_TLS_CHUNKS_PER_TIER 8   CACHE STRING "Max cached arena chunks per tier")
 set(CSILK_TLS_DISPATCH_CAPACITY 128 CACHE STRING "TLS dispatch queue capacity (per worker)")
-set(CSILK_WF_CLUSTER_MAX_BINDINGS 128 CACHE STRING "Max workflow-to-Raft cluster bindings")

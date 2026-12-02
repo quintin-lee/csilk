@@ -23,9 +23,8 @@
   ],
   "features": {
     "full": {
-      "description": "Enable all optional domain modules (DB, MQ, AI, Vector, MCP, Workflow, gRPC, WASM, Perm, Observability, CSV)",
+      "description": "Enable all supported optional domain modules (DB, MQ, gRPC, Perm, Observability)",
       "dependencies": [
-        "curl",
         "sqlite3"
       ]
     },
@@ -35,47 +34,17 @@
         "sqlite3"
       ]
     },
-    "ai": {
-      "description": "LLM client drivers, AI trace, and tool registry (libcurl)",
-      "dependencies": [
-        "curl"
-      ]
-    },
-    "vector": {
-      "description": "Embedded HNSW and Milvus/Qdrant vector drivers (libcurl)",
-      "dependencies": [
-        "curl"
-      ]
-    },
-    "mcp": {
-      "description": "Model Context Protocol server/client/stdio pool (libcurl)",
-      "dependencies": [
-        "curl"
-      ]
-    },
-    "workflow": {
-      "description": "AI workflow DAG engine, DSL, grid, and skill sandbox (libcurl)",
-      "dependencies": [
-        "curl"
-      ]
-    },
     "mq": {
-      "description": "Message queue, PubSub, WAL, and Raft consensus"
+      "description": "Message queue, PubSub, and WAL"
     },
     "grpc": {
       "description": "gRPC wire codec and HTTP/JSON transcoding gateway"
-    },
-    "wasm": {
-      "description": "WASM plugin module"
     },
     "perm": {
       "description": "RBAC permission module"
     },
     "observability": {
       "description": "OTLP tracing, CPU flamegraph profiler, and Admin/APM dashboard"
-    },
-    "csv": {
-      "description": "RFC 4180 CSV parser/serializer utility"
     },
     "mysql": {
       "description": "MySQL database driver (enables DB module)",

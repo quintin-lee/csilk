@@ -1,0 +1,23 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(csilk)
+find_dependency(Threads)
+
+if(NOT TARGET vmlib)
+  find_library(CSILK_WASM_VMLIB NAMES vmlib
+      PATHS "${PACKAGE_PREFIX_DIR}/lib" "${PACKAGE_PREFIX_DIR}/lib64"
+      NO_DEFAULT_PATH
+  )
+  if(NOT CSILK_WASM_VMLIB)
+    find_library(CSILK_WASM_VMLIB NAMES vmlib)
+  endif()
+  if(CSILK_WASM_VMLIB)
+    add_library(vmlib UNKNOWN IMPORTED)
+    set_target_properties(vmlib PROPERTIES IMPORTED_LOCATION "${CSILK_WASM_VMLIB}")
+  endif()
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/csilk_wasm-targets.cmake")
+
+check_required_components(csilk_wasm)

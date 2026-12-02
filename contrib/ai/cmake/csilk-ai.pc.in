@@ -1,0 +1,13 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+exec_prefix=${prefix}
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: csilk-ai
+Description: Pluggable LLM drivers (OpenAI, Anthropic, Ollama), AI trace, and tool registry for csilk
+Version: @PROJECT_VERSION@
+Requires: csilk-http csilk-runtime csilk-base
+Requires.private: libcurl
+Libs: -L${libdir} -lcsilk_ai
+Libs.private: -lcurl -lm -ldl
+Cflags: -I${includedir}

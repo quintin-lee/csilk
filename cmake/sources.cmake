@@ -94,13 +94,6 @@ set(CSILK_JSON_SOURCES
     src/base/json/json_mutate.c
 )
 
-# ── WASM Module (WASM VM & WASI sandbox plugin engine) ───────────────────
-set(CSILK_WASM_SOURCES
-    src/modules/wasm/wasm_plugin.c
-    src/modules/wasm/wasm_vm.c
-    src/modules/wasm/wasm_wasi.c
-)
-
 # ── HTTP/1 Module ─────────────────────────────────────────────────────────
 set(CSILK_HTTP_SOURCES
     src/http/h1/http1_parse.c
@@ -130,16 +123,6 @@ set(CSILK_HTTP3_SOURCES
     src/modules/http3/http3.c
 )
 
-# ── Vector Module (HNSW + vector DB drivers) ───────────────────────────
-set(CSILK_VECTOR_SOURCES
-    src/modules/vector/vector.c
-    src/modules/vector/vector_hnsw.c
-    src/modules/vector/vector_hnsw_io.c
-    src/modules/vector/vector_simd.c
-    src/modules/vector/milvus.c
-    src/modules/vector/qdrant.c
-)
-
 # ── Database Module ───────────────────────────────────────────────────────
 set(CSILK_DB_SOURCES
     src/modules/db/db.c
@@ -162,14 +145,6 @@ set(CSILK_PROTOCOLS_SOURCES
     src/http/openapi/openapi_gen.c
     src/http/openapi/swagger_serve.c
     src/app/middleware/sse.c
-)
-
-# ── MCP Module (Model Context Protocol, optional) ────────────────────────
-set(CSILK_MCP_SOURCES
-    src/modules/mcp/mcp_jsonrpc.c
-    src/modules/mcp/mcp_server.c
-    src/modules/mcp/mcp_client.c
-    src/modules/mcp/mcp_stdio_pool.c
 )
 
 # ── gRPC Module (gRPC wire codec & gateway, optional) ────────────────────
@@ -228,24 +203,7 @@ set(CSILK_OBSERVABILITY_SOURCES
     src/modules/observability/admin.c
 )
 
-# ── CSV Module (RFC 4180 CSV parser/serializer, optional) ────────────────
-set(CSILK_CSV_SOURCES
-    src/modules/csv/csv.c
-)
-
-# ── AI Module (LLM client drivers) ───────────────────────────────────────
-set(CSILK_AI_SOURCES
-    src/modules/ai/ai.c
-    src/modules/ai/ai_monitor.c
-    src/modules/ai/ai_context.c
-    src/modules/ai/ai_trace.c
-    src/modules/ai/openai.c
-    src/modules/ai/ollama.c
-    src/modules/ai/anthropic.c
-    src/modules/ai/tool_registry.c
-)
-
-# ── MQ Module (Message queue & Raft consensus) ───────────────────────────
+# ── MQ Module (Message queue) ────────────────────────────────────────────
 set(CSILK_MQ_SOURCES
     src/modules/mq/mq_context.c
     src/modules/mq/mq_core.c
@@ -254,40 +212,6 @@ set(CSILK_MQ_SOURCES
     src/modules/mq/mq_pubsub.c
     src/modules/mq/mq_wal.c
     src/modules/common/wal.c
-    src/modules/common/wal_uring.c
-    src/modules/mq/raft/raft_wal.c
-    src/modules/mq/raft/raft_consensus.c
-    src/modules/mq/raft/raft_transport.c
-    src/modules/mq/raft/raft_rpc.c
-    src/modules/mq/raft/raft_snapshot.c
-    src/modules/mq/raft/raft_membership.c
-)
-
-# ── Workflow & MCP Module (Agent scheduler, DSL, MCP protocols) ──────────
-set(CSILK_WORKFLOW_SOURCES
-    src/modules/workflow/dag/wf_graph.c
-    src/modules/workflow/policy/wf_distributed.c
-    src/modules/workflow/dag/wf_grid.c
-    src/modules/workflow/policy/wf_monitor.c
-    src/modules/workflow/agent/wf_ai_utils.c
-    src/modules/workflow/agent/wf_ai_nodes.c
-    src/modules/workflow/agent/wf_ai_agents.c
-    src/modules/workflow/agent/wf_ai_react_loop.c
-    src/modules/workflow/agent/skill.c
-    src/modules/workflow/agent/skill_remote.c
-    src/modules/workflow/agent/skill_exec.c
-    src/modules/workflow/agent/wf_tools.c
-    src/modules/workflow/wf_ctx.c
-    src/modules/workflow/dag/wf_node.c
-    src/modules/workflow/dag/wf_run.c
-    src/modules/workflow/dag/wf_resume.c
-    src/modules/workflow/policy/wf_trace.c
-    src/modules/workflow/dag/workflow_loader.c
-    src/modules/workflow/policy/workflow_wal.c
-    src/modules/workflow/dag/workflow_dsl.c
-    src/modules/workflow/dag/workflow_manager.c
-    src/modules/workflow/policy/workflow_debug.c
-    src/modules/workflow/policy/wf_cluster_sm.c
 )
 
 # ── Combined Source List (Built conditionally from enabled modules) ──────
@@ -308,9 +232,6 @@ set(CSILK_SOURCES
 if(CSILK_ENABLE_HTTP3)
   list(APPEND CSILK_SOURCES ${CSILK_HTTP3_SOURCES})
 endif()
-if(CSILK_ENABLE_MCP)
-  list(APPEND CSILK_SOURCES ${CSILK_MCP_SOURCES})
-endif()
 if(CSILK_ENABLE_GRPC)
   list(APPEND CSILK_SOURCES ${CSILK_GRPC_SOURCES})
 endif()
@@ -320,24 +241,9 @@ endif()
 if(CSILK_ENABLE_DB)
   list(APPEND CSILK_SOURCES ${CSILK_DB_SOURCES})
 endif()
-if(CSILK_ENABLE_VECTOR)
-  list(APPEND CSILK_SOURCES ${CSILK_VECTOR_SOURCES})
-endif()
-if(CSILK_ENABLE_AI)
-  list(APPEND CSILK_SOURCES ${CSILK_AI_SOURCES})
-endif()
 if(CSILK_ENABLE_MQ)
   list(APPEND CSILK_SOURCES ${CSILK_MQ_SOURCES})
 endif()
-if(CSILK_ENABLE_WORKFLOW)
-  list(APPEND CSILK_SOURCES ${CSILK_WORKFLOW_SOURCES})
-endif()
-if(CSILK_ENABLE_WASM)
-  list(APPEND CSILK_SOURCES ${CSILK_WASM_SOURCES})
-endif()
 if(CSILK_ENABLE_OBSERVABILITY)
   list(APPEND CSILK_SOURCES ${CSILK_OBSERVABILITY_SOURCES})
-endif()
-if(CSILK_ENABLE_CSV)
-  list(APPEND CSILK_SOURCES ${CSILK_CSV_SOURCES})
 endif()

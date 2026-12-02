@@ -55,13 +55,6 @@ function(add_csilk_test name source)
     set_tests_properties(${name} PROPERTIES TIMEOUT 600)
   elseif(name STREQUAL "test_logger_async_bench")
     set_tests_properties(${name} PROPERTIES TIMEOUT 120)
-  elseif(name STREQUAL "test_openai_mock" OR name STREQUAL "test_ai_anthropic" OR name STREQUAL "test_ollama_mock" OR name STREQUAL "test_vector_milvus_qdrant_mock" OR name STREQUAL "test_agent_memory")
-    set_tests_properties(${name} PROPERTIES TIMEOUT 60)
-  elseif(name STREQUAL "test_mcp_stdio_pool")
-    # Forks real subprocesses, waits on a TTL boundary and runs RPC round-trips
-    # over a genuinely dead pipe: the liveness and eviction assertions need
-    # far more than the 10s default budget.
-    set_tests_properties(${name} PROPERTIES TIMEOUT 30)
   endif()
 endfunction()
 
@@ -171,7 +164,7 @@ if(CSILK_USE_URING)
       test_uring_fs
   )
 endif()
-if(CSILK_ENABLE_MQ AND CSILK_ENABLE_AI)
+if(CSILK_ENABLE_MQ)
   list(APPEND CSILK_CORE_TESTS test_ctx_lifecycle_async)
 endif()
 
@@ -188,49 +181,6 @@ set(CSILK_APP_TESTS
     test_hooks_rcu
     test_jsonrpc_frames
 )
-
-# -- Workflow tests --
-set(CSILK_WORKFLOW_TESTS)
-if(CSILK_ENABLE_WORKFLOW)
-  set(CSILK_WORKFLOW_TESTS
-      test_workflow_agentic
-      test_workflow_agent_engine
-      test_workflow_agent_multi
-      test_workflow_agent_hitl
-      test_workflow_budget
-      test_workflow_context
-      test_workflow_control
-      test_workflow_distributed
-      test_workflow_dx
-      test_workflow_exec
-      test_workflow_filters
-      test_workflow_graph
-      test_workflow_interactive
-      test_workflow_jsonpath
-      test_workflow_lifecycle
-      test_workflow_loader
-      test_workflow_monitor
-      test_workflow_parallel
-      test_workflow_parallel_tools
-      test_workflow_persistence
-      test_workflow_retry
-      test_workflow_schema
-      test_workflow_streaming
-      test_workflow_timeout
-      test_workflow_tools
-      test_workflow_tracing
-      test_workflow_dsl
-      test_workflow_hotreload
-      test_wf_cluster_sm
-      test_wf_wasm_node
-      test_ai_react_loop
-      test_agent_memory
-      test_wf_tools_monitor
-      test_wf_grid
-      test_wf_grid_integration
-      test_wf_grid_raft
-  )
-endif()
 
 # -- Middleware tests --
 set(CSILK_MIDDLEWARE_TESTS
@@ -320,43 +270,12 @@ if(CSILK_ENABLE_DB)
   )
 endif()
 
-# -- AI & Vector module tests --
-set(CSILK_AI_TESTS)
-if(CSILK_ENABLE_AI)
-  list(APPEND CSILK_AI_TESTS
-      test_ai
-      test_ai_ext
-      test_ai_driver_mock
-      test_openai_mock
-      test_ollama_mock
-      test_ai_anthropic
-      test_ai_trace
-  )
-  if(CSILK_ENABLE_OBSERVABILITY)
-    list(APPEND CSILK_AI_TESTS test_ai_ctx_trace)
-  endif()
-  if(CSILK_ENABLE_WORKFLOW)
-    list(APPEND CSILK_AI_TESTS test_ai_skill)
-  endif()
-endif()
-
-set(CSILK_VECTOR_TESTS)
-if(CSILK_ENABLE_VECTOR)
-  set(CSILK_VECTOR_TESTS
-      test_vector_db
-      test_vector_simd
-      test_vector_hnsw
-      test_vector_db_embedded
-      test_vector_milvus_qdrant_mock
-  )
-endif()
-
 # -- Reflection tests --
 set(CSILK_REFLECTION_TESTS
     test_reflect
 )
 
-# -- Messaging (MQ & Raft) module tests --
+# -- Messaging (MQ) module tests --
 set(CSILK_MESSAGING_TESTS)
 if(CSILK_ENABLE_MQ)
   set(CSILK_MESSAGING_TESTS
@@ -368,17 +287,10 @@ if(CSILK_ENABLE_MQ)
       test_mq_wal
       test_mq_wal_write
       test_mq_concurrent
-      test_raft_wal
-      test_raft_rpc
-      test_raft_consensus
-      test_raft_failover
-      test_raft_snapshot
-      test_raft_membership
-      test_wal_uring
   )
 endif()
 
-# -- Optional module tests (Observability, WASM, gRPC, HTTP/3, MCP, Perm, CSV) --
+# -- Optional module tests (Observability, gRPC, HTTP/3, Perm) --
 set(CSILK_OBSERVABILITY_TESTS)
 if(CSILK_ENABLE_OBSERVABILITY)
   set(CSILK_OBSERVABILITY_TESTS
@@ -389,23 +301,6 @@ if(CSILK_ENABLE_OBSERVABILITY)
       test_apm_dashboard_route
       test_trace_circuit_breaker
   )
-  if(CSILK_ENABLE_AI)
-    list(APPEND CSILK_OBSERVABILITY_TESTS test_otlp_ai)
-  endif()
-endif()
-
-set(CSILK_WASM_TESTS)
-if(CSILK_ENABLE_WASM)
-  set(CSILK_WASM_TESTS
-      test_wasm_plugin
-      test_wasm_vm
-      test_wasm_fuel
-      test_wasm_wasi
-      test_wasm_real
-  )
-  if(CSILK_ENABLE_WORKFLOW)
-    list(APPEND CSILK_WASM_TESTS test_app_wasm)
-  endif()
 endif()
 
 set(CSILK_GRPC_TESTS)
@@ -418,26 +313,9 @@ if(CSILK_ENABLE_HTTP3)
   set(CSILK_HTTP3_TESTS test_h3 test_h3_worker test_h3_e2e test_http3_skeleton)
 endif()
 
-set(CSILK_MCP_TESTS)
-if(CSILK_ENABLE_MCP)
-  set(CSILK_MCP_TESTS
-      test_mcp_jsonrpc
-      test_mcp_server_client
-      test_mcp_server_core
-      test_mcp_stdio
-      test_mcp_stdio_pool
-      test_mcp_sse_ext
-  )
-endif()
-
 set(CSILK_PERMISSION_TESTS)
 if(CSILK_ENABLE_PERM)
   set(CSILK_PERMISSION_TESTS test_perm test_perm_ext)
-endif()
-
-set(CSILK_CSV_TESTS)
-if(CSILK_ENABLE_CSV)
-  set(CSILK_CSV_TESTS test_csv test_csv_ext)
 endif()
 
 # -- Extra / integration tests --
@@ -454,7 +332,7 @@ set(CSILK_EXTRA_TESTS
 if(CSILK_ENABLE_OBSERVABILITY)
   list(APPEND CSILK_EXTRA_TESTS test_admin_integration)
 endif()
-if(CSILK_ENABLE_WORKFLOW AND CSILK_ENABLE_OBSERVABILITY)
+if(CSILK_ENABLE_MQ AND CSILK_ENABLE_OBSERVABILITY)
   list(APPEND CSILK_EXTRA_TESTS test_integration_ext)
 endif()
 
@@ -462,22 +340,16 @@ endif()
 set(CSILK_ALL_TEST_NAMES
     ${CSILK_CORE_TESTS}
     ${CSILK_APP_TESTS}
-    ${CSILK_WORKFLOW_TESTS}
     ${CSILK_MIDDLEWARE_TESTS}
     ${CSILK_PROTOCOL_TESTS}
     ${CSILK_SECURITY_TESTS}
     ${CSILK_DATA_TESTS}
-    ${CSILK_AI_TESTS}
-    ${CSILK_VECTOR_TESTS}
     ${CSILK_REFLECTION_TESTS}
     ${CSILK_MESSAGING_TESTS}
     ${CSILK_OBSERVABILITY_TESTS}
-    ${CSILK_WASM_TESTS}
     ${CSILK_GRPC_TESTS}
     ${CSILK_HTTP3_TESTS}
-    ${CSILK_MCP_TESTS}
     ${CSILK_PERMISSION_TESTS}
-    ${CSILK_CSV_TESTS}
     ${CSILK_EXTRA_TESTS}
 )
 
@@ -530,10 +402,6 @@ foreach(_name IN LISTS CSILK_APP_TESTS)
     add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/app/${_name}.c")
 endforeach()
 
-foreach(_name IN LISTS CSILK_WORKFLOW_TESTS)
-    add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/workflow/${_name}.c")
-endforeach()
-
 foreach(_name IN LISTS CSILK_MIDDLEWARE_TESTS)
     add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/middleware/${_name}.c")
 endforeach()
@@ -550,14 +418,6 @@ foreach(_name IN LISTS CSILK_DATA_TESTS)
     add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/db/${_name}.c")
 endforeach()
 
-foreach(_name IN LISTS CSILK_AI_TESTS)
-    add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/ai/${_name}.c")
-endforeach()
-
-foreach(_name IN LISTS CSILK_VECTOR_TESTS)
-    add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/vector/${_name}.c")
-endforeach()
-
 foreach(_name IN LISTS CSILK_REFLECTION_TESTS)
     add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/reflection/${_name}.c")
 endforeach()
@@ -570,10 +430,6 @@ foreach(_name IN LISTS CSILK_OBSERVABILITY_TESTS)
     add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/observability/${_name}.c")
 endforeach()
 
-foreach(_name IN LISTS CSILK_WASM_TESTS)
-    add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/wasm/${_name}.c")
-endforeach()
-
 foreach(_name IN LISTS CSILK_GRPC_TESTS)
     add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/grpc/${_name}.c")
 endforeach()
@@ -582,16 +438,8 @@ foreach(_name IN LISTS CSILK_HTTP3_TESTS)
     add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/http3/${_name}.c")
 endforeach()
 
-foreach(_name IN LISTS CSILK_MCP_TESTS)
-    add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/mcp/${_name}.c")
-endforeach()
-
 foreach(_name IN LISTS CSILK_PERMISSION_TESTS)
     add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/permission/${_name}.c")
-endforeach()
-
-foreach(_name IN LISTS CSILK_CSV_TESTS)
-    add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/csv/${_name}.c")
 endforeach()
 
 foreach(_name IN LISTS CSILK_EXTRA_TESTS)

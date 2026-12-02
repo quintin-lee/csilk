@@ -6,16 +6,12 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "csilk/workflow/workflow.h"
 #include "csilk/core/config/config.h"
 #include "csilk/core/ctx/context.h"
 #include "csilk/core/middleware.h"
 #include "csilk/core/types.h"
-#include "csilk/drivers/ai.h"
 #include "csilk/drivers/db.h"
-#include "csilk/drivers/vector.h"
 #include "csilk/messaging/mq.h"
-#include "modules/workflow/workflow_internal.h"
 
 typedef struct {
     const char* name;
@@ -56,135 +52,6 @@ static const abi_field_desc_t f_cors_config[] = {
     ABI_FIELD(csilk_cors_config_t, echo_origin),
 };
 
-static const abi_field_desc_t f_data[] = {
-    ABI_FIELD(csilk_data_t, type),
-    ABI_FIELD(csilk_data_t, value),
-    ABI_FIELD(csilk_data_t, free_fn),
-    ABI_FIELD(csilk_data_t, meta),
-};
-
-static const abi_field_desc_t f_ai_meta[] = {
-    ABI_FIELD(csilk_ai_meta_t, model),
-    ABI_FIELD(csilk_ai_meta_t, prompt_tokens),
-    ABI_FIELD(csilk_ai_meta_t, completion_tokens),
-};
-
-static const abi_field_desc_t f_ai_config[] = {
-    ABI_FIELD(csilk_ai_config_t, model),
-    ABI_FIELD(csilk_ai_config_t, system_msg),
-    ABI_FIELD(csilk_ai_config_t, prompt),
-    ABI_FIELD(csilk_ai_config_t, temperature),
-    ABI_FIELD(csilk_ai_config_t, max_tokens),
-    ABI_FIELD(csilk_ai_config_t, stream),
-    ABI_FIELD(csilk_ai_config_t, max_history_messages),
-    ABI_FIELD(csilk_ai_config_t, driver),
-};
-
-static const abi_field_desc_t f_vector_search_config[] = {
-    ABI_FIELD(csilk_vector_search_config_t, ai),
-    ABI_FIELD(csilk_vector_search_config_t, embedding_model),
-    ABI_FIELD(csilk_vector_search_config_t, db),
-    ABI_FIELD(csilk_vector_search_config_t, collection),
-    ABI_FIELD(csilk_vector_search_config_t, limit),
-    ABI_FIELD(csilk_vector_search_config_t, input_template),
-};
-
-static const abi_field_desc_t f_wf_tool_entry[] = {
-    ABI_FIELD(csilk_wf_tool_entry_t, name),
-    ABI_FIELD(csilk_wf_tool_entry_t, description),
-    ABI_FIELD(csilk_wf_tool_entry_t, parameters_json),
-    ABI_FIELD(csilk_wf_tool_entry_t, fn),
-    ABI_FIELD(csilk_wf_tool_entry_t, user_data),
-};
-
-static const abi_field_desc_t f_ai_tool_call[] = {
-    ABI_FIELD(csilk_ai_tool_call_t, id),
-    ABI_FIELD(csilk_ai_tool_call_t, name),
-    ABI_FIELD(csilk_ai_tool_call_t, arguments),
-};
-
-static const abi_field_desc_t f_ai_message[] = {
-    ABI_FIELD(csilk_ai_message_t, role),
-    ABI_FIELD(csilk_ai_message_t, content),
-    ABI_FIELD(csilk_ai_message_t, tool_calls),
-    ABI_FIELD(csilk_ai_message_t, tool_call_count),
-    ABI_FIELD(csilk_ai_message_t, tool_call_id),
-};
-
-static const abi_field_desc_t f_ai_chat_response[] = {
-    ABI_FIELD(csilk_ai_chat_response_t, content),
-    ABI_FIELD(csilk_ai_chat_response_t, reasoning_content),
-    ABI_FIELD(csilk_ai_chat_response_t, tool_calls),
-    ABI_FIELD(csilk_ai_chat_response_t, tool_call_count),
-    ABI_FIELD(csilk_ai_chat_response_t, prompt_tokens),
-    ABI_FIELD(csilk_ai_chat_response_t, completion_tokens),
-    ABI_FIELD(csilk_ai_chat_response_t, total_tokens),
-    ABI_FIELD(csilk_ai_chat_response_t, raw_response),
-    ABI_FIELD(csilk_ai_chat_response_t, error_message),
-};
-
-static const abi_field_desc_t f_ai_embeddings_response[] = {
-    ABI_FIELD(csilk_ai_embeddings_response_t, values),
-    ABI_FIELD(csilk_ai_embeddings_response_t, dimension),
-    ABI_FIELD(csilk_ai_embeddings_response_t, count),
-    ABI_FIELD(csilk_ai_embeddings_response_t, prompt_tokens),
-    ABI_FIELD(csilk_ai_embeddings_response_t, total_tokens),
-    ABI_FIELD(csilk_ai_embeddings_response_t, error_message),
-};
-
-static const abi_field_desc_t f_ai_tool_function[] = {
-    ABI_FIELD(csilk_ai_tool_function_t, name),
-    ABI_FIELD(csilk_ai_tool_function_t, description),
-    ABI_FIELD(csilk_ai_tool_function_t, parameters_json),
-};
-
-static const abi_field_desc_t f_ai_tool[] = {
-    ABI_FIELD(csilk_ai_tool_t, type),
-    ABI_FIELD(csilk_ai_tool_t, function),
-};
-
-static const abi_field_desc_t f_ai_chat_request[] = {
-    ABI_FIELD(csilk_ai_chat_request_t, model),
-    ABI_FIELD(csilk_ai_chat_request_t, messages),
-    ABI_FIELD(csilk_ai_chat_request_t, message_count),
-    ABI_FIELD(csilk_ai_chat_request_t, temperature),
-    ABI_FIELD(csilk_ai_chat_request_t, top_p),
-    ABI_FIELD(csilk_ai_chat_request_t, presence_penalty),
-    ABI_FIELD(csilk_ai_chat_request_t, frequency_penalty),
-    ABI_FIELD(csilk_ai_chat_request_t, max_tokens),
-    ABI_FIELD(csilk_ai_chat_request_t, stop),
-    ABI_FIELD(csilk_ai_chat_request_t, stop_count),
-    ABI_FIELD(csilk_ai_chat_request_t, user),
-    ABI_FIELD(csilk_ai_chat_request_t, stream),
-    ABI_FIELD(csilk_ai_chat_request_t, on_chunk),
-    ABI_FIELD(csilk_ai_chat_request_t, on_reasoning_chunk),
-    ABI_FIELD(csilk_ai_chat_request_t, user_data),
-    ABI_FIELD(csilk_ai_chat_request_t, timeout_ms),
-    ABI_FIELD(csilk_ai_chat_request_t, tools),
-    ABI_FIELD(csilk_ai_chat_request_t, tool_count),
-    ABI_FIELD(csilk_ai_chat_request_t, tool_choice),
-    ABI_FIELD(csilk_ai_chat_request_t, reasoning_effort),
-    ABI_FIELD(csilk_ai_chat_request_t, has_enable_thinking),
-    ABI_FIELD(csilk_ai_chat_request_t, enable_thinking),
-    ABI_FIELD(csilk_ai_chat_request_t, chat_template_kwargs),
-};
-
-static const abi_field_desc_t f_ai_context[] = {
-    ABI_FIELD(csilk_ai_context_t, messages),
-    ABI_FIELD(csilk_ai_context_t, count),
-    ABI_FIELD(csilk_ai_context_t, capacity),
-    ABI_FIELD(csilk_ai_context_t, max_history),
-};
-
-static const abi_field_desc_t f_ai_stats[] = {
-    ABI_FIELD(csilk_ai_stats_t, requests_total),
-    ABI_FIELD(csilk_ai_stats_t, tokens_total),
-    ABI_FIELD(csilk_ai_stats_t, prompt_tokens),
-    ABI_FIELD(csilk_ai_stats_t, completion_tokens),
-    ABI_FIELD(csilk_ai_stats_t, errors_total),
-    ABI_FIELD(csilk_ai_stats_t, duration_us_total),
-};
-
 static const abi_field_desc_t f_db_stats[] = {
     ABI_FIELD(csilk_db_stats_t, queries_total),
     ABI_FIELD(csilk_db_stats_t, execs_total),
@@ -207,25 +74,6 @@ static const abi_field_desc_t f_mq_stats[] = {
     ABI_FIELD(csilk_mq_stats_t, failed_total),
     ABI_FIELD(csilk_mq_stats_t, queue_depth),
     ABI_FIELD(csilk_mq_stats_t, topic_count),
-};
-
-static const abi_field_desc_t f_vector_point[] = {
-    ABI_FIELD(csilk_vector_point_t, id),
-    ABI_FIELD(csilk_vector_point_t, vector),
-    ABI_FIELD(csilk_vector_point_t, dimension),
-    ABI_FIELD(csilk_vector_point_t, payload),
-};
-
-static const abi_field_desc_t f_vector_search_result[] = {
-    ABI_FIELD(csilk_vector_search_result_t, id),
-    ABI_FIELD(csilk_vector_search_result_t, score),
-    ABI_FIELD(csilk_vector_search_result_t, payload),
-};
-
-static const abi_field_desc_t f_vector_search_response[] = {
-    ABI_FIELD(csilk_vector_search_response_t, results),
-    ABI_FIELD(csilk_vector_search_response_t, count),
-    ABI_FIELD(csilk_vector_search_response_t, error_message),
 };
 
 static const abi_field_desc_t f_server_config[] = {
@@ -266,26 +114,9 @@ static const abi_struct_desc_t g_abi_structs[] = {
     ABI_STRUCT(CsilkCircuitBreakerConfig, csilk_circuit_breaker_config_t, f_circuit_breaker_config),
     ABI_STRUCT(CsilkAsyncToken, csilk_async_token_t, f_async_token),
     ABI_STRUCT(CsilkCorsConfig, csilk_cors_config_t, f_cors_config),
-    ABI_STRUCT(CsilkData, csilk_data_t, f_data),
-    ABI_STRUCT(CsilkAiMeta, csilk_ai_meta_t, f_ai_meta),
-    ABI_STRUCT(CsilkAiConfig, csilk_ai_config_t, f_ai_config),
-    ABI_STRUCT(CsilkVectorSearchConfig, csilk_vector_search_config_t, f_vector_search_config),
-    ABI_STRUCT(CsilkWfToolEntry, csilk_wf_tool_entry_t, f_wf_tool_entry),
-    ABI_STRUCT(CsilkAiToolCall, csilk_ai_tool_call_t, f_ai_tool_call),
-    ABI_STRUCT(CsilkAiMessage, csilk_ai_message_t, f_ai_message),
-    ABI_STRUCT(CsilkAiChatResponse, csilk_ai_chat_response_t, f_ai_chat_response),
-    ABI_STRUCT(CsilkAiEmbeddingsResponse, csilk_ai_embeddings_response_t, f_ai_embeddings_response),
-    ABI_STRUCT(CsilkAiToolFunction, csilk_ai_tool_function_t, f_ai_tool_function),
-    ABI_STRUCT(CsilkAiTool, csilk_ai_tool_t, f_ai_tool),
-    ABI_STRUCT(CsilkAiChatRequest, csilk_ai_chat_request_t, f_ai_chat_request),
-    ABI_STRUCT(CsilkAiContext, csilk_ai_context_t, f_ai_context),
-    ABI_STRUCT(CsilkAiStats, csilk_ai_stats_t, f_ai_stats),
     ABI_STRUCT(CsilkDbStats, csilk_db_stats_t, f_db_stats),
     ABI_STRUCT(CsilkMultipartPart, csilk_multipart_part_t, f_multipart_part),
     ABI_STRUCT(CsilkMqStats, csilk_mq_stats_t, f_mq_stats),
-    ABI_STRUCT(CsilkVectorPoint, csilk_vector_point_t, f_vector_point),
-    ABI_STRUCT(CsilkVectorSearchResult, csilk_vector_search_result_t, f_vector_search_result),
-    ABI_STRUCT(CsilkVectorSearchResponse, csilk_vector_search_response_t, f_vector_search_response),
     ABI_STRUCT(CsilkServerConfig, csilk_server_config_t, f_server_config),
 };
 
@@ -318,7 +149,7 @@ static void
 verify_c_invariants(void)
 {
     size_t n = sizeof(g_abi_structs) / sizeof(g_abi_structs[0]);
-    assert(n == 24);
+    assert(n == 7);
     for (size_t i = 0; i < n; i++) {
         const abi_struct_desc_t* s = &g_abi_structs[i];
         assert(s->size > 0);

@@ -1,0 +1,12 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+exec_prefix=${prefix}
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: csilk-raft
+Description: Raft consensus engine, RPC codec, snapshot, and io_uring WAL for csilk
+Version: @PROJECT_VERSION@
+Requires: csilk-runtime csilk-base
+Libs: -L${libdir} -lcsilk_raft -lpthread
+Libs.private: -lm
+Cflags: -I${includedir}

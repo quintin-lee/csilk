@@ -96,46 +96,6 @@ void csilk_otlp_tracer_set_sample_rate(int rate);
  */
 void csilk_otlp_tracer_set_buffer_size(size_t cap);
 
-struct csilk_ai_trace_s;
-
-/**
- * @brief Bind AI inference trace metrics and tool spans to an OTLP Span.
- *
- * Populates GenAI attributes (gen_ai.usage.prompt_tokens, completion_tokens,
- * response.model, etc.) in the sidecar attribute table and creates tool child spans.
- *
- * @param span Target OTLP Span handle.
- * @param trace AI trace container holding tokens, latency, and tool spans.
- * @deprecated Scheduled for removal in SOVERSION 4 (v2.0); use generic span attributes.
- * @return 0 on success, -1 on invalid arguments.
- */
-CSILK_DEPRECATED("AI-specific OTLP trace helpers are scheduled for removal in SOVERSION 4 (v2.0); "
-                 "use generic span attributes")
-int csilk_otlp_span_bind_ai_trace(csilk_otlp_span_t* span, const struct csilk_ai_trace_s* trace);
-
-/**
- * @brief Automatically attach AI trace to the active request context's OTLP span.
- *
- * @param ctx HTTP request context.
- * @param trace AI trace container.
- * @deprecated Scheduled for removal in SOVERSION 4 (v2.0); use generic span attributes.
- * @return 0 on success, -1 if no active span or invalid arguments.
- */
-CSILK_DEPRECATED("AI-specific OTLP trace helpers are scheduled for removal in SOVERSION 4 (v2.0); "
-                 "use generic span attributes")
-int csilk_otlp_ctx_attach_ai_trace(csilk_ctx_t* ctx, const struct csilk_ai_trace_s* trace);
-
-/**
- * @brief Retrieve the AI trace container attached to the request context.
- *
- * @param ctx HTTP request context.
- * @deprecated Scheduled for removal in SOVERSION 4 (v2.0); use generic span attributes.
- * @return Attached trace pointer, or NULL if none attached.
- */
-CSILK_DEPRECATED("AI-specific OTLP trace helpers are scheduled for removal in SOVERSION 4 (v2.0); "
-                 "use generic span attributes")
-const struct csilk_ai_trace_s* csilk_otlp_ctx_get_ai_trace(csilk_ctx_t* ctx);
-
 /**
  * @brief Export a single OTLP span and its sidecar attributes to JSON format.
  *

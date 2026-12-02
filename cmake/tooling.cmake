@@ -108,7 +108,6 @@ if(USE_COVERAGE)
                 --exclude "build_release/"
                 --exclude "src/modules/observability/flamegraph.c"
                 --exclude "src/modules/db/redis_storage.c"
-                --exclude "src/modules/workflow/workflow_debug.c"
                 --html-details ${CMAKE_BINARY_DIR}/coverage/index.html
                 --xml ${CMAKE_BINARY_DIR}/coverage/coverage.xml
                 --print-summary

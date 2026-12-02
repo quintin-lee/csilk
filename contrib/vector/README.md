@@ -1,0 +1,24 @@
+# csilk-vector (`csilk_vector`)
+
+Standalone embedded HNSW vector index, SIMD distance kernels, and Milvus/Qdrant HTTP drivers extracted from `csilk`.
+
+## Dependencies
+
+- **csilk**: `csilk::runtime`, `csilk::base` (`>= 1.5.0`)
+- **System**: `libcurl` (`CURL::libcurl`), `libm`
+
+## Build & Test
+
+```bash
+cmake -B build -S . -DCMAKE_PREFIX_PATH=/path/to/csilk-prefix
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+cmake --install build --prefix /path/to/csilk-prefix
+```
+
+## Downstream Usage
+
+```cmake
+find_package(csilk_vector REQUIRED)
+target_link_libraries(my_app PRIVATE csilk_vector::vector)
+```

@@ -11,8 +11,6 @@
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
 #include "csilk/messaging/mq.h"
-#include "csilk/drivers/ai.h"
-#include "csilk/workflow/workflow.h"
 #include "modules/mq/mq_internal.h"
 #include "internal/ctx_internal.h"
 
@@ -126,27 +124,6 @@ test_mq_monitor_lifecycle(void)
 }
 
 static void
-test_ai_and_wf_monitor_lifecycle(void)
-{
-    csilk_ctx_t* c = csilk_test_ctx_new();
-    assert(c != NULL);
-
-    /* AI monitor register & unregister */
-    csilk_ai_register_monitor(c);
-    csilk_ai_unregister_monitor(c);
-
-    /* Workflow monitor register & unregister */
-    csilk_wf_t* wf = csilk_wf_new("test_flow");
-    assert(wf != NULL);
-    csilk_wf_register_monitor(wf, c);
-    csilk_wf_unregister_monitor(wf, c);
-    csilk_wf_free(wf);
-
-    csilk_test_ctx_free(c);
-    printf("✓ test_ai_and_wf_monitor_lifecycle passed\n");
-}
-
-static void
 noop_dispatch_cb(void* arg)
 {
     (void)arg;
@@ -180,7 +157,6 @@ main(void)
     test_async_token_conn_closed();
     test_async_token_null_safety();
     test_mq_monitor_lifecycle();
-    test_ai_and_wf_monitor_lifecycle();
     test_ctx_ref_and_dispatch_try();
     printf("=== All csilk_ctx_t Async Lifecycle & Ownership Tests PASSED ===\n");
     return 0;

@@ -16,18 +16,14 @@
 #include <time.h>
 #include <unistd.h>
 
-/* csilk/workflow/workflow.h MUST come BEFORE csilk/csilk.h to avoid
-   the duplicate CSILK_WORKFLOW_H guard in the shim csilk/workflow.h */
-#include "csilk/workflow/workflow.h"
 #include "csilk/csilk.h"
 #include "csilk/app/app.h"
 
 #define PORT 8101
 #define BUFSIZE 16384
 
-static int         g_tests_passed = 0;
-static int         g_tests_failed = 0;
-static csilk_wf_t* g_wf = nullptr;
+static int g_tests_passed = 0;
+static int g_tests_failed = 0;
 
 static void
 test_result(const char* name, int ok)
@@ -132,22 +128,6 @@ mq_test_middleware(csilk_mq_ctx_t* ctx)
 }
 
 static void
-wf_run_handler(csilk_ctx_t* c)
-{
-    csilk_data_t input = {.type = "text/plain", .value = "world"};
-    csilk_wf_run(g_wf, &input, nullptr);
-    csilk_string(c, CSILK_STATUS_OK, "WF started");
-}
-
-static csilk_data_t*
-wf_greeting(csilk_wf_ctx_t* ctx, csilk_data_t* input, void* user_data)
-{
-    (void)user_data;
-    char* result = csilk_wf_strdup(ctx, "Hello");
-    return csilk_wf_data_new(ctx, "text/plain", result);
-}
-
-static void
 dummy_auth(csilk_ctx_t* c)
 {
     csilk_next(c);
@@ -181,15 +161,6 @@ run_server(void* arg)
     /* --- Admin Dashboard --- */
     csilk_admin_serve_secure(app, "/admin", dummy_auth);
     csilk_app_get(app, "/admin/status", admin_stats_check);
-
-    /* --- Workflow --- */
-    g_wf = csilk_wf_new("integration_test");
-    csilk_wf_node_t* n1 = csilk_wf_add(g_wf, "greet", wf_greeting, nullptr);
-    csilk_wf_node_set_entry(n1, 1);
-    csilk_wf_run(g_wf, nullptr, nullptr);
-    csilk_app_get(app, "/wf/run", wf_run_handler);
-
-    /* CORS middleware omitted — requires parameterized setup via context storage */
 
     server_ready = 1;
     csilk_app_run(app, PORT);
@@ -270,24 +241,6 @@ test_admin_stats()
     test_result("ext: Admin stats (status 200)", expect_status(buf, CSILK_STATUS_OK));
     /* Verify JSON structure */
     test_result("ext: Admin stats (JSON)", expect_body(buf, "total_requests"));
-}
-
-static void
-test_workflow_run()
-{
-    int sock = connect_server();
-    if (sock < 0) {
-        test_result("WF run (connect)", 0);
-        return;
-    }
-    const char* req = "GET /wf/run HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
-    send_request(sock, req);
-    char buf[BUFSIZE] = {0};
-    int  n = recv_response(sock, buf, sizeof(buf));
-    close(sock);
-    test_result("ext: WF run (response)", n > 0);
-    test_result("ext: WF run (status 200)", expect_status(buf, CSILK_STATUS_OK));
-    test_result("ext: WF run (body)", expect_body(buf, "WF started"));
 }
 
 static void
@@ -377,7 +330,6 @@ main()
     test_mq_publish();
     test_admin_ui();
     test_admin_stats();
-    test_workflow_run();
     test_keepalive_multi();
     test_404_not_found();
     test_get_with_query();

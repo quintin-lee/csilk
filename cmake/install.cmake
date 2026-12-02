@@ -12,17 +12,11 @@ set(CSILK_INSTALL_TARGETS
 )
 foreach(_opt_mod
     csilk_h3
-    csilk_mcp
     csilk_grpc
-    csilk_wasm
     csilk_permission
     csilk_db
-    csilk_vector
-    csilk_ai
     csilk_mq
-    csilk_workflow
     csilk_observability
-    csilk_csv
 )
   if(TARGET ${_opt_mod})
     list(APPEND CSILK_INSTALL_TARGETS ${_opt_mod})
@@ -58,10 +52,6 @@ install(TARGETS ${CSILK_INSTALL_TARGETS}
     PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
 
-if(CSILK_ENABLE_WASM AND TARGET vmlib)
-    install(FILES $<TARGET_FILE:vmlib> DESTINATION ${CMAKE_INSTALL_LIBDIR})
-endif()
-
 if(CSILK_BUILD_SHARED)
     set(CSILK_SHARED_INSTALL_TARGETS
         csilk_shared
@@ -72,17 +62,11 @@ if(CSILK_BUILD_SHARED)
     )
     foreach(_opt_mod_shared
         csilk_h3_shared
-        csilk_mcp_shared
         csilk_grpc_shared
-        csilk_wasm_shared
         csilk_permission_shared
         csilk_db_shared
-        csilk_vector_shared
-        csilk_ai_shared
         csilk_mq_shared
-        csilk_workflow_shared
         csilk_observability_shared
-        csilk_csv_shared
     )
       if(TARGET ${_opt_mod_shared})
         list(APPEND CSILK_SHARED_INSTALL_TARGETS ${_opt_mod_shared})
@@ -104,22 +88,8 @@ if(NOT CSILK_ENABLE_DB)
         REGEX "/csilk/drivers/db\\.h$" EXCLUDE
         REGEX "/csilk/drivers/db(/|$)" EXCLUDE)
 endif()
-if(NOT CSILK_ENABLE_AI)
-    list(APPEND _csilk_header_excludes
-        REGEX "/csilk/drivers/ai\\.h$" EXCLUDE
-        REGEX "/csilk/drivers/ai(/|$)" EXCLUDE)
-endif()
-if(NOT CSILK_ENABLE_VECTOR)
-    list(APPEND _csilk_header_excludes REGEX "/csilk/drivers/vector\\.h$" EXCLUDE)
-endif()
 if(NOT CSILK_ENABLE_MQ)
     list(APPEND _csilk_header_excludes REGEX "/csilk/messaging(/|$)" EXCLUDE)
-endif()
-if(NOT CSILK_ENABLE_WORKFLOW)
-    list(APPEND _csilk_header_excludes REGEX "/csilk/workflow(/|$)" EXCLUDE)
-endif()
-if(NOT CSILK_ENABLE_MCP)
-    list(APPEND _csilk_header_excludes REGEX "/csilk/protocols/mcp\\.h$" EXCLUDE)
 endif()
 if(NOT CSILK_ENABLE_GRPC)
     list(APPEND _csilk_header_excludes REGEX "/csilk/protocols/grpc\\.h$" EXCLUDE)
@@ -127,17 +97,11 @@ endif()
 if(NOT CSILK_ENABLE_HTTP3)
     list(APPEND _csilk_header_excludes REGEX "/csilk/protocols/h3\\.h$" EXCLUDE)
 endif()
-if(NOT CSILK_ENABLE_WASM)
-    list(APPEND _csilk_header_excludes REGEX "/csilk/wasm(/|$)" EXCLUDE)
-endif()
 if(NOT CSILK_ENABLE_PERM)
     list(APPEND _csilk_header_excludes REGEX "/csilk/permission(/|$)" EXCLUDE)
 endif()
 if(NOT CSILK_ENABLE_OBSERVABILITY)
     list(APPEND _csilk_header_excludes REGEX "/csilk/observability(/|$)" EXCLUDE)
-endif()
-if(NOT CSILK_ENABLE_CSV)
-    list(APPEND _csilk_header_excludes REGEX "/csilk/util/csv\\.h$" EXCLUDE)
 endif()
 install(DIRECTORY include/
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
@@ -232,15 +196,6 @@ set(CSILK_PERMISSION_PC_REQUIRES "csilk-http csilk-runtime csilk-base")
 set(CSILK_PERMISSION_PC_REQUIRES_PRIVATE "")
 set(CSILK_PERMISSION_PC_LIBS_PRIVATE "")
 
-# Vector
-set(CSILK_VECTOR_PC_REQUIRES "csilk-runtime csilk-base")
-set(CSILK_VECTOR_PC_REQUIRES_PRIVATE "libcurl")
-set(CSILK_VECTOR_PC_LIBS_PRIVATE "-lcurl")
-
-# WASM
-set(CSILK_WASM_PC_REQUIRES "csilk-app csilk-runtime")
-set(CSILK_WASM_PC_LIBS_PRIVATE "")
-
 # MQ
 set(CSILK_MQ_PC_REQUIRES_PRIVATE "")
 set(CSILK_MQ_PC_LIBS_PRIVATE "")
@@ -264,14 +219,6 @@ if(CSILK_HAS_MONGODB)
   string(APPEND CSILK_DB_PC_LIBS_PRIVATE " -lmongoc-1.0 -lbson-1.0")
 endif()
 
-# AI
-set(CSILK_AI_PC_REQUIRES_PRIVATE "libcurl")
-set(CSILK_AI_PC_LIBS_PRIVATE "-lcurl")
-
-# Workflow
-set(CSILK_WORKFLOW_PC_REQUIRES_PRIVATE "yaml-0.1")
-set(CSILK_WORKFLOW_PC_LIBS_PRIVATE "-lyaml")
-
 # HTTP/3
 set(CSILK_H3_PC_REQUIRES "csilk-runtime csilk-http")
 set(CSILK_H3_PC_REQUIRES_PRIVATE "openssl")
@@ -289,11 +236,6 @@ elseif(CSILK_HAS_NGTCP2)
 endif()
 string(APPEND CSILK_H3_PC_LIBS_PRIVATE "-lssl -lcrypto")
 
-# MCP
-set(CSILK_MCP_PC_REQUIRES "csilk-app csilk-http csilk-runtime csilk-base csilk-ai csilk-workflow")
-set(CSILK_MCP_PC_REQUIRES_PRIVATE "libcurl")
-set(CSILK_MCP_PC_LIBS_PRIVATE "-lcurl")
-
 # gRPC
 set(CSILK_GRPC_PC_REQUIRES "csilk-app csilk-http csilk-runtime csilk-base")
 set(CSILK_GRPC_PC_REQUIRES_PRIVATE "")
@@ -307,18 +249,11 @@ if(NOT APPLE AND NOT WIN32)
   set(CSILK_OBSERVABILITY_PC_LIBS_PRIVATE "-lpthread")
 endif()
 
-# CSV
-set(CSILK_CSV_PC_REQUIRES_PRIVATE "")
-set(CSILK_CSV_PC_LIBS_PRIVATE "")
-
 # Umbrella static closure. Requires lists pull the enabled CSilk archives;
 # Libs.private supplies implementation dependencies for --static consumers.
 set(CSILK_PC_REQUIRES "csilk-app csilk-http csilk-runtime csilk-base")
 set(CSILK_PC_LIBS_PRIVATE "-lyyjson -lssl -lcrypto -lz -lnghttp2 -lyaml")
 set(CSILK_PC_CFLAGS "")
-if(CSILK_NEED_CURL)
-  string(APPEND CSILK_PC_LIBS_PRIVATE " -lcurl")
-endif()
 if(CSILK_ENABLE_DB)
   string(APPEND CSILK_PC_REQUIRES " csilk-db")
   string(APPEND CSILK_PC_LIBS_PRIVATE " -lsqlite3")
@@ -338,26 +273,8 @@ endif()
 if(CSILK_ENABLE_MQ)
   string(APPEND CSILK_PC_REQUIRES " csilk-mq")
 endif()
-if(CSILK_ENABLE_AI)
-  string(APPEND CSILK_PC_REQUIRES " csilk-ai")
-endif()
-if(CSILK_ENABLE_VECTOR)
-  string(APPEND CSILK_PC_REQUIRES " csilk-vector")
-endif()
-if(CSILK_ENABLE_MCP)
-  string(APPEND CSILK_PC_REQUIRES " csilk-mcp")
-endif()
-if(CSILK_ENABLE_WORKFLOW)
-  string(APPEND CSILK_PC_REQUIRES " csilk-workflow")
-endif()
 if(CSILK_ENABLE_GRPC)
   string(APPEND CSILK_PC_REQUIRES " csilk-grpc")
-endif()
-if(CSILK_ENABLE_WASM)
-  string(APPEND CSILK_PC_REQUIRES " csilk-wasm")
-  if(TARGET vmlib)
-    string(APPEND CSILK_PC_LIBS_PRIVATE " -lvmlib")
-  endif()
 endif()
 if(CSILK_ENABLE_PERM)
   string(APPEND CSILK_PC_REQUIRES " csilk-permission")
@@ -371,9 +288,6 @@ if(CSILK_ENABLE_HTTP3)
 endif()
 if(CSILK_ENABLE_OBSERVABILITY)
   string(APPEND CSILK_PC_REQUIRES " csilk-observability")
-endif()
-if(CSILK_ENABLE_CSV)
-  string(APPEND CSILK_PC_REQUIRES " csilk-csv")
 endif()
 if(CSILK_USE_URING)
   string(APPEND CSILK_PC_LIBS_PRIVATE " -luring -lpthread -lm")

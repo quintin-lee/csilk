@@ -15,7 +15,6 @@
 #include "csilk/core/log.h"
 #include "csilk/core/middleware.h"
 #include "csilk/core/plugin_spi.h"
-#include "csilk/core/ai_trace.h"
 #include "csilk/core/sync.h"
 #include "csilk/core/trace_hooks.h"
 #include "csilk/csilk.h"
@@ -89,7 +88,6 @@ _otlp_init_once_cb(void)
         .end_span = _otlp_hook_end_span,
     };
     csilk_tracer_set_hooks(&hooks);
-    _csilk_obs_register_ai_trace_attach(csilk_otlp_ctx_attach_ai_trace);
 }
 
 /**
@@ -746,128 +744,6 @@ csilk_otlp_serve_apm_ui(csilk_app_t* app, const char* path)
 }
 
 int
-csilk_otlp_span_bind_ai_trace(csilk_otlp_span_t* span, const struct csilk_ai_trace_s* trace)
-{
-    if (!span || !trace) {
-        return -1;
-    }
-    otlp_state_t* st = _otlp_state_ensure();
-    if (!st) {
-        return -1;
-    }
-    csilk_mutex_lock(&st->sidecar_mutex);
-
-    csilk_otlp_sidecar_entry_t* target = NULL;
-    for (size_t i = 0; i < CSILK_OTLP_SIDECAR_CAP; i++) {
-        if (st->sidecar_table[i].in_use &&
-            strncmp(st->sidecar_table[i].span_id, span->span_id, 16) == 0) {
-            target = &st->sidecar_table[i];
-            break;
-        }
-    }
-    if (!target) {
-        for (size_t i = 0; i < CSILK_OTLP_SIDECAR_CAP; i++) {
-            if (!st->sidecar_table[i].in_use) {
-                target = &st->sidecar_table[i];
-                strncpy(target->span_id, span->span_id, sizeof(target->span_id) - 1);
-                target->span_id[sizeof(target->span_id) - 1] = '\0';
-                target->attributes = csilk_json_object();
-                target->in_use = true;
-                break;
-            }
-        }
-    }
-    if (!target) {
-        target = &st->sidecar_table[0];
-        if (target->attributes) {
-            csilk_json_free(target->attributes);
-        }
-        strncpy(target->span_id, span->span_id, sizeof(target->span_id) - 1);
-        target->span_id[sizeof(target->span_id) - 1] = '\0';
-        target->attributes = csilk_json_object();
-        target->in_use = true;
-    }
-
-    /* Set OpenTelemetry semantic conventions for GenAI */
-    csilk_json_add_int(
-        target->attributes, "gen_ai.usage.prompt_tokens", (int64_t)trace->prompt_tokens);
-    csilk_json_add_int(
-        target->attributes, "gen_ai.usage.completion_tokens", (int64_t)trace->completion_tokens);
-    csilk_json_add_int(
-        target->attributes, "gen_ai.usage.total_tokens", (int64_t)trace->total_tokens);
-    csilk_json_add_number(
-        target->attributes, "gen_ai.client.ttft_ms", (double)trace->first_token_ms);
-    csilk_json_add_number(
-        target->attributes, "gen_ai.client.duration_ms", (double)trace->latency_ms);
-    csilk_json_add_number(target->attributes, "gen_ai.usage.cost_usd", trace->cost_usd);
-
-    if (trace->model[0] != '\0') {
-        csilk_json_add_string(target->attributes, "gen_ai.response.model", trace->model);
-    }
-    if (trace->provider[0] != '\0') {
-        csilk_json_add_string(target->attributes, "gen_ai.system", trace->provider);
-    }
-
-    csilk_mutex_unlock(&st->sidecar_mutex);
-
-    /* If tool_spans JSON is present and non-empty, create child spans for tool calls */
-    if (trace->tool_spans[0] == '[' && trace->tool_spans[1] != ']') {
-        csilk_json_t* tool_arr = csilk_json_parse(trace->tool_spans);
-        if (tool_arr && csilk_json_is_array(tool_arr)) {
-            size_t   num_tools = csilk_json_array_size(tool_arr);
-            uint64_t child_start_ns = span->start_time_ns;
-            for (size_t t = 0; t < num_tools; t++) {
-                const csilk_json_t* item = csilk_json_array_get(tool_arr, t);
-                if (item) {
-                    const char* name = csilk_json_get_string(item, "name");
-                    double      lat_ms = csilk_json_get_number(item, "latency_ms");
-                    if (lat_ms <= 0.0) {
-                        lat_ms = 1.0;
-                    }
-                    char tool_span_name[128];
-                    snprintf(
-                        tool_span_name, sizeof(tool_span_name), "ai.tool.%s", name ? name : "call");
-                    csilk_otlp_span_t* child_span =
-                        csilk_otlp_tracer_start_span(tool_span_name, span->span_id);
-                    if (child_span) {
-                        child_span->start_time_ns = child_start_ns;
-                        child_span->end_time_ns = child_start_ns + (uint64_t)(lat_ms * 1000000.0);
-                        child_start_ns = child_span->end_time_ns;
-                        csilk_otlp_tracer_end_span(child_span, 1);
-                    }
-                }
-            }
-            csilk_json_free(tool_arr);
-        }
-    }
-
-    return 0;
-}
-
-int
-csilk_otlp_ctx_attach_ai_trace(csilk_ctx_t* ctx, const struct csilk_ai_trace_s* trace)
-{
-    if (!ctx || !trace) {
-        return -1;
-    }
-    csilk_set(ctx, "ai_trace", (void*)trace);
-    csilk_otlp_span_t* span = (csilk_otlp_span_t*)csilk_get(ctx, "otlp_span");
-    if (!span) {
-        return 0;
-    }
-    return csilk_otlp_span_bind_ai_trace(span, trace);
-}
-
-const struct csilk_ai_trace_s*
-csilk_otlp_ctx_get_ai_trace(csilk_ctx_t* ctx)
-{
-    if (!ctx) {
-        return NULL;
-    }
-    return (const struct csilk_ai_trace_s*)csilk_get(ctx, "ai_trace");
-}
-
-int
 csilk_otlp_export_span_json(const csilk_otlp_span_t* span,
                             char*                    out_buf,
                             size_t                   cap,
@@ -927,11 +803,3 @@ csilk_otlp_export_span_json(const csilk_otlp_span_t* span,
     free(str);
     return 0;
 }
-
-#if defined(__GNUC__) || defined(__clang__)
-__attribute__((constructor)) static void
-_otlp_register_ai_trace_hook(void)
-{
-    _csilk_obs_register_ai_trace_attach(csilk_otlp_ctx_attach_ai_trace);
-}
-#endif

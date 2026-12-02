@@ -25,40 +25,9 @@
 #ifdef CSILK_HAS_DB
 #include "csilk/drivers/db.h"
 #endif
-#ifdef CSILK_HAS_AI
-#include "csilk/drivers/ai.h"
-#endif
 
 static int tests_run = 0;
 static int tests_passed = 0;
-
-#ifdef CSILK_HAS_AI
-static void*
-admin_mock_ai_init(const char* api_key, const char* base_url)
-{
-    (void)api_key;
-    (void)base_url;
-    return (void*)0x1;
-}
-
-static int
-admin_mock_ai_chat(void* state, const csilk_ai_chat_request_t* req, csilk_ai_chat_response_t* res)
-{
-    (void)state;
-    (void)req;
-    res->content = strdup("ok");
-    res->prompt_tokens = 2;
-    res->completion_tokens = 3;
-    res->total_tokens = 5;
-    return 0;
-}
-
-static void
-admin_mock_ai_free(void* state)
-{
-    (void)state;
-}
-#endif
 
 #define PASS() (tests_run++, tests_passed++)
 #define FAIL(msg)                                                                                  \
@@ -222,24 +191,6 @@ test_admin_stats_reflects_optional_subsystems(void)
     csilk_db_pool_free(pool);
 #endif
 
-#ifdef CSILK_HAS_AI
-    static const csilk_ai_driver_t mock_driver = {
-        .name = "admin_mock",
-        .init = admin_mock_ai_init,
-        .chat = admin_mock_ai_chat,
-        .embeddings = nullptr,
-        .free = admin_mock_ai_free,
-    };
-    csilk_ai_register_driver(&mock_driver);
-    csilk_ai_t* ai = csilk_ai_new("admin_mock", "k", nullptr);
-    assert(ai != nullptr);
-    csilk_ai_chat_request_t  req = {.model = "m", .user = "hi"};
-    csilk_ai_chat_response_t res = {0};
-    assert(csilk_ai_chat(ai, &req, &res) == 0);
-    csilk_ai_chat_response_free(&res);
-    csilk_ai_free(ai);
-#endif
-
     csilk_app_t* app = csilk_app_new(nullptr);
     csilk_admin_serve_secure(app, "/admin", dummy_admin_auth_mw);
 
@@ -259,12 +210,6 @@ test_admin_stats_reflects_optional_subsystems(void)
 #ifdef CSILK_HAS_DB
     csilk_json_t* db_js = csilk_json_get(js, "db");
     if (!db_js || csilk_json_get_number(db_js, "execs") < 1.0) {
-        ok = 0;
-    }
-#endif
-#ifdef CSILK_HAS_AI
-    csilk_json_t* ai_js = csilk_json_get(js, "ai");
-    if (!ai_js || csilk_json_get_number(ai_js, "requests") < 1.0) {
         ok = 0;
     }
 #endif

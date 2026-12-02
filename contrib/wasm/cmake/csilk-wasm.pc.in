@@ -1,0 +1,11 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+exec_prefix=${prefix}
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: csilk-wasm
+Description: WebAssembly (WAMR) plugin & WASI sandbox runtime for csilk (experimental)
+Version: @PROJECT_VERSION@
+Requires: csilk-app csilk-http csilk-runtime csilk-base
+Libs: -L${libdir} -lcsilk_wasm -lvmlib -lpthread
+Cflags: -I${includedir}

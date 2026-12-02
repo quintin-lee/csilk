@@ -28,9 +28,6 @@ extern "C" {
 /** @brief Standard capability key published by csilk_wasm (csilk_wasm_runtime_ops_t). */
 #define CSILK_CAP_WASM_RUNTIME_OPS "csilk.wasm.runtime_ops"
 
-/** @brief Standard capability key published by csilk_observability for AI trace binding. */
-#define CSILK_CAP_AI_TRACE_ATTACH "csilk.obs.ai_trace_attach"
-
 #ifndef CSILK_SERVER_TEARDOWN_FN_DEFINED
 #define CSILK_SERVER_TEARDOWN_FN_DEFINED
 /** @brief Server shutdown teardown callback invoked LIFO during csilk_server_free(). */

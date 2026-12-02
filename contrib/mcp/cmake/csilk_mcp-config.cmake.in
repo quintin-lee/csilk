@@ -1,0 +1,12 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(csilk)
+find_dependency(csilk_ai)
+find_dependency(csilk_workflow)
+find_dependency(CURL)
+find_dependency(Threads)
+
+include("${CMAKE_CURRENT_LIST_DIR}/csilk_mcp-targets.cmake")
+
+check_required_components(csilk_mcp)
