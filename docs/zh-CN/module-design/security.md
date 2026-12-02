@@ -4,7 +4,7 @@
 
 安全模块提供了一个 **分层安全架构**，跨越身份验证（JWT）、授权（可插拔权限/ACL 驱动）、请求验证（WAF、CSRF）以及传输级保护（CORS、速率限制）。每一层都实现为中间件，可以独立启用、配置或替换。安全中间件 **MUST** 按文档中所述的顺序进行评估：CORS → 速率限制器 → WAF → CSRF → JWT → 权限。速率限制器 **MUST** 使用滑动窗口计数器进行原子递增。JWT 验证 **MUST NOT** 在热路径（有效令牌）上分配。WAF 规则 **SHOULD** 编译为确定性有限自动机 (DFA)，以进行 O(n) 扫描（其中 n 为输入长度）。
 
-**文件**: `src/modules/permission/perm.c`, `src/app/middleware/jwt.c`, `src/app/middleware/waf.c`, `src/app/middleware/csrf.c`, `src/app/middleware/cors.c`, `include/csilk/permission/perm.h`
+**文件**: `contrib/permission/src/perm.c`, `src/app/middleware/jwt.c`, `src/app/middleware/waf.c`, `src/app/middleware/csrf.c`, `src/app/middleware/cors.c`, `contrib/permission/include/csilk/permission/perm.h`
 
 ---
 
@@ -70,7 +70,7 @@ graph TB
 ### 3.1 驱动接口
 
 ```c
-// include/csilk/permission/perm.h
+// contrib/permission/include/csilk/permission/perm.h
 struct csilk_perm_driver_s {
     const char* name;
     int (*check)(csilk_ctx_t* c, const char* permission, const char* resource);
@@ -106,7 +106,7 @@ static atomic_int perm_initialized;
 
 ### 3.4 内置 "simple" RBAC 驱动
 
-**文件**: `src/modules/permission/simple.c`
+**文件**: `contrib/permission/src/simple.c`
 
 "simple" 驱动实现了内存中的基于角色的访问控制，具有固定大小的规则表（最多 128 条规则）。
 
@@ -328,9 +328,9 @@ csilk_app_add_route_extended_perm(app, "POST", "/orders",
 
 | 文件 | 角色 |
 |---|---|
-| `src/modules/permission/perm.c` | 权限子系统：驱动注册表、检查、要求、自动中间件 |
-| `include/csilk/permission/perm.h` | 公共 API：perm_driver_t、注册、检查/要求 |
-| `src/modules/permission/simple.c` | 内置内存中的 RBAC 驱动，带有通配符模式匹配 |
+| `contrib/permission/src/perm.c` | 权限子系统：驱动注册表、检查、要求、自动中间件 |
+| `contrib/permission/include/csilk/permission/perm.h` | 公共 API：perm_driver_t、注册、检查/要求 |
+| `contrib/permission/src/simple.c` | 内置内存中的 RBAC 驱动，带有通配符模式匹配 |
 | `src/app/middleware/jwt.c` | JWT HS256 身份认证中间件 + 令牌生成 |
 | `src/app/middleware/waf.c` | WAF 中间件：SQLi/XSS/遍历模式检测 |
 | `src/app/middleware/csrf.c` | 双重提交 Cookie CSRF 保护 |

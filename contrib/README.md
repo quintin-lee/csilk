@@ -10,6 +10,9 @@ flowchart BT
     csv["contrib/csv"]
     vector["contrib/vector"]
     raft["contrib/raft"]
+    grpc["contrib/grpc"]
+    permission["contrib/permission"]
+    http3["contrib/http3"]
     ai["contrib/ai"]
     wasm["contrib/wasm (experimental)"]
     workflow["contrib/workflow"]
@@ -18,6 +21,9 @@ flowchart BT
     csv --> csilk
     vector --> csilk
     raft --> csilk
+    grpc --> csilk
+    permission --> csilk
+    http3 --> csilk
     ai --> csilk
     wasm --> csilk
     workflow --> csilk
@@ -36,11 +42,14 @@ flowchart BT
 | [`csv/`](csv/README.md) | `csilk_csv::csv` | `csilk::base` | None | None | Retired / Standalone |
 | [`vector/`](vector/README.md) | `csilk_vector::vector` | `csilk::runtime`, `csilk::base` | None | `CURL::libcurl`, `libm` | Contrib |
 | [`raft/`](raft/README.md) | `csilk_raft::raft` | `csilk::runtime`, `csilk::base` | None | `Threads`, `libm` | Contrib |
+| [`grpc/`](grpc/README.md) | `csilk_grpc::grpc` | `csilk::http`, `csilk::runtime`, `csilk::base` | None | None | Contrib |
+| [`permission/`](permission/README.md) | `csilk_permission::permission` | `csilk::http`, `csilk::runtime`, `csilk::base` | None | None | Contrib |
+| [`http3/`](http3/README.md) | `csilk_http3::http3` | `csilk::http`, `csilk::runtime`, `csilk::base` (`h3_spi.h`) | None | `ngtcp2`, `nghttp3`, `OpenSSL` | Contrib |
 | [`ai/`](ai/README.md) | `csilk_ai::ai` | `csilk::http`, `csilk::runtime`, `csilk::base` | None | `CURL::libcurl`, `libm`, `libdl` | Contrib |
 | [`wasm/`](wasm/README.md) | `csilk_wasm::wasm` | `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base` | Optional: `csilk_workflow` (tests only) | WAMR (`WAMR-2.4.4`), `Threads` | Experimental |
 | [`workflow/`](workflow/README.md) | `csilk_workflow::workflow` | `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base`, `csilk::mq` | `csilk_ai`, `csilk_vector`, `csilk_raft` | `libyaml`, `Threads`, `libm` | Contrib |
 | [`mcp/`](mcp/README.md) | `csilk_mcp::mcp` | `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base` | `csilk_ai`, `csilk_workflow` | `CURL::libcurl`, `Threads` | Contrib |
-| [`python/`](python/README.md) | — | Python `ctypes` bindings | Extracted `csilk_{ai,vector,workflow,mcp}` | Python 3 | Deprecated |
+| [`python/`](python/README.md) | — | Python `ctypes` bindings | Extracted `csilk_{perm,ai,vector,workflow,mcp}` | Python 3 | Deprecated |
 
 ## Build Order
 
@@ -54,7 +63,7 @@ cmake --install build_csilk --prefix /tmp/csilk-prefix
 
 Then build any individual package in topological order:
 
-1. Leaf packages (depend only on `csilk`): `csv`, `vector`, `raft`, `ai`, `wasm`
+1. Leaf packages (depend only on `csilk`): `csv`, `vector`, `raft`, `grpc`, `permission`, `http3`, `ai`, `wasm`
 2. Composite tier 1 (depends on `csilk` + `ai` + `vector` + `raft`): `workflow`
 3. Composite tier 2 (depends on `csilk` + `ai` + `workflow`): `mcp`
 

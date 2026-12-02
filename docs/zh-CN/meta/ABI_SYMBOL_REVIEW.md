@@ -1,6 +1,6 @@
 # SOVERSION 4 公开符号审查与外移清单
 
-> **状态**: SOVERSION 4 已完成外移（`v1.5.0+`） | **基线**: `cmake/abi_baseline_symbols.txt`（**624** 个稳定符号）
+> **状态**: SOVERSION 4 已完成外移（`v1.5.0+`） | **基线**: `cmake/abi_baseline_symbols.txt`（**613** 个稳定符号）
 >
 > [English](../../en/meta/ABI_SYMBOL_REVIEW.md) | [中文](ABI_SYMBOL_REVIEW.md)
 
@@ -23,10 +23,12 @@
 | **Vector 向量索引与驱动** | `contrib/vector/include/csilk/drivers/vector.h` | **10** | T2 `supported` | 已外移至 `contrib/vector/` |
 | **CSV 工具模块** | `contrib/csv/include/csilk/util/csv.h` | **4** | T2 `supported` | 已外移至 `contrib/csv/` |
 | **OTLP AI 追踪辅助** | `include/csilk/observability/otlp_trace.h`（`csilk_otlp_*_ai_trace`） | **3** | T2 `supported` | 已于 SOVERSION 4 移除（`contrib/ai` 改用 `csilk_set(ctx, "ai_trace", ...)`） |
-| **HTTP/3 (QUIC)** | `include/csilk/protocols/h3.h` | **23** *（头声明）* | T3 `experimental` | 保留为 `experimental`（`-DCSILK_BUILD_EXPERIMENTAL=ON` / `-DCSILK_ENABLE_HTTP3=ON`），不纳入 Stable 与 ABI 基线 |
+| **HTTP/3 (QUIC)** | `contrib/http3/include/csilk/protocols/h3.h` | **23** *（头声明）* | T3 `experimental` | 已通过零 ABI 扩展点 `CSILK_CAP_H3_TRANSPORT_SPI`（`h3_spi.h`）外移至 `contrib/http3/` |
+| **gRPC 帧与网关** | `contrib/grpc/include/csilk/protocols/grpc.h` | **12** | T2 `supported` | 已外移至 `contrib/grpc/` |
+| **RBAC 权限引擎** | `contrib/permission/include/csilk/permission/perm.h` | **10** | T2 `supported` | 已外移至 `contrib/permission/`（Python 封装迁至 `contrib/python/csilk_contrib/perm.py`） |
 | **WASM 插件沙箱** | `contrib/wasm/include/csilk/wasm/{wasm,plugin,sdk}.h` | **20** *（头声明）* | T3 `experimental` | 已外移至 `contrib/wasm/` |
 
-> **公开插件 SPI 增补（+11 个符号，834 → 845）**：`csilk_ctx_ref`、`csilk_ctx_unref`、`csilk_dispatch_try`、`csilk_server_get_ext`、`csilk_server_set_ext`、`csilk_obs_register_metrics`、`csilk_obs_register_admin_stats`、`csilk_obs_register_admin_monitor`、`csilk_obs_register_route`、`csilk_plugin_register_capability`、`csilk_plugin_get_capability`（声明于 `include/csilk/core/plugin_spi.h` 与 `include/csilk/core/ctx/context.h`）。
+> **公开插件 SPI 增补（`v1.5.0` +11 个符号，834 → 845）**：`csilk_ctx_ref`、`csilk_ctx_unref`、`csilk_dispatch_try`、`csilk_server_get_ext`、`csilk_server_set_ext`、`csilk_obs_register_metrics`、`csilk_obs_register_admin_stats`、`csilk_obs_register_admin_monitor`、`csilk_obs_register_route`、`csilk_plugin_register_capability`、`csilk_plugin_get_capability`（声明于 `include/csilk/core/plugin_spi.h` 与 `include/csilk/core/ctx/context.h`）。后续 SOVERSION 4 收敛进一步新增 11 个 SPI 符号并外移 `grpc`（`-12`）与 `permission`（`-10`），净基线由 `624` 收敛为 `613`。
 
 ---
 

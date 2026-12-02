@@ -32,7 +32,7 @@ adapted to libuv's event loop, similar to how nghttp2 already is.
 ### Step 1: QUIC Transport (ngtcp2)
 
 - Add `ngtcp2` and `ngtcp2_crypto_quictls` as FetchContent dependencies
-- Create `src/modules/http3/http3.c` connected to libuv UDP sockets
+- Create `contrib/http3/src/http3.c` connected to libuv UDP sockets
 - Handle QUIC handshake, connection migration, 0-RTT
 - ~2,000 lines estimated
 

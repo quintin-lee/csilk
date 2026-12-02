@@ -23,10 +23,13 @@ include/csilk/core/hash.h | include/csilk/core/primitives/hash.h
 include/csilk/core/hot_reload.h | include/csilk/core/server/hot_reload.h
 include/csilk/core/server.h | include/csilk/core/server/server.h
 include/csilk/drivers/db/vector.h | contrib/vector/include/csilk/drivers/vector.h
-include/csilk/drivers/perm.h | include/csilk/permission/perm.h
+include/csilk/drivers/perm.h | contrib/permission/include/csilk/permission/perm.h
 include/csilk/http/h2.h | include/csilk/core/http/h2.h
 include/csilk/io/uring.h | include/csilk/core/uring/uring_buf.h
 include/csilk/mq.h | include/csilk/messaging/mq.h
+include/csilk/permission/perm.h | contrib/permission/include/csilk/permission/perm.h
+include/csilk/protocols/grpc.h | contrib/grpc/include/csilk/protocols/grpc.h
+include/csilk/protocols/h3.h | contrib/http3/include/csilk/protocols/h3.h
 include/csilk/types.h | include/csilk/core/types.h
 include/csilk/version.h | include/csilk/version.h.in
 include/websocket/rooms.h | include/csilk/core/http/ws_frame.h
@@ -59,7 +62,7 @@ src/workflow/wf_wal.c | contrib/workflow/src/policy/workflow_wal.c
 
 # Renamed crypto / protocol / observability files
 src/drivers/cipher/openssl.c | src/base/crypto/cipher_openssl.c
-src/protocols/quic.c | src/modules/http3/http3.c
+src/protocols/quic.c | contrib/http3/src/http3.c
 src/protocols/swagger.c | src/http/openapi/swagger_serve.c
 
 # Merged middleware: sliding limiter and XDP WAF were unified / removed
@@ -70,6 +73,30 @@ src/middleware/xdp_waf.c | src/app/middleware/waf.c
 src/protocols/mcp/mcp_sse.c | contrib/mcp/src/mcp_server.c
 src/protocols/mcp/mcp_stdio.c | contrib/mcp/src/mcp_stdio_pool.c
 src/modules/common/curl_common.h | contrib/ai/src/common/curl_common.h
-src/modules/common/wal_common.c | src/modules/common/wal.c
-src/modules/common/wal_common.h | src/modules/common/wal.h
+src/modules/common/wal.c | src/modules/mq/mq_wal_async.c
+src/modules/common/wal.h | src/modules/mq/mq_wal_async.h
+src/modules/common/wal_common.c | src/modules/mq/mq_wal_async.c
+src/modules/common/wal_common.h | src/modules/mq/mq_wal_async.h
 src/protocols/mcp/mcp_tools.c | contrib/mcp/src/mcp_server.c
+
+# Modules & tests extracted to contrib/ (SOVERSION 4 convergence)
+src/modules/grpc/grpc.c | contrib/grpc/src/grpc.c
+src/modules/grpc/grpc_gateway.c | contrib/grpc/src/grpc_gateway.c
+src/modules/http3/h3.c | contrib/http3/src/h3.c
+src/modules/http3/h3_compat.h | contrib/http3/src/h3_compat.h
+src/modules/http3/h3_session.c | contrib/http3/src/h3_session.c
+src/modules/http3/http3.c | contrib/http3/src/http3.c
+src/modules/http3/http3_internal.h | contrib/http3/src/http3_internal.h
+src/modules/permission/perm.c | contrib/permission/src/perm.c
+src/modules/permission/simple.c | contrib/permission/src/simple.c
+tests/modules/grpc/test_grpc.c | contrib/grpc/tests/test_grpc.c
+tests/modules/grpc/test_grpc_gateway.c | contrib/grpc/tests/test_grpc_gateway.c
+tests/modules/http3/test_h3.c | contrib/http3/tests/test_h3.c
+tests/modules/http3/test_h3_e2e.c | contrib/http3/tests/test_h3_e2e.c
+tests/modules/http3/test_h3_worker.c | contrib/http3/tests/test_h3_worker.c
+tests/modules/http3/test_http3_skeleton.c | contrib/http3/tests/test_http3_skeleton.c
+tests/modules/permission/test_perm.c | contrib/permission/tests/test_perm.c
+tests/modules/permission/test_perm_ext.c | contrib/permission/tests/test_perm_ext.c
+fuzz/fuzz_h3.c | contrib/http3/fuzz/fuzz_h3.c
+python/csilk/perm.py | contrib/python/csilk_contrib/perm.py
+python/csilk/perm.pyi | contrib/python/csilk_contrib/perm.pyi

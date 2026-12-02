@@ -67,7 +67,7 @@
 ### 📐 ABI 稳定性与模块化架构 (v1.5.0 / SOVERSION 4 — Web Core + 可选域模块 + `contrib/`)
 
 - 🔒 **不透明 ABI 与 SOVERSION 4** — Web Core 与可选领域模块解耦，配合 `cmake/libcsilk.map`（`csilk_*` 符号白名单）与自动化双向 ABI 兼容检查 (`check_abi_compatibility.sh`)。
-- 🧩 **独立 `contrib/` 子项目生态** — 高层扩展域（`csv`、`vector`、`raft`、`ai`、`workflow`、`mcp`、`wasm` 以及历史 `python` 封装）已外移至 [`contrib/`](contrib/README.md)，通过 [`plugin_spi.h`](include/csilk/core/plugin_spi.h) 对接宿主并可按依赖顺序独立编译安装。
+- 🧩 **独立 `contrib/` 子项目生态** — 高层与专用扩展域（`csv`、`vector`、`raft`、`grpc`、`permission`、`http3`、`ai`、`workflow`、`mcp`、`wasm` 以及历史 `python` 封装）已外移至 [`contrib/`](contrib/README.md)，通过 [`plugin_spi.h`](include/csilk/core/plugin_spi.h) 与 [`h3_spi.h`](include/csilk/core/h3_spi.h) 对接宿主并可按依赖顺序独立编译安装。
 - 📦 **多语言全局包管理生态** — 提供 `vcpkg` 官方端口 (`cmake/ports/csilk`)、`Conan 2.0+` 配方 (`conanfile.py`)、Homebrew 公式 (`Formula/csilk.rb`) 以及基于 OIDC 的 PyPI 自动发布管线。
 - 📊 **工业级性能基准白皮书** — 官方对比 Nginx / Drogon / Actix-web / Go `net/http` 的极限 QPS、确定性尾部延迟 (P99) 及 100,000 长连接内存底噪 (< 4 MB RSS)，详见 `benchmarks/COMPARATIVE_BENCHMARK_WHITEPAPER.md`。
 
@@ -263,12 +263,8 @@ make
 
 # 可用 CMake 选项：
 #   -DCSILK_BUILD_STABLE=OFF              仅构建 T1 轻量 Web Core（默认 OFF）或开启全部 T2 受支持领域模块（ON）
-#   -DCSILK_BUILD_EXPERIMENTAL=OFF        开启依赖外部运行时的 T3 实验模块（HTTP/3，默认 OFF）
 #   -DCSILK_ENABLE_DB=OFF                 可选数据库抽象层与迁移引擎
 #   -DCSILK_ENABLE_MQ=OFF                 可选事件总线、PubSub 与 WAL 持久化
-#   -DCSILK_ENABLE_GRPC=OFF               可选 gRPC 帧与 HTTP/JSON 转码网关
-#   -DCSILK_ENABLE_PERM=OFF               可选 RBAC 权限驱动
-#   -DCSILK_ENABLE_HTTP3=OFF              可选 HTTP/3 QUIC 传输（需要 ngtcp2/nghttp3）
 #   -DCSILK_ENABLE_OBSERVABILITY=OFF      可选 OTLP 链路追踪与导出、CPU 火焰图与管理后台 UI
 #   -DCSILK_BUILD_SHARED=ON               同时构建动态共享库与静态库（默认 ON）
 #   -DCSILK_USE_URING=ON                  使用 io_uring 后端替代 libuv（仅 Linux，默认 OFF）
@@ -282,9 +278,9 @@ ctest --output-on-failure
 
 ## 模块化子库与集成方式
 
-> **Web Core 与可选模块分层边界**：默认配置（`-DCSILK_BUILD_STABLE=OFF`）仅构建轻量 **T1 Web Core** —— 4 个分层核心库（`base`、`runtime`、`http`、`app`），对 `sqlite3` 与 `libcurl` 零依赖。SOVERSION 4 主仓保留 4 个 Web Core 分层与 `cmake/modules.manifest` 中声明的 6 个可选领域模块（`db`、`mq`、`grpc`、`permission`、`observability` 及 `experimental` 的 `h3`）；`csv`、`vector`、`raft`、`ai`、`workflow`、`mcp`、`wasm` 已外移为 [`contrib/`](contrib/README.md) 下可独立编译的扩展包。
+> **Web Core 与可选模块分层边界**：默认配置（`-DCSILK_BUILD_STABLE=OFF`）仅构建轻量 **T1 Web Core** —— 4 个分层核心库（`base`、`runtime`、`http`、`app`），对 `sqlite3` 与 `libcurl` 零依赖。SOVERSION 4 主仓保留 4 个 Web Core 分层与 `cmake/modules.manifest` 中声明的 3 个可选领域模块（`db`、`mq`、`observability`）；`csv`、`vector`、`raft`、`grpc`、`permission`、`http3`、`ai`、`workflow`、`mcp`、`wasm` 已外移为 [`contrib/`](contrib/README.md) 下可独立编译的扩展包。
 
-csilk 由 4 个始终构建的分层 Web Core 库、6 个主仓可选领域模块及 `csilk::csilk` 伞库组成，同时提供静态库（`.a`）与动态共享库（`.so`）：
+csilk 由 4 个始终构建的分层 Web Core 库、3 个主仓可选领域模块及 `csilk::csilk` 伞库组成，同时提供静态库（`.a`）与动态共享库（`.so`）：
 
 | 模块 Target | 动态库 Target | 静态库归档 | 动态共享库 | 说明 |
 |:---|:---|:---|:---|:---|
@@ -293,14 +289,11 @@ csilk 由 4 个始终构建的分层 Web Core 库、6 个主仓可选领域模�
 | `csilk::http` | `csilk::http_shared` | `libcsilk-http.a` | `libcsilk-http.so` | *（核心）* HTTP/1.1、HTTP/2、WebSocket/房间、OpenAPI/Swagger |
 | `csilk::app` | `csilk::app_shared` | `libcsilk-app.a` | `libcsilk-app.so` | *（核心）* 高层 `csilk_app_t` 构建器、路由组与全部内置中间件 |
 | `csilk::observability` | `csilk::observability_shared` | `libcsilk-observability.a` | `libcsilk-observability.so` | *（可选 `-DCSILK_ENABLE_OBSERVABILITY`）* OTLP 追踪与导出、CPU 火焰图、Admin 管理后台 |
-| `csilk::h3` | `csilk::h3_shared` | `libcsilk-h3.a` | `libcsilk-h3.so` | *（可选 `experimental` `-DCSILK_ENABLE_HTTP3`）* HTTP/3 QUIC（`ngtcp2`/`nghttp3`）传输引擎 |
-| `csilk::grpc` | `csilk::grpc_shared` | `libcsilk-grpc.a` | `libcsilk-grpc.so` | *（可选 `-DCSILK_ENABLE_GRPC`）* gRPC 帧编解码与 HTTP/JSON 转码网关 |
-| `csilk::permission` | `csilk::permission_shared` | `libcsilk-permission.a` | `libcsilk-permission.so` | *（可选 `-DCSILK_ENABLE_PERM`）* 可插拔 RBAC 权限控制引擎 |
 | `csilk::db` | `csilk::db_shared` | `libcsilk-db.a` | `libcsilk-db.so` | *（可选 `-DCSILK_ENABLE_DB`）* 数据库抽象层（SQLite/MySQL/PG/Redis/MongoDB）、预编译语句与迁移引擎 |
 | `csilk::mq` | `csilk::mq_shared` | `libcsilk-mq.a` | `libcsilk-mq.so` | *（可选 `-DCSILK_ENABLE_MQ`）* 异步消息队列、PubSub 与 WAL 持久化 |
 | `csilk::csilk` | `csilk::shared` | `libcsilk.a` | `libcsilk.so` | 聚合 Web Core 与全部已启用可选模块的伞库目标 |
 
-关于已外移的 `csv`、`vector`、`raft`、`ai`、`workflow`、`mcp`、`wasm` 独立子项目，请先安装 `csilk`，再参考 [`contrib/README.md`](contrib/README.md) 中的依赖关系图与构建顺序（`./contrib/build_all.sh <prefix>`）。
+关于已外移的 `csv`、`vector`、`raft`、`grpc`、`permission`、`http3`、`ai`、`workflow`、`mcp`、`wasm` 独立子项目，请先安装 `csilk`，再参考 [`contrib/README.md`](contrib/README.md) 中的依赖关系图与构建顺序（`./contrib/build_all.sh <prefix>`）。
 
 ### CMake 业务应用链接
 

@@ -67,7 +67,7 @@ A lightweight (~150KB static binary, < 2 MB RSS per 10K keep-alive connections) 
 ### 📐 ABI Stability & Modularity (v1.5.0 / SOVERSION 4 — Web Core + Optional Modules + `contrib/`)
 
 - 🔒 **Opaque ABI & SOVERSION 4** — Clean Core vs Optional Module boundaries with `libcsilk.map` (`csilk_*` whitelist) and automated bidirectional ABI symbol checks (`check_abi_compatibility.sh`).
-- 🧩 **Standalone `contrib/` Ecosystem** — Higher-level extensions (`csv`, `vector`, `raft`, `ai`, `workflow`, `mcp`, `wasm`, plus legacy `python` wrappers) are factored out into independently buildable CMake packages under [`contrib/`](contrib/README.md) built via [`plugin_spi.h`](include/csilk/core/plugin_spi.h).
+- 🧩 **Standalone `contrib/` Ecosystem** — Higher-level and specialized extensions (`csv`, `vector`, `raft`, `grpc`, `permission`, `http3`, `ai`, `workflow`, `mcp`, `wasm`, plus legacy `python` wrappers) are factored out into independently buildable CMake packages under [`contrib/`](contrib/README.md) built via [`plugin_spi.h`](include/csilk/core/plugin_spi.h) and [`h3_spi.h`](include/csilk/core/h3_spi.h).
 - 📦 **Global Package Management & Distribution** — Verified `vcpkg` ports (`cmake/ports/csilk`), modern `Conan 2.0+` recipes (`conanfile.py`), Homebrew Formula (`Formula/csilk.rb`), and GitHub Actions OIDC Trusted Publishing for PyPI (`wheels.yml`).
 - 📊 **Industrial-Grade Performance Benchmarks** — 100,000 Keep-Alive connections with **~3.8 MB RSS**, P99 latency **< 2ms**, and up to **228K QPS** (see `benchmarks/COMPARATIVE_BENCHMARK_WHITEPAPER.md`).
 
@@ -263,12 +263,8 @@ make
 
 # Available CMake options:
 #   -DCSILK_BUILD_STABLE=OFF             Build T1 Web Core only (OFF) or enable all T2 supported modules (ON)
-#   -DCSILK_BUILD_EXPERIMENTAL=OFF       Enable T3 experimental modules requiring external runtimes (HTTP/3)
 #   -DCSILK_ENABLE_DB=OFF                Optional Database drivers & migrations
 #   -DCSILK_ENABLE_MQ=OFF                Optional Message Queue & PubSub / WAL
-#   -DCSILK_ENABLE_GRPC=OFF              Optional gRPC framing & JSON transcoding gateway
-#   -DCSILK_ENABLE_PERM=OFF              Optional RBAC permission driver
-#   -DCSILK_ENABLE_HTTP3=OFF             Optional HTTP/3 QUIC transport (requires ngtcp2/nghttp3)
 #   -DCSILK_ENABLE_OBSERVABILITY=OFF     Optional OTLP tracing/exporter, CPU flamegraph & Admin Dashboard
 #   -DCSILK_BUILD_SHARED=ON              Build dynamic libraries in addition to static (default ON)
 #   -DCSILK_USE_URING=ON                 Use io_uring backend instead of libuv (Linux-only, default OFF)
@@ -288,9 +284,9 @@ gcovr -r build_cov --filter src/  # 74% line coverage gate
 
 ## Modular Sub-Libraries & Integration
 
-> **Core vs Optional Module Architecture**: By default (`-DCSILK_BUILD_STABLE=OFF`), csilk builds only the **T1 Web Core** — 4 layered libraries (`base`, `runtime`, `http`, `app`) — with zero `sqlite3` / `libcurl` dependencies. SOVERSION 4 keeps the 4 Web Core layers plus 6 in-repo optional modules declared in `cmake/modules.manifest` (`db`, `mq`, `grpc`, `permission`, `observability`, and `experimental` `h3`), while extracting `csv`, `vector`, `raft`, `ai`, `workflow`, `mcp`, and `wasm` into standalone [`contrib/`](contrib/README.md) packages.
+> **Core vs Optional Module Architecture**: By default (`-DCSILK_BUILD_STABLE=OFF`), csilk builds only the **T1 Web Core** — 4 layered libraries (`base`, `runtime`, `http`, `app`) — with zero `sqlite3` / `libcurl` dependencies. SOVERSION 4 keeps the 4 Web Core layers plus 3 in-repo optional modules declared in `cmake/modules.manifest` (`db`, `mq`, `observability`), while extracting `csv`, `vector`, `raft`, `grpc`, `permission`, `http3`, `ai`, `workflow`, `mcp`, and `wasm` into standalone [`contrib/`](contrib/README.md) packages.
 
-csilk is decomposed into 4 layered Web Core libraries plus 6 optional domain modules (alongside the `csilk::csilk` umbrella), available as static (`.a`) and shared (`.so`) libraries:
+csilk is decomposed into 4 layered Web Core libraries plus 3 optional domain modules (alongside the `csilk::csilk` umbrella), available as static (`.a`) and shared (`.so`) libraries:
 
 | Module Target | Shared Target | Static Archive | Dynamic Library | Description |
 |:---|:---|:---|:---|:---|
@@ -299,14 +295,11 @@ csilk is decomposed into 4 layered Web Core libraries plus 6 optional domain mod
 | `csilk::http` | `csilk::http_shared` | `libcsilk-http.a` | `libcsilk-http.so` | *(Core)* HTTP/1.1, HTTP/2, WebSocket/rooms, OpenAPI/Swagger |
 | `csilk::app` | `csilk::app_shared` | `libcsilk-app.a` | `libcsilk-app.so` | *(Core)* High-level `csilk_app_t` builder, route groups and all built-in middleware |
 | `csilk::observability` | `csilk::observability_shared` | `libcsilk-observability.a` | `libcsilk-observability.so` | *(Optional `-DCSILK_ENABLE_OBSERVABILITY`)* OTLP tracing/exporter, CPU flamegraph, Admin Dashboard |
-| `csilk::h3` | `csilk::h3_shared` | `libcsilk-h3.a` | `libcsilk-h3.so` | *(Optional `experimental` `-DCSILK_ENABLE_HTTP3`)* HTTP/3 QUIC (`ngtcp2`/`nghttp3`) transport |
-| `csilk::grpc` | `csilk::grpc_shared` | `libcsilk-grpc.a` | `libcsilk-grpc.so` | *(Optional `-DCSILK_ENABLE_GRPC`)* gRPC framing & HTTP/JSON transcoding gateway |
-| `csilk::permission` | `csilk::permission_shared` | `libcsilk-permission.a` | `libcsilk-permission.so` | *(Optional `-DCSILK_ENABLE_PERM`)* Pluggable RBAC permission engine |
 | `csilk::db` | `csilk::db_shared` | `libcsilk-db.a` | `libcsilk-db.so` | *(Optional `-DCSILK_ENABLE_DB`)* Database abstraction, SQLite/MySQL/PG/Redis/MongoDB, prepared statements, migrations |
 | `csilk::mq` | `csilk::mq_shared` | `libcsilk-mq.a` | `libcsilk-mq.so` | *(Optional `-DCSILK_ENABLE_MQ`)* Internal event bus, PubSub, WAL persistence |
 | `csilk::csilk` | `csilk::shared` | `libcsilk.a` | `libcsilk.so` | Umbrella target aggregating Web Core plus all currently enabled optional modules |
 
-For `csv`, `vector`, `raft`, `ai`, `workflow`, `mcp`, and `wasm` standalone builds (`contrib/`), install `csilk` first and see [`contrib/README.md`](contrib/README.md) for the dependency DAG and build order (`./contrib/build_all.sh <prefix>`).
+For `csv`, `vector`, `raft`, `grpc`, `permission`, `http3`, `ai`, `workflow`, `mcp`, and `wasm` standalone builds (`contrib/`), install `csilk` first and see [`contrib/README.md`](contrib/README.md) for the dependency DAG and build order (`./contrib/build_all.sh <prefix>`).
 
 ### CMake Integration
 

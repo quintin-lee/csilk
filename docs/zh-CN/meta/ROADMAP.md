@@ -1,6 +1,6 @@
 # csilk 演进路线图 (v1.5.0 / SOVERSION 4)
 
-> **当前版本**: `1.5.0` | **SOVERSION**: `4` | **状态**: 主仓保留 Web Core + 6 个可选模块；7 个领域扩展已外移至 `contrib/` 独立子项目
+> **当前版本**: `1.5.0` | **SOVERSION**: `4` | **状态**: 主仓保留 Web Core + 3 个可选模块；10 个领域扩展已外移至 `contrib/` 独立子项目
 >
 > [English](../../en/meta/ROADMAP.md) | [中文](ROADMAP.md)
 
@@ -15,12 +15,12 @@
 | 项目 | 取值 |
 |---|---|
 | 语言 / 标准 | C23（GCC 13+ / Clang 19+） |
-| 构建布局 | 4 层 Web Core（`base`、`runtime`、`http`、`app`）+ 6 个主仓可选模块（另有 7 个独立包位于 `contrib/`） |
+| 构建布局 | 4 层 Web Core（`base`、`runtime`、`http`、`app`）+ 3 个主仓可选模块（另有 10 个独立包位于 `contrib/`） |
 | 模块单源清单 | `cmake/modules.manifest`（由 `cmake/manifest.cmake` 解析） |
 | 默认构建 | `CSILK_BUILD_STABLE=OFF` — 仅 T1 Web Core，对 `sqlite3` / `libcurl` 零依赖 |
-| Stable / Experimental | `CSILK_BUILD_STABLE=ON` 启用 5 个 T2 `supported` 模块（`db`、`mq`、`grpc`、`permission`、`observability`）；`CSILK_BUILD_EXPERIMENTAL=ON` 启用 T3 `HTTP3`（保留 `CSILK_BUILD_FULL` 弃用别名） |
-| 测试 | Core-Only 161/161、Stable 197/197（`ctest` 100% 通过；由 `scripts/check_tier_gates.sh` 分层校验） |
-| ABI | SOVERSION 4，624 个稳定导出符号 + 1 个 `TEST_OOM` 变体钩子（见 [公开符号审查](ABI_SYMBOL_REVIEW.md)） |
+| Stable 分级 | `CSILK_BUILD_STABLE=ON` 启用全部 3 个 T2 `supported` 模块（`db`、`mq`、`observability`）（保留 `CSILK_BUILD_FULL` 弃用别名） |
+| 测试 | Core-Only + Stable + `contrib/` 9 包 CI 矩阵（`ctest` 100% 通过；由 `scripts/check_tier_gates.sh` 分层校验） |
+| ABI | SOVERSION 4，613 个稳定导出符号 + 1 个 `TEST_OOM` 变体钩子（见 [公开符号审查](ABI_SYMBOL_REVIEW.md)） |
 | 实现纪律 | 运行时缺失时 fail-closed（`ENOTSUP`）；无模拟 stub |
 
 ---
@@ -76,7 +76,7 @@ MQ/Raft 6k）数倍于 HTTP/1.1 核心（2.9k），且部分模块测试覆盖�
 
 ### 阶段 2 — 软合并（不删除公开 API）
 
-- [x] 将多处 WAL 实现收敛为单一 `_csilk_wal` 原语（`src/modules/common/wal.{h,c}`），MQ / Raft / Workflow 仅保留策略层。
+- [x] 将共享 WAL 辅助合并入 MQ（`src/modules/mq/mq_wal_async.{h,c}`），供 MQ / Raft / Workflow 策略层统一调用。
 - [x] 将 `obs_registry`、`service_locator`、`tool_registry` 统一为一套 name→vtable 扩展注册表（`src/base/ext_registry.c`）。
 - [x] 审查"职责重叠"的中间件组，仅合并真正重复的代码。所列三组实际是互补关系而非重复：`csrf` / `security_headers` / `waf` 分别负责令牌校验 / 响应安全头 / 请求规则；`metrics` / `request_id` / `otlp_trace` 分别负责计数器 / UUID 日志关联 / W3C 分布式追踪；`auth` / `jwt` 分别是通用 Bearer 钩子与结构化校验器（`src/app/middleware/auth.c:22-26`）。删除其公开 API 只会移除不同功能而非消除重复。真正重复的代码已统一：`csrf.c` 与 `otlp_trace.c` 改用 `csilk_crypto_fill_random()`，不再各自实现熵源链，并移除了弱 `rand()` ID 回退。
 - [x] 通过 `scripts/check_tier_gates.sh` 强制执行各 tier 最低测试数与覆盖率门禁，并将 `cmake/tooling.cmake` 与 `.github/workflows/coverage.yml` 全局门禁统一为 `74%`。
@@ -84,14 +84,13 @@ MQ/Raft 6k）数倍于 HTTP/1.1 核心（2.9k），且部分模块测试覆盖�
 ### 阶段 3 — 硬收敛（`SOVERSION 4`）
 
 - [x] 外移前置解耦与弃用准备（保持 `SOVERSION 3` 兼容）：
-  - 新增公开不透明插件 SPI（`include/csilk/core/plugin_spi.h`、`csilk_ctx_ref`/`unref`、`csilk_dispatch_try`），使候选外移模块对 `src/internal/` 私有头引用降为 **0**。
-- [x] 将 `csv`、`vector`、`raft`、`ai`、`workflow`、`mcp`、`wasm` 与历史 `python` 封装移出主仓构建，迁入 `contrib/` 独立 CMake 子项目；`libcsilk.so` `SOVERSION 4` 稳定导出符号由 `845` 降至 `624`（门禁上限 `<= 640`），`cmake/modules.manifest` 可选模块由 `12` 减至 `6`。
-- [ ] 剩余 T3 与薄弱模块（`HTTP/3`、`gRPC`、`permission`）二选一：补齐真实 CI 与真实测试，或外移/退场。
+  - 新增公开不透明插件 SPI（`include/csilk/core/plugin_spi.h`、`csilk_ctx_ref`/`unref`、`csilk_dispatch_try`、`csilk_json_replace_object`），使外移包与全部 T2 `supported` 模块对 `src/internal/` 私有头引用降为 **0**（`t2_allowed_internal = {}`）。
+- [x] 将 `csv`、`vector`、`raft`、`grpc`、`permission`、`http3`（经 `include/csilk/core/h3_spi.h` 零 ABI 扩展点）、`ai`、`workflow`、`mcp`、`wasm` 与历史 `python` 封装移出主仓构建，迁入 `contrib/` 独立 CMake 子项目；`libcsilk.so` `SOVERSION 4` 稳定导出符号由 `845` 降至 `613`（门禁上限 `<= 620`），`cmake/modules.manifest` 可选模块由 `12` 减至 `3`。
 
 ### 阶段 4 — 长期护栏
 
 - [x] 将 `AGENTS.md` 的模块边界规则全部脚本化（`check_sync_primitives.sh`、`check_abi_compatibility.sh`、`check_module_manifest.sh`、`check_tier_gates.sh`、`check_docs_paths.py`、`check_version_sync.sh`）。
-- [x] 执行收紧后的 `SOVERSION 4` 符号门禁（`check_tier_gates.sh` 上限 `<= 640`，`cmake/abi_baseline_symbols.txt` 冻结 `624` 个符号）。
+- [x] 执行收紧后的 `SOVERSION 4` 符号门禁（`check_tier_gates.sh` 上限 `<= 620`，`cmake/abi_baseline_symbols.txt` 冻结 `613` 个符号）。
 - [x] Core `ldd` 零 sqlite/curl（Stable `ldd` 零 curl）、Core/Stable/Contrib CI 校验、文档路径与版本零漂移。
 
 ---

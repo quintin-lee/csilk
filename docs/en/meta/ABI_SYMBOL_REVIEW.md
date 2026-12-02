@@ -1,6 +1,6 @@
 # SOVERSION 4 Public Symbol Review & Extraction Inventory
 
-> **Status**: Extracted in SOVERSION 4 (`v1.5.0+`) | **Baseline**: `cmake/abi_baseline_symbols.txt` (**624** stable symbols)
+> **Status**: Extracted in SOVERSION 4 (`v1.5.0+`) | **Baseline**: `cmake/abi_baseline_symbols.txt` (**613** stable symbols)
 >
 > [English](ABI_SYMBOL_REVIEW.md) | [中文](../../zh-CN/meta/ABI_SYMBOL_REVIEW.md)
 
@@ -23,10 +23,12 @@ All T2 candidate extraction groups (`workflow`, `ai`, `vector`, `mcp`, `mq/raft`
 | **Vector Index & Drivers** | `contrib/vector/include/csilk/drivers/vector.h` | **10** | T2 `supported` | Extracted into `contrib/vector/` |
 | **CSV Utility** | `contrib/csv/include/csilk/util/csv.h` | **4** | T2 `supported` | Extracted into `contrib/csv/` |
 | **OTLP AI Trace Helpers** | `include/csilk/observability/otlp_trace.h` (`csilk_otlp_*_ai_trace`) | **3** | T2 `supported` | Removed in SOVERSION 4 (`contrib/ai` uses `csilk_set(ctx, "ai_trace", ...)`) |
-| **HTTP/3 (QUIC)** | `include/csilk/protocols/h3.h` | **23** *(declared)* | T3 `experimental` | Remains `experimental` (`-DCSILK_BUILD_EXPERIMENTAL=ON` / `-DCSILK_ENABLE_HTTP3=ON`), excluded from Stable & ABI baseline |
+| **HTTP/3 (QUIC)** | `contrib/http3/include/csilk/protocols/h3.h` | **23** *(declared)* | T3 `experimental` | Extracted into `contrib/http3/` via zero-ABI `CSILK_CAP_H3_TRANSPORT_SPI` (`h3_spi.h`) |
+| **gRPC Codec & Gateway** | `contrib/grpc/include/csilk/protocols/grpc.h` | **12** | T2 `supported` | Extracted into `contrib/grpc/` |
+| **RBAC Permission Engine** | `contrib/permission/include/csilk/permission/perm.h` | **10** | T2 `supported` | Extracted into `contrib/permission/` (`contrib/python/csilk_contrib/perm.py`) |
 | **WASM Sandbox** | `contrib/wasm/include/csilk/wasm/{wasm,plugin,sdk}.h` | **20** *(declared)* | T3 `experimental` | Extracted into `contrib/wasm/` |
 
-> **Public Plugin SPI additions (+11 symbols, 834 -> 845)**: `csilk_ctx_ref`, `csilk_ctx_unref`, `csilk_dispatch_try`, `csilk_server_get_ext`, `csilk_server_set_ext`, `csilk_obs_register_metrics`, `csilk_obs_register_admin_stats`, `csilk_obs_register_admin_monitor`, `csilk_obs_register_route`, `csilk_plugin_register_capability`, `csilk_plugin_get_capability` (in `include/csilk/core/plugin_spi.h` and `include/csilk/core/ctx/context.h`).
+> **Public Plugin SPI additions (+11 symbols in `v1.5.0`, 834 -> 845)**: `csilk_ctx_ref`, `csilk_ctx_unref`, `csilk_dispatch_try`, `csilk_server_get_ext`, `csilk_server_set_ext`, `csilk_obs_register_metrics`, `csilk_obs_register_admin_stats`, `csilk_obs_register_admin_monitor`, `csilk_obs_register_route`, `csilk_plugin_register_capability`, `csilk_plugin_get_capability` (in `include/csilk/core/plugin_spi.h` and `include/csilk/core/ctx/context.h`). Follow-up SOVERSION 4 convergence added +11 SPI symbols (`csilk_ctx_get_storage_driver`, `csilk_ctx_send_response`, `csilk_json_replace_object`, `csilk_obs_foreach_admin_stats`, `csilk_obs_notify_admin_monitor_{open,close}`, `csilk_obs_register_ready_check`, `csilk_server_{drain_loop,ensure_ext,get_loop}`, `csilk_worker_get_current_loop`) and extracted `grpc` (`-12`) and `permission` (`-10`) for a net `624 -> 613` baseline.
 
 ---
 

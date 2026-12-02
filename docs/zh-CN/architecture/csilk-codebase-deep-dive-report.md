@@ -270,7 +270,7 @@ graph TD
 ---
 
 ### 3.2 HTTP/2 多路复用与 HTTP/3 演进
-- **源文件位置**：[`src/http/h2/h2_callbacks.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/h2/h2_callbacks.c), [`src/http/h2/h2_session.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/h2/h2_session.c), [`src/modules/http3/h3.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/http3/h3.c), [`src/http/tls/tls.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/tls/tls.c)
+- **源文件位置**：[`src/http/h2/h2_callbacks.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/h2/h2_callbacks.c), [`src/http/h2/h2_session.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/h2/h2_session.c), [`contrib/http3/src/h3.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/http3/h3.c), [`src/http/tls/tls.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/tls/tls.c)
 - **HTTP/2 状态机 (nghttp2)**：
   - 基于 `nghttp2` 库封装事件回调，支持单物理 TCP 连接上的多 Stream 并发传输；
   - 动态维护 HPACK 头部压缩表，支持流优先级与窗口流量控制（Flow Control Windows）。
