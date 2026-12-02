@@ -218,7 +218,7 @@ MongoDB does **not** implement multi-document ACID transactions (`mongoc_client_
 
 In addition to the SQL/NoSQL drivers, csilk has a separate **vector database** plug-in system:
 
-**File**: `src/modules/vector/vector.c`, `include/csilk/drivers/vector.h`
+**File**: `contrib/vector/src/vector.c`, `contrib/vector/include/csilk/drivers/vector.h`
 
 | Function | Role |
 |---|---|
@@ -319,8 +319,8 @@ csilk_db_pool_free(db);
 | `src/modules/db/postgres.c` | PostgreSQL driver (conditional) |
 | `src/modules/db/mongodb.c` | MongoDB driver (conditional) |
 | `src/modules/db/redis.c` | Redis driver + storage driver (conditional) |
-| `src/modules/vector/vector.c` | Vector DB plug-in system (separate registry) |
-| `include/csilk/drivers/vector.h` | Vector DB public API |
+| `contrib/vector/src/vector.c` | Vector DB plug-in system (separate registry) |
+| `contrib/vector/include/csilk/drivers/vector.h` | Vector DB public API |
 | `examples/advanced/example_custom_driver.c` | Custom driver registration example + test |
 | `python/csilk/db.py` | Python ctypes bindings for the DB layer |
 

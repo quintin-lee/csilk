@@ -1,8 +1,8 @@
 # ABI 稳定性与架构边界评估报告
 
 > **更新日期**: 2026-12-02 | 评估 csilk 3 层 ABI 架构与不透明句柄封装
-> 当前基线：v1.5.0 / SOVERSION 3 — 845 个稳定导出符号（另有 1 个 `TEST_OOM` 变体钩子记录于 `cmake/abi_variant_symbols.txt`）。
-> 详见 [SOVERSION 3 公开符号审查与外移清单](ABI_SYMBOL_REVIEW.md) 与权威 [演进路线图](ROADMAP.md)。
+> 当前基线：v1.5.0 / SOVERSION 4 — 621 个稳定导出符号（另有 1 个 `TEST_OOM` 变体钩子记录于 `cmake/abi_variant_symbols.txt`）。
+> 详见 [SOVERSION 4 公开符号审查与外移清单](ABI_SYMBOL_REVIEW.md) 与权威 [演进路线图](ROADMAP.md)。
 
 ## 概述
 
@@ -37,9 +37,9 @@ typedef struct csilk_app_s        csilk_app_t;        // include/csilk/app/app.h
 typedef struct csilk_group_s      csilk_group_t;      // include/csilk/core/group.h
 typedef struct csilk_mq_s         csilk_mq_t;         // include/csilk/messaging/mq.h
 typedef struct csilk_mq_ctx_s     csilk_mq_ctx_t;     // include/csilk/messaging/mq.h
-typedef struct csilk_raft_s       csilk_raft_t;       // include/csilk/messaging/raft.h
-typedef struct csilk_wf_s         csilk_wf_t;         // include/csilk/workflow/workflow.h
-typedef struct csilk_mcp_server_s csilk_mcp_server_t; // include/csilk/protocols/mcp.h
+typedef struct csilk_raft_s       csilk_raft_t;       // contrib/raft/include/csilk/messaging/raft.h
+typedef struct csilk_wf_s         csilk_wf_t;         // contrib/workflow/include/csilk/workflow/workflow.h
+typedef struct csilk_mcp_server_s csilk_mcp_server_t; // contrib/mcp/include/csilk/protocols/mcp.h
 typedef struct csilk_db_pool_s    csilk_db_pool_t;    // include/csilk/drivers/db.h
 ```
 
@@ -49,9 +49,9 @@ src/internal/ctx_internal.h           — csilk_ctx_s, arena, header_map, reques
 src/internal/srv_internal.h     — csilk_server_s, worker 线程池, 连接池管理
 src/runtime/router/router_internal.h — csilk_router_s, trie 节点, SIMD 查找表
 src/modules/mq/mq_internal.h           — csilk_mq_s, csilk_mq_ctx_s 环形缓冲区与 WAL
-src/modules/mq/raft/raft_internal.h         — csilk_raft_s 共识状态机与通道
-src/modules/workflow/workflow_internal.h            — csilk_wf_s DAG 图执行引擎
-src/modules/mcp/mcp_internal.h      — csilk_mcp_server_s 工具与 JSON-RPC 分发器
+contrib/raft/src/raft_internal.h         — csilk_raft_s 共识状态机与通道
+contrib/workflow/src/workflow_internal.h            — csilk_wf_s DAG 图执行引擎
+contrib/mcp/src/mcp_internal.h      — csilk_mcp_server_s 工具与 JSON-RPC 分发器
 src/modules/db/db_internal.h          — csilk_db_pool_s 驱动句柄与连接池
 ```
 
@@ -65,12 +65,18 @@ src/modules/db/db_internal.h          — csilk_db_pool_s 驱动句柄与连接�
 ## 质量验证
 
 - [x] 所有内置中间件完全基于公共访问器 API 实现。
-- [x] Core-Only 165/165 与 Stable 265+ `ctest` 全量通过（v1.5.0 基线）。
+- [x] Core-Only 161/161 与 Stable 197/197 `ctest` 全量通过（SOVERSION 4 基线）。
 - [x] 示例代码已完全迁移至干净的公共 API。
 - [x] CI 矩阵（Ubuntu/macOS/ARM64/ASAN/TSAN/Fuzzing/Clang-tidy）全量绿灯通过，并新增版本同步、模块清单与双向 ABI 门禁。
 - [x] `scripts/check_abi_compatibility.sh` 现同时拒绝"删除基线符号"与"新增未登记符号"；`--update-baseline` 用于有意更新冻结基线。
 
 ---
+
+## SOVERSION 4 外移收敛更新
+
+- 将 7 个非核心领域模块（`csv`、`vector`、`raft`、`ai`、`workflow`、`mcp`、`wasm`）及历史 Python 封装外移至 `contrib/` 独立 CMake 子项目，通过 `include/csilk/core/plugin_spi.h` 对接宿主，使 `cmake/abi_baseline_symbols.txt` 由 `845` 收敛至 `621` 个稳定符号。
+- 移除已弃用的 AI OTLP 反向耦合钩子（`csilk_otlp_*_ai_trace`、`CSILK_CAP_AI_TRACE_ATTACH`）；Core 与 Stable 主仓构建均不再链接 `libcurl`。
+- 通过 `scripts/check_abi_compatibility.sh` 强制执行 `SOVERSION 4` 纯 `csilk_*` 导出门禁与基线校验。
 
 ## SOVERSION 3 架构收敛更新
 
@@ -78,4 +84,4 @@ src/modules/db/db_internal.h          — csilk_db_pool_s 驱动句柄与连接�
 - 将 CSV 解析与序列化拆分为独立可选模块 `csilk_csv`（`CSILK_ENABLE_CSV`）。
 - 通过 `obs_registry` 路由注册表（`_csilk_obs_register_route`）解除 `csilk_workflow` 对 `csilk_app` 的直接耦合。
 - 将服务端实例级子系统指针统一收敛为 `csilk_server_s` 键控扩展槽（`_csilk_server_get_ext` / `_set_ext` / `_ensure_ext`）。
-- 通过 `scripts/check_abi_compatibility.sh` 强制执行 `SOVERSION 3` 纯 `csilk_*` 导出门禁与基线校验。
+- 在升至 `SOVERSION 4` 前完成 `SOVERSION 3` 导出收敛与基线门禁校验。

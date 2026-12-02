@@ -10,9 +10,10 @@ examples/
 ├── middleware/         # Middleware and core feature demonstrations
 ├── database/           # Database driver examples
 ├── websocket/          # WebSocket and real-time communication
-├── ai/                 # AI integration and workflow examples
 └── advanced/           # Advanced features (TLS, hot-reload, custom drivers)
 ```
+
+> AI and Workflow examples now live alongside their standalone packages under `contrib/ai/examples/` and `contrib/workflow/examples/`.
 
 ## Quick Start
 
@@ -55,15 +56,6 @@ cd build && cmake .. && make -j$(nproc)
 | [example_websocket.c](websocket/example_websocket.c) | `websocket/example_websocket.c` | `example_websocket` | WebSocket handshake, echo server, room-based chat broadcasting |
 | [example_ws_tls_mq.c](websocket/example_ws_tls_mq.c) | `websocket/example_ws_tls_mq.c` | `example_ws_tls_mq` | Secure WebSocket (WSS) over TLS with Message Queue broadcasting |
 
-### AI & Workflow Examples
-
-| Example | Path | Build Target | Demonstrates |
-|---------|------|-------------|--------------|
-| [example_ai.c](ai/example_ai.c) | `ai/example_ai.c` | `example_ai` | AI unified interface: chat completions (OpenAI / Ollama) |
-| [example_ai_providers.c](ai/example_ai_providers.c) | `ai/example_ai_providers.c` | `example_ai_providers` | Multi-provider AI: switching between OpenAI and Ollama at runtime |
-| [example_ai_workflow.c](ai/example_ai_workflow.c) | `ai/example_ai_workflow.c` | `example_ai_workflow` | Multi-step AI Research Assistant workflow with DAG scheduling |
-| [example_workflow_ui.c](ai/example_workflow_ui.c) | `ai/example_workflow_ui.c` | — (manual build) | Real-time AI workflow dashboard with live execution monitoring |
-
 ### Server Configuration Examples
 
 | Example | Path | Build Target | Demonstrates |
@@ -79,13 +71,6 @@ cd build && cmake .. && make -j$(nproc)
 | [advanced_server.c](advanced/advanced_server.c) | `advanced/advanced_server.c` | — (manual build) | Route groups with auth middleware, WebSocket integration |
 | [config_multi.yaml](advanced/config_multi.yaml) | `advanced/config_multi.yaml` | N/A | Multi-environment configuration example |
 
-## Python Example
-
-| Example | Path | Demonstrates |
-|---------|------|-------------|
-| [workflow_agent.py](ai/workflow_agent.py) | `ai/workflow_agent.py` | AI workflow agent in Python: multi-step research using the `csilk.workflow` module |
-| [agent.yaml](ai/agent.yaml) | `ai/agent.yaml` | YAML workflow definition consumed by `workflow_agent.py` |
-
 ## Running Examples
 
 ```bash
@@ -98,9 +83,6 @@ cd build
 ./examples/advanced/example_tls          # HTTPS on :8443 (requires cert files)
 ./examples/websocket/example_websocket   # WebSocket on :8080/ws
 ./examples/websocket/example_ws_tls_mq   # WSS + MQ on :8443
-
-# Python example
-python3 examples/ai/workflow_agent.py
 ```
 
 > **Note**: TLS examples require certificate files. See [advanced/example_tls.c](advanced/example_tls.c) for details.

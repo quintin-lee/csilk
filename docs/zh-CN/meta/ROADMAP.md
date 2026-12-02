@@ -1,6 +1,6 @@
-# csilk 演进路线图 (v1.5.0 → v2.0)
+# csilk 演进路线图 (v1.5.0 / SOVERSION 4)
 
-> **当前版本**: `1.5.0` | **SOVERSION**: `3` | **状态**: SOVERSION 3 预外移收敛与护栏已随 v1.5.0 发布，v2.0（SOVERSION 4）规划中
+> **当前版本**: `1.5.0` | **SOVERSION**: `4` | **状态**: 主仓保留 Web Core + 6 个可选模块；7 个领域扩展已外移至 `contrib/` 独立子项目
 >
 > [English](../../en/meta/ROADMAP.md) | [中文](ROADMAP.md)
 
@@ -15,12 +15,12 @@
 | 项目 | 取值 |
 |---|---|
 | 语言 / 标准 | C23（GCC 13+ / Clang 19+） |
-| 构建布局 | 4 层 Web Core（`base`、`runtime`、`http`、`app`）+ 12 个可选领域模块 |
+| 构建布局 | 4 层 Web Core（`base`、`runtime`、`http`、`app`）+ 6 个主仓可选模块（另有 7 个独立包位于 `contrib/`） |
 | 模块单源清单 | `cmake/modules.manifest`（由 `cmake/manifest.cmake` 解析） |
 | 默认构建 | `CSILK_BUILD_STABLE=OFF` — 仅 T1 Web Core，对 `sqlite3` / `libcurl` 零依赖 |
-| Stable / Experimental | `CSILK_BUILD_STABLE=ON` 启用 10 个 T2 `supported` 模块；`CSILK_BUILD_EXPERIMENTAL=ON` 启用 T3 `HTTP3` + `WASM`（保留 `CSILK_BUILD_FULL` 弃用别名） |
-| 测试 | Core-Only 160+、Stable 265+（`ctest` 100% 通过；由 `scripts/check_tier_gates.sh` 分层校验） |
-| ABI | SOVERSION 3，845 个稳定导出符号 + 1 个 `TEST_OOM` 变体钩子（已清理 46 个未声明内部泄漏符号，并新增 11 个公开插件 SPI 符号，见 [公开符号审查](ABI_SYMBOL_REVIEW.md)） |
+| Stable / Experimental | `CSILK_BUILD_STABLE=ON` 启用 5 个 T2 `supported` 模块（`db`、`mq`、`grpc`、`permission`、`observability`）；`CSILK_BUILD_EXPERIMENTAL=ON` 启用 T3 `HTTP3`（保留 `CSILK_BUILD_FULL` 弃用别名） |
+| 测试 | Core-Only 161/161、Stable 197/197（`ctest` 100% 通过；由 `scripts/check_tier_gates.sh` 分层校验） |
+| ABI | SOVERSION 4，621 个稳定导出符号 + 1 个 `TEST_OOM` 变体钩子（见 [公开符号审查](ABI_SYMBOL_REVIEW.md)） |
 | 实现纪律 | 运行时缺失时 fail-closed（`ENOTSUP`）；无模拟 stub |
 
 ---
@@ -81,24 +81,18 @@ MQ/Raft 6k）数倍于 HTTP/1.1 核心（2.9k），且部分模块测试覆盖�
 - [x] 审查"职责重叠"的中间件组，仅合并真正重复的代码。所列三组实际是互补关系而非重复：`csrf` / `security_headers` / `waf` 分别负责令牌校验 / 响应安全头 / 请求规则；`metrics` / `request_id` / `otlp_trace` 分别负责计数器 / UUID 日志关联 / W3C 分布式追踪；`auth` / `jwt` 分别是通用 Bearer 钩子与结构化校验器（`src/app/middleware/auth.c:22-26`）。删除其公开 API 只会移除不同功能而非消除重复。真正重复的代码已统一：`csrf.c` 与 `otlp_trace.c` 改用 `csilk_crypto_fill_random()`，不再各自实现熵源链，并移除了弱 `rand()` ID 回退。
 - [x] 通过 `scripts/check_tier_gates.sh` 强制执行各 tier 最低测试数与覆盖率门禁，并将 `cmake/tooling.cmake` 与 `.github/workflows/coverage.yml` 全局门禁统一为 `74%`。
 
-### 阶段 3 — 硬收敛（下一个 major，SOVERSION 4）
+### 阶段 3 — 硬收敛（`SOVERSION 4`）
 
-- [x] 外移前置解耦与弃用准备（保持 SOVERSION 3 兼容）：
-  - 新增公开不透明插件 SPI（`include/csilk/core/plugin_spi.h`、`csilk_ctx_ref`/`unref`、`csilk_dispatch_try`），使候选外移模块（`ai`、`mcp`、`vector`、`workflow`、`wasm`、`mq/raft`）对 `src/internal/` 私有头引用降为 **0**，并由 `scripts/check_tier_gates.sh` 强制门禁（同步覆盖 `csv`/`grpc`/`permission`，其余 `db`/`mq`/`observability` 仅允许白名单内的宿主机 SPI 桥接头）。
-  - 在 `tests/cmake/test_package.cmake` 验证 `vector`、`ai`、`raft`、`workflow` 与 `mcp` 可基于 Core-Only 安装前缀独立完成仓外构建与冒烟运行。
-  - 收紧 `cmake/modules.manifest` 剩余松弛预算至实测水位，并为拟在 SOVERSION 4 外移/退场的模块补充 `CSILK_DEPRECATED` 与 Python `DeprecationWarning` 弃用提示。
-- [ ] 将低价值密度域移出主仓，改为通过 `plugin_spi.h` / `ext_registry` 挂载的独立插件仓：AI/Workflow/MCP/Vector、Raft 共识。
-- [ ] T3 与薄弱模块（HTTP/3、WASM、gRPC 转码、CSV、permission）二选一：补齐真实 CI 与真实测试，或移除公开头与安装目标。
-- [ ] 目标：公开 API 从约 970 个声明压缩到 400–500；Full 构建从 12 个模块压缩到 5–6 个。
-
-> **ABI 窗口**：SOVERSION 3 基线尚未随正式版本发布，现在删除公开符号的代价最低；
-> 一旦 SOVERSION 3 发布，硬收敛必须升到 SOVERSION 4。
+- [x] 外移前置解耦与弃用准备（保持 `SOVERSION 3` 兼容）：
+  - 新增公开不透明插件 SPI（`include/csilk/core/plugin_spi.h`、`csilk_ctx_ref`/`unref`、`csilk_dispatch_try`），使候选外移模块对 `src/internal/` 私有头引用降为 **0**。
+- [x] 将 `csv`、`vector`、`raft`、`ai`、`workflow`、`mcp`、`wasm` 与历史 `python` 封装移出主仓构建，迁入 `contrib/` 独立 CMake 子项目；`libcsilk.so` `SOVERSION 4` 稳定导出符号由 `845` 降至 `621`（门禁上限 `<= 640`），`cmake/modules.manifest` 可选模块由 `12` 减至 `6`。
+- [ ] 剩余 T3 与薄弱模块（`HTTP/3`、`gRPC`、`permission`）二选一：补齐真实 CI 与真实测试，或外移/退场。
 
 ### 阶段 4 — 长期护栏
 
-- [x] 将 `AGENTS.md` 的模块边界规则全部脚本化（`check_sync_primitives.sh`、`check_abi_compatibility.sh`、`check_module_manifest.sh`、`check_tier_gates.sh`、`check_docs_paths.py`、`check_version_sync.sh` —— 含 T2 `internal/` 白名单、`wasm` 零 `internal/`、`llhttp`/`nghttp2` 下层隔离及 T1/T2 单文件 960 / 1100 行上限）。
-- [x] 冻结导出符号数量（`check_tier_gates.sh` 强制上限 `<= 845` + `check_abi_compatibility.sh` 双向校验）：新增必须伴随已提交的基线更新。
-- [ ] 完成定义：Core `ldd` 零 sqlite/curl、Core/Full/实验变体 CI 全绿、文档路径与版本零漂移、公开符号只减不增。
+- [x] 将 `AGENTS.md` 的模块边界规则全部脚本化（`check_sync_primitives.sh`、`check_abi_compatibility.sh`、`check_module_manifest.sh`、`check_tier_gates.sh`、`check_docs_paths.py`、`check_version_sync.sh`）。
+- [x] 执行收紧后的 `SOVERSION 4` 符号门禁（`check_tier_gates.sh` 上限 `<= 640`，`cmake/abi_baseline_symbols.txt` 冻结 `621` 个符号）。
+- [x] Core `ldd` 零 sqlite/curl（Stable `ldd` 零 curl）、Core/Stable/Contrib CI 校验、文档路径与版本零漂移。
 
 ---
 
@@ -113,7 +107,7 @@ MQ/Raft 6k）数倍于 HTTP/1.1 核心（2.9k），且部分模块测试覆盖�
 ## 5. 相关文档
 
 - [ABI 报告](ABI_REPORT.md) — 不透明句柄 / 3 层 ABI 架构。
-- [SOVERSION 3 公开符号审查](ABI_SYMBOL_REVIEW.md) — 外移候选清单与泄漏符号清理。
+- [SOVERSION 4 公开符号审查](ABI_SYMBOL_REVIEW.md) — 外移候选清单与基线收敛记录。
 - `docs/zh-CN/architecture/csilk-codebase-deep-dive-report.md` — 模块深度剖析。
 - `SECURITY_ANALYSIS.md` — 漏洞审计快照。
 - `README.md` — 公开特性与包清单。

@@ -155,7 +155,7 @@ void csilk_ai_free(csilk_ai_t* ai) {
 
 ### 3.1 AI Driver
 
-**文件**: `include/csilk/drivers/ai.h` | `src/modules/ai/ai.c` | `src/drivers/ai/`
+**文件**: `contrib/ai/include/csilk/drivers/ai.h` | `contrib/ai/src/ai.c` | `src/drivers/ai/`
 
 **虚表**:
 
@@ -176,7 +176,7 @@ typedef struct {
 
 **注册方式**: 懒加载——`csilk_ai_new()` 首次调用时自动注册两个默认驱动。
 
-**Agent Skill 抽象**: 除 provider vtable 外，`include/csilk/drivers/ai/skill.h` 定义 Anthropic 风格的 Agent Skill（`csilk_ai_skill_t`，L1/L2/L3 渐进式披露），其实现位于 `src/modules/workflow/agent/skill.c`（注册表 + 有界本地 L3 执行器 + `csilk_mq` 远端卸载）。
+**Agent Skill 抽象**: 除 provider vtable 外，`contrib/workflow/include/csilk/drivers/ai/skill.h` 定义 Anthropic 风格的 Agent Skill（`csilk_ai_skill_t`，L1/L2/L3 渐进式披露），其实现位于 `contrib/workflow/src/agent/skill.c`（注册表 + 有界本地 L3 执行器 + `csilk_mq` 远端卸载）。
 
 **数据流**:
 ```
@@ -294,7 +294,7 @@ void csilk_perm_auto_middleware(csilk_ctx_t* c) {
 
 ### 3.5 Vector DB Driver
 
-**文件**: `include/csilk/drivers/vector.h` | `src/modules/vector/vector.c`
+**文件**: `contrib/vector/include/csilk/drivers/vector.h` | `contrib/vector/src/vector.c`
 
 **虚表**:
 
@@ -460,27 +460,27 @@ sequenceDiagram
 
 | 文件 | 角色 |
 |------|------|
-| `include/csilk/drivers/ai.h` | AI 驱动虚表定义 |
+| `contrib/ai/include/csilk/drivers/ai.h` | AI 驱动虚表定义 |
 | `include/csilk/drivers/cipher.h` | Cipher 驱动虚表定义 |
 | `include/csilk/drivers/db.h` | DB 驱动虚表定义 + 连接池 API |
 | `include/csilk/permission/perm.h` | Perm 驱动虚表定义 + RBAC API |
-| `include/csilk/drivers/vector.h` | Vector DB 驱动虚表定义 |
+| `contrib/vector/include/csilk/drivers/vector.h` | Vector DB 驱动虚表定义 |
 | `include/csilk/core/types.h` | Crypto 和 Storage 驱动虚表定义 |
-| `src/modules/ai/ai.c` | AI 驱动注册表 + 工厂 + `chat`/`embeddings` 封装 |
+| `contrib/ai/src/ai.c` | AI 驱动注册表 + 工厂 + `chat`/`embeddings` 封装 |
 | `src/modules/db/db.c` | DB 驱动注册表 + 连接池核心 + 结果转换 |
 | `src/modules/permission/perm.c` | Perm 驱动注册表 + 简单 RBAC 实现 |
-| `src/modules/ai/openai.c` | OpenAI 驱动实现 (libcurl) |
-| `src/modules/ai/ollama.c` | Ollama 驱动实现 (libcurl) |
-| `include/csilk/drivers/ai/skill.h` | Agent Skill 抽象（`csilk_ai_skill_t` / `csilk_skill_meta_t` / `csilk_skill_exec_cfg_t`） |
-| `src/modules/workflow/agent/skill.c` | Skill 注册表 + L1/L2/L3 分发 + 有界本地 L3 执行器（fork/execvpe） |
+| `contrib/ai/src/openai.c` | OpenAI 驱动实现 (libcurl) |
+| `contrib/ai/src/ollama.c` | Ollama 驱动实现 (libcurl) |
+| `contrib/workflow/include/csilk/drivers/ai/skill.h` | Agent Skill 抽象（`csilk_ai_skill_t` / `csilk_skill_meta_t` / `csilk_skill_exec_cfg_t`） |
+| `contrib/workflow/src/agent/skill.c` | Skill 注册表 + L1/L2/L3 分发 + 有界本地 L3 执行器（fork/execvpe） |
 | `src/modules/db/sqlite.c` | SQLite 驱动实现 |
 | `src/modules/db/mysql.c` | MySQL 驱动实现 |
 | `src/modules/db/postgres.c` | PostgreSQL 驱动实现 |
 | `src/modules/db/mongodb.c` | MongoDB 驱动实现 |
 | `src/modules/db/redis.c` | Redis 驱动实现 + Storage 驱动 |
-| `src/modules/vector/vector.c` | Vector DB 注册表 + 工厂 |
-| `src/modules/vector/qdrant.c` | Qdrant 驱动实现 |
-| `src/modules/vector/milvus.c` | Milvus 驱动实现 |
+| `contrib/vector/src/vector.c` | Vector DB 注册表 + 工厂 |
+| `contrib/vector/src/qdrant.c` | Qdrant 驱动实现 |
+| `contrib/vector/src/milvus.c` | Milvus 驱动实现 |
 | `src/http/server/server_lifecycle.c` | Server setter 函数（crypto/cipher/storage） |
 | `docs/module-design/ai.md` | AI 引擎设计文档 |
 | `docs/module-design/data.md` | 数据库抽象层设计文档 |

@@ -1,8 +1,8 @@
 # ABI Stability Assessment Report
 
 > Updated: 2026-12-02 | Assessment of csilk 3-Tier ABI Architecture & Opaque Type Conversion
-> Current baseline: v1.5.0 / SOVERSION 3 — 845 stable exported symbols (+ 1 `TEST_OOM` variant hook in `cmake/abi_variant_symbols.txt`).
-> See [SOVERSION 3 Public Symbol Review](ABI_SYMBOL_REVIEW.md) and the canonical [Roadmap](ROADMAP.md) for the ongoing feature convergence plan.
+> Current baseline: v1.5.0 / SOVERSION 4 — 621 stable exported symbols (+ 1 `TEST_OOM` variant hook in `cmake/abi_variant_symbols.txt`).
+> See [SOVERSION 4 Public Symbol Review](ABI_SYMBOL_REVIEW.md) and the canonical [Roadmap](ROADMAP.md) for the convergence plan.
 
 ## Summary
 
@@ -37,9 +37,9 @@ typedef struct csilk_app_s        csilk_app_t;        // include/csilk/app/app.h
 typedef struct csilk_group_s      csilk_group_t;      // include/csilk/core/group.h
 typedef struct csilk_mq_s         csilk_mq_t;         // include/csilk/messaging/mq.h
 typedef struct csilk_mq_ctx_s     csilk_mq_ctx_t;     // include/csilk/messaging/mq.h
-typedef struct csilk_raft_s       csilk_raft_t;       // include/csilk/messaging/raft.h
-typedef struct csilk_wf_s         csilk_wf_t;         // include/csilk/workflow/workflow.h
-typedef struct csilk_mcp_server_s csilk_mcp_server_t; // include/csilk/protocols/mcp.h
+typedef struct csilk_raft_s       csilk_raft_t;       // contrib/raft/include/csilk/messaging/raft.h
+typedef struct csilk_wf_s         csilk_wf_t;         // contrib/workflow/include/csilk/workflow/workflow.h
+typedef struct csilk_mcp_server_s csilk_mcp_server_t; // contrib/mcp/include/csilk/protocols/mcp.h
 typedef struct csilk_db_pool_s    csilk_db_pool_t;    // include/csilk/drivers/db.h
 ```
 
@@ -49,9 +49,9 @@ src/internal/ctx_internal.h           — csilk_ctx_s, arena, header_map, reques
 src/internal/srv_internal.h     — csilk_server_s, worker pools, connection lists
 src/runtime/router/router_internal.h — csilk_router_s, trie nodes, SIMD lookup tables
 src/modules/mq/mq_internal.h           — csilk_mq_s, csilk_mq_ctx_s ring buffers & WAL
-src/modules/mq/raft/raft_internal.h         — csilk_raft_s consensus state & channels
-src/modules/workflow/workflow_internal.h            — csilk_wf_s DAG execution graphs
-src/modules/mcp/mcp_internal.h      — csilk_mcp_server_s tools & JSON-RPC dispatchers
+contrib/raft/src/raft_internal.h         — csilk_raft_s consensus state & channels
+contrib/workflow/src/workflow_internal.h            — csilk_wf_s DAG execution graphs
+contrib/mcp/src/mcp_internal.h      — csilk_mcp_server_s tools & JSON-RPC dispatchers
 src/modules/db/db_internal.h          — csilk_db_pool_s backend connections
 ```
 
@@ -65,12 +65,18 @@ src/modules/db/db_internal.h          — csilk_db_pool_s backend connections
 ## Migration & Quality Assurance
 
 - [x] All built-in middleware use public accessor APIs exclusively.
-- [x] Core-Only 165/165 and Stable 265+ `ctest` suites pass 100% (v1.5.0 baseline).
+- [x] Core-Only 161/161 and Stable 197/197 `ctest` suites pass 100% (SOVERSION 4 baseline).
 - [x] Examples updated to use clean public APIs and opaque handles.
 - [x] Full clang-format, clang-tidy, version-sync, module-manifest and bidirectional ABI verification in CI matrix.
 - [x] `scripts/check_abi_compatibility.sh` now rejects both removed **and** unregistered new exported symbols; `--update-baseline` regenerates the frozen table intentionally.
 
 ---
+
+## SOVERSION 4 Consolidation
+
+- Extracted 7 non-core domain modules (`csv`, `vector`, `raft`, `ai`, `workflow`, `mcp`, `wasm`) and deprecated Python wrappers into standalone CMake packages under `contrib/`, linked through `include/csilk/core/plugin_spi.h` and reducing `cmake/abi_baseline_symbols.txt` from `845` to `621` stable symbols.
+- Removed deprecated AI OTLP reverse hooks (`csilk_otlp_*_ai_trace`, `CSILK_CAP_AI_TRACE_ATTACH`); `libcurl` is no longer linked by Core or Stable in-repo targets.
+- Enforced `SOVERSION 4` symbol exports and baseline verification via `scripts/check_abi_compatibility.sh`.
 
 ## SOVERSION 3 Consolidation
 
@@ -78,4 +84,4 @@ src/modules/db/db_internal.h          — csilk_db_pool_s backend connections
 - Extracted CSV utilities into the standalone optional `csilk_csv` module (`CSILK_ENABLE_CSV`).
 - Decoupled `csilk_workflow` HTTP route binding from `csilk_app` via `obs_registry` route registration (`_csilk_obs_register_route`).
 - Consolidated per-server subsystem pointers into the keyed extension table on `csilk_server_s` (`_csilk_server_get_ext` / `_set_ext` / `_ensure_ext`).
-- Enforced `SOVERSION 3` symbol exports and baseline verification via `scripts/check_abi_compatibility.sh`.
+- Enforced `SOVERSION 3` symbol exports before bumping to `SOVERSION 4`.

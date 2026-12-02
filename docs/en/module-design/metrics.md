@@ -286,7 +286,7 @@ csilk_app_run(app, 8080);
 | `src/modules/observability/admin.c` | Admin dashboard（读取 metrics 做实时可视化） |
 | `src/modules/permission/perm.c` | 权限驱动（安全计数器） |
 | `src/modules/db/db.c` | DB 统计收集 |
-| `src/modules/ai/ai.c` | AI 统计收集 |
+| `contrib/ai/src/ai.c` | AI 统计收集 |
 | `src/modules/mq/mq_core.c` | MQ 统计收集 |
 | `src/http/server/server_lifecycle.c` | 服务器连接统计 |
 | `docs/module-design/messaging.md` | MQ 设计文档 |

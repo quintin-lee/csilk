@@ -27,11 +27,13 @@ from collections import defaultdict
 from pathlib import Path
 
 # A source path ends in .c or .h, but NOT .h.in (e.g. version.h.in).
-PATH_RE = re.compile(r"(?:src|include)/[A-Za-z0-9_./-]+\.(?:c|h)(?![A-Za-z0-9_.])")
+PATH_RE = re.compile(
+    r"(?<![A-Za-z0-9_./-])(?:contrib/[A-Za-z0-9_.-]+/)?(?:src|include)/[A-Za-z0-9_./-]+\.(?:c|h)(?![A-Za-z0-9_.])"
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 OVERRIDE_MAP = ROOT / "docs" / "legacy_paths.map"
-EXCLUDED_DIRS = {"html", "node_modules", ".git", "build_core", "build_full"}
+EXCLUDED_DIRS = {"html", "node_modules", ".git", "build_core", "build_full", "build_stable"}
 EXCLUDED_NAMES = ("CHANGELOG",)
 # Plans describe future file layouts, so their source-path mentions are
 # intentionally not resolved against the current tree.
@@ -74,8 +76,17 @@ def load_overrides() -> dict[str, str]:
 
 def build_basename_index() -> dict[str, list[str]]:
     index: dict[str, list[str]] = defaultdict(list)
-    for top in ("src", "include"):
-        for path in (ROOT / top).rglob("*"):
+    search_roots = [ROOT / "src", ROOT / "include"]
+    contrib_dir = ROOT / "contrib"
+    if contrib_dir.is_dir():
+        for pkg in sorted(contrib_dir.iterdir()):
+            if not pkg.is_dir():
+                continue
+            for sub in ("src", "include"):
+                if (pkg / sub).is_dir():
+                    search_roots.append(pkg / sub)
+    for base in search_roots:
+        for path in base.rglob("*"):
             if not path.is_file():
                 continue
             if path.suffix not in (".c", ".h") and not path.name.endswith(".h.in"):
@@ -152,10 +163,13 @@ def main() -> int:
     for f in files:
         original = f.read_text(encoding="utf-8", errors="replace")
         text = original
-        for old, new in resolved.items():
-            if new == "REMOVED":
-                new = "(removed)"
-            text = text.replace(old, new)
+        for old, new in sorted(resolved.items(), key=lambda kv: len(kv[0]), reverse=True):
+            repl = "(removed)" if new == "REMOVED" else new
+            text = re.sub(
+                rf"(?<![A-Za-z0-9_./-]){re.escape(old)}(?![A-Za-z0-9_.])",
+                lambda _m, r=repl: r,
+                text,
+            )
         if text != original:
             f.write_text(text, encoding="utf-8")
             changed += 1

@@ -64,10 +64,10 @@ A lightweight (~150KB static binary, < 2 MB RSS per 10K keep-alive connections) 
 - 🧬 **Embedded SIMD Vector Index Engine** — Native 32-byte aligned AVX2 SIMD vector distance kernels (`csilk_simd_vector_cosine`, `csilk_simd_vector_l2`, `csilk_simd_vector_dot`) and multi-layer HNSW skip-graph index (`csilk_hnsw_index_t`) supporting $O(\log N)$ ANN vector similarity search (`csilk_vector_db_new_embedded`).
 - 🛡️ **Dynamic Rule WAF Filter & OTLP APM Dashboard** — Dynamic regex & CIDR IP WAF filtering (`csilk_waf_filter_*`) and lock-free 2048-span W3C trace context ring buffer (`csilk_otlp_tracer_start_span`) with single-page embedded Web APM Dashboard (`/admin/apm`).
 
-### 📐 ABI Stability & Modularity (v1.5.0 / SOVERSION 3 — Web Core + Optional Modules)
+### 📐 ABI Stability & Modularity (v1.5.0 / SOVERSION 4 — Web Core + Optional Modules + `contrib/`)
 
-- 🔒 **Opaque ABI & SOVERSION 3** — Clean Core vs Optional Module boundaries with `libcsilk.map` (`csilk_*` whitelist) and automated ABI symbol checks (`check_abi_compatibility.sh`).
-- 🧩 **WASM Sandbox Plugin Engine** — Native WebAssembly plugin sandbox (`csilk_wasm_plugin_*`) with LEB128 section validation, fuel-budget circuit breakers, and zero-copy Host ABI access.
+- 🔒 **Opaque ABI & SOVERSION 4** — Clean Core vs Optional Module boundaries with `libcsilk.map` (`csilk_*` whitelist) and automated bidirectional ABI symbol checks (`check_abi_compatibility.sh`).
+- 🧩 **Standalone `contrib/` Ecosystem** — Higher-level extensions (`csv`, `vector`, `raft`, `ai`, `workflow`, `mcp`, `wasm`, plus legacy `python` wrappers) are factored out into independently buildable CMake packages under [`contrib/`](contrib/README.md) built via [`plugin_spi.h`](include/csilk/core/plugin_spi.h).
 - 📦 **Global Package Management & Distribution** — Verified `vcpkg` ports (`cmake/ports/csilk`), modern `Conan 2.0+` recipes (`conanfile.py`), Homebrew Formula (`Formula/csilk.rb`), and GitHub Actions OIDC Trusted Publishing for PyPI (`wheels.yml`).
 - 📊 **Industrial-Grade Performance Benchmarks** — 100,000 Keep-Alive connections with **~3.8 MB RSS**, P99 latency **< 2ms**, and up to **228K QPS** (see `benchmarks/COMPARATIVE_BENCHMARK_WHITEPAPER.md`).
 
@@ -174,10 +174,9 @@ graph TB
 - [libyaml](https://github.com/yaml/libyaml) - YAML parser
 - [OpenSSL](https://www.openssl.org/) - TLS/SSL and Cryptographic library
 - [zlib](https://www.zlib.net/) - Gzip compression
-- [libcurl](https://curl.se/libcurl/) - HTTP client *(optional: AI / Vector / MCP modules only)*
 - [sqlite3](https://www.sqlite.org/) - Embedded SQL database *(optional: DB module only)*
 
-yyjson (and liburing when `-DCSILK_USE_URING=ON`, or llhttp/nghttp2 when not installed on the system) are automatically fetched during build via CMake's FetchContent. Web Core requires only libuv (default I/O backend), libyaml, OpenSSL, zlib, llhttp, and nghttp2; libcurl and sqlite3 are only required when enabling optional modules (`-DCSILK_BUILD_STABLE=ON` or `-DCSILK_ENABLE_{DB,AI,VECTOR,MCP}=ON`).
+yyjson (and liburing when `-DCSILK_USE_URING=ON`, or llhttp/nghttp2 when not installed on the system) are automatically fetched during build via CMake's FetchContent. Web Core requires only libuv (default I/O backend), libyaml, OpenSSL, zlib, llhttp, and nghttp2; sqlite3 is only required when enabling `-DCSILK_BUILD_STABLE=ON` or `-DCSILK_ENABLE_DB=ON` (standalone packages under [`contrib/`](contrib/README.md) such as `ai`, `vector`, and `mcp` require `libcurl`).
 
 For global package management support, `csilk` has been integrated with major C/C++ dependency managers:
 
@@ -190,8 +189,11 @@ For global package management support, `csilk` has been integrated with major C/
 # Web Core minimal dependencies (zero SQLite3 / libcurl)
 sudo apt install libyaml-dev libssl-dev zlib1g-dev libuv1-dev
 
-# Additional packages for -DCSILK_BUILD_STABLE=ON (AI, Vector, MCP, DB)
-sudo apt install libcurl4-openssl-dev libsqlite3-dev
+# Additional packages for -DCSILK_BUILD_STABLE=ON (DB)
+sudo apt install libsqlite3-dev
+
+# Optional: needed if building contrib/ packages (ai, vector, mcp)
+sudo apt install libcurl4-openssl-dev
 ```
 
 ## Supported Platforms
@@ -261,19 +263,13 @@ make
 
 # Available CMake options:
 #   -DCSILK_BUILD_STABLE=OFF             Build T1 Web Core only (OFF) or enable all T2 supported modules (ON)
-#   -DCSILK_BUILD_EXPERIMENTAL=OFF       Enable T3 experimental modules requiring external runtimes (HTTP/3, WASM)
-#   -DCSILK_ENABLE_DB=OFF                Optional Database drivers & migrations (auto-enabled by WORKFLOW? No, opt-in)
-#   -DCSILK_ENABLE_AI=OFF                Optional LLM AI drivers & tracing (requires libcurl)
-#   -DCSILK_ENABLE_VECTOR=OFF            Optional HNSW Vector DB & Qdrant/Milvus drivers (requires libcurl)
-#   -DCSILK_ENABLE_MQ=OFF                Optional Message Queue & Raft consensus
-#   -DCSILK_ENABLE_WORKFLOW=OFF          Optional DAG Workflow & ReAct agent engine (enables AI, MQ, Vector)
-#   -DCSILK_ENABLE_MCP=OFF               Optional Model Context Protocol (enables Workflow)
+#   -DCSILK_BUILD_EXPERIMENTAL=OFF       Enable T3 experimental modules requiring external runtimes (HTTP/3)
+#   -DCSILK_ENABLE_DB=OFF                Optional Database drivers & migrations
+#   -DCSILK_ENABLE_MQ=OFF                Optional Message Queue & PubSub / WAL
 #   -DCSILK_ENABLE_GRPC=OFF              Optional gRPC framing & JSON transcoding gateway
-#   -DCSILK_ENABLE_WASM=OFF              Optional WASM plugin sandbox (WAMR 2.4.4 runtime)
 #   -DCSILK_ENABLE_PERM=OFF              Optional RBAC permission driver
 #   -DCSILK_ENABLE_HTTP3=OFF             Optional HTTP/3 QUIC transport (requires ngtcp2/nghttp3)
 #   -DCSILK_ENABLE_OBSERVABILITY=OFF     Optional OTLP tracing/exporter, CPU flamegraph & Admin Dashboard
-#   -DCSILK_ENABLE_CSV=OFF               Optional RFC 4180 CSV parser & serializer
 #   -DCSILK_BUILD_SHARED=ON              Build dynamic libraries in addition to static (default ON)
 #   -DCSILK_USE_URING=ON                 Use io_uring backend instead of libuv (Linux-only, default OFF)
 #   -DUSE_ASAN=ON                        Enable AddressSanitizer (default OFF)
@@ -292,9 +288,9 @@ gcovr -r build_cov --filter src/  # 74% line coverage gate
 
 ## Modular Sub-Libraries & Integration
 
-> **Core vs Optional Module Architecture**: By default (`-DCSILK_BUILD_STABLE=OFF`), csilk builds only the **T1 Web Core** — 4 layered libraries (`base`, `runtime`, `http`, `app`) — with zero `sqlite3` / `libcurl` dependencies. SOVERSION 3 removed the 8 legacy compatibility target aliases. The module tiers (`core` / `supported` / `experimental`) are declared once in `cmake/modules.manifest` and enforced by `scripts/check_module_manifest.sh`. `-DCSILK_BUILD_STABLE=ON` (deprecated alias: `-DCSILK_BUILD_FULL=ON`) enables the 10 T2 `supported` modules; `csilk_wasm` (WAMR 2.4.4) and `csilk_h3` (`ngtcp2`/`nghttp3`) are T3 `experimental` (`-DCSILK_BUILD_EXPERIMENTAL=ON`) because they require an external runtime, and both fail closed (`ENOTSUP`/`NULL`) when it is absent.
+> **Core vs Optional Module Architecture**: By default (`-DCSILK_BUILD_STABLE=OFF`), csilk builds only the **T1 Web Core** — 4 layered libraries (`base`, `runtime`, `http`, `app`) — with zero `sqlite3` / `libcurl` dependencies. SOVERSION 4 keeps the 4 Web Core layers plus 6 in-repo optional modules declared in `cmake/modules.manifest` (`db`, `mq`, `grpc`, `permission`, `observability`, and `experimental` `h3`), while extracting `csv`, `vector`, `raft`, `ai`, `workflow`, `mcp`, and `wasm` into standalone [`contrib/`](contrib/README.md) packages.
 
-csilk is decomposed into 4 layered Web Core libraries plus 12 optional domain modules (alongside the `csilk::csilk` umbrella), available as static (`.a`) and shared (`.so`) libraries:
+csilk is decomposed into 4 layered Web Core libraries plus 6 optional domain modules (alongside the `csilk::csilk` umbrella), available as static (`.a`) and shared (`.so`) libraries:
 
 | Module Target | Shared Target | Static Archive | Dynamic Library | Description |
 |:---|:---|:---|:---|:---|
@@ -304,17 +300,13 @@ csilk is decomposed into 4 layered Web Core libraries plus 12 optional domain mo
 | `csilk::app` | `csilk::app_shared` | `libcsilk-app.a` | `libcsilk-app.so` | *(Core)* High-level `csilk_app_t` builder, route groups and all built-in middleware |
 | `csilk::observability` | `csilk::observability_shared` | `libcsilk-observability.a` | `libcsilk-observability.so` | *(Optional `-DCSILK_ENABLE_OBSERVABILITY`)* OTLP tracing/exporter, CPU flamegraph, Admin Dashboard |
 | `csilk::h3` | `csilk::h3_shared` | `libcsilk-h3.a` | `libcsilk-h3.so` | *(Optional `experimental` `-DCSILK_ENABLE_HTTP3`)* HTTP/3 QUIC (`ngtcp2`/`nghttp3`) transport |
-| `csilk::mcp` | `csilk::mcp_shared` | `libcsilk-mcp.a` | `libcsilk-mcp.so` | *(Optional `-DCSILK_ENABLE_MCP`)* Model Context Protocol (JSON-RPC, stdio pool, SSE/WS adapters) |
 | `csilk::grpc` | `csilk::grpc_shared` | `libcsilk-grpc.a` | `libcsilk-grpc.so` | *(Optional `-DCSILK_ENABLE_GRPC`)* gRPC framing & HTTP/JSON transcoding gateway |
 | `csilk::permission` | `csilk::permission_shared` | `libcsilk-permission.a` | `libcsilk-permission.so` | *(Optional `-DCSILK_ENABLE_PERM`)* Pluggable RBAC permission engine |
 | `csilk::db` | `csilk::db_shared` | `libcsilk-db.a` | `libcsilk-db.so` | *(Optional `-DCSILK_ENABLE_DB`)* Database abstraction, SQLite/MySQL/PG/Redis/MongoDB, prepared statements, migrations |
-| `csilk::vector` | `csilk::vector_shared` | `libcsilk-vector.a` | `libcsilk-vector.so` | *(Optional `-DCSILK_ENABLE_VECTOR`)* Embedded AVX2 SIMD HNSW vector index and Milvus/Qdrant drivers |
-| `csilk::ai` | `csilk::ai_shared` | `libcsilk-ai.a` | `libcsilk-ai.so` | *(Optional `-DCSILK_ENABLE_AI`)* LLM client drivers (OpenAI, Ollama, Anthropic), tool registry, AI tracing |
-| `csilk::mq` | `csilk::mq_shared` | `libcsilk-mq.a` | `libcsilk-mq.so` | *(Optional `-DCSILK_ENABLE_MQ`)* Internal event bus, PubSub, WAL persistence, Raft consensus |
-| `csilk::workflow` | `csilk::workflow_shared` | `libcsilk-workflow.a` | `libcsilk-workflow.so` | *(Optional `-DCSILK_ENABLE_WORKFLOW`)* Workflow DAG scheduler, WAL resume, YAML DSL, ReAct agent loop, Agent Skills |
-| `csilk::wasm` | `csilk::wasm_shared` | `libcsilk-wasm.a` | `libcsilk-wasm.so` | *(Optional `experimental` `-DCSILK_ENABLE_WASM`)* WebAssembly plugin sandbox (WAMR 2.4.4 runtime) |
-| `csilk::csv` | `csilk::csv_shared` | `libcsilk-csv.a` | `libcsilk-csv.so` | *(Optional `-DCSILK_ENABLE_CSV`)* RFC 4180 CSV parser and serializer |
+| `csilk::mq` | `csilk::mq_shared` | `libcsilk-mq.a` | `libcsilk-mq.so` | *(Optional `-DCSILK_ENABLE_MQ`)* Internal event bus, PubSub, WAL persistence |
 | `csilk::csilk` | `csilk::shared` | `libcsilk.a` | `libcsilk.so` | Umbrella target aggregating Web Core plus all currently enabled optional modules |
+
+For `csv`, `vector`, `raft`, `ai`, `workflow`, `mcp`, and `wasm` standalone builds (`contrib/`), install `csilk` first and see [`contrib/README.md`](contrib/README.md) for the dependency DAG and build order (`./contrib/build_all.sh <prefix>`).
 
 ### CMake Integration
 

@@ -38,7 +38,7 @@ graph TB
 ### 2.1 STDIO 传输
 
 ```c
-// src/modules/mcp/mcp_stdio_pool.c
+// contrib/mcp/src/mcp_stdio_pool.c
 typedef struct csilk_mcp_stdio_s {
     int stdin_fd;
     int stdout_fd;
@@ -80,7 +80,7 @@ int csilk_mcp_client_connect_stdio(csilk_mcp_client_t* client,
 ### 2.2 SSE 传输
 
 ```c
-// src/modules/mcp/mcp_server.c
+// contrib/mcp/src/mcp_server.c
 typedef struct csilk_mcp_sse_s {
     csilk_io_loop_t* loop;
     csilk_io_tcp_t* server;
@@ -406,7 +406,7 @@ static cJSON* mcp_cached_execute(csilk_mcp_tool_t* tool, cJSON* args) {
 
 | 文件 | 作用 |
 |------|------|
-| `src/modules/mcp/mcp_client.c` | MCP 客户端实现 |
-| `src/modules/mcp/mcp_server.c` | MCP 服务器实现 |
-| `src/modules/mcp/mcp_server.c` | 工具注册表 |
+| `contrib/mcp/src/mcp_client.c` | MCP 客户端实现 |
+| `contrib/mcp/src/mcp_server.c` | MCP 服务器实现 |
+| `contrib/mcp/src/mcp_server.c` | 工具注册表 |
 | `examples/mcp/example_mcp.c` | 使用示例 |

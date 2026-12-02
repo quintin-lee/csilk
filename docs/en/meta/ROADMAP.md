@@ -1,6 +1,6 @@
-# csilk Roadmap (v1.5.0 → v2.0)
+# csilk Roadmap (v1.5.0 / SOVERSION 4)
 
-> **Current version**: `1.5.0` | **SOVERSION**: `3` | **Status**: SOVERSION 3 pre-extraction convergence & guardrails released in v1.5.0; v2.0 (SOVERSION 4) planned
+> **Current version**: `1.5.0` | **SOVERSION**: `4` | **Status**: Core + 6 in-repo optional modules; 7 extracted standalone packages under `contrib/`
 >
 > [English](ROADMAP.md) | [中文](../../zh-CN/meta/ROADMAP.md)
 
@@ -15,12 +15,12 @@ by `scripts/check_version_sync.sh` and `scripts/check_module_manifest.sh`.
 | Item | Value |
 |---|---|
 | Language / standard | C23 (GCC 13+ / Clang 19+) |
-| Build layout | 4 layered Web Core libraries (`base`, `runtime`, `http`, `app`) + 12 optional domain modules |
+| Build layout | 4 layered Web Core libraries (`base`, `runtime`, `http`, `app`) + 6 in-repo optional modules (+ 7 standalone packages under `contrib/`) |
 | Module single source of truth | `cmake/modules.manifest` (parsed by `cmake/manifest.cmake`) |
 | Default build | `CSILK_BUILD_STABLE=OFF` — T1 Web Core only, zero `sqlite3` / `libcurl` linkage |
-| Stable / Experimental | `CSILK_BUILD_STABLE=ON` enables 10 T2 `supported` modules; `CSILK_BUILD_EXPERIMENTAL=ON` enables T3 `HTTP3` + `WASM` (`CSILK_BUILD_FULL` retained as deprecated alias) |
-| Tests | Core-Only 160+, Stable 265+ (`ctest`, 100% pass; enforced per tier via `scripts/check_tier_gates.sh`) |
-| ABI | SOVERSION 3, 845 stable exported symbols + 1 `TEST_OOM` variant hook (46 undeclared internals privatized, +11 public plugin SPI symbols added; see [Public Symbol Review](ABI_SYMBOL_REVIEW.md)) |
+| Stable / Experimental | `CSILK_BUILD_STABLE=ON` enables 5 T2 `supported` modules (`db`, `mq`, `grpc`, `permission`, `observability`); `CSILK_BUILD_EXPERIMENTAL=ON` enables T3 `HTTP3` (`CSILK_BUILD_FULL` retained as deprecated alias) |
+| Tests | Core-Only 161/161, Stable 197/197 (`ctest`, 100% pass; enforced per tier via `scripts/check_tier_gates.sh`) |
+| ABI | SOVERSION 4, 621 stable exported symbols + 1 `TEST_OOM` variant hook (see [Public Symbol Review](ABI_SYMBOL_REVIEW.md)) |
 | Implementation policy | fail-closed (`ENOTSUP`) on missing runtimes; no simulated stubs |
 
 ---
@@ -82,25 +82,18 @@ than the HTTP/1.1 core (2.9k), and several modules have very thin test coverage.
 - [x] Audit "overlapping" middleware groups and consolidate only genuine duplication. The three listed groups are complementary, not duplicates: `csrf` / `security_headers` / `waf` cover token validation / response headers / request rules; `metrics` / `request_id` / `otlp_trace` cover counters / UUID log correlation / W3C tracing; `auth` / `jwt` are a generic Bearer hook and a structured verifier respectively (`src/app/middleware/auth.c:22-26`). Removing their public APIs would delete distinct functionality rather than duplication. Real shared code was unified instead: `csrf.c` and `otlp_trace.c` now use `csilk_crypto_fill_random()` instead of duplicating the entropy-source chain (and the weak `rand()` ID fallback was removed).
 - [x] Set a minimum test-count and coverage gate per tier via `scripts/check_tier_gates.sh` and align global coverage gate to `74%` across `cmake/tooling.cmake` and `.github/workflows/coverage.yml`.
 
-### Phase 3 — Hard consolidation (next major, SOVERSION 4)
+### Phase 3 — Hard consolidation (`SOVERSION 4`)
 
-- [x] Pre-extraction decoupling & deprecation prep (SOVERSION 3 compatible):
-  - Added public opaque Plugin SPI (`include/csilk/core/plugin_spi.h`, `csilk_ctx_ref`/`unref`, `csilk_dispatch_try`) so candidate extraction modules (`ai`, `mcp`, `vector`, `workflow`, `wasm`, `mq/raft`) have **0** `src/internal/` header includes, enforced by `scripts/check_tier_gates.sh` (`csv`/`grpc`/`permission` also at 0; residual `db`/`mq`/`observability` host-SPI bridges locked by an allowlist).
-  - Verified out-of-tree standalone builds and smoke runs against a Core-Only install prefix for `vector`, `ai`, `raft`, `workflow`, and `mcp` in `tests/cmake/test_package.cmake`.
-  - Tightened `cmake/modules.manifest` policy thresholds to measured levels and added `CSILK_DEPRECATED` / Python `DeprecationWarning` notices for modules scheduled for SOVERSION 4 extraction/retirement.
-- [ ] Move low-value-density domains out of the main repository into plugin repos that attach through `plugin_spi.h` / `ext_registry`: AI/Workflow/MCP/Vector, Raft consensus.
-- [ ] Graduate or retire T3 and thin modules (HTTP/3, WASM, gRPC transcoding, CSV, permission): either real CI + real tests, or remove public headers and install targets.
-- [ ] Target: public API from ~970 declarations down to ~400–500; Full build from 12 modules down to 5–6.
-
-> **ABI window**: the SOVERSION 3 baseline is not yet shipped with a release. Any
-> public-symbol removal is cheapest now; after SOVERSION 3 ships, hard
-> consolidation requires SOVERSION 4.
+- [x] Pre-extraction decoupling & deprecation prep (`SOVERSION 3` compatible):
+  - Added public opaque Plugin SPI (`include/csilk/core/plugin_spi.h`, `csilk_ctx_ref`/`unref`, `csilk_dispatch_try`) so candidate extraction modules have **0** `src/internal/` header includes.
+- [x] Move `csv`, `vector`, `raft`, `ai`, `workflow`, `mcp`, `wasm`, and deprecated `python` wrappers out of the main build into standalone CMake packages under `contrib/`, reducing `libcsilk.so` `SOVERSION 4` baseline symbols (`845 → 621`, gate ceiling `<= 640`) and optional modules in `cmake/modules.manifest` (`12 → 6`).
+- [ ] Graduate or retire remaining T3/thin modules (`HTTP/3`, `gRPC`, `permission`): either real CI + real tests, or extract/retire.
 
 ### Phase 4 — Long-term guardrails
 
-- [x] Keep all `AGENTS.md` module-boundary rules scripted (`check_sync_primitives.sh`, `check_abi_compatibility.sh`, `check_module_manifest.sh`, `check_tier_gates.sh`, `check_docs_paths.py`, `check_version_sync.sh` — including T2 `internal/` allowlist, `wasm` zero-`internal/`, `llhttp`/`nghttp2` lower-layer boundary, and T1/T2 single-file LOC ceilings 960 / 1100).
-- [x] Freeze the exported symbol count (`<= 845` enforced in `check_tier_gates.sh` + bidirectional baseline check in `check_abi_compatibility.sh`): only additions with a committed baseline update.
-- [ ] Definition of done: zero sqlite/curl in Core `ldd`, Core/Full/experimental CI green, zero doc path or version drift, public symbols only ever decrease.
+- [x] Keep all `AGENTS.md` module-boundary rules scripted (`check_sync_primitives.sh`, `check_abi_compatibility.sh`, `check_module_manifest.sh`, `check_tier_gates.sh`, `check_docs_paths.py`, `check_version_sync.sh`).
+- [x] Enforce tightened `SOVERSION 4` baseline ceiling (`<= 640` symbols in `check_tier_gates.sh`, `621` frozen in `cmake/abi_baseline_symbols.txt`).
+- [x] Core `ldd` zero sqlite/curl (and Stable `ldd` zero curl), Core/Stable/Contrib CI checks, zero doc path or version drift.
 
 ---
 
@@ -115,7 +108,7 @@ than the HTTP/1.1 core (2.9k), and several modules have very thin test coverage.
 ## 5. Related Documents
 
 - [ABI Report](ABI_REPORT.md) — opaque handle / 3-layer ABI architecture.
-- [SOVERSION 3 Public Symbol Review](ABI_SYMBOL_REVIEW.md) — extraction inventory & leak cleanup.
+- [SOVERSION 4 Public Symbol Review](ABI_SYMBOL_REVIEW.md) — extraction inventory & baseline transition.
 - `docs/zh-CN/architecture/csilk-codebase-deep-dive-report.md` — module deep dive.
 - `SECURITY_ANALYSIS.md` — vulnerability audit snapshot.
 - `README.md` — public feature and package inventory.

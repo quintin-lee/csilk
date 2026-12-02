@@ -219,7 +219,7 @@ MongoDB 驱动**未**实现多文档 ACID 事务（未接入 `mongoc_client_sess
 
 除了 SQL/NoSQL 驱动外，csilk 还有单独的 **向量数据库** 插件系统：
 
-**文件**: `src/modules/vector/vector.c`, `include/csilk/drivers/vector.h`
+**文件**: `contrib/vector/src/vector.c`, `contrib/vector/include/csilk/drivers/vector.h`
 
 | 函数 | 角色 |
 |---|---|
@@ -326,8 +326,8 @@ csilk_db_pool_free(db);
 | `src/modules/db/postgres.c` | PostgreSQL 驱动（条件性） |
 | `src/modules/db/mongodb.c` | MongoDB 驱动（条件性） |
 | `src/modules/db/redis.c` | Redis 驱动 + 存储驱动（条件性） |
-| `src/modules/vector/vector.c` | 向量 DB 插件系统（单独注册表） |
-| `include/csilk/drivers/vector.h` | 向量 DB 公共 API |
+| `contrib/vector/src/vector.c` | 向量 DB 插件系统（单独注册表） |
+| `contrib/vector/include/csilk/drivers/vector.h` | 向量 DB 公共 API |
 | `examples/advanced/example_custom_driver.c` | 自定义驱动注册示例 + 测试 |
 | `python/csilk/db.py` | Python ctypes 绑定的 DB 层 |
 

@@ -14,15 +14,15 @@
 # Public headers that moved / were renamed
 include/csilk/app.h | include/csilk/app/app.h
 include/csilk/app/admin.h | include/csilk/observability/admin.h
-include/csilk/app/workflow.h | include/csilk/workflow/workflow.h
-include/csilk/app/workflow_wal.h | include/csilk/workflow/wal.h
+include/csilk/app/workflow.h | contrib/workflow/include/csilk/workflow/workflow.h
+include/csilk/app/workflow_wal.h | contrib/workflow/include/csilk/workflow/wal.h
 include/csilk/context.h | include/csilk/core/ctx/context.h
 include/csilk/core/context.h | include/csilk/core/ctx/context.h
 include/csilk/core/ctx_types.h | include/csilk/core/ctx/context.h
 include/csilk/core/hash.h | include/csilk/core/primitives/hash.h
 include/csilk/core/hot_reload.h | include/csilk/core/server/hot_reload.h
 include/csilk/core/server.h | include/csilk/core/server/server.h
-include/csilk/drivers/db/vector.h | include/csilk/drivers/vector.h
+include/csilk/drivers/db/vector.h | contrib/vector/include/csilk/drivers/vector.h
 include/csilk/drivers/perm.h | include/csilk/permission/perm.h
 include/csilk/http/h2.h | include/csilk/core/http/h2.h
 include/csilk/io/uring.h | include/csilk/core/uring/uring_buf.h
@@ -31,14 +31,14 @@ include/csilk/types.h | include/csilk/core/types.h
 include/csilk/version.h | include/csilk/version.h.in
 include/websocket/rooms.h | include/csilk/core/http/ws_frame.h
 
-# Internal headers that moved into src/internal or src/modules
+include/csilk/workflow/wal.h | contrib/workflow/include/csilk/workflow/wal.h
 include/csilk/core/internal.h | src/internal/internal.h
 include/csilk/crypto/crypto_dispatch.h | src/internal/crypto_dispatch.h
 src/core/server/server_internal.h | src/internal/srv_internal.h
-src/workflow/wf_internal.h | src/modules/workflow/workflow_internal.h
+src/workflow/wf_internal.h | contrib/workflow/src/workflow_internal.h
 
 # Web Core files that were split / renamed
-src/app/workflow.c | src/modules/workflow/dag/wf_graph.c
+src/app/workflow.c | contrib/workflow/src/dag/wf_graph.c
 src/core/connection.c | src/runtime/server/connection_state.c
 src/core/ctx_types.h | src/internal/ctx_internal.h
 src/core/h2.c | src/http/h2/h2_session.c
@@ -55,7 +55,7 @@ src/core/uring/uring_io.c | src/runtime/uring/uring_run.c
 src/core/uring/uring_timer.c | src/runtime/uring/uring_run.c
 src/io/uring.c | src/runtime/uring/uring_run.c
 src/messaging/mq.c | src/modules/mq/mq_core.c
-src/workflow/wf_wal.c | src/modules/workflow/policy/workflow_wal.c
+src/workflow/wf_wal.c | contrib/workflow/src/policy/workflow_wal.c
 
 # Renamed crypto / protocol / observability files
 src/drivers/cipher/openssl.c | src/base/crypto/cipher_openssl.c
@@ -67,8 +67,9 @@ src/middleware/sliding_ratelimit.c | src/app/middleware/ratelimit.c
 src/middleware/xdp_waf.c | src/app/middleware/waf.c
 
 # MCP transport helpers folded into the server / stdio pool
-src/protocols/mcp/mcp_sse.c | src/modules/mcp/mcp_server.c
-src/protocols/mcp/mcp_stdio.c | src/modules/mcp/mcp_stdio_pool.c
+src/protocols/mcp/mcp_sse.c | contrib/mcp/src/mcp_server.c
+src/protocols/mcp/mcp_stdio.c | contrib/mcp/src/mcp_stdio_pool.c
+src/modules/common/curl_common.h | contrib/ai/src/common/curl_common.h
 src/modules/common/wal_common.c | src/modules/common/wal.c
 src/modules/common/wal_common.h | src/modules/common/wal.h
-src/protocols/mcp/mcp_tools.c | src/modules/mcp/mcp_server.c
+src/protocols/mcp/mcp_tools.c | contrib/mcp/src/mcp_server.c
