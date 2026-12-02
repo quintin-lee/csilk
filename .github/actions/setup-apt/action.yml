@@ -37,6 +37,25 @@ runs:
           sudo dpkg --add-architecture arm64
         fi
 
-        sudo apt-get update -o Acquire::Retries=3
-        # shellcheck disable=SC2086
-        sudo apt-get install -y -o Acquire::Retries=3 --no-install-recommends ${APT_PACKAGES}
+        apt_update() {
+          local attempt
+          for attempt in 1 2 3; do
+            if sudo apt-get update -o Acquire::Retries=3 -o Acquire::By-Hash=yes -o Acquire::Languages=none; then
+              return 0
+            fi
+            sudo rm -rf /var/lib/apt/lists/*
+            sleep 5
+          done
+          return 1
+        }
+
+        apt_update
+        for attempt in 1 2 3; do
+          # shellcheck disable=SC2086
+          if sudo apt-get install -y -o Acquire::Retries=3 -o Acquire::Languages=none --no-install-recommends ${APT_PACKAGES}; then
+            exit 0
+          fi
+          sleep 5
+          apt_update
+        done
+        exit 1
