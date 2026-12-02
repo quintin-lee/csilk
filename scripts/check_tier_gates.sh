@@ -547,6 +547,24 @@ print(f"  {mark} Base/runtime/internal llhttp+nghttp2 includes: {len(http_proto_
 for leak in http_proto_leaks:
     fail(f"lower layer includes HTTP protocol header: {leak}")
 
+# Base layer must not see request-context / server internals (csilk_ctx_s,
+# csilk_server_s layouts).  Context-aware wrappers belong in src/http/.
+base_ctx_leaks = []
+_base_forbidden = ("internal/ctx_internal.h", "internal/srv_internal.h", "internal/srv_impl.h",
+                   "csilk/core/server/server.h")
+for path in sorted((root / "src/base").rglob("*")):
+    if path.suffix not in (".c", ".h") or not path.is_file():
+        continue
+    rel_path = str(path.relative_to(root)).replace("\\", "/")
+    for idx, line in enumerate(path.open(errors="ignore"), 1):
+        m_inc = re.search(r'#\s*include\s*[<"]([^>"]+)[>"]', line)
+        if m_inc and m_inc.group(1) in _base_forbidden:
+            base_ctx_leaks.append(f"{rel_path}:{idx}: {m_inc.group(1)}")
+mark = "✔" if not base_ctx_leaks else "✖"
+print(f"  {mark} Base ctx/server internal includes: {len(base_ctx_leaks)} (budget 0)")
+for leak in base_ctx_leaks:
+    fail(f"base layer includes ctx/server internals: {leak}")
+
 # 4. Optional Cobertura XML coverage gate
 if coverage_xml:
     xml_path = pathlib.Path(coverage_xml)
