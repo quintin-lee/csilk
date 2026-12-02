@@ -54,8 +54,8 @@ Weighted sliding-window algorithm combines discrete historical buckets with frac
 
 | File | Purpose |
 |------|---------|
-| `src/app/middleware/circuit_breaker.c` | Circuit breaker state machine |
-| `src/app/middleware/ratelimit.c` | Fixed-window token bucket limiter |
-| `src/app/middleware/ratelimit.c` | High-precision sliding window limiter |
-| `src/app/middleware/waf.c` | Application-level WAF rules engine |
-| `src/app/middleware/waf.c` | eBPF XDP kernel packet filter |
+| `src/modules/middleware/circuit_breaker.c` | Circuit breaker state machine |
+| `src/modules/middleware/ratelimit.c` | Fixed-window token bucket limiter |
+| `src/modules/middleware/ratelimit.c` | High-precision sliding window limiter |
+| `src/modules/middleware/waf.c` | Application-level WAF rules engine |
+| `src/modules/middleware/waf.c` | eBPF XDP kernel packet filter |

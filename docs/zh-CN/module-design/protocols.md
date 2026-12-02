@@ -4,7 +4,7 @@
 
 协议模块通过 **WebSocket** (RFC 6453)、**Server-Sent Events** (SSE, RFC 8895)、**Swagger/OpenAPI UI** 以及 **WebSocket 房间** 系统扩展了 HTTP/1.1 服务器，提供实时、双向和交互能力。WebSocket 升级 **MUST** 在请求处理程序内完成且不阻塞。SSE 连接 **MUST** 使用分块传输编码，且 **MUST NOT** 缓冲。Swagger UI 资源 **SHOULD** 从嵌入静态数据提供。WebSocket 房间广播 **MUST** 在连接的客户端上为 O(n)，且 **SHOULD NOT** 阻塞发布线程。
 
-**文件**: `src/http/ws/websocket.c`, `src/http/openapi/swagger_serve.c`, `src/http/ws/ws_room.c`, `src/app/middleware/sse.c`
+**文件**: `src/http/ws/websocket.c`, `src/modules/openapi/swagger_serve.c`, `src/http/ws/ws_room.c`, `src/app/middleware/sse.c`
 
 ---
 
@@ -262,7 +262,7 @@ if (client->ctx.is_sse) {
 
 ## 6. Swagger / OpenAPI UI
 
-**文件**: `src/http/openapi/swagger_serve.c`
+**文件**: `src/modules/openapi/swagger_serve.c`
 
 ### 实现
 
@@ -321,7 +321,7 @@ on_read(stream, nread, buf):
 |---|---|
 | `src/http/ws/websocket.c` | WebSocket 握手、帧发送/解析/关闭 |
 | `src/http/ws/ws_room.c` | 基于 MQ 广播的房间管理 |
-| `src/http/openapi/swagger_serve.c` | 嵌入 Swagger UI HTML 提供 |
+| `src/modules/openapi/swagger_serve.c` | 嵌入 Swagger UI HTML 提供 |
 | `src/app/middleware/sse.c` | 原始 libuv 流上的 SSE 初始化/发送/关闭 |
 | `src/runtime/server/connection_state.c` | is_websocket 时路由到 WS 解析器的 on_read() |
 | `src/http/server/server_lifecycle.c` | WebSocket/SSE 连接的优雅关机 |

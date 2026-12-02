@@ -293,7 +293,7 @@ graph TD
 ---
 
 ### 3.4 中间件洋葱流水线与出站高水位背压
-- **源文件位置**：[`include/csilk/core/middleware.h`](file:///home/quintin/Data/source/c_cpp/server-c/include/csilk/core/middleware.h), [`src/app/middleware/circuit_breaker.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/app/middleware/circuit_breaker.c), [`src/app/middleware/ratelimit.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/app/middleware/ratelimit.c), [`src/http/ctx/response.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/ctx/response.c)
+- **源文件位置**：[`include/csilk/core/middleware.h`](file:///home/quintin/Data/source/c_cpp/server-c/include/csilk/core/middleware.h), [`src/modules/middleware/circuit_breaker.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/app/middleware/circuit_breaker.c), [`src/modules/middleware/ratelimit.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/app/middleware/ratelimit.c), [`src/http/ctx/response.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/ctx/response.c)
 - **洋葱模型责任链**：
   - 中间件按注册顺序执行前置逻辑，调用 `csilk_next(ctx)` 将控制权传递给下一个中间件或最终 Handler，在 Handler 完成后倒序执行后置处理逻辑。
 - **三态断路器 (Circuit Breaker)**：
@@ -346,7 +346,7 @@ graph TD
 ```
 
 ### 4.1 统一数据库抽象与通用连接池
-- **源文件位置**：[`src/modules/db/db.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/db/db.c), [`src/modules/db/sqlite.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/db/sqlite.c), [`src/modules/db/postgres.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/db/postgres.c), [`src/modules/db/mysql.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/db/mysql.c), [`src/modules/db/redis.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/db/redis.c)
+- **源文件位置**：[`src/modules/db/db.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/db/db.c), [`src/modules/db/sqlite.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/db/sqlite.c), [`src/modules/db/postgres.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/db/postgres.c), [`contrib/db-drivers/src/mysql.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/db/mysql.c), [`contrib/db-drivers/src/redis.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/db/redis.c)
 - **统一驱动适配层 (Driver SPI)**：
   - 定义标准操作接口：`open`、`close`、`query`、`exec`、`begin`、`commit`、`rollback`；
   - 业务层通过统一句柄操作，可在 SQLite 与分布式关系型数据库间无缝平替。

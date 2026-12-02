@@ -773,10 +773,6 @@ sequenceDiagram
 
 * **多级提供者链**：按优先级依次检索环境变量、本地安全内存、远程 Vault 密钥库，并配备断路器机制防止下游密钥库超时雪崩。
 
-### 7A.5 RFC 4180 CSV 解析与序列化引擎 (`csilk/util/csv.h`)
-
-* **高性能文本流解析**：严格遵循 RFC 4180 规范，毫秒级流式处理大规模 CSV 导入与导出，原生支持双引号转义、嵌入换行符以及 UTF-8 BOM 自动识别。
-
 ### 7A.6 Agent Skill 抽象 (`csilk/drivers/ai/skill.h`)
 
 * **渐进式披露**：*Skill* 是一个能力包（遵循 Anthropic Agent Skills 语义），建模为三级披露——`CSILK_SKILL_METADATA`（L1 名称+描述，始终写入系统提示词）、`CSILK_SKILL_INSTRUCTIONS`（L2 `SKILL.md` 正文，触发时加载）与 `CSILK_SKILL_RESOURCES`（L3 附带脚本/资源，按需执行）。`csilk_ai_skill_t` + `csilk_skill_meta_t` 承载已校验的 L1 元数据；`csilk_skill_load_fn` 供给各级内容。
@@ -1133,8 +1129,7 @@ csilk/
 │       ├── grpc/                  # gRPC 线协议编解码 & HTTP/JSON 网关
 │       ├── http3/                 # HTTP/3（基于 ngtcp2/nghttp3 的 QUIC 传输）
 │       ├── wasm/                  # WAMR WASM 插件虚拟机 & WASI 沙箱
-│       ├── observability/         # OTLP 导出器/追踪、flamegraph.c、admin.c
-│       └── csv/                   # RFC 4180 CSV 解析与序列化
+│       └── observability/         # OTLP 导出器/追踪、flamegraph.c、admin.c
 ├── tests/                         # 单元/集成/模糊测试
 ├── examples/                      # 示例应用程序
 ├── docs/                          # 架构、研究、分析文档

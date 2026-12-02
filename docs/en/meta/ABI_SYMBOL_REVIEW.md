@@ -21,7 +21,7 @@ All T2 candidate extraction groups (`workflow`, `ai`, `vector`, `mcp`, `mq/raft`
 | **MCP Server & Client** | `contrib/mcp/include/csilk/protocols/mcp.h` | **25** | T2 `supported` | Extracted into `contrib/mcp/` |
 | **Raft Consensus & WAL Uring** | `contrib/raft/include/csilk/messaging/{raft,raft_wal,wal_uring}.h` | **42** | T2 `supported` | Extracted from `csilk_mq` into `contrib/raft/` |
 | **Vector Index & Drivers** | `contrib/vector/include/csilk/drivers/vector.h` | **10** | T2 `supported` | Extracted into `contrib/vector/` |
-| **CSV Utility** | `contrib/csv/include/csilk/util/csv.h` | **4** | T2 `supported` | Extracted into `contrib/csv/` |
+| **CSV Utility** | `csilk/util/csv.h` *(retired)* | **4** | T2 `supported` | Extracted into `contrib/csv/`, then retired and removed |
 | **OTLP AI Trace Helpers** | `include/csilk/observability/otlp_trace.h` (`csilk_otlp_*_ai_trace`) | **3** | T2 `supported` | Removed in SOVERSION 4 (`contrib/ai` uses `csilk_set(ctx, "ai_trace", ...)`) |
 | **HTTP/3 (QUIC)** | `contrib/http3/include/csilk/protocols/h3.h` | **23** *(declared)* | T3 `experimental` | Extracted into `contrib/http3/` via zero-ABI `CSILK_CAP_H3_TRANSPORT_SPI` (`h3_spi.h`) |
 | **gRPC Codec & Gateway** | `contrib/grpc/include/csilk/protocols/grpc.h` | **12** | T2 `supported` | Extracted into `contrib/grpc/` |

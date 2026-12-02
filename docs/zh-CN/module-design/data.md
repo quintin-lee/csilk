@@ -192,10 +192,10 @@ csilk_db_pool_free(pool)
 | 驱动 | C 模块 | 要求 | 连接 |
 |---|---|---|---|
 | **sqlite3** | `src/modules/db/sqlite.c` | 始终构建 | 文件路径 (DSN = `/path/to/db.sqlite`) |
-| **mysql** | `src/modules/db/mysql.c` | `libmysqlclient`, `HAS_MYSQL` | MySQL 连接字符串 |
+| **mysql** | `contrib/db-drivers/src/mysql.c` | `libmysqlclient`, `HAS_MYSQL` | MySQL 连接字符串 |
 | **postgres** | `src/modules/db/postgres.c` | `libpq`, `HAS_POSTGRES` | PostgreSQL 连接字符串 |
-| **mongodb** | `src/modules/db/mongodb.c` | `libmongoc`, `HAS_MONGODB` | MongoDB URI |
-| **redis** | `src/modules/db/redis.c` | `hiredis`, `HAS_REDIS` | Redis host:port |
+| **mongodb** | `contrib/db-drivers/src/mongodb.c` | `libmongoc`, `HAS_MONGODB` | MongoDB URI |
+| **redis** | `contrib/db-drivers/src/redis.c` | `hiredis`, `HAS_REDIS` | Redis host:port |
 
 ### 6.1 Redis 双重角色
 
@@ -322,10 +322,10 @@ csilk_db_pool_free(db);
 | `src/modules/db/db_internal.h` | 内部池结构定义 |
 | `include/csilk/drivers/db.h` | 公共 API — 驱动 vtable，池函数，注册 |
 | `src/modules/db/sqlite.c` | SQLite3 驱动实现 |
-| `src/modules/db/mysql.c` | MySQL 驱动（条件性） |
+| `contrib/db-drivers/src/mysql.c` | MySQL 驱动（条件性） |
 | `src/modules/db/postgres.c` | PostgreSQL 驱动（条件性） |
-| `src/modules/db/mongodb.c` | MongoDB 驱动（条件性） |
-| `src/modules/db/redis.c` | Redis 驱动 + 存储驱动（条件性） |
+| `contrib/db-drivers/src/mongodb.c` | MongoDB 驱动（条件性） |
+| `contrib/db-drivers/src/redis.c` | Redis 驱动 + 存储驱动（条件性） |
 | `contrib/vector/src/vector.c` | 向量 DB 插件系统（单独注册表） |
 | `contrib/vector/include/csilk/drivers/vector.h` | 向量 DB 公共 API |
 | `examples/advanced/example_custom_driver.c` | 自定义驱动注册示例 + 测试 |

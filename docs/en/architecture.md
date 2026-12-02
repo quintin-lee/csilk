@@ -809,10 +809,6 @@ To enable zero-downtime, automated schema upgrades across development and produc
 
 * **Tiered Resolution Chain**: Sequentially queries environment variables, local protected memory, and external secret vaults with circuit breakers to prevent downstream timeout cascades.
 
-### 7A.5 RFC 4180 CSV Engine (`csilk/util/csv.h`)
-
-* **High-Throughput Streaming Parser**: Compliant with RFC 4180 specification, supporting quoted fields, escaped quotes, embedded CRLF newlines, and automatic UTF-8 BOM detection.
-
 ### 7A.6 Agent Skill Abstraction (`csilk/drivers/ai/skill.h`)
 
 * **Progressive Disclosure**: A *skill* is a capability bundle (Anthropic Agent Skills semantics) modeled as three disclosure levels — `CSILK_SKILL_METADATA` (L1 name+description, always in the system prompt), `CSILK_SKILL_INSTRUCTIONS` (L2 `SKILL.md` body, loaded on trigger), and `CSILK_SKILL_RESOURCES` (L3 bundled scripts/files, executed on demand). `csilk_ai_skill_t` + `csilk_skill_meta_t` carry the validated L1 metadata; `csilk_skill_load_fn` supplies each level's content.
@@ -1164,8 +1160,7 @@ csilk/
 │       ├── grpc/                  # gRPC wire codec & HTTP/JSON gateway
 │       ├── http3/                 # HTTP/3 (QUIC via ngtcp2/nghttp3)
 │       ├── wasm/                  # WAMR WASM plugin VM & WASI sandbox
-│       ├── observability/         # OTLP exporter/trace, flamegraph.c, admin.c
-│       └── csv/                   # RFC 4180 CSV parser/serializer
+│       └── observability/         # OTLP exporter/trace, flamegraph.c, admin.c
 ├── tests/                         # Unit/integration/fuzz tests
 ├── examples/                      # Example applications
 ├── docs/                          # Architecture, research, analysis docs

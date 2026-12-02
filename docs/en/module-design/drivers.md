@@ -394,7 +394,7 @@ DB 驱动使用条件编译以最小化二进制体积：
 # CMakeLists.txt
 option(HAS_MYSQL "Build with MySQL support" ON)
 if(HAS_MYSQL)
-    target_sources(csilk PRIVATE src/modules/db/mysql.c)
+    target_sources(csilk PRIVATE contrib/db-drivers/src/mysql.c)
     target_compile_definitions(csilk PRIVATE HAS_MYSQL)
 endif()
 ```
@@ -474,10 +474,10 @@ sequenceDiagram
 | `contrib/workflow/include/csilk/drivers/ai/skill.h` | Agent Skill 抽象（`csilk_ai_skill_t` / `csilk_skill_meta_t` / `csilk_skill_exec_cfg_t`） |
 | `contrib/workflow/src/agent/skill.c` | Skill 注册表 + L1/L2/L3 分发 + 有界本地 L3 执行器（fork/execvpe） |
 | `src/modules/db/sqlite.c` | SQLite 驱动实现 |
-| `src/modules/db/mysql.c` | MySQL 驱动实现 |
+| `contrib/db-drivers/src/mysql.c` | MySQL 驱动实现 |
 | `src/modules/db/postgres.c` | PostgreSQL 驱动实现 |
-| `src/modules/db/mongodb.c` | MongoDB 驱动实现 |
-| `src/modules/db/redis.c` | Redis 驱动实现 + Storage 驱动 |
+| `contrib/db-drivers/src/mongodb.c` | MongoDB 驱动实现 |
+| `contrib/db-drivers/src/redis.c` | Redis 驱动实现 + Storage 驱动 |
 | `contrib/vector/src/vector.c` | Vector DB 注册表 + 工厂 |
 | `contrib/vector/src/qdrant.c` | Qdrant 驱动实现 |
 | `contrib/vector/src/milvus.c` | Milvus 驱动实现 |

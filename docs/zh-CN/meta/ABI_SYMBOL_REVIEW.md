@@ -21,7 +21,7 @@
 | **MCP 服务端与客户端** | `contrib/mcp/include/csilk/protocols/mcp.h` | **25** | T2 `supported` | 已外移至 `contrib/mcp/` |
 | **Raft 共识与 WAL Uring** | `contrib/raft/include/csilk/messaging/{raft,raft_wal,wal_uring}.h` | **42** | T2 `supported` | 已从 `csilk_mq` 拆出并外移至 `contrib/raft/` |
 | **Vector 向量索引与驱动** | `contrib/vector/include/csilk/drivers/vector.h` | **10** | T2 `supported` | 已外移至 `contrib/vector/` |
-| **CSV 工具模块** | `contrib/csv/include/csilk/util/csv.h` | **4** | T2 `supported` | 已外移至 `contrib/csv/` |
+| **CSV 工具模块** | `csilk/util/csv.h` *（已下线）* | **4** | T2 `supported` | 曾外移至 `contrib/csv/`，现已退役移除 |
 | **OTLP AI 追踪辅助** | `include/csilk/observability/otlp_trace.h`（`csilk_otlp_*_ai_trace`） | **3** | T2 `supported` | 已于 SOVERSION 4 移除（`contrib/ai` 改用 `csilk_set(ctx, "ai_trace", ...)`） |
 | **HTTP/3 (QUIC)** | `contrib/http3/include/csilk/protocols/h3.h` | **23** *（头声明）* | T3 `experimental` | 已通过零 ABI 扩展点 `CSILK_CAP_H3_TRANSPORT_SPI`（`h3_spi.h`）外移至 `contrib/http3/` |
 | **gRPC 帧与网关** | `contrib/grpc/include/csilk/protocols/grpc.h` | **12** | T2 `supported` | 已外移至 `contrib/grpc/` |

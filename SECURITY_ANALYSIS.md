@@ -33,7 +33,7 @@
 >
 > **Update 2026-11-30 (v1.4.0 status reconciliation)**: The summary table had stale
 > "open" markers for M2/M8 and I4/I8. Verified against code: M2 is mitigated via
-> `csilk_session_set_bind_client()` (`src/app/middleware/session.c:641-695`), M8 via
+> `csilk_session_set_bind_client()` (`src/modules/middleware/session.c:641-695`), M8 via
 > `csilk_json_unmarshal_allowlisted()` (`src/base/reflection/reflect_unmarshal.c:264`);
 > I4 (WAF multi-round unescaping) and I8 (admin rate limiting) are documented as
 > by-design policy boundaries rather than open defects. No runtime behavior changed.
@@ -108,7 +108,7 @@ if (RAND_bytes(salt, sizeof(salt)) != 1) {
 ```
 
 ### H2. CSRF Token Falls Back to Predictable PRNG  ✅ **FIXED**
-**File**: `src/app/middleware/csrf.c:146-169` (line numbers updated post-fix)
+**File**: `src/modules/middleware/csrf.c:146-169` (line numbers updated post-fix)
 **Impact**: Full CSRF protection bypass if `/dev/urandom` unavailable
 
 > **Status**: Fixed. The predictable `rand_r(time() ^ getpid())` fallback has been
@@ -155,7 +155,7 @@ While this prevents nonce *reuse* (good), the output is predictable across reboo
 **Fix**: Log fatal warning and abort; do not silently produce pseudo-random nonces.
 
 ### H4. Redis AUTH Format String Injection  ✅ **FIXED**
-**File**: `src/modules/db/redis.c:148` (line numbers updated post-fix)
+**File**: `contrib/db-drivers/src/redis.c:148` (line numbers updated post-fix)
 **Impact**: Arbitrary command execution on Redis server
 
 > **Status**: Fixed. `redisCommand(conn->c, "AUTH %s", password)` has been replaced
@@ -165,7 +165,7 @@ While this prevents nonce *reuse* (good), the output is predictable across reboo
 > remains by design — callers are expected to use parameterized commands.
 
 ### H5. All Database Drivers Accept Raw Unsanitized SQL  ✅ **MITIGATED**
-**Files**: `src/modules/db/sqlite.c`, `src/modules/db/postgres.c`, `src/modules/db/mysql.c`, `src/modules/db/db.c`
+**Files**: `src/modules/db/sqlite.c`, `src/modules/db/postgres.c`, `contrib/db-drivers/src/mysql.c`, `src/modules/db/db.c`
 **Impact**: SQL injection if callers concatenate untrusted strings into raw query APIs
 
 > **Status**: Mitigated. Native prepared statements (`csilk_stmt_prepare`, `csilk_stmt_bind_*`, `csilk_stmt_step`) and parameterized query helpers (`csilk_db_query_param`, `csilk_db_exec_param`, `csilk_sql_rewrite_placeholders`, covered by `fuzz_sql_rewrite`) are now implemented across drivers. Raw `csilk_db_query` / `csilk_db_exec` remain available for static DDL/SQL by design.
@@ -225,7 +225,7 @@ This allows bypassing path traversal detection via specific character sequences.
 ## MEDIUM — Address in Upcoming Sprint
 
 ### M1. Rate-Limit Table Saturation Bypass  ✅ **FIXED**
-**File**: `src/app/middleware/ratelimit.c` (line numbers updated post-fix)
+**File**: `src/modules/middleware/ratelimit.c` (line numbers updated post-fix)
 **Impact**: Rate limiting bypass with 1024+ distinct source IPs
 
 > **Status**: Fixed. The original 1024-entry table has been expanded to 65536 entries
@@ -234,7 +234,7 @@ This allows bypassing path traversal detection via specific character sequences.
 > `csilk_rate_saturation_policy_t` (evict-LRU, fail-open, or fail-closed).
 
 ### M2. Session Not Bound to Client Identity  ✅ **MITIGATED**
-**File**: `src/app/middleware/session.c`
+**File**: `src/modules/middleware/session.c`
 **Impact**: Session hijacking via cookie theft
 
 > **Status**: Mitigated (opt-in). `csilk_session_set_bind_client(1)` enables per-session SHA-256 binding of client IP + `User-Agent`, verifying with constant-time `CRYPTO_memcmp()` on session resume and rotating mismatched sessions.
@@ -242,7 +242,7 @@ This allows bypassing path traversal detection via specific character sequences.
 **Fix**: Enable client binding with `csilk_session_set_bind_client(1)`.
 
 ### M3. Session Value Lifetime Not Managed  ✅ **MITIGATED**
-**File**: `src/app/middleware/session.c:677-715`
+**File**: `src/modules/middleware/session.c:677-715`
 **Impact**: Use-after-free via dangling pointers
 
 > **Status**: Mitigated. `csilk_session_set_ex()` (custom cleanup destructor) and `csilk_session_set_len()` (bounded value copy + destructor) are now available for safe lifetime management; `csilk_session_set()` remains a zero-length raw-pointer convenience wrapper.

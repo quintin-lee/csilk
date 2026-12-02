@@ -191,10 +191,10 @@ csilk_db_pool_free(pool)
 | Driver | C Module | Requires | Connection |
 |---|---|---|---|
 | **sqlite3** | `src/modules/db/sqlite.c` | Always built | File path (DSN = `/path/to/db.sqlite`) |
-| **mysql** | `src/modules/db/mysql.c` | `libmysqlclient`, `HAS_MYSQL` | MySQL connection string |
+| **mysql** | `contrib/db-drivers/src/mysql.c` | `libmysqlclient`, `HAS_MYSQL` | MySQL connection string |
 | **postgres** | `src/modules/db/postgres.c` | `libpq`, `HAS_POSTGRES` | PostgreSQL connection string |
-| **mongodb** | `src/modules/db/mongodb.c` | `libmongoc`, `HAS_MONGODB` | MongoDB URI |
-| **redis** | `src/modules/db/redis.c` | `hiredis`, `HAS_REDIS` | Redis host:port |
+| **mongodb** | `contrib/db-drivers/src/mongodb.c` | `libmongoc`, `HAS_MONGODB` | MongoDB URI |
+| **redis** | `contrib/db-drivers/src/redis.c` | `hiredis`, `HAS_REDIS` | Redis host:port |
 
 ### 6.1 Redis Dual Role
 
@@ -315,10 +315,10 @@ csilk_db_pool_free(db);
 | `src/modules/db/db_internal.h` | Internal pool struct definition |
 | `include/csilk/drivers/db.h` | Public API — driver vtable, pool functions, registration |
 | `src/modules/db/sqlite.c` | SQLite3 driver implementation |
-| `src/modules/db/mysql.c` | MySQL driver (conditional) |
+| `contrib/db-drivers/src/mysql.c` | MySQL driver (conditional) |
 | `src/modules/db/postgres.c` | PostgreSQL driver (conditional) |
-| `src/modules/db/mongodb.c` | MongoDB driver (conditional) |
-| `src/modules/db/redis.c` | Redis driver + storage driver (conditional) |
+| `contrib/db-drivers/src/mongodb.c` | MongoDB driver (conditional) |
+| `contrib/db-drivers/src/redis.c` | Redis driver + storage driver (conditional) |
 | `contrib/vector/src/vector.c` | Vector DB plug-in system (separate registry) |
 | `contrib/vector/include/csilk/drivers/vector.h` | Vector DB public API |
 | `examples/advanced/example_custom_driver.c` | Custom driver registration example + test |

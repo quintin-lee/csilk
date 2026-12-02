@@ -23,8 +23,8 @@
 #   --max-db-c-lines N         Max lines in src/modules/db/db.c (default: 400)
 #   --max-core-c-lines N       Max lines for any single T1 Core .c file (default: 960)
 #   --max-t2-c-lines N         Max lines for any single T2 supported .c file (default: 1100)
-#   --max-abi-symbols N        Max frozen ABI baseline exported symbols (default: 620)
-#   --max-core-abi-symbols N   Max T1 Web Core exported symbols (default: 510)
+#   --max-abi-symbols N        Max frozen ABI baseline exported symbols (default: 613)
+#   --max-core-abi-symbols N   Max T1 Web Core exported symbols (default: 460)
 #   -h, --help                 Show this help
 
 set -euo pipefail
@@ -42,8 +42,8 @@ MAX_SYS_IO_INLINE=20
 MAX_DB_C_LINES=400
 MAX_CORE_C_LINES=960
 MAX_T2_C_LINES=1100
-MAX_ABI_SYMBOLS=620
-MAX_CORE_ABI_SYMBOLS=510
+MAX_ABI_SYMBOLS=613
+MAX_CORE_ABI_SYMBOLS=460
 BUILD_DIR=""
 COVERAGE_XML=""
 EXCLUDE_LIVE_DB=0
@@ -201,9 +201,11 @@ if len(baseline_symbols) > max_abi_symbols:
 # Export-symbol prefixes attributable to each optional module, matched longest-prefix
 # first so overlapping module prefixes resolve deterministically.
 api_prefixes = {
-    "db": ["csilk_db_", "csilk_stmt_", "csilk_migration_", "csilk_redis_"],
+    "db": ["csilk_db_", "csilk_stmt_", "csilk_migration_"],
     "mq": ["csilk_mq_", "csilk_wal_", "csilk_ctx_get_mq", "csilk_server_get_mq"],
     "observability": ["csilk_admin_", "csilk_otlp_", "csilk_flamegraph_", "csilk_ctx_get_span_id", "csilk_ctx_get_trace_id", "csilk_trace_middleware"],
+    "middleware": ["csilk_session_", "csilk_waf_", "csilk_rate_limit", "csilk_sliding_", "csilk_circuit_breaker_", "csilk_csrf_", "csilk_auth_middleware"],
+    "openapi": ["csilk_generate_openapi_", "csilk_serve_openapi", "csilk_serve_swagger_"],
 }
 
 prefix_owner = []
@@ -564,6 +566,44 @@ mark = "✔" if not base_ctx_leaks else "✖"
 print(f"  {mark} Base ctx/server internal includes: {len(base_ctx_leaks)} (budget 0)")
 for leak in base_ctx_leaks:
     fail(f"base layer includes ctx/server internals: {leak}")
+
+# contrib/ package lifecycle metadata (Owner / Tier / Review-By)
+import datetime
+_contrib_tiers = {"active", "maintenance", "experimental", "deprecated"}
+_today = datetime.date.today()
+contrib_root = root / "contrib"
+if contrib_root.is_dir():
+    print("\n🔍 Checking contrib/ package metadata ...")
+    for pkg_dir in sorted(p for p in contrib_root.iterdir() if p.is_dir()):
+        readme = pkg_dir / "README.md"
+        name = pkg_dir.name
+        if not readme.is_file():
+            fail(f"contrib/{name}: missing README.md with csilk-contrib-meta block")
+            continue
+        m_meta = re.search(r"<!--\s*csilk-contrib-meta(.*?)-->", readme.read_text(errors="ignore"), re.S)
+        if not m_meta:
+            fail(f"contrib/{name}: README.md lacks <!-- csilk-contrib-meta ... --> block")
+            continue
+        fields = dict(
+            (k.strip().lower(), v.strip())
+            for k, v in (ln.split(":", 1) for ln in m_meta.group(1).splitlines() if ":" in ln)
+        )
+        owner, tier, review = fields.get("owner", ""), fields.get("tier", ""), fields.get("review-by", "")
+        problems = []
+        if not owner:
+            problems.append("no Owner")
+        if tier not in _contrib_tiers:
+            problems.append(f"unknown Tier '{tier}'")
+        try:
+            review_date = datetime.date.fromisoformat(review)
+            if review_date < _today:
+                problems.append(f"Review-By {review} has passed")
+        except ValueError:
+            problems.append(f"invalid Review-By '{review}'")
+        mark = "✔" if not problems else "✖"
+        print(f"  {mark} contrib/{name:12s} tier={tier or '?':13s} owner={owner or '?'} review-by={review or '?'}")
+        for prob in problems:
+            fail(f"contrib/{name}: {prob}")
 
 # 4. Optional Cobertura XML coverage gate
 if coverage_xml:

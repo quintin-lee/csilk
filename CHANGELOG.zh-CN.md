@@ -7,6 +7,16 @@
 
 ## [Unreleased]
 
+### 变更 — Web Core 收敛与模块治理
+
+- **下线 `contrib/csv` 并强制 `contrib/` 生命周期元数据**：移除已退役的 `csv` 子包，在 `scripts/check_tier_gates.sh` 新增 `csilk-contrib-meta`（`Owner` / `Tier` / `Review-By`）门禁，并在 `cmake/modules.manifest` 棘轮式收紧 T2 模块的 `test_ratio_floor`。
+- **拆出 `csilk_middleware` T2 模块（`CSILK_ENABLE_MIDDLEWARE`）**：将 `session`、`session_store`、`ratelimit`、`waf`、`csrf`、`auth`、`circuit_breaker` 移出 Web Core 至 `src/modules/middleware/` 与 `include/csilk/middleware/{middleware,session_store}.h`，T1 Core 导出符号数由 **505** 降至 **457**。
+- **拆出 `csilk_openapi` T2 模块（`CSILK_ENABLE_OPENAPI`）**：将 OpenAPI 3.0 文档生成与 Swagger UI 服务移出 Web Core 至 `src/modules/openapi/` 与 `include/csilk/openapi/openapi.h`，并通过 `include/csilk/core/plugin_spi.h` 中的 `CSILK_CAP_OPENAPI_OPS` 能力 SPI 解除与 `router_internal.h` 的耦合。
+- **OTLP 头文件与 API 收敛**：将 OTLP 追踪声明从 `include/csilk/core/middleware.h` 移至 `include/csilk/observability/otlp_trace.h`，并将 `csilk_otlp_exporter_export_json` / `csilk_otlp_export_span_json` 转为内部符号（`observability` 导出符号 **29** -> **27**）。
+- **数据库驱动收敛（`contrib/db-drivers`）**：`csilk_db` 仅保留 SQLite3 与 PostgreSQL 内置驱动，将 MySQL、Redis、MongoDB 迁出至独立扩展包 `contrib/db-drivers/`（`csilk/drivers/db_extra.h`），并新增不透明预编译语句 SPI（`csilk_stmt_alloc`、`csilk_stmt_get_handle`、`csilk_stmt_free`）。
+- **异步分组提交 WAL 公开 SPI**：通过 `include/csilk/messaging/wal.h` 中的 `CSILK_CAP_WAL_ASYNC_OPS` 能力 SPI 正式暴露异步 WAL 与 FNV-1a 校验辅助接口。
+- **SOVERSION 4 ABI 基线与上限收紧**：刷新 `cmake/abi_baseline_symbols.txt`（**613** -> **611** 个符号），并将 `MAX_CORE_ABI_SYMBOLS` 由 **510** 收紧至 **460**、`MAX_ABI_SYMBOLS` 由 **620** 收紧至 **613**。
+
 ## [1.5.0] - 2026-12-02
 
 > 主题：**SOVERSION 3 收口与仓外插件 SPI 就绪发布** —— `v1.4.0` 之后的 53 个提交。正式提供公开不透明插件 SPI，实现全量外移候选域与 `wasm` 对 `src/internal/` 零引用，在 Core-Only 安装前缀上完成仓外独立编译验证，拆分全部超大编译单元，并锁定面向 v2.0（SOVERSION 4）前的架构与 ABI 自动化护栏。按主题分组，括号内为短哈希。

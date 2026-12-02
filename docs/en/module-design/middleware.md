@@ -6,10 +6,10 @@ csilk ships with 15 built-in middleware handlers covering authentication, securi
 |-----------|------|-------------|
 | Recovery | `src/http/ctx/recovery.c` | Panic recovery: sets `panicked=1`, runs deferred cleanup, returns 500 |
 | Logger | `src/app/middleware/logger.c` | Structured request logging |
-| Auth | `src/app/middleware/auth.c` | Token-based authentication |
+| Auth | `src/modules/middleware/auth.c` | Token-based authentication |
 | CORS | `src/app/middleware/cors.c` | Cross-origin resource sharing |
-| CSRF | `src/app/middleware/csrf.c` | Cross-site request forgery protection |
-| RateLimit | `src/app/middleware/ratelimit.c` | Sliding window rate limiting |
+| CSRF | `src/modules/middleware/csrf.c` | Cross-site request forgery protection |
+| RateLimit | `src/modules/middleware/ratelimit.c` | Sliding window rate limiting |
 | Static | `src/app/middleware/static.c` | Static file serving with Range support |
 | Gzip | `src/app/middleware/gzip.c` | Response compression |
 | SSE | `src/app/middleware/sse.c` | Server-Sent Events |
@@ -17,9 +17,9 @@ csilk ships with 15 built-in middleware handlers covering authentication, securi
 | JWT | `src/app/middleware/jwt.c` | JSON Web Token auth (HS256) |
 | Metrics | `src/app/middleware/metrics.c` | Prometheus metrics |
 | RequestID | `src/app/middleware/request_id.c` | UUID v4 request tracing |
-| Session | `src/app/middleware/session.c` | Cookie-based session management |
+| Session | `src/modules/middleware/session.c` | Cookie-based session management |
 | Validate | `src/app/middleware/validate.c` | Request parameter validation |
-| WAF | `src/app/middleware/waf.c` | Web Application Firewall (SQLi, XSS, Path Traversal) |
+| WAF | `src/modules/middleware/waf.c` | Web Application Firewall (SQLi, XSS, Path Traversal) |
 
 ---
 

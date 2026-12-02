@@ -140,7 +140,6 @@ csilk_db_in_transaction
 csilk_db_init
 csilk_db_is_nonblocking
 csilk_db_last_error
-csilk_db_mysql_init
 csilk_db_pool_acquire
 csilk_db_pool_acquire_async
 csilk_db_pool_acquire_timeout
@@ -162,7 +161,6 @@ csilk_db_query_param_json
 csilk_db_query_param_json_async
 csilk_db_query_param_json_typed
 csilk_db_query_param_json_with_columns
-csilk_db_redis_init
 csilk_db_register_driver
 csilk_db_set_nonblocking
 csilk_db_set_pragma
@@ -385,9 +383,7 @@ csilk_obs_register_ready_check
 csilk_obs_register_route
 csilk_otlp_apm_spans_handler
 csilk_otlp_apm_ui_handler
-csilk_otlp_export_span_json
 csilk_otlp_exporter_export_grpc
-csilk_otlp_exporter_export_json
 csilk_otlp_exporter_free
 csilk_otlp_exporter_new
 csilk_otlp_exporter_record_span
@@ -420,7 +416,6 @@ csilk_ready_check_handler
 csilk_recovery_handler
 csilk_redirect
 csilk_redirect_simple
-csilk_redis_storage_driver_new
 csilk_reflect_find
 csilk_reflect_foreach
 csilk_reflect_init
@@ -558,12 +553,15 @@ csilk_sse_init
 csilk_sse_send
 csilk_static
 csilk_status
+csilk_stmt_alloc
 csilk_stmt_bind_double
 csilk_stmt_bind_int64
 csilk_stmt_bind_null
 csilk_stmt_bind_text
 csilk_stmt_close
 csilk_stmt_execute
+csilk_stmt_free
+csilk_stmt_get_handle
 csilk_stmt_prepare
 csilk_stmt_query_json
 csilk_str_view_equal

@@ -4,7 +4,7 @@
 
 The Protocols module extends the HTTP/1.1 server with real-time, bidirectional, and interactive capabilities. It provides **WebSocket** (RFC 6455), **Server-Sent Events** (SSE, RFC 8895), **Swagger/OpenAPI UI**, and a **WebSocket Room** system for multi-client broadcast. WebSocket upgrade **MUST** complete within the request handler without blocking. SSE connections **MUST** use chunked transfer encoding and **MUST NOT** buffer. Swagger UI assets **SHOULD** be served from embedded static data. WebSocket Room broadcast **MUST** be O(n) over connected clients and **SHOULD NOT** block the publishing thread.
 
-**Files**: `src/http/ws/websocket.c`, `src/http/openapi/swagger_serve.c`, `src/http/ws/ws_room.c`, `src/app/middleware/sse.c`
+**Files**: `src/http/ws/websocket.c`, `src/modules/openapi/swagger_serve.c`, `src/http/ws/ws_room.c`, `src/app/middleware/sse.c`
 
 ---
 
@@ -263,7 +263,7 @@ if (client->ctx.is_sse) {
 
 ## 6. Swagger / OpenAPI UI
 
-**File**: `src/http/openapi/swagger_serve.c`
+**File**: `src/modules/openapi/swagger_serve.c`
 
 ### Implementation
 
@@ -322,7 +322,7 @@ When `ctx->is_websocket` is set (after handshake), incoming TCP data is routed d
 |---|---|
 | `src/http/ws/websocket.c` | WebSocket handshake, frame send/parse/close |
 | `src/http/ws/ws_room.c` | Room management with MQ-backed broadcast |
-| `src/http/openapi/swagger_serve.c` | Embedded Swagger UI HTML serving |
+| `src/modules/openapi/swagger_serve.c` | Embedded Swagger UI HTML serving |
 | `src/app/middleware/sse.c` | SSE init/send/close over raw libuv stream |
 | `src/runtime/server/connection_state.c` | on_read() routing to WS parser when is_websocket |
 | `src/http/server/server_lifecycle.c` | Graceful shutdown of WS/SSE connections |

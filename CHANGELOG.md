@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — Web Core convergence & module governance
+
+- **Retired `contrib/csv` & enforced `contrib/` metadata**: removed the retired `csv` package and added a mandatory `csilk-contrib-meta` (`Owner` / `Tier` / `Review-By`) gate in `scripts/check_tier_gates.sh` alongside ratcheted T2 `test_ratio_floor` thresholds in `cmake/modules.manifest`.
+- **Extracted `csilk_middleware` T2 module (`CSILK_ENABLE_MIDDLEWARE`)**: moved optional middleware (`session`, `session_store`, `ratelimit`, `waf`, `csrf`, `auth`, `circuit_breaker`) out of Web Core into `src/modules/middleware/` and `include/csilk/middleware/{middleware,session_store}.h` (reducing T1 Core exported symbols from **505** to **457**).
+- **Extracted `csilk_openapi` T2 module (`CSILK_ENABLE_OPENAPI`)**: moved OpenAPI 3.0 spec generation and Swagger UI serving out of Web Core into `src/modules/openapi/` and `include/csilk/openapi/openapi.h`, decoupled from `router_internal.h` via the `CSILK_CAP_OPENAPI_OPS` capability SPI in `include/csilk/core/plugin_spi.h`.
+- **OTLP header & API convergence**: moved OTLP trace declarations out of `include/csilk/core/middleware.h` into `include/csilk/observability/otlp_trace.h` and internalized `csilk_otlp_exporter_export_json` / `csilk_otlp_export_span_json` (`observability` ABI **29** -> **27**).
+- **Database driver convergence (`contrib/db-drivers`)**: kept SQLite3 + PostgreSQL built-in in `csilk_db`, extracted MySQL, Redis, and MongoDB drivers into the standalone `contrib/db-drivers/` package (`csilk/drivers/db_extra.h`), and added opaque prepared-statement SPI helpers (`csilk_stmt_alloc`, `csilk_stmt_get_handle`, `csilk_stmt_free`).
+- **Async group-commit WAL SPI**: promoted the `mq_wal_async` writer and FNV-1a checksum helpers to the public `CSILK_CAP_WAL_ASYNC_OPS` capability SPI in `include/csilk/messaging/wal.h`.
+- **SOVERSION 4 ABI baseline & ceilings**: refreshed `cmake/abi_baseline_symbols.txt` (**613** -> **611** symbols) and tightened `MAX_CORE_ABI_SYMBOLS` (**510** -> **460**) and `MAX_ABI_SYMBOLS` (**620** -> **613**).
+
 ## [1.5.0] - 2026-12-02
 
 > Theme: **SOVERSION 3 final convergence & out-of-tree SPI readiness** — 53 commits after `v1.4.0`. Introduces the public opaque Plugin SPI, zeroes out `src/internal/` dependencies across all extraction candidates and `wasm`, verifies out-of-tree module builds against a Core-Only prefix, splits oversized translation units, and locks structural/ABI guardrails ahead of v2.0 (SOVERSION 4). Grouped by theme; short hashes in parentheses.
