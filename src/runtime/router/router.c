@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "csilk/core/plugin_spi.h"
 #include "runtime/router/router_internal.h"
 #include "internal/ctx_internal.h"
 #include "internal/srv_internal.h"
@@ -200,9 +201,6 @@ csilk_router_new()
     }
     r->global_middleware_count = 0;
     r->route_count = 0;
-    r->openapi_cache = NULL;
-    r->openapi_cache_routes = 0;
-    csilk_mutex_init(&r->openapi_mutex);
     return r;
 }
 
@@ -274,11 +272,11 @@ csilk_router_free(csilk_router_t* r)
     if (!r) {
         return;
     }
-    if (r->openapi_cache) {
-        free(r->openapi_cache);
-        r->openapi_cache = NULL;
+    const csilk_openapi_ops_t* ops =
+        (const csilk_openapi_ops_t*)csilk_plugin_get_capability(CSILK_CAP_OPENAPI_OPS);
+    if (ops && ops->invalidate_cache) {
+        ops->invalidate_cache(r);
     }
-    csilk_mutex_destroy(&r->openapi_mutex);
     node_free(r->root);
     free(r);
 }
@@ -521,6 +519,11 @@ router_add_full(csilk_router_t*  r,
         mh->next = curr->handlers;
         curr->handlers = mh;
         r->route_count++;
+        const csilk_openapi_ops_t* ops =
+            (const csilk_openapi_ops_t*)csilk_plugin_get_capability(CSILK_CAP_OPENAPI_OPS);
+        if (ops && ops->invalidate_cache) {
+            ops->invalidate_cache(r);
+        }
         CSILK_LOG_D("Router: route successfully registered: %s %s", method, path);
         return 0;
     } else {

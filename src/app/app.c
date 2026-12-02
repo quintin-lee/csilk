@@ -35,6 +35,7 @@
 #endif
 
 #include "csilk/core/plugin.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/core/sync.h"
 #include "internal/internal.h"
 #include "internal/srv_internal.h"
@@ -135,11 +136,13 @@ app_openapi_router(csilk_app_t* app)
 static void
 openapi_handler(csilk_ctx_t* c)
 {
+    const csilk_openapi_ops_t* ops =
+        (const csilk_openapi_ops_t*)csilk_plugin_get_capability(CSILK_CAP_OPENAPI_OPS);
     csilk_app_t*    app = ctx_app(c);
     csilk_router_t* router = app_openapi_router(app);
 
-    if (router) {
-        csilk_serve_openapi(
+    if (ops && ops->serve_openapi && router) {
+        ops->serve_openapi(
             c, router, "csilk API", CSILK_VERSION, "Auto-generated OpenAPI 3.0 specification");
     } else {
         csilk_string(c, CSILK_STATUS_NOT_FOUND, "Not Found");
@@ -151,14 +154,16 @@ openapi_handler(csilk_ctx_t* c)
 static void
 docs_handler(csilk_ctx_t* c)
 {
+    const csilk_openapi_ops_t* ops =
+        (const csilk_openapi_ops_t*)csilk_plugin_get_capability(CSILK_CAP_OPENAPI_OPS);
     csilk_app_t*    app = ctx_app(c);
     csilk_router_t* router = app_openapi_router(app);
 
-    if (!router) {
+    if (!ops || !ops->serve_swagger_ui || !router) {
         csilk_string(c, CSILK_STATUS_NOT_FOUND, "Not Found");
         return;
     }
-    csilk_serve_swagger_ui(c);
+    ops->serve_swagger_ui(c);
 }
 
 /** @brief Resolve the best directory path containing Swagger UI static distribution files. */
@@ -324,30 +329,32 @@ csilk_app_new(const char* config_path)
         goto fail;
     }
 
-    /* Register built-in /openapi.json and /docs /swagger endpoints */
-    {
-        csilk_handler_t openapi_h[] = {openapi_handler};
-        csilk_router_add_extended(app->router,
-                                  "GET",
-                                  "/openapi.json",
-                                  openapi_h,
-                                  1,
-                                  "/openapi.json",
-                                  NULL,
-                                  NULL,
-                                  "OpenAPI Specification",
-                                  "Returns the OpenAPI 3.0 JSON specification for this API");
-    }
-    {
-        csilk_handler_t docs_h[] = {docs_handler};
-        csilk_router_add(app->router, "GET", "/docs", docs_h, 1);
-        csilk_router_add(app->router, "GET", "/swagger", docs_h, 1);
-        csilk_router_add(app->router, "GET", "/swagger-ui", docs_h, 1);
-    }
-    /* Register static /csilk-docs/ serving the bundled Swagger UI files if available */
-    const char* swagger_dir = resolve_swagger_ui_dir();
-    if (swagger_dir) {
-        csilk_app_static(app, "/csilk-docs", swagger_dir);
+    /* Register built-in /openapi.json and /docs /swagger endpoints when csilk_openapi is loaded */
+    if (csilk_plugin_get_capability(CSILK_CAP_OPENAPI_OPS) != NULL) {
+        {
+            csilk_handler_t openapi_h[] = {openapi_handler};
+            csilk_router_add_extended(app->router,
+                                      "GET",
+                                      "/openapi.json",
+                                      openapi_h,
+                                      1,
+                                      "/openapi.json",
+                                      NULL,
+                                      NULL,
+                                      "OpenAPI Specification",
+                                      "Returns the OpenAPI 3.0 JSON specification for this API");
+        }
+        {
+            csilk_handler_t docs_h[] = {docs_handler};
+            csilk_router_add(app->router, "GET", "/docs", docs_h, 1);
+            csilk_router_add(app->router, "GET", "/swagger", docs_h, 1);
+            csilk_router_add(app->router, "GET", "/swagger-ui", docs_h, 1);
+        }
+        /* Register static /csilk-docs/ serving the bundled Swagger UI files if available */
+        const char* swagger_dir = resolve_swagger_ui_dir();
+        if (swagger_dir) {
+            csilk_app_static(app, "/csilk-docs", swagger_dir);
+        }
     }
 
     CSILK_LOG_I("csilk app initialized");
@@ -389,8 +396,6 @@ csilk_app_free(csilk_app_t* app)
     csilk_router_free(app->router);
     csilk_config_free(&app->config);
     csilk_mutex_destroy(&app->app_mutex);
-    extern void _csilk_openapi_cache_invalidate(void);
-    _csilk_openapi_cache_invalidate();
     free(app);
 }
 

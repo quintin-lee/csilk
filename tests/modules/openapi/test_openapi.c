@@ -7,6 +7,7 @@
 #include <curl/curl.h>
 
 #include "csilk/csilk.h"
+#include "csilk/openapi/openapi.h"
 
 #define PORT 8899
 

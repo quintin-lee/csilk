@@ -17,70 +17,30 @@
 #include <strings.h>
 
 #include "csilk/csilk.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/core/sync.h"
+#include "csilk/openapi/openapi.h"
 #include "csilk/reflection/reflect.h"
-#include "runtime/router/router_internal.h"
 
-/* Forward declaration — defined in openapi_gen.c */
-extern csilk_json_t* csilk_generate_openapi_json(csilk_router_t* router,
-                                                 const char*     title,
-                                                 const char*     version,
-                                                 const char*     description);
+enum { OPENAPI_CACHE_CAP = 16 };
 
-/** @brief Serve the generated OpenAPI 3.0 spec as a JSON response.
- *
- * Intended to be called from within a route handler. Generates the OpenAPI
- * document via csilk_generate_openapi_json() and sends it as a JSON response.
- *
- * @param c           The request context.
- * @param r           The router instance.
- * @param title       API title.
- * @param version     API version.
- * @param description API description.
- * @note The response is sent synchronously via csilk_json(). On failure, a
- *       500 error response is sent. */
-void
-_csilk_openapi_cache_invalidate(void)
-{
-    /* No-op: OpenAPI caching is maintained per-router on csilk_router_t */
-}
+typedef struct {
+    const csilk_router_t* router;
+    char*                 json;
+} openapi_cache_entry_t;
 
-void
-csilk_serve_openapi(csilk_ctx_t*    c,
-                    csilk_router_t* r,
-                    const char*     title,
-                    const char*     version,
-                    const char*     description)
-{
-    if (!c || !r) {
-        return;
-    }
+static void openapi_invalidate_cache(const csilk_router_t* r);
 
-    csilk_mutex_lock(&r->openapi_mutex);
-    if (!r->openapi_cache || r->openapi_cache_routes != r->route_count) {
-        if (r->openapi_cache) {
-            free(r->openapi_cache);
-            r->openapi_cache = NULL;
-        }
-        csilk_json_t* doc = csilk_generate_openapi_json(r, title, version, description);
-        if (doc) {
-            r->openapi_cache = csilk_json_serialize(doc, NULL);
-            csilk_json_free(doc);
-            r->openapi_cache_routes = r->route_count;
-        }
-    }
-    const char* cached_json = r->openapi_cache;
-    if (cached_json) {
-        csilk_json_string(c, CSILK_STATUS_OK, cached_json);
-    } else {
-        csilk_json_error(c, CSILK_STATUS_INTERNAL_SERVER_ERROR, "Failed to generate OpenAPI spec");
-    }
-    csilk_mutex_unlock(&r->openapi_mutex);
-}
+static csilk_mutex_t         s_openapi_cache_mutex;
+static csilk_once_t          s_openapi_cache_once = CSILK_ONCE_INIT;
+static openapi_cache_entry_t s_openapi_cache[OPENAPI_CACHE_CAP];
+static size_t                s_openapi_cache_next_evict = 0;
 
-/* =========================================================================
- *  Embedded Swagger UI page
- * ========================================================================= */
+static const csilk_openapi_ops_t g_openapi_ops = {
+    .serve_openapi = csilk_serve_openapi,
+    .serve_swagger_ui = csilk_serve_swagger_ui,
+    .invalidate_cache = openapi_invalidate_cache,
+};
 
 /** @brief Compiled-in Swagger UI HTML page template.
  *
@@ -161,6 +121,115 @@ static const char swagger_ui_html_template[] =
     "</script>\n"
     "</body>\n"
     "</html>\n";
+
+static void
+openapi_cache_cleanup(void)
+{
+    csilk_mutex_lock(&s_openapi_cache_mutex);
+    for (size_t i = 0; i < OPENAPI_CACHE_CAP; i++) {
+        free(s_openapi_cache[i].json);
+        s_openapi_cache[i].json = NULL;
+        s_openapi_cache[i].router = NULL;
+    }
+    csilk_mutex_unlock(&s_openapi_cache_mutex);
+    csilk_mutex_destroy(&s_openapi_cache_mutex);
+}
+
+static void
+openapi_cache_init_once(void)
+{
+    csilk_mutex_init(&s_openapi_cache_mutex);
+    atexit(openapi_cache_cleanup);
+}
+
+static void
+openapi_invalidate_cache(const csilk_router_t* r)
+{
+    csilk_once(&s_openapi_cache_once, openapi_cache_init_once);
+    csilk_mutex_lock(&s_openapi_cache_mutex);
+    for (size_t i = 0; i < OPENAPI_CACHE_CAP; i++) {
+        if (!r || s_openapi_cache[i].router == r) {
+            free(s_openapi_cache[i].json);
+            s_openapi_cache[i].json = NULL;
+            s_openapi_cache[i].router = NULL;
+        }
+    }
+    csilk_mutex_unlock(&s_openapi_cache_mutex);
+}
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((constructor)) static void
+_csilk_openapi_ctor(void)
+{
+    (void)csilk_plugin_register_capability(CSILK_CAP_OPENAPI_OPS, &g_openapi_ops);
+}
+#endif
+
+/** @brief Serve the generated OpenAPI 3.0 spec as a JSON response.
+ *
+ * Intended to be called from within a route handler. Generates the OpenAPI
+ * document via csilk_generate_openapi_json() and sends it as a JSON response.
+ *
+ * @param c           The request context.
+ * @param r           The router instance.
+ * @param title       API title.
+ * @param version     API version.
+ * @param description API description.
+ * @note The response is sent synchronously via csilk_json_string(). On failure,
+ *       a 500 error response is sent. */
+void
+csilk_serve_openapi(csilk_ctx_t*    c,
+                    csilk_router_t* r,
+                    const char*     title,
+                    const char*     version,
+                    const char*     description)
+{
+    if (!c || !r) {
+        return;
+    }
+
+    csilk_once(&s_openapi_cache_once, openapi_cache_init_once);
+    csilk_mutex_lock(&s_openapi_cache_mutex);
+
+    const char* cached_json = NULL;
+    size_t      free_slot = OPENAPI_CACHE_CAP;
+    for (size_t i = 0; i < OPENAPI_CACHE_CAP; i++) {
+        if (s_openapi_cache[i].router == r) {
+            cached_json = s_openapi_cache[i].json;
+            break;
+        }
+        if (s_openapi_cache[i].router == NULL && free_slot == OPENAPI_CACHE_CAP) {
+            free_slot = i;
+        }
+    }
+
+    if (!cached_json) {
+        csilk_json_t* doc = csilk_generate_openapi_json(r, title, version, description);
+        if (doc) {
+            char* serialized = csilk_json_serialize(doc, NULL);
+            csilk_json_free(doc);
+            if (serialized) {
+                size_t slot = free_slot;
+                if (slot == OPENAPI_CACHE_CAP) {
+                    slot = s_openapi_cache_next_evict;
+                    s_openapi_cache_next_evict =
+                        (s_openapi_cache_next_evict + 1) % OPENAPI_CACHE_CAP;
+                    free(s_openapi_cache[slot].json);
+                }
+                s_openapi_cache[slot].router = r;
+                s_openapi_cache[slot].json = serialized;
+                cached_json = serialized;
+            }
+        }
+    }
+
+    if (cached_json) {
+        csilk_json_string(c, CSILK_STATUS_OK, cached_json);
+    } else {
+        csilk_json_error(c, CSILK_STATUS_INTERNAL_SERVER_ERROR, "Failed to generate OpenAPI spec");
+    }
+    csilk_mutex_unlock(&s_openapi_cache_mutex);
+}
 
 /** @brief Serve the embedded Swagger UI page with a custom OpenAPI spec URL.
  *  @param c        The request context.

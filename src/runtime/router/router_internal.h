@@ -56,9 +56,6 @@ struct csilk_router_s {
              global_middlewares[32];  /**< Cached global middlewares compiled onto this router. */
     size_t   global_middleware_count; /**< Number of cached global middlewares. */
     uint64_t route_count;             /**< Monotonic route count for cache invalidation. */
-    char*    openapi_cache;           /**< Per-router cached serialized OpenAPI spec. */
-    uint64_t openapi_cache_routes;    /**< Route count when openapi_cache was generated. */
-    csilk_mutex_t openapi_mutex;      /**< Mutex guarding openapi_cache. */
 };
 
 csilk_router_node_t* node_new(const char* segment, csilk_node_type_t type);

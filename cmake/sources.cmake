@@ -134,37 +134,45 @@ set(CSILK_DB_SOURCES
     src/modules/db/migration/migration_lock.c
 )
 
-# ── Web Protocol Module (WebSocket, OpenAPI, Swagger — Web Core) ─────────
+# ── Web Protocol Module (WebSocket, SSE — Web Core) ──────────────────────
 set(CSILK_PROTOCOLS_SOURCES
     src/http/ws/websocket.c
     src/http/ws/ws_room.c
-    src/http/openapi/openapi_gen.c
-    src/http/openapi/swagger_serve.c
     src/app/middleware/sse.c
 )
 
 # ── Middleware Module ─────────────────────────────────────────────────────
 set(CSILK_MIDDLEWARE_SOURCES
-    src/app/middleware/auth.c
-    src/app/middleware/circuit_breaker.c
     src/app/middleware/cors.c
-    src/app/middleware/csrf.c
     src/app/middleware/gzip.c
     src/app/middleware/jwt.c
     src/app/middleware/logger.c
     src/app/middleware/metrics.c
     src/app/middleware/multipart.c
-    src/app/middleware/ratelimit.c
     src/app/middleware/request_id.c
     src/app/middleware/security_headers.c
-    src/app/middleware/session.c
-    src/app/middleware/session_store.c
     src/app/middleware/static.c
     src/app/middleware/validate.c
-    src/app/middleware/waf.c
 )
 
 # ── Reflection Module ────────────────────────────────────────────────────
+# ── Optional middleware suite (T2 csilk_middleware) ───────────────────────
+set(CSILK_MIDDLEWARE_MODULE_SOURCES
+    src/modules/middleware/auth.c
+    src/modules/middleware/circuit_breaker.c
+    src/modules/middleware/csrf.c
+    src/modules/middleware/ratelimit.c
+    src/modules/middleware/session.c
+    src/modules/middleware/session_store.c
+    src/modules/middleware/waf.c
+)
+
+# ── OpenAPI / Swagger UI Module (T2 csilk_openapi) ──────────────────────
+set(CSILK_OPENAPI_MODULE_SOURCES
+    src/modules/openapi/openapi_gen.c
+    src/modules/openapi/swagger_serve.c
+)
+
 set(CSILK_REFLECTION_SOURCES
     src/base/reflection/reflect.c
     src/base/reflection/reflect_marshal.c
@@ -221,4 +229,10 @@ if(CSILK_ENABLE_MQ)
 endif()
 if(CSILK_ENABLE_OBSERVABILITY)
   list(APPEND CSILK_SOURCES ${CSILK_OBSERVABILITY_SOURCES})
+endif()
+if(CSILK_ENABLE_MIDDLEWARE)
+  list(APPEND CSILK_SOURCES ${CSILK_MIDDLEWARE_MODULE_SOURCES})
+endif()
+if(CSILK_ENABLE_OPENAPI)
+  list(APPEND CSILK_SOURCES ${CSILK_OPENAPI_MODULE_SOURCES})
 endif()

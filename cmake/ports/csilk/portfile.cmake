@@ -34,6 +34,12 @@ endif()
 if("observability" IN_LIST FEATURES)
     list(APPEND OPTIONS -DCSILK_ENABLE_OBSERVABILITY=ON)
 endif()
+if("middleware" IN_LIST FEATURES)
+    list(APPEND OPTIONS -DCSILK_ENABLE_MIDDLEWARE=ON)
+endif()
+if("openapi" IN_LIST FEATURES)
+    list(APPEND OPTIONS -DCSILK_ENABLE_OPENAPI=ON)
+endif()
 
 vcpkg_cmake_configure(
     SOURCE_PATH "${SOURCE_PATH}"

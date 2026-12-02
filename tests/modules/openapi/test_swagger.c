@@ -5,6 +5,7 @@
 #include <strings.h>
 
 #include "csilk/csilk.h"
+#include "csilk/openapi/openapi.h"
 #include "csilk/reflection/reflect.h"
 #include "csilk/test/test.h"
 

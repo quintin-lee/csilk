@@ -67,6 +67,8 @@ endif()
 option(CSILK_ENABLE_DB            "Build database drivers, migrations, and connection pools (requires SQLite3)" ${CSILK_BUILD_STABLE})
 option(CSILK_ENABLE_MQ            "Build message queue, PubSub, and WAL" ${CSILK_BUILD_STABLE})
 option(CSILK_ENABLE_OBSERVABILITY "Build OTLP tracing, CPU flamegraph profiler, and Admin/APM dashboard" ${CSILK_BUILD_STABLE})
+option(CSILK_ENABLE_OPENAPI "Build OpenAPI 3.0 generator and Swagger UI endpoints" ${CSILK_BUILD_STABLE})
+option(CSILK_ENABLE_MIDDLEWARE "Build optional middleware suite: sessions, rate limiting, WAF, CSRF, token auth, circuit breaker" ${CSILK_BUILD_STABLE})
 
 # ── Configurable compile-time constants ────────────────────────────────────
 set(CSILK_HEADER_BUCKETS 16  CACHE STRING "Header hash-table bucket count")

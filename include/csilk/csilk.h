@@ -25,7 +25,6 @@
 #include "csilk/core/router.h"
 #include "csilk/core/group.h"
 #include "csilk/core/middleware.h"
-#include "csilk/core/session_store.h"
 #include "csilk/protocols/websocket.h"
 #include "csilk/protocols/sse.h"
 #include "csilk/core/server/server.h"
@@ -37,6 +36,9 @@
 #include "csilk/core/plugin_spi.h"
 #include "csilk/core/service_locator.h"
 #include "csilk/app/app.h"
+#ifdef CSILK_HAS_MIDDLEWARE
+#include "csilk/middleware/middleware.h"
+#endif
 #ifdef CSILK_HAS_DB
 #include "csilk/drivers/db.h"
 #endif
@@ -47,4 +49,7 @@
 #include "csilk/observability/admin.h"
 #include "csilk/observability/flamegraph.h"
 #include "csilk/observability/otlp_trace.h"
+#endif
+#ifdef CSILK_HAS_OPENAPI
+#include "csilk/openapi/openapi.h"
 #endif

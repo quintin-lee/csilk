@@ -29,6 +29,9 @@ extern "C" {
 /** @brief Standard capability key published by csilk_wasm (csilk_wasm_runtime_ops_t). */
 #define CSILK_CAP_WASM_RUNTIME_OPS "csilk.wasm.runtime_ops"
 
+/** @brief Standard capability key published by csilk_openapi (csilk_openapi_ops_t). */
+#define CSILK_CAP_OPENAPI_OPS "csilk.openapi.ops"
+
 #ifndef CSILK_SERVER_TEARDOWN_FN_DEFINED
 #define CSILK_SERVER_TEARDOWN_FN_DEFINED
 /** @brief Server shutdown teardown callback invoked LIFO during csilk_server_free(). */
@@ -98,6 +101,23 @@ typedef struct {
     void* (*ctx_get_mq)(const void* mq_ctx);
     void (*pump_nowait)(void* mq);
 } csilk_mq_runtime_ops_t;
+#endif
+
+#ifndef CSILK_OPENAPI_OPS_DEFINED
+#define CSILK_OPENAPI_OPS_DEFINED
+typedef struct csilk_router_s csilk_router_t;
+/**
+ * @brief Optional OpenAPI / Swagger UI operations table registered via CSILK_CAP_OPENAPI_OPS.
+ */
+typedef struct {
+    void (*serve_openapi)(csilk_ctx_t*    c,
+                          csilk_router_t* r,
+                          const char*     title,
+                          const char*     version,
+                          const char*     description);
+    void (*serve_swagger_ui)(csilk_ctx_t* c);
+    void (*invalidate_cache)(const csilk_router_t* r);
+} csilk_openapi_ops_t;
 #endif
 
 /**

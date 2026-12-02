@@ -1,0 +1,14 @@
+prefix=${pcfiledir}/../..
+exec_prefix=${prefix}
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: csilk-openapi
+Description: Csilk Build OpenAPI 3.0 generator and Swagger UI endpoints
+Version: @CSILK_VERSION@
+URL: https://github.com/quintin-lee/csilk
+Requires: @CSILK_OPENAPI_PC_REQUIRES@
+Requires.private: @CSILK_OPENAPI_PC_REQUIRES_PRIVATE@
+Libs: -L${libdir} -lcsilk-openapi
+Libs.private: @CSILK_OPENAPI_PC_LIBS_PRIVATE@
+Cflags: -I${includedir} -D_GNU_SOURCE -pthread

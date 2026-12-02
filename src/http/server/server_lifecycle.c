@@ -719,12 +719,14 @@ csilk_server_set_max_connections(csilk_server_t* server, int max)
 static void
 openapi_json_handler(csilk_ctx_t* c)
 {
+    const csilk_openapi_ops_t* ops =
+        (const csilk_openapi_ops_t*)csilk_plugin_get_capability(CSILK_CAP_OPENAPI_OPS);
     csilk_server_t* server = csilk_ctx_get_server(c);
-    if (server && server->router) {
-        csilk_serve_openapi(
+    if (ops && ops->serve_openapi && server && server->router) {
+        ops->serve_openapi(
             c, server->router, "csilk API", CSILK_VERSION, "Auto-generated OpenAPI documentation.");
     } else {
-        csilk_set_status(c, 500);
+        csilk_set_status(c, 404);
     }
 }
 
@@ -735,7 +737,13 @@ openapi_json_handler(csilk_ctx_t* c)
 static void
 swagger_docs_handler(csilk_ctx_t* c)
 {
-    csilk_serve_swagger_ui(c);
+    const csilk_openapi_ops_t* ops =
+        (const csilk_openapi_ops_t*)csilk_plugin_get_capability(CSILK_CAP_OPENAPI_OPS);
+    if (ops && ops->serve_swagger_ui) {
+        ops->serve_swagger_ui(c);
+    } else {
+        csilk_set_status(c, 404);
+    }
 }
 
 /**
@@ -784,7 +792,8 @@ csilk_server_run(csilk_server_t* server, int port)
         free(spa_root_to_warm);
     }
 
-    if (server->config.enable_openapi && server->router) {
+    if (server->config.enable_openapi && server->router &&
+        csilk_plugin_get_capability(CSILK_CAP_OPENAPI_OPS) != NULL) {
         static csilk_handler_t openapi_handlers[] = {openapi_json_handler, NULL};
         static csilk_handler_t docs_handlers[] = {swagger_docs_handler, NULL};
         csilk_router_add(server->router, "GET", "/openapi.json", openapi_handlers, 1);

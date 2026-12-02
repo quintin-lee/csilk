@@ -166,6 +166,7 @@ test_get_hello(void)
     test_result("GET /hello (body)", expect_body(buf, "App Integration Hello!"));
 }
 
+#ifdef CSILK_HAS_OPENAPI
 static void
 test_openapi_json(void)
 {
@@ -292,6 +293,7 @@ test_openapi_disabled(void)
     test_result("GET /openapi.json disabled (response received)", n > 0);
     test_result("GET /openapi.json disabled (status 404)", expect_status(buf, 404));
 }
+#endif
 
 static void
 test_not_found(void)
@@ -373,6 +375,7 @@ main(void)
 
     test_get_hello();
     usleep(10000);
+#ifdef CSILK_HAS_OPENAPI
     test_openapi_json();
     usleep(10000);
     test_docs();
@@ -383,6 +386,7 @@ main(void)
     usleep(10000);
     test_openapi_disabled();
     usleep(10000);
+#endif
     test_not_found();
     usleep(10000);
     test_static_prefix_boundary();

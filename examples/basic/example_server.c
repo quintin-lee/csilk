@@ -95,6 +95,7 @@ static csilk_router_t* g_router = nullptr;
 void
 openapi_spec_handler(csilk_ctx_t* c)
 {
+#ifdef CSILK_HAS_OPENAPI
     if (g_router) {
         csilk_serve_openapi(c,
                             g_router,
@@ -104,6 +105,10 @@ openapi_spec_handler(csilk_ctx_t* c)
     } else {
         csilk_string(c, CSILK_STATUS_INTERNAL_SERVER_ERROR, "Router not available");
     }
+#else
+    (void)g_router;
+    csilk_string(c, CSILK_STATUS_NOT_FOUND, "OpenAPI module not enabled");
+#endif
 }
 
 /** @brief Mock authentication validator — accepts only "secret123". */
