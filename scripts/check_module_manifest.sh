@@ -43,6 +43,7 @@ declare -a ALL_OPTS=() ALL_TARGS=() ALL_SHORTS=() ALL_PCS=() ALL_GUARDS=() ALL_H
 declare -a ALL_EXT_RUNTIME=() ALL_API_BUDGET=() ALL_COUPLING_MAX=() ALL_TEST_RATIO_FLOOR=()
 declare -a OPT_MOD_OPTS=() OPT_MOD_TARGS=() OPT_MOD_PCS=() OPT_MOD_GUARDS=()
 declare -a CORE_TARGETS=() CORE_PCS=(csilk)
+EXP_COUNT=0
 
 while IFS= read -r line; do
     # trim leading/trailing whitespace
@@ -68,6 +69,9 @@ while IFS= read -r line; do
         OPT_MOD_TARGS+=("${f[1]}")
         OPT_MOD_PCS+=("${f[3]}")
         OPT_MOD_GUARDS+=("${f[4]}")
+        if [[ "${f[7]}" == "experimental" ]]; then
+            EXP_COUNT=$((EXP_COUNT + 1))
+        fi
     fi
 done < "$MANIFEST"
 
@@ -144,7 +148,9 @@ need() {
 
 # Verify tier aggregate toggles exist in cmake/options.cmake.
 need cmake/options.cmake "option(CSILK_BUILD_STABLE "       "CSILK_BUILD_STABLE toggle"
-need cmake/options.cmake "option(CSILK_BUILD_EXPERIMENTAL " "CSILK_BUILD_EXPERIMENTAL toggle"
+if (( EXP_COUNT > 0 )); then
+    need cmake/options.cmake "option(CSILK_BUILD_EXPERIMENTAL " "CSILK_BUILD_EXPERIMENTAL toggle"
+fi
 
 # ── Per-module derived site checks ────────────────────────────────────────
 for ((i = 0; i < COUNT; i++)); do
@@ -241,10 +247,12 @@ for pcfile in cmake/pkgconfig/*.pc.in; do
     fi
 done
 
-# ── CI 3-variant + gate wiring ────────────────────────────────────────────
+# ── CI variant + gate wiring ──────────────────────────────────────────────
 need .github/workflows/ci.yml "CSILK_BUILD_STABLE=OFF"       "CI core-minimal variant"
 need .github/workflows/ci.yml "CSILK_BUILD_STABLE=ON"        "CI stable variant"
-need .github/workflows/ci.yml "CSILK_BUILD_EXPERIMENTAL=ON"  "CI experimental variant"
+if (( EXP_COUNT > 0 )); then
+    need .github/workflows/ci.yml "CSILK_BUILD_EXPERIMENTAL=ON"  "CI experimental variant"
+fi
 
 # ── Meta: the validator itself must be wired into build/CI/docs ───────────
 need cmake/tooling.cmake    "check_module_manifest.sh" "gate not registered as a CMake target"

@@ -594,7 +594,6 @@ jobs:
           -DCMAKE_BUILD_TYPE=Release \
           -DCMAKE_C_COMPILER=clang \
           -DCSILK_BUILD_STABLE=OFF \
-          -DCSILK_BUILD_EXPERIMENTAL=OFF \
           -DCSILK_BUILD_SHARED=ON
 
     - name: Build Core-Only
@@ -613,58 +612,6 @@ jobs:
 
     - name: Run Core unit tests
       run: ctest --test-dir build_core -E "test_integration|test_performance_model|test_logger_async_bench" --timeout 60 --output-on-failure
-
-  experimental:
-    name: Experimental Build (HTTP/3)
-    runs-on: ubuntu-24.04
-    steps:
-    - uses: actions/checkout@v5
-
-    - name: Cache dependencies
-      uses: actions/cache@v5
-      with:
-        path: build_exp/_deps
-        key: ${{ runner.os }}-exp-deps-${{ hashFiles('**/CMakeLists.txt', 'cmake/*.cmake') }}
-        restore-keys: |
-          ${{ runner.os }}-exp-deps-
-
-    - name: Cache ccache
-      uses: actions/cache@v5
-      with:
-        path: ~/.cache/ccache
-        key: ${{ runner.os }}-exp-ccache-${{ github.sha }}
-        restore-keys: |
-          ${{ runner.os }}-exp-ccache-
-
-    - name: Install dependencies
-      uses: ./.github/actions/setup-apt
-      with:
-        packages: >-
-          cmake clang libyaml-dev zlib1g-dev libcurl4-openssl-dev
-          libpq-dev libsqlite3-dev libuv1-dev pkg-config
-
-    - name: Configure Experimental
-      run: |
-        cmake -B build_exp -S . \
-          -DCMAKE_BUILD_TYPE=Debug \
-          -DCMAKE_C_COMPILER=clang \
-          -DCSILK_BUILD_STABLE=ON \
-          -DCSILK_BUILD_EXPERIMENTAL=ON \
-          -DCSILK_BUILD_SHARED=ON \
-          -DENABLE_OOM_TEST=ON \
-          -DUSE_ASAN=ON
-
-    - name: Build Experimental
-      run: cmake --build build_exp -j$(nproc)
-
-    - name: Check Experimental layer dependencies
-      run: cmake --build build_exp --target check-layer-deps -j$(nproc)
-
-    - name: Run Experimental module tests
-      run: ctest --test-dir build_exp -R "^(test_h3|test_http3)" --timeout 120 --output-on-failure
-      env:
-        ASAN_OPTIONS: detect_leaks=1:symbolize=1:abort_on_error=1
-        LSAN_OPTIONS: suppressions=${{ github.workspace }}/cmake/.lsan-suppressions
 
   contrib:
     name: Contrib Standalone Packages

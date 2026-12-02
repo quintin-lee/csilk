@@ -17,15 +17,6 @@ set(_install_targets
     csilk_app
     yyjson)
 
-if(CSILK_ENABLE_HTTP3)
-  list(APPEND _install_targets csilk_h3)
-endif()
-if(CSILK_ENABLE_GRPC)
-  list(APPEND _install_targets csilk_grpc)
-endif()
-if(CSILK_ENABLE_PERM)
-  list(APPEND _install_targets csilk_permission)
-endif()
 if(CSILK_ENABLE_DB)
   list(APPEND _install_targets csilk_db)
 endif()
@@ -47,15 +38,6 @@ if(CSILK_BUILD_SHARED)
       csilk_runtime_shared
       csilk_http_shared
       csilk_app_shared)
-  if(CSILK_ENABLE_HTTP3)
-    list(APPEND _install_targets csilk_h3_shared)
-  endif()
-  if(CSILK_ENABLE_GRPC)
-    list(APPEND _install_targets csilk_grpc_shared)
-  endif()
-  if(CSILK_ENABLE_PERM)
-    list(APPEND _install_targets csilk_permission_shared)
-  endif()
   if(CSILK_ENABLE_DB)
     list(APPEND _install_targets csilk_db_shared)
   endif()
@@ -100,8 +82,17 @@ endif()
 if(NOT EXISTS "${_prefix}/include/csilk/core/plugin_spi.h")
   message(FATAL_ERROR "missing Web Core header: core/plugin_spi.h")
 endif()
-if(NOT CSILK_ENABLE_HTTP3 AND EXISTS "${_prefix}/include/csilk/protocols/h3.h")
-  message(FATAL_ERROR "disabled optional header leaked into install prefix: protocols/h3.h")
+if(NOT EXISTS "${_prefix}/include/csilk/core/h3_spi.h")
+  message(FATAL_ERROR "missing Web Core header: core/h3_spi.h")
+endif()
+if(EXISTS "${_prefix}/include/csilk/protocols/h3.h")
+  message(FATAL_ERROR "extracted contrib header leaked into core install prefix: protocols/h3.h")
+endif()
+if(EXISTS "${_prefix}/include/csilk/protocols/grpc.h")
+  message(FATAL_ERROR "extracted contrib header leaked into core install prefix: protocols/grpc.h")
+endif()
+if(EXISTS "${_prefix}/include/csilk/permission/perm.h")
+  message(FATAL_ERROR "extracted contrib header leaked into core install prefix: permission/perm.h")
 endif()
 if(NOT CSILK_ENABLE_DB AND EXISTS "${_prefix}/include/csilk/drivers/db.h")
   message(FATAL_ERROR "disabled optional header leaked into install prefix: drivers/db.h")
@@ -128,19 +119,13 @@ set(_expected_pc_modules
     csilk-app
 )
 set(_optional_pc_flags
-    CSILK_ENABLE_HTTP3
-    CSILK_ENABLE_GRPC
     CSILK_ENABLE_MQ
     CSILK_ENABLE_DB
-    CSILK_ENABLE_PERM
     CSILK_ENABLE_OBSERVABILITY
 )
 set(_optional_pc_names
-    csilk-h3
-    csilk-grpc
     csilk-mq
     csilk-db
-    csilk-permission
     csilk-observability
 )
 
@@ -282,9 +267,6 @@ foreach(_cfg_flag IN ITEMS
     CSILK_USE_URING
     CSILK_ENABLE_DB
     CSILK_ENABLE_MQ
-    CSILK_ENABLE_GRPC
-    CSILK_ENABLE_PERM
-    CSILK_ENABLE_HTTP3
     CSILK_ENABLE_OBSERVABILITY)
   if(NOT DEFINED ${_cfg_flag})
     message(FATAL_ERROR "csilk-config.cmake did not define ${_cfg_flag}")
@@ -312,18 +294,12 @@ if(CSILK_BUILD_SHARED)
 endif()
 
 set(_optional_flags
-    CSILK_ENABLE_PERM
     CSILK_ENABLE_DB
     CSILK_ENABLE_MQ
-    CSILK_ENABLE_HTTP3
-    CSILK_ENABLE_GRPC
     CSILK_ENABLE_OBSERVABILITY)
 set(_optional_aliases
-    permission
     db
     mq
-    h3
-    grpc
     observability)
 
 foreach(_flag _alias IN ZIP_LISTS _optional_flags _optional_aliases)
@@ -341,10 +317,6 @@ foreach(_flag _alias IN ZIP_LISTS _optional_flags _optional_aliases)
     endif()
   endif()
 endforeach()
-
-if(CSILK_ENABLE_HTTP3)
-  list(APPEND _required_targets csilk::ngtcp2 csilk::nghttp3)
-endif()
 
 foreach(_target IN LISTS _required_targets)
   if(NOT TARGET ${_target})
@@ -534,9 +506,6 @@ foreach(_flag IN ITEMS
     CSILK_USE_URING
     CSILK_ENABLE_DB
     CSILK_ENABLE_MQ
-    CSILK_ENABLE_GRPC
-    CSILK_ENABLE_PERM
-    CSILK_ENABLE_HTTP3
     CSILK_ENABLE_OBSERVABILITY)
   if(DEFINED ${_flag})
     list(APPEND _consumer_cmake_args "-DCSILK_EXPECTED_${_flag}=${${_flag}}")
