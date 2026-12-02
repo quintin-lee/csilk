@@ -82,7 +82,7 @@ csilk_circuit_breaker_middleware(csilk_ctx_t* c, csilk_circuit_breaker_t* cb)
     uint64_t now_us = csilk_io_hrtime() / 1000;
 
     int st = atomic_load_explicit(&cb->state, memory_order_relaxed);
-    if (st == 1) {                                                      // OPEN state
+    if (st == 1) { // OPEN state
         if ((now_us - cb->last_state_change_us) / 1000 >= (uint64_t)cb->recovery_timeout_ms) {
             /* Cooldown elapsed: transition to HALF_OPEN and admit exactly one probe.
              * The single-probe gate (half_open_probing) prevents a retry storm after

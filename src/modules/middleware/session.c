@@ -863,7 +863,7 @@ csilk_session_get_ex(csilk_ctx_t* c, const char* key, size_t* out_len)
     char s_key[128];
     snprintf(s_key, sizeof(s_key), "session:%s:%s", session->id, key);
     char* val = csilk_get_string(c, s_key);
-    explicit_bzero(s_key, sizeof(s_key));
+    OPENSSL_cleanse(s_key, sizeof(s_key));
     if (val) {
         csilk_arena_t* arena = csilk_get_arena(c);
         if (arena) {

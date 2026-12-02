@@ -91,7 +91,7 @@ csilk_csrf_middleware_ext(csilk_ctx_t* c, const csilk_csrf_config_t* config)
                 CSILK_LOG_D("CSRF: Generated new CSRF cookie for request %p", (void*)c);
                 csilk_set_cookie_ex(c, cookie_name, token_buf, 86400, "/", NULL, 1, 0, "Lax");
             }
-            explicit_bzero(token_buf, sizeof(token_buf));
+            OPENSSL_cleanse(token_buf, sizeof(token_buf));
         }
         csilk_next(c);
         return;
@@ -165,7 +165,7 @@ csilk_csrf_generate_token(char* buf, size_t buf_size)
     uint8_t random[16];
     if (csilk_crypto_fill_random(random, sizeof(random)) != 0) {
         CSILK_LOG_E("CSRF: CSPRNG unavailable. Aborting token generation.");
-        explicit_bzero(random, sizeof(random));
+        OPENSSL_cleanse(random, sizeof(random));
         return -1;
     }
     snprintf(buf,
@@ -188,6 +188,6 @@ csilk_csrf_generate_token(char* buf, size_t buf_size)
              random[13],
              random[14],
              random[15]);
-    explicit_bzero(random, sizeof(random));
+    OPENSSL_cleanse(random, sizeof(random));
     return 0;
 }
