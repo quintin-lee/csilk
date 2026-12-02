@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 from csilk import (
     App, Context, Group,
     request_id_middleware, cors, jwt_middleware,
-    DBPool, Crypto, Perm
+    DBPool, Crypto
 )
 
 
@@ -660,48 +660,6 @@ class TestCsilkCrypto(unittest.TestCase):
         self.assertNotEqual(t1, t2)
         import re
         self.assertTrue(re.match(r"^[0-9a-f]{32}$", t1))
-
-class TestCsilkPerm(unittest.TestCase):
-    def test_permission_flow(self):
-        # Initialize permission subsystem
-        Perm.init()
-        Perm.simple_init()
-        Perm.set_default("simple")
-
-        # Create test context
-        ctx = Context.create_test_context()
-
-        # Set role in context
-        ctx.set("role", "user")
-        self.assertEqual(ctx.get("role"), "user")
-
-        # Allow user to read articles
-        res = Perm.simple_allow("user", "read", "articles:*")
-        self.assertEqual(res, 0)
-
-        # Check permission allowed
-        self.assertEqual(Perm.check(ctx, "read", "articles:123"), 0)
-
-        # Check permission denied
-        self.assertEqual(Perm.check(ctx, "write", "articles:123"), -1)
-
-        # Test require does not abort for allowed permission
-        Perm.require(ctx, "read", "articles:456")
-        self.assertFalse(ctx.is_aborted)
-
-        # Test require aborts for denied permission
-        Perm.require(ctx, "write", "articles:456")
-        self.assertTrue(ctx.is_aborted)
-        self.assertEqual(ctx.status_code, 403)
-
-        # Clear rules and verify checks on a fresh test context
-        Perm.simple_clear()
-        ctx2 = Context.create_test_context()
-        ctx2.set("role", "user")
-        self.assertEqual(Perm.check(ctx2, "read", "articles:123"), -1)
-
-        ctx.free_test_context()
-        ctx2.free_test_context()
 
 class TestCsilkGroups(unittest.TestCase):
     def test_route_groups_and_middleware(self):

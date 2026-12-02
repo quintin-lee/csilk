@@ -21,7 +21,6 @@ from csilk import (
     Group,
     MQ,
     MqContext,
-    Perm,
     cors,
     jwt_middleware,
     logger_middleware,
@@ -39,7 +38,6 @@ OPTIONAL_CORE_ABSENT_SYMBOLS = (
     ("csilk_db_init", "CSILK_ENABLE_DB"),
     ("csilk_server_get_mq", "CSILK_ENABLE_MQ"),
     ("csilk_mq_publish", "CSILK_ENABLE_MQ"),
-    ("csilk_perm_init", "CSILK_ENABLE_PERM"),
     ("csilk_trace_middleware", "CSILK_ENABLE_OBSERVABILITY"),
     ("csilk_ctx_get_trace_id", "CSILK_ENABLE_OBSERVABILITY"),
     ("csilk_ctx_get_span_id", "CSILK_ENABLE_OBSERVABILITY"),
@@ -93,7 +91,6 @@ class TestWebCoreCompatibility(unittest.TestCase):
         self.assertIs(csilk.Context, Context)
         self.assertIs(csilk.Group, Group)
         self.assertIs(csilk.DBPool, DBPool)
-        self.assertIs(csilk.Perm, Perm)
         self.assertIs(csilk.MQ, MQ)
         self.assertIs(csilk.MqContext, MqContext)
         self.assertIs(csilk.ASGIAdapter, ASGIAdapter)
@@ -116,8 +113,6 @@ class TestWebCoreCompatibility(unittest.TestCase):
                 ("MQ(None)", lambda: MQ(None)),
                 ("MqContext()", lambda: csilk.MqContext()),
                 ("MqContext(None)", lambda: MqContext(None)),
-                ("Perm()", lambda: csilk.Perm()),
-                ("Perm.init()", lambda: Perm.init()),
                 ("app.mq", lambda: app.mq),
                 ("app.admin_serve", lambda: app.admin_serve("/admin")),
                 ("app.admin_serve_secure", lambda: app.admin_serve_secure("/admin", lambda c: None)),

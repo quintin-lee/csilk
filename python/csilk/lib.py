@@ -496,16 +496,6 @@ _OPTIONAL_SYMBOL_GROUPS = {
         ("csilk_mq_get_stats", None, [ctypes.c_void_p, ctypes.POINTER(CsilkMqStats)]),
         ("csilk_mq_set_persistence", ctypes.c_int, [ctypes.c_void_p, ctypes.c_char_p]),
     ),
-    "perm": (
-        ("csilk_perm_init", None, []),
-        ("csilk_perm_set_default", ctypes.c_int, [ctypes.c_char_p]),
-        ("csilk_perm_check", ctypes.c_int, [CsilkCtxPtr, ctypes.c_char_p, ctypes.c_char_p]),
-        ("csilk_perm_require", None, [CsilkCtxPtr, ctypes.c_char_p, ctypes.c_char_p]),
-        ("csilk_perm_simple_init", None, []),
-        ("csilk_perm_simple_allow", ctypes.c_int, [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p]),
-        ("csilk_perm_simple_clear", None, []),
-        ("csilk_perm_auto_middleware", None, [CsilkCtxPtr]),
-    ),
     "observability": (
         ("csilk_admin_serve", None, [CsilkAppPtr, ctypes.c_char_p]),
         ("csilk_admin_serve_secure", None, [CsilkAppPtr, ctypes.c_char_p, CsilkHandler]),
@@ -513,8 +503,6 @@ _OPTIONAL_SYMBOL_GROUPS = {
         ("csilk_ctx_get_trace_id", ctypes.c_char_p, [CsilkCtxPtr]),
         ("csilk_ctx_get_span_id", ctypes.c_char_p, [CsilkCtxPtr]),
     ),
-    "grpc": (),
-    "http3": (),
 }
 
 

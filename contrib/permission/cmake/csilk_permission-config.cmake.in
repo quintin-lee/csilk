@@ -1,0 +1,9 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(csilk)
+find_dependency(Threads)
+
+include("${CMAKE_CURRENT_LIST_DIR}/csilk_permission-targets.cmake")
+
+check_required_components(csilk_permission)

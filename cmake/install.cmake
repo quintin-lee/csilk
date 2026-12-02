@@ -11,9 +11,6 @@ set(CSILK_INSTALL_TARGETS
     csilk_app
 )
 foreach(_opt_mod
-    csilk_h3
-    csilk_grpc
-    csilk_permission
     csilk_db
     csilk_mq
     csilk_observability
@@ -34,15 +31,6 @@ endif()
 if(TARGET nghttp2_static)
     list(APPEND CSILK_INSTALL_TARGETS nghttp2_static)
 endif()
-if(TARGET ngtcp2_static)
-    list(APPEND CSILK_INSTALL_TARGETS ngtcp2_static)
-endif()
-if(TARGET ngtcp2_crypto_ossl_static)
-    list(APPEND CSILK_INSTALL_TARGETS ngtcp2_crypto_ossl_static)
-endif()
-if(TARGET nghttp3_static)
-    list(APPEND CSILK_INSTALL_TARGETS nghttp3_static)
-endif()
 
 install(TARGETS ${CSILK_INSTALL_TARGETS}
     EXPORT csilk-targets
@@ -61,9 +49,6 @@ if(CSILK_BUILD_SHARED)
         csilk_app_shared
     )
     foreach(_opt_mod_shared
-        csilk_h3_shared
-        csilk_grpc_shared
-        csilk_permission_shared
         csilk_db_shared
         csilk_mq_shared
         csilk_observability_shared
@@ -90,15 +75,6 @@ if(NOT CSILK_ENABLE_DB)
 endif()
 if(NOT CSILK_ENABLE_MQ)
     list(APPEND _csilk_header_excludes REGEX "/csilk/messaging(/|$)" EXCLUDE)
-endif()
-if(NOT CSILK_ENABLE_GRPC)
-    list(APPEND _csilk_header_excludes REGEX "/csilk/protocols/grpc\\.h$" EXCLUDE)
-endif()
-if(NOT CSILK_ENABLE_HTTP3)
-    list(APPEND _csilk_header_excludes REGEX "/csilk/protocols/h3\\.h$" EXCLUDE)
-endif()
-if(NOT CSILK_ENABLE_PERM)
-    list(APPEND _csilk_header_excludes REGEX "/csilk/permission(/|$)" EXCLUDE)
 endif()
 if(NOT CSILK_ENABLE_OBSERVABILITY)
     list(APPEND _csilk_header_excludes REGEX "/csilk/observability(/|$)" EXCLUDE)
@@ -191,11 +167,6 @@ if(NOT APPLE AND NOT WIN32)
   string(APPEND CSILK_APP_PC_LIBS_PRIVATE " -lpthread")
 endif()
 
-# Permission
-set(CSILK_PERMISSION_PC_REQUIRES "csilk-http csilk-runtime csilk-base")
-set(CSILK_PERMISSION_PC_REQUIRES_PRIVATE "")
-set(CSILK_PERMISSION_PC_LIBS_PRIVATE "")
-
 # MQ
 set(CSILK_MQ_PC_REQUIRES_PRIVATE "")
 set(CSILK_MQ_PC_LIBS_PRIVATE "")
@@ -218,28 +189,6 @@ if(CSILK_HAS_MONGODB)
   string(APPEND CSILK_DB_PC_REQUIRES_PRIVATE " libmongoc-1.0")
   string(APPEND CSILK_DB_PC_LIBS_PRIVATE " -lmongoc-1.0 -lbson-1.0")
 endif()
-
-# HTTP/3
-set(CSILK_H3_PC_REQUIRES "csilk-runtime csilk-http")
-set(CSILK_H3_PC_REQUIRES_PRIVATE "openssl")
-set(CSILK_H3_PC_LIBS_PRIVATE "")
-if(NGTCP2_LIB AND NGHTTP3_LIB)
-  string(APPEND CSILK_H3_PC_REQUIRES_PRIVATE " libngtcp2 libnghttp3")
-  string(APPEND CSILK_H3_PC_LIBS_PRIVATE "-lngtcp2 -lnghttp3")
-  if(NGTCP2_CRYPTO_OSSL_LIB)
-    string(APPEND CSILK_H3_PC_REQUIRES_PRIVATE " libngtcp2_crypto_ossl")
-    string(APPEND CSILK_H3_PC_LIBS_PRIVATE " -lngtcp2_crypto_ossl")
-  endif()
-  string(APPEND CSILK_H3_PC_LIBS_PRIVATE " ")
-elseif(CSILK_HAS_NGTCP2)
-  set(CSILK_H3_PC_LIBS_PRIVATE "-lngtcp2 -lnghttp3 -lngtcp2_crypto_ossl ")
-endif()
-string(APPEND CSILK_H3_PC_LIBS_PRIVATE "-lssl -lcrypto")
-
-# gRPC
-set(CSILK_GRPC_PC_REQUIRES "csilk-app csilk-http csilk-runtime csilk-base")
-set(CSILK_GRPC_PC_REQUIRES_PRIVATE "")
-set(CSILK_GRPC_PC_LIBS_PRIVATE "")
 
 # Observability
 set(CSILK_OBSERVABILITY_PC_REQUIRES "csilk-app csilk-http csilk-runtime csilk-base")
@@ -272,19 +221,6 @@ if(CSILK_ENABLE_DB)
 endif()
 if(CSILK_ENABLE_MQ)
   string(APPEND CSILK_PC_REQUIRES " csilk-mq")
-endif()
-if(CSILK_ENABLE_GRPC)
-  string(APPEND CSILK_PC_REQUIRES " csilk-grpc")
-endif()
-if(CSILK_ENABLE_PERM)
-  string(APPEND CSILK_PC_REQUIRES " csilk-permission")
-endif()
-if(CSILK_ENABLE_HTTP3)
-  string(APPEND CSILK_PC_REQUIRES " csilk-h3")
-  string(APPEND CSILK_PC_LIBS_PRIVATE " -lngtcp2 -lnghttp3")
-  if(NGTCP2_CRYPTO_OSSL_LIB OR NOT NGTCP2_LIB)
-    string(APPEND CSILK_PC_LIBS_PRIVATE " -lngtcp2_crypto_ossl")
-  endif()
 endif()
 if(CSILK_ENABLE_OBSERVABILITY)
   string(APPEND CSILK_PC_REQUIRES " csilk-observability")

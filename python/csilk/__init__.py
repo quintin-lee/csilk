@@ -48,7 +48,6 @@ _OPTIONAL_EXPORTS = {
     "MQ": ("csilk.app", "MQ"),
     "MqContext": ("csilk.app", "MqContext"),
     "DBPool": ("csilk.db", "DBPool"),
-    "Perm": ("csilk.perm", "Perm"),
 }
 
 __all__ = [

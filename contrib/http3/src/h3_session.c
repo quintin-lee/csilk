@@ -14,13 +14,11 @@
  * @copyright MIT License
  */
 
-#include "csilk/protocols/h3.h"
+#include "csilk/core/h3_spi.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/csilk.h"
+#include "csilk/protocols/h3.h"
 #include "http3_internal.h"
-#include "internal/srv_internal.h"
-#include "internal/srv_impl.h"
-#include "internal/ctx_internal.h"
-#include "base/header_map.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -28,6 +26,12 @@
 #include <string.h>
 
 #include "h3_compat.h"
+
+static const csilk_h3_transport_spi_t*
+_h3_session_spi(void)
+{
+    return (const csilk_h3_transport_spi_t*)csilk_plugin_get_capability(CSILK_CAP_H3_TRANSPORT_SPI);
+}
 
 #ifdef CSILK_HAS_NGTCP2
 
@@ -152,13 +156,11 @@ _h3_begin_headers_cb(nghttp3_conn* conn,
         }
         sd->h3_conn = h3c;
         if (h3c) {
-            struct csilk_h3_stream_s* s = _h3_get_or_create_stream(h3c, stream_id);
-            if (h3c->client) {
-                csilk_client_t* client = (csilk_client_t*)h3c->client;
-                csilk_ctx_t*    ctx = calloc(1, sizeof(csilk_ctx_t));
+            struct csilk_h3_stream_s*       s = _h3_get_or_create_stream(h3c, stream_id);
+            const csilk_h3_transport_spi_t* spi = _h3_session_spi();
+            if (h3c->client && spi && spi->stream_ctx_new) {
+                csilk_ctx_t* ctx = spi->stream_ctx_new(h3c->client, (int32_t)stream_id);
                 if (ctx) {
-                    ctx->arena = csilk_arena_new(CSILK_DEFAULT_ARENA_SIZE);
-                    _csilk_stream_ctx_init(ctx, client, (int32_t)stream_id);
                     sd->stream_ctx = ctx;
                     sd->stream_ctx_owned = 1;
                     if (s) {
@@ -267,7 +269,7 @@ _h3_end_headers_cb(
         struct csilk_h3_conn_s* c = (struct csilk_h3_conn_s*)conn_user_data;
         if (c->client) {
             sd->dispatched = 1;
-            csilk_h3_dispatch_stream((csilk_client_t*)c->client, sd);
+            csilk_h3_dispatch_stream(c->client, sd);
         }
     }
     return 0;
@@ -287,7 +289,7 @@ _h3_end_stream_cb(nghttp3_conn* conn,
         struct csilk_h3_conn_s* c = (struct csilk_h3_conn_s*)conn_user_data;
         if (c->client) {
             sd->dispatched = 1;
-            csilk_h3_dispatch_stream((csilk_client_t*)c->client, sd);
+            csilk_h3_dispatch_stream(c->client, sd);
         }
     }
     return 0;
@@ -351,14 +353,10 @@ _h3_acked_stream_data_cb(nghttp3_conn* conn,
         }
     }
 
-    csilk_ctx_t* ctx = sd->stream_ctx;
-    if (ctx) {
-        if (ctx->write_paused && sd->write_queue_size <= ctx->write_low_water_mark) {
-            ctx->write_paused = 0;
-            if (ctx->on_drain) {
-                ctx->on_drain(ctx, ctx->on_drain_data);
-            }
-        }
+    csilk_ctx_t*                    ctx = sd->stream_ctx;
+    const csilk_h3_transport_spi_t* spi = _h3_session_spi();
+    if (ctx && spi && spi->ctx_maybe_drain) {
+        spi->ctx_maybe_drain(ctx, sd->write_queue_size);
     }
     return 0;
 }
@@ -670,6 +668,72 @@ csilk_h3_session_send_body(nghttp3_conn*  session,
     return 0;
 }
 
+typedef struct {
+    nghttp3_nv* nva;
+    int         cap;
+    int         idx;
+} _h3_hdr_fill_ctx_t;
+
+static void
+_h3_count_hdr_cb(const char* key,
+                 size_t      key_len,
+                 const char* value,
+                 size_t      value_len,
+                 void*       user_data)
+{
+    (void)key;
+    (void)key_len;
+    (void)value;
+    (void)value_len;
+    int* count = (int*)user_data;
+    (*count)++;
+}
+
+static void
+_h3_fill_nv_cb(const char* key,
+               size_t      key_len,
+               const char* value,
+               size_t      value_len,
+               void*       user_data)
+{
+    _h3_hdr_fill_ctx_t* fc = (_h3_hdr_fill_ctx_t*)user_data;
+    if (fc->idx >= fc->cap) {
+        return;
+    }
+    fc->nva[fc->idx].name = (const uint8_t*)key;
+    fc->nva[fc->idx].namelen = key_len;
+    fc->nva[fc->idx].value = (const uint8_t*)value;
+    fc->nva[fc->idx].valuelen = value_len;
+    fc->nva[fc->idx].flags = NGHTTP3_NV_FLAG_NONE;
+    fc->idx++;
+}
+
+static int
+_h3_collect_response_headers(const csilk_h3_transport_spi_t* spi,
+                             csilk_ctx_t*                    c,
+                             nghttp3_nv*                     stack_nva,
+                             int                             stack_cap,
+                             nghttp3_nv**                    out_nva,
+                             int*                            out_count)
+{
+    int header_count = 0;
+    spi->ctx_foreach_response_header(c, _h3_count_hdr_cb, &header_count);
+
+    nghttp3_nv* nva = stack_nva;
+    if (header_count > stack_cap) {
+        nva = malloc(sizeof(nghttp3_nv) * (size_t)header_count);
+        if (!nva) {
+            return -1;
+        }
+    }
+
+    _h3_hdr_fill_ctx_t fc = {.nva = nva, .cap = header_count, .idx = 0};
+    spi->ctx_foreach_response_header(c, _h3_fill_nv_cb, &fc);
+    *out_nva = nva;
+    *out_count = fc.idx;
+    return 0;
+}
+
 #endif /* CSILK_HAS_NGTCP2 */
 
 /**
@@ -677,74 +741,35 @@ csilk_h3_session_send_body(nghttp3_conn*  session,
  *        router/middleware pipeline (same as HTTP/1.1 and HTTP/2).
  *
  * Populates client->ctx.request.{method, path, headers, body} from
- * the collected csilk_h3_stream_data_t, then invokes
- * _csilk_dispatch_request() which runs the full middleware chain,
- * route match, handler, and response serialization.
+ * the collected csilk_h3_stream_data_t, then invokes the framework's
+ * request dispatch handler via CSILK_CAP_H3_TRANSPORT_SPI.
  *
- * @param client  The csilk_client_t owning this stream (from the pool).
+ * @param client  The opaque client handle owning this stream.
  * @param sd      The completed stream data (headers_complete == 1).
  * @return 0 on success, -1 if the stream data is incomplete.
  */
 int
-csilk_h3_dispatch_stream(csilk_client_t* client, csilk_h3_stream_data_t* sd)
+csilk_h3_dispatch_stream(void* client, csilk_h3_stream_data_t* sd)
 {
     if (!client || !sd || !sd->headers_complete) {
         return -1;
     }
 
-    csilk_ctx_t* ctx = sd->stream_ctx;
-    if (!ctx) {
-        ctx = &client->ctx;
+    const csilk_h3_transport_spi_t* spi = _h3_session_spi();
+    if (!spi || !spi->ctx_dispatch_stream) {
+        return -1;
     }
 
-    client->protocol = CSILK_PROTO_HTTP3;
-    ctx->stream_id = (int32_t)sd->stream_id;
-    ctx->handler_index = -1;
-    ctx->request_seq++;
-    if (!ctx->_internal_client) {
-        ctx->_internal_client = client;
-    }
-    if (!ctx->server) {
-        ctx->server = client->server;
-    }
-
-    /* Method */
-    ctx->request.method = csilk_arena_strdup(ctx->arena, sd->method[0] ? sd->method : "GET");
-    if (!ctx->request.method) {
-        ctx->request.method = "GET";
-    }
-
-    /* Path (URL-decode is handled by the router; store raw) */
-    ctx->request.path = csilk_arena_strdup(ctx->arena, sd->path[0] ? sd->path : "/");
-    if (!ctx->request.path) {
-        ctx->request.path = csilk_arena_strdup(ctx->arena, "/");
-    }
-
-    /* Request headers */
-    for (uint32_t i = 0; i < sd->num_headers; i++) {
-        if (sd->header_names[i] && sd->header_values[i]) {
-            map_set(ctx, &ctx->request.headers, sd->header_names[i], sd->header_values[i]);
-        }
-    }
-
-    /* Body */
-    if (sd->body_buf && sd->body_len > 0) {
-        ctx->request.body = sd->body_buf;
-        ctx->request.body_len = sd->body_len;
-        ctx->request.body_ownership = CSILK_OWN_BORROWED;
-    } else {
-        ctx->request.body = NULL;
-        ctx->request.body_len = 0;
-        ctx->request.body_ownership = CSILK_OWN_NONE;
-    }
-
-    /* Dispatch through the shared middleware/router pipeline */
-    if (_csilk_conn_get_state(client) == CSILK_CONN_ACCEPTED) {
-        _csilk_conn_set_state(client, CSILK_CONN_READING);
-    }
-    _csilk_conn_set_state(client, CSILK_CONN_PROCESSING);
-    _csilk_dispatch_request(ctx);
-
+    spi->ctx_dispatch_stream(client,
+                             sd->stream_ctx,
+                             (int32_t)sd->stream_id,
+                             sd->method,
+                             sd->path,
+                             (const char* const*)sd->header_names,
+                             (const char* const*)sd->header_values,
+                             sd->num_headers,
+                             sd->body_buf,
+                             sd->body_len);
     return 0;
 }
 
@@ -756,59 +781,42 @@ csilk_h3_dispatch_stream(csilk_client_t* client, csilk_h3_stream_data_t* sd)
 void
 csilk_h3_send_response_for_ctx(csilk_ctx_t* c)
 {
-    if (!c || c->response_started) {
+    const csilk_h3_transport_spi_t* spi = _h3_session_spi();
+    if (!c || !spi || !spi->ctx_get_response_started || spi->ctx_get_response_started(c)) {
         return;
     }
-    csilk_client_t* client = (csilk_client_t*)c->_internal_client;
+    void* client = spi->ctx_get_client(c);
     if (!client) {
         return;
     }
 
 #ifdef CSILK_HAS_NGTCP2
-    struct csilk_h3_conn_s* h3c = (struct csilk_h3_conn_s*)client->h3_conn;
+    struct csilk_h3_conn_s* h3c = (struct csilk_h3_conn_s*)spi->client_get_h3_conn(client);
     if (!h3c || !h3c->nghttp3_conn) {
         return;
     }
 
-    int status = c->response.status ? c->response.status : 200;
-
-    int header_count = 0;
-    for (int i = 0; i < CSILK_HEADER_BUCKETS; i++) {
-        for (csilk_header_t* h = c->response.headers.buckets[i]; h; h = h->next) {
-            header_count++;
-        }
-    }
+    int raw_status = spi->ctx_get_response_status(c);
+    int status = raw_status ? raw_status : 200;
 
     nghttp3_nv  stack_nva[64];
     nghttp3_nv* nva = stack_nva;
-    if (header_count > 64) {
-        nva = malloc(sizeof(nghttp3_nv) * (size_t)header_count);
-        if (!nva) {
-            return;
-        }
+    int         idx = 0;
+    if (_h3_collect_response_headers(spi, c, stack_nva, 64, &nva, &idx) != 0) {
+        return;
     }
 
-    int idx = 0;
-    for (int i = 0; i < CSILK_HEADER_BUCKETS && idx < header_count; i++) {
-        for (csilk_header_t* h = c->response.headers.buckets[i]; h; h = h->next) {
-            nva[idx].name = (const uint8_t*)h->key;
-            nva[idx].namelen = h->key_len;
-            nva[idx].value = (const uint8_t*)h->value;
-            nva[idx].valuelen = h->value_len;
-            nva[idx].flags = NGHTTP3_NV_FLAG_NONE;
-            idx++;
-        }
-    }
-
-    int rc = csilk_h3_session_send_response(h3c->nghttp3_conn,
-                                            c->stream_id,
+    size_t      body_len = 0;
+    const char* body = spi->ctx_get_response_body(c, &body_len);
+    int         rc = csilk_h3_session_send_response(h3c->nghttp3_conn,
+                                            spi->ctx_get_stream_id(c),
                                             status,
                                             nva,
                                             idx,
-                                            (const uint8_t*)c->response.body,
-                                            c->response.body_len);
+                                            (const uint8_t*)body,
+                                            body_len);
     if (rc == 0) {
-        c->response_started = 1;
+        spi->ctx_set_response_started(c, 1, 0);
     }
 
     if (nva != stack_nva) {
@@ -820,13 +828,8 @@ csilk_h3_send_response_for_ctx(csilk_ctx_t* c)
         _h3_send_quic_packets(h3c->transport, h3c);
     }
 
-    if (client->server) {
-        _csilk_trigger_hooks(client->server, c, CSILK_HOOK_REQUEST_END);
-    }
-
-    if (_csilk_conn_get_state(client) == CSILK_CONN_WRITING) {
-        _csilk_conn_set_state(client, CSILK_CONN_READING);
-    }
+    spi->ctx_trigger_request_end(c);
+    spi->client_set_reading_if_writing(client);
 #else
     (void)c;
 #endif
@@ -835,70 +838,51 @@ csilk_h3_send_response_for_ctx(csilk_ctx_t* c)
 int
 csilk_h3_response_write(csilk_ctx_t* c, const uint8_t* data, size_t len)
 {
-    if (!c || c->conn_closed || !c->_internal_client) {
+    const csilk_h3_transport_spi_t* spi = _h3_session_spi();
+    if (!c || !spi || csilk_ctx_is_closed(c)) {
         return -1;
     }
 
-    csilk_client_t* client = (csilk_client_t*)c->_internal_client;
-    if (_csilk_conn_get_state(client) == CSILK_CONN_CLOSING ||
-        _csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
+    void* client = spi->ctx_get_client(c);
+    if (!client || spi->client_is_closing_or_closed(client)) {
         return -1;
     }
 
 #ifdef CSILK_HAS_NGTCP2
-    struct csilk_h3_conn_s* h3c = (struct csilk_h3_conn_s*)client->h3_conn;
+    struct csilk_h3_conn_s* h3c = (struct csilk_h3_conn_s*)spi->client_get_h3_conn(client);
     if (!h3c || !h3c->nghttp3_conn) {
         return -1;
     }
 
+    int32_t                 stream_id = spi->ctx_get_stream_id(c);
     csilk_h3_stream_data_t* sd =
-        (csilk_h3_stream_data_t*)nghttp3_conn_get_stream_user_data(h3c->nghttp3_conn, c->stream_id);
+        (csilk_h3_stream_data_t*)nghttp3_conn_get_stream_user_data(h3c->nghttp3_conn, stream_id);
     if (!sd) {
         return -1;
     }
 
-    _csilk_conn_set_state(client, CSILK_CONN_STREAMING);
+    spi->client_set_streaming(client);
+
+    size_t hwm = 0, lwm = 0, max_buf = 0;
+    spi->ctx_get_watermarks(c, &hwm, &lwm, &max_buf);
 
     /* Enforce hard buffer limit */
     size_t q = sd->write_queue_size;
-    if (c->max_write_buffer_size > 0 && q + len > c->max_write_buffer_size) {
-        CSILK_LOG_E("H3 Response: max write buffer exceeded (%zu + %zu > %zu)",
-                    q,
-                    len,
-                    c->max_write_buffer_size);
+    if (max_buf > 0 && q + len > max_buf) {
+        CSILK_LOG_E("H3 Response: max write buffer exceeded (%zu + %zu > %zu)", q, len, max_buf);
         return -1;
     }
 
     /* Send response headers on the first write if not started yet */
-    if (!c->response_started || !sd->resp_headers_sent) {
-        int status = c->response.status ? c->response.status : 200;
-
-        int header_count = 0;
-        for (int i = 0; i < CSILK_HEADER_BUCKETS; i++) {
-            for (csilk_header_t* h = c->response.headers.buckets[i]; h; h = h->next) {
-                header_count++;
-            }
-        }
+    if (!spi->ctx_get_response_started(c) || !sd->resp_headers_sent) {
+        int raw_status = spi->ctx_get_response_status(c);
+        int status = raw_status ? raw_status : 200;
 
         nghttp3_nv  stack_nva[64];
         nghttp3_nv* nva = stack_nva;
-        if (header_count > 64) {
-            nva = malloc(sizeof(nghttp3_nv) * (size_t)header_count);
-            if (!nva) {
-                return -1;
-            }
-        }
-
-        int idx = 0;
-        for (int i = 0; i < CSILK_HEADER_BUCKETS && idx < header_count; i++) {
-            for (csilk_header_t* h = c->response.headers.buckets[i]; h; h = h->next) {
-                nva[idx].name = (const uint8_t*)h->key;
-                nva[idx].namelen = h->key_len;
-                nva[idx].value = (const uint8_t*)h->value;
-                nva[idx].valuelen = h->value_len;
-                nva[idx].flags = NGHTTP3_NV_FLAG_NONE;
-                idx++;
-            }
+        int         idx = 0;
+        if (_h3_collect_response_headers(spi, c, stack_nva, 64, &nva, &idx) != 0) {
+            return -1;
         }
 
         nghttp3_nv  stack_resp_nv[65];
@@ -927,7 +911,7 @@ csilk_h3_response_write(csilk_ctx_t* c, const uint8_t* data, size_t len)
 
         nghttp3_data_reader dr = {.read_data = _h3_read_data_cb};
         int                 rc = nghttp3_conn_submit_response(
-            h3c->nghttp3_conn, c->stream_id, resp_nv, (size_t)(idx + 1), &dr);
+            h3c->nghttp3_conn, stream_id, resp_nv, (size_t)(idx + 1), &dr);
 
         if (resp_nv != stack_resp_nv) {
             free(resp_nv);
@@ -941,8 +925,7 @@ csilk_h3_response_write(csilk_ctx_t* c, const uint8_t* data, size_t len)
             return -1;
         }
 
-        c->response_started = 1;
-        c->is_async = 1;
+        spi->ctx_set_response_started(c, 1, 1);
         sd->resp_headers_sent = 1;
     }
 
@@ -963,7 +946,7 @@ csilk_h3_response_write(csilk_ctx_t* c, const uint8_t* data, size_t len)
         sd->stream_write_len += len;
         sd->write_queue_size += len;
 
-        int rc = nghttp3_conn_resume_stream(h3c->nghttp3_conn, c->stream_id);
+        int rc = nghttp3_conn_resume_stream(h3c->nghttp3_conn, stream_id);
         if (rc != 0) {
             CSILK_LOG_E("H3: nghttp3_conn_resume_stream failed: %s", nghttp3_strerror(rc));
             return -1;
@@ -977,15 +960,14 @@ csilk_h3_response_write(csilk_ctx_t* c, const uint8_t* data, size_t len)
 
     int flow_blocked = 0;
     if (h3c->ngtcp2_conn) {
-        uint64_t avail = ngtcp2_conn_get_max_stream_data_left(h3c->ngtcp2_conn, c->stream_id);
+        uint64_t avail = ngtcp2_conn_get_max_stream_data_left(h3c->ngtcp2_conn, stream_id);
         if (avail == 0) {
             flow_blocked = 1;
         }
     }
 
-    if (flow_blocked ||
-        (c->write_high_water_mark > 0 && sd->write_queue_size >= c->write_high_water_mark)) {
-        c->write_paused = 1;
+    if (flow_blocked || (hwm > 0 && sd->write_queue_size >= hwm)) {
+        spi->ctx_set_write_paused(c, 1);
         return 0;
     }
 
@@ -1000,34 +982,35 @@ csilk_h3_response_write(csilk_ctx_t* c, const uint8_t* data, size_t len)
 void
 csilk_h3_response_end(csilk_ctx_t* c)
 {
-    if (!c || c->conn_closed || !c->_internal_client) {
+    const csilk_h3_transport_spi_t* spi = _h3_session_spi();
+    if (!c || !spi || csilk_ctx_is_closed(c)) {
         return;
     }
 
-    csilk_client_t* client = (csilk_client_t*)c->_internal_client;
-    if (_csilk_conn_get_state(client) == CSILK_CONN_CLOSING ||
-        _csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
+    void* client = spi->ctx_get_client(c);
+    if (!client || spi->client_is_closing_or_closed(client)) {
         return;
     }
 
 #ifdef CSILK_HAS_NGTCP2
-    struct csilk_h3_conn_s* h3c = (struct csilk_h3_conn_s*)client->h3_conn;
+    struct csilk_h3_conn_s* h3c = (struct csilk_h3_conn_s*)spi->client_get_h3_conn(client);
     if (!h3c || !h3c->nghttp3_conn) {
         return;
     }
 
+    int32_t                 stream_id = spi->ctx_get_stream_id(c);
     csilk_h3_stream_data_t* sd =
-        (csilk_h3_stream_data_t*)nghttp3_conn_get_stream_user_data(h3c->nghttp3_conn, c->stream_id);
+        (csilk_h3_stream_data_t*)nghttp3_conn_get_stream_user_data(h3c->nghttp3_conn, stream_id);
     if (!sd) {
         return;
     }
 
-    if (!c->response_started || !sd->resp_headers_sent) {
+    if (!spi->ctx_get_response_started(c) || !sd->resp_headers_sent) {
         csilk_h3_response_write(c, NULL, 0);
     }
 
     sd->resp_ended = 1;
-    nghttp3_conn_resume_stream(h3c->nghttp3_conn, c->stream_id);
+    nghttp3_conn_resume_stream(h3c->nghttp3_conn, stream_id);
 
     if (h3c->transport) {
         _h3_flush_http3_to_quic(h3c);
@@ -1039,17 +1022,21 @@ csilk_h3_response_end(csilk_ctx_t* c)
 size_t
 csilk_h3_response_get_write_queue_size(csilk_ctx_t* c)
 {
-    if (!c || !c->_internal_client) {
+    const csilk_h3_transport_spi_t* spi = _h3_session_spi();
+    if (!c || !spi) {
+        return 0;
+    }
+    void* client = spi->ctx_get_client(c);
+    if (!client) {
         return 0;
     }
 #ifdef CSILK_HAS_NGTCP2
-    csilk_client_t*         client = (csilk_client_t*)c->_internal_client;
-    struct csilk_h3_conn_s* h3c = (struct csilk_h3_conn_s*)client->h3_conn;
+    struct csilk_h3_conn_s* h3c = (struct csilk_h3_conn_s*)spi->client_get_h3_conn(client);
     if (!h3c || !h3c->nghttp3_conn) {
         return 0;
     }
-    csilk_h3_stream_data_t* sd =
-        (csilk_h3_stream_data_t*)nghttp3_conn_get_stream_user_data(h3c->nghttp3_conn, c->stream_id);
+    csilk_h3_stream_data_t* sd = (csilk_h3_stream_data_t*)nghttp3_conn_get_stream_user_data(
+        h3c->nghttp3_conn, spi->ctx_get_stream_id(c));
     if (!sd) {
         return 0;
     }
@@ -1062,14 +1049,17 @@ csilk_h3_response_get_write_queue_size(csilk_ctx_t* c)
 int
 csilk_h3_response_is_writable(csilk_ctx_t* c)
 {
-    if (!c || c->conn_closed || !c->_internal_client) {
+    const csilk_h3_transport_spi_t* spi = _h3_session_spi();
+    if (!c || !spi || csilk_ctx_is_closed(c) || !spi->ctx_get_client(c)) {
         return 0;
     }
-    if (c->write_paused) {
+    if (spi->ctx_is_write_paused(c)) {
         return 0;
     }
+    size_t hwm = 0;
+    spi->ctx_get_watermarks(c, &hwm, NULL, NULL);
     size_t q = csilk_h3_response_get_write_queue_size(c);
-    return (c->write_high_water_mark == 0 || q < c->write_high_water_mark);
+    return (hwm == 0 || q < hwm);
 }
 
 /* --- HTTP/3 Stream data (always available) --- */
@@ -1109,12 +1099,10 @@ csilk_h3_stream_data_free(csilk_h3_stream_data_t* sd)
     free(sd->body_buf);
     free(sd->stream_write_buf);
     if (sd->stream_ctx_owned && sd->stream_ctx) {
-        csilk_ctx_cleanup(sd->stream_ctx);
-        if (sd->stream_ctx->arena) {
-            csilk_arena_free(sd->stream_ctx->arena);
-            sd->stream_ctx->arena = NULL;
+        const csilk_h3_transport_spi_t* spi = _h3_session_spi();
+        if (spi && spi->stream_ctx_free) {
+            spi->stream_ctx_free(sd->stream_ctx);
         }
-        free(sd->stream_ctx);
         sd->stream_ctx = NULL;
     }
     free(sd);

@@ -218,13 +218,6 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
           target_link_options(fuzz_sql_rewrite PRIVATE -fsanitize=fuzzer)
           target_link_libraries(fuzz_sql_rewrite csilk)
         endif()
-
-        if(CSILK_ENABLE_HTTP3)
-          add_executable(fuzz_h3 fuzz/fuzz_h3.c)
-          target_compile_options(fuzz_h3 PRIVATE -fsanitize=fuzzer -std=c23)
-          target_link_options(fuzz_h3 PRIVATE -fsanitize=fuzzer)
-          target_link_libraries(fuzz_h3 csilk)
-        endif()
     endif()
   endif()
 
@@ -255,9 +248,6 @@ if(CSILK_BUILD_TESTS AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
           -DCSILK_USE_URING=${CSILK_USE_URING}
           -DCSILK_ENABLE_DB=${CSILK_ENABLE_DB}
           -DCSILK_ENABLE_MQ=${CSILK_ENABLE_MQ}
-          -DCSILK_ENABLE_GRPC=${CSILK_ENABLE_GRPC}
-          -DCSILK_ENABLE_PERM=${CSILK_ENABLE_PERM}
-          -DCSILK_ENABLE_HTTP3=${CSILK_ENABLE_HTTP3}
           -DCSILK_ENABLE_OBSERVABILITY=${CSILK_ENABLE_OBSERVABILITY}
           -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
           -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}

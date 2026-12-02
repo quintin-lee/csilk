@@ -43,15 +43,6 @@
 #ifdef CSILK_HAS_MQ
 #include "csilk/messaging/mq.h"
 #endif
-#ifdef CSILK_HAS_GRPC
-#include "csilk/protocols/grpc.h"
-#endif
-#ifdef CSILK_HAS_HTTP3
-#include "csilk/protocols/h3.h"
-#endif
-#ifdef CSILK_HAS_PERM
-#include "csilk/permission/perm.h"
-#endif
 #ifdef CSILK_HAS_OBSERVABILITY
 #include "csilk/observability/admin.h"
 #include "csilk/observability/flamegraph.h"

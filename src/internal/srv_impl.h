@@ -204,6 +204,7 @@ CSILK_INTERNAL int             _csilk_client_pending_io_inc(csilk_client_t* clie
 CSILK_INTERNAL int             _csilk_client_pending_io_dec(csilk_client_t* client);
 CSILK_INTERNAL void            _csilk_client_check_recycle(csilk_client_t* client);
 
+CSILK_INTERNAL void _csilk_h3_transport_spi_register(void);
 CSILK_INTERNAL void on_close(csilk_io_handle_t* handle);
 CSILK_INTERNAL void on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf);
 CSILK_INTERNAL void on_new_connection(csilk_io_stream_t* server_stream, int status);

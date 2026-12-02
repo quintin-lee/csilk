@@ -290,7 +290,7 @@ if(CSILK_ENABLE_MQ)
   )
 endif()
 
-# -- Optional module tests (Observability, gRPC, HTTP/3, Perm) --
+# -- Optional module tests (Observability) --
 set(CSILK_OBSERVABILITY_TESTS)
 if(CSILK_ENABLE_OBSERVABILITY)
   set(CSILK_OBSERVABILITY_TESTS
@@ -301,21 +301,6 @@ if(CSILK_ENABLE_OBSERVABILITY)
       test_apm_dashboard_route
       test_trace_circuit_breaker
   )
-endif()
-
-set(CSILK_GRPC_TESTS)
-if(CSILK_ENABLE_GRPC)
-  set(CSILK_GRPC_TESTS test_grpc test_grpc_gateway)
-endif()
-
-set(CSILK_HTTP3_TESTS)
-if(CSILK_ENABLE_HTTP3)
-  set(CSILK_HTTP3_TESTS test_h3 test_h3_worker test_h3_e2e test_http3_skeleton)
-endif()
-
-set(CSILK_PERMISSION_TESTS)
-if(CSILK_ENABLE_PERM)
-  set(CSILK_PERMISSION_TESTS test_perm test_perm_ext)
 endif()
 
 # -- Extra / integration tests --
@@ -347,9 +332,6 @@ set(CSILK_ALL_TEST_NAMES
     ${CSILK_REFLECTION_TESTS}
     ${CSILK_MESSAGING_TESTS}
     ${CSILK_OBSERVABILITY_TESTS}
-    ${CSILK_GRPC_TESTS}
-    ${CSILK_HTTP3_TESTS}
-    ${CSILK_PERMISSION_TESTS}
     ${CSILK_EXTRA_TESTS}
 )
 
@@ -428,18 +410,6 @@ endforeach()
 
 foreach(_name IN LISTS CSILK_OBSERVABILITY_TESTS)
     add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/observability/${_name}.c")
-endforeach()
-
-foreach(_name IN LISTS CSILK_GRPC_TESTS)
-    add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/grpc/${_name}.c")
-endforeach()
-
-foreach(_name IN LISTS CSILK_HTTP3_TESTS)
-    add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/http3/${_name}.c")
-endforeach()
-
-foreach(_name IN LISTS CSILK_PERMISSION_TESTS)
-    add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/permission/${_name}.c")
 endforeach()
 
 foreach(_name IN LISTS CSILK_EXTRA_TESTS)

@@ -103,37 +103,36 @@ struct csilk_h3_transport_s {
     void*                   wp;     /* worker_pool_t* (owning worker pool if any) */
 };
 
-CSILK_INTERNAL int _h3_send_quic_packets(csilk_h3_transport_t* t, struct csilk_h3_conn_s* conn);
+int _h3_send_quic_packets(csilk_h3_transport_t* t, struct csilk_h3_conn_s* conn);
 #ifdef CSILK_HAS_NGTCP2
-CSILK_INTERNAL int                     _h3_flush_http3_to_quic(struct csilk_h3_conn_s* conn);
-CSILK_INTERNAL struct csilk_h3_conn_s* _h3_new_conn(csilk_h3_transport_t*  t,
-                                                    const ngtcp2_cid*      dcid,
-                                                    const struct sockaddr* remote,
-                                                    socklen_t              remote_len);
-CSILK_INTERNAL void _h3_del_conn(csilk_h3_transport_t* t, struct csilk_h3_conn_s* c);
+int                     _h3_flush_http3_to_quic(struct csilk_h3_conn_s* conn);
+struct csilk_h3_conn_s* _h3_new_conn(csilk_h3_transport_t*  t,
+                                     const ngtcp2_cid*      dcid,
+                                     const struct sockaddr* remote,
+                                     socklen_t              remote_len);
+void                    _h3_del_conn(csilk_h3_transport_t* t, struct csilk_h3_conn_s* c);
 #endif
-CSILK_INTERNAL int _h3_process_datagram(csilk_h3_transport_t*  t,
-                                        const uint8_t*         buf,
-                                        size_t                 len,
-                                        const struct sockaddr* from,
-                                        socklen_t              fromlen);
-CSILK_INTERNAL csilk_h3_transport_t*
-                    csilk_h3_worker_transport_new(csilk_server_t* server, void* wp, int udp_fd);
-CSILK_INTERNAL void csilk_h3_worker_transport_destroy(csilk_h3_transport_t* t);
-CSILK_INTERNAL void csilk_h3_conn_close(csilk_client_t* client);
+int _h3_process_datagram(csilk_h3_transport_t*  t,
+                         const uint8_t*         buf,
+                         size_t                 len,
+                         const struct sockaddr* from,
+                         socklen_t              fromlen);
+csilk_h3_transport_t*
+     csilk_h3_worker_transport_new(csilk_server_t* server, void* wp, int udp_fd);
+void csilk_h3_worker_transport_destroy(csilk_h3_transport_t* t);
+void csilk_h3_conn_close(void* client);
 
 /* HTTP/3 Streaming response & backpressure */
-CSILK_INTERNAL int    csilk_h3_response_write(csilk_ctx_t* c, const uint8_t* data, size_t len);
-CSILK_INTERNAL void   csilk_h3_response_end(csilk_ctx_t* c);
-CSILK_INTERNAL size_t csilk_h3_response_get_write_queue_size(csilk_ctx_t* c);
-CSILK_INTERNAL int    csilk_h3_response_is_writable(csilk_ctx_t* c);
+int    csilk_h3_response_write(csilk_ctx_t* c, const uint8_t* data, size_t len);
+void   csilk_h3_response_end(csilk_ctx_t* c);
+size_t csilk_h3_response_get_write_queue_size(csilk_ctx_t* c);
+int    csilk_h3_response_is_writable(csilk_ctx_t* c);
 
 /* Stream mux tracking */
-CSILK_INTERNAL struct csilk_h3_stream_s* _h3_get_or_create_stream(struct csilk_h3_conn_s* c,
-                                                                  int64_t stream_id);
-CSILK_INTERNAL struct csilk_h3_stream_s* _h3_get_stream(struct csilk_h3_conn_s* c,
-                                                        int64_t                 stream_id);
-CSILK_INTERNAL void _h3_remove_stream(struct csilk_h3_conn_s* c, int64_t stream_id);
+struct csilk_h3_stream_s* _h3_get_or_create_stream(struct csilk_h3_conn_s* c,
+                                                   int64_t                 stream_id);
+struct csilk_h3_stream_s* _h3_get_stream(struct csilk_h3_conn_s* c, int64_t stream_id);
+void                      _h3_remove_stream(struct csilk_h3_conn_s* c, int64_t stream_id);
 
 #ifdef __cplusplus
 }

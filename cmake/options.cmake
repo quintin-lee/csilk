@@ -53,13 +53,12 @@ option(CSILK_DEPRECATE_CTX_TYPES "Enable compiler deprecation warnings for direc
 
 # ── Modular domain feature toggles ─────────────────────────────────────────
 # By default, csilk builds only the T1 Web Core (zero SQLite3 or libcurl hard
-# dependencies). Enable individual domain modules, -DCSILK_BUILD_STABLE=ON for
-# all T2 supported modules, or -DCSILK_BUILD_EXPERIMENTAL=ON for T3 modules.
-option(CSILK_BUILD_STABLE "Enable all T2 supported optional domain modules (DB, MQ, gRPC, Perm, Observability)" OFF)
-option(CSILK_BUILD_EXPERIMENTAL "Enable T3 experimental optional domain modules requiring external runtimes (HTTP/3)" OFF)
+# dependencies). Enable individual domain modules or -DCSILK_BUILD_STABLE=ON
+# for all T2 supported modules.
+option(CSILK_BUILD_STABLE "Enable all T2 supported optional domain modules (DB, MQ, Observability)" OFF)
 
 if(DEFINED CSILK_BUILD_FULL)
-    message(DEPRECATION "CSILK_BUILD_FULL is deprecated; use CSILK_BUILD_STABLE (and optionally CSILK_BUILD_EXPERIMENTAL) instead.")
+    message(DEPRECATION "CSILK_BUILD_FULL is deprecated; use CSILK_BUILD_STABLE instead.")
     if(CSILK_BUILD_FULL AND NOT CSILK_BUILD_STABLE)
         set(CSILK_BUILD_STABLE ON CACHE BOOL "Enable all T2 supported optional domain modules (deprecated CSILK_BUILD_FULL alias)" FORCE)
     endif()
@@ -67,10 +66,7 @@ endif()
 
 option(CSILK_ENABLE_DB            "Build database drivers, migrations, and connection pools (requires SQLite3)" ${CSILK_BUILD_STABLE})
 option(CSILK_ENABLE_MQ            "Build message queue, PubSub, and WAL" ${CSILK_BUILD_STABLE})
-option(CSILK_ENABLE_GRPC          "Build gRPC wire codec and HTTP/JSON transcoding gateway" ${CSILK_BUILD_STABLE})
-option(CSILK_ENABLE_PERM          "Build RBAC permission module" ${CSILK_BUILD_STABLE})
 option(CSILK_ENABLE_OBSERVABILITY "Build OTLP tracing, CPU flamegraph profiler, and Admin/APM dashboard" ${CSILK_BUILD_STABLE})
-option(CSILK_ENABLE_HTTP3         "Build ngtcp2/nghttp3 HTTP/3 QUIC transport (T3 experimental)" ${CSILK_BUILD_EXPERIMENTAL})
 
 # ── Configurable compile-time constants ────────────────────────────────────
 set(CSILK_HEADER_BUCKETS 16  CACHE STRING "Header hash-table bucket count")

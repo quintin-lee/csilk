@@ -4,13 +4,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "csilk/core/h3_spi.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/csilk.h"
 #include "csilk/protocols/h3.h"
-#include "csilk/test/test.h"
-#include "internal/srv_internal.h"
-#include "internal/srv_impl.h"
-#include "internal/ctx_internal.h"
-#include "modules/http3/http3_internal.h"
+#include "http3_internal.h"
 
 #ifdef CSILK_HAS_NGTCP2
 #include <openssl/ssl.h>
@@ -24,6 +22,12 @@ static int   g_h3_drain_callback_called = 0;
 static void* g_h3_drain_callback_data = NULL;
 #endif
 
+static const csilk_h3_transport_spi_t*
+_test_h3_spi(void)
+{
+    return (const csilk_h3_transport_spi_t*)csilk_plugin_get_capability(CSILK_CAP_H3_TRANSPORT_SPI);
+}
+
 static void
 _test_h3_order_handler(csilk_ctx_t* c)
 {
@@ -32,14 +36,15 @@ _test_h3_order_handler(csilk_ctx_t* c)
     if (auth) {
         snprintf(g_h3_received_auth, sizeof(g_h3_received_auth), "%s", auth);
     }
-    if (c->request.body && c->request.body_len > 0) {
+    size_t      body_len = 0;
+    const char* body = csilk_get_body(c, &body_len);
+    if (body && body_len > 0) {
         snprintf(g_h3_received_body,
                  sizeof(g_h3_received_body),
                  "%.*s",
-                 (int)(c->request.body_len < sizeof(g_h3_received_body) - 1
-                           ? c->request.body_len
-                           : sizeof(g_h3_received_body) - 1),
-                 (const char*)c->request.body);
+                 (int)(body_len < sizeof(g_h3_received_body) - 1 ? body_len
+                                                                 : sizeof(g_h3_received_body) - 1),
+                 body);
     }
     csilk_set_header(c, "Content-Type", "application/json");
     csilk_string(c, 201, "{\"status\":\"order_created\"}");
@@ -152,11 +157,14 @@ test_h3_alt_svc_and_listener_edge_cases(void)
     /* Alt-Svc null context and invalid ports */
     csilk_h3_inject_alt_svc_header(nullptr, 443);
 
-    csilk_ctx_t* ctx = csilk_test_ctx_new();
+    const csilk_h3_transport_spi_t* spi = _test_h3_spi();
+    assert(spi != NULL);
+    void*        client = spi->client_acquire(NULL, NULL, NULL);
+    csilk_ctx_t* ctx = spi->client_get_ctx(client);
     csilk_h3_inject_alt_svc_header(ctx, 0);
     const char* alt_svc = csilk_get_response_header(ctx, "Alt-Svc");
     assert(alt_svc != nullptr && strstr(alt_svc, "h3=\":443\"") != nullptr);
-    csilk_test_ctx_free(ctx);
+    spi->client_release(NULL, NULL, client);
 
     printf("test_h3_alt_svc_edge_cases: PASS\n");
 }
@@ -192,16 +200,17 @@ test_h3_alt_svc_header()
 {
     printf("Testing HTTP/3 Alt-Svc header injection...\n");
 
-    csilk_ctx_t*    ctx = csilk_test_ctx_new();
-    csilk_handler_t handlers[] = {nullptr};
-    csilk_test_ctx_set_handlers(ctx, handlers);
+    const csilk_h3_transport_spi_t* spi = _test_h3_spi();
+    assert(spi != NULL);
+    void*        client = spi->client_acquire(NULL, NULL, NULL);
+    csilk_ctx_t* ctx = spi->client_get_ctx(client);
 
     csilk_h3_inject_alt_svc_header(ctx, 443);
     const char* alt_svc = csilk_get_response_header(ctx, "Alt-Svc");
     assert(alt_svc != NULL);
     assert(strstr(alt_svc, "h3=\":443\"") != NULL);
 
-    csilk_test_ctx_free(ctx);
+    spi->client_release(NULL, NULL, client);
     printf("test_h3_alt_svc_header: PASS\n");
 }
 
@@ -303,19 +312,12 @@ test_h3_router_dispatch(void)
     csilk_server_t* server = csilk_server_new(router);
     assert(server != NULL);
 
-    csilk_client_t client;
-    memset(&client, 0, sizeof(client));
-    client.server = server;
-    client.protocol = CSILK_PROTO_HTTP3;
-    client.ctx._internal_client = &client;
-    client.ctx.server = server;
-    client.ctx.arena = csilk_arena_new(4096);
-    client.ctx.file_fd = -1;
-    client.ctx.handler_index = -1;
-    client.ctx.request_seq = 1;
-    client.ctx.write_high_water_mark = CSILK_WRITE_HWM_DEFAULT;
-    client.ctx.write_low_water_mark = CSILK_WRITE_LWM_DEFAULT;
-    client.ctx.max_write_buffer_size = CSILK_WRITE_MAX_BUFFER_DEFAULT;
+    const csilk_h3_transport_spi_t* spi = _test_h3_spi();
+    assert(spi != NULL);
+    void*        client = spi->client_acquire(server, NULL, NULL);
+    assert(client != NULL);
+    csilk_ctx_t* c = spi->client_get_ctx(client);
+    assert(c != NULL);
 
     csilk_h3_stream_data_t* sd = csilk_h3_stream_data_new(10);
     assert(sd != NULL);
@@ -340,20 +342,18 @@ test_h3_router_dispatch(void)
     sd->body_len = (uint32_t)strlen(req_body);
     sd->headers_complete = 1;
 
-    int rc = csilk_h3_dispatch_stream(&client, sd);
+    int rc = csilk_h3_dispatch_stream(client, sd);
     assert(rc == 0);
     assert(g_h3_handler_invoked == 1);
     assert(strcmp(g_h3_received_body, req_body) == 0);
     assert(strcmp(g_h3_received_auth, "Bearer quic_token_xyz") == 0);
-    assert(client.ctx.response.status == 201);
-    assert(client.ctx.response.body != NULL);
-    assert(strstr(client.ctx.response.body, "order_created") != NULL);
+    assert(spi->ctx_get_response_status(c) == 201);
+    const char* resp_body = spi->ctx_get_response_body(c, NULL);
+    assert(resp_body != NULL);
+    assert(strstr(resp_body, "order_created") != NULL);
 
     csilk_h3_stream_data_free(sd);
-    csilk_ctx_cleanup(&client.ctx);
-    if (client.ctx.arena) {
-        csilk_arena_free(client.ctx.arena);
-    }
+    spi->client_release(server, NULL, client);
     csilk_server_free(server);
     csilk_router_free(router);
 
@@ -493,20 +493,17 @@ test_h3_stream_mux(void)
     csilk_server_t* server = csilk_server_new(router);
     assert(server != NULL);
 
-    csilk_client_t client;
-    memset(&client, 0, sizeof(client));
-    client.server = server;
-    client.protocol = CSILK_PROTO_HTTP3;
-    client.h3_conn = &conn;
-    conn.client = &client;
+    const csilk_h3_transport_spi_t* spi = _test_h3_spi();
+    assert(spi != NULL);
+    void* client = spi->client_acquire(server, NULL, &conn);
+    assert(client != NULL);
+    conn.client = client;
 
     /* Concurrent stream 1: stream_id = 0 */
     csilk_h3_stream_data_t* sd0 = csilk_h3_stream_data_new(0);
     assert(sd0 != NULL);
-    csilk_ctx_t* ctx0 = calloc(1, sizeof(csilk_ctx_t));
+    csilk_ctx_t* ctx0 = spi->stream_ctx_new(client, 0);
     assert(ctx0 != NULL);
-    ctx0->arena = csilk_arena_new(4096);
-    _csilk_stream_ctx_init(ctx0, &client, 0);
     sd0->stream_ctx = ctx0;
     sd0->stream_ctx_owned = 1;
     snprintf(sd0->method, sizeof(sd0->method), "POST");
@@ -519,10 +516,8 @@ test_h3_stream_mux(void)
     /* Concurrent stream 2: stream_id = 4 */
     csilk_h3_stream_data_t* sd4 = csilk_h3_stream_data_new(4);
     assert(sd4 != NULL);
-    csilk_ctx_t* ctx4 = calloc(1, sizeof(csilk_ctx_t));
+    csilk_ctx_t* ctx4 = spi->stream_ctx_new(client, 4);
     assert(ctx4 != NULL);
-    ctx4->arena = csilk_arena_new(4096);
-    _csilk_stream_ctx_init(ctx4, &client, 4);
     sd4->stream_ctx = ctx4;
     sd4->stream_ctx_owned = 1;
     snprintf(sd4->method, sizeof(sd4->method), "POST");
@@ -533,26 +528,27 @@ test_h3_stream_mux(void)
     sd4->headers_complete = 1;
 
     /* Dispatch both concurrent streams */
-    int rc0 = csilk_h3_dispatch_stream(&client, sd0);
+    int rc0 = csilk_h3_dispatch_stream(client, sd0);
     assert(rc0 == 0);
-    assert(ctx0->response.status == 201);
-    assert(ctx0->stream_id == 0);
+    assert(spi->ctx_get_response_status(ctx0) == 201);
+    assert(spi->ctx_get_stream_id(ctx0) == 0);
 
-    int rc4 = csilk_h3_dispatch_stream(&client, sd4);
+    int rc4 = csilk_h3_dispatch_stream(client, sd4);
     assert(rc4 == 0);
-    assert(ctx4->response.status == 201);
-    assert(ctx4->stream_id == 4);
+    assert(spi->ctx_get_response_status(ctx4) == 201);
+    assert(spi->ctx_get_stream_id(ctx4) == 4);
 
     /* Verify stream contexts are independent and did not clobber each other */
     assert(ctx0 != ctx4);
-    assert(ctx0->stream_id == 0);
-    assert(ctx4->stream_id == 4);
+    assert(spi->ctx_get_stream_id(ctx0) == 0);
+    assert(spi->ctx_get_stream_id(ctx4) == 4);
 
     /* Destroying stream 0 does not invalidate stream 4 */
     csilk_h3_stream_data_free(sd0);
-    assert(ctx4->response.status == 201);
+    assert(spi->ctx_get_response_status(ctx4) == 201);
 
     csilk_h3_stream_data_free(sd4);
+    spi->client_release(server, NULL, client);
 
     csilk_server_free(server);
     csilk_router_free(router);
@@ -600,11 +596,11 @@ test_h3_response_streaming_and_backpressure(void)
     assert(s != NULL);
     conn.nghttp3_conn = s;
 
-    csilk_client_t client;
-    memset(&client, 0, sizeof(client));
-    client.protocol = CSILK_PROTO_HTTP3;
-    client.h3_conn = &conn;
-    conn.client = &client;
+    const csilk_h3_transport_spi_t* spi = _test_h3_spi();
+    assert(spi != NULL);
+    void* client = spi->client_acquire(NULL, NULL, &conn);
+    assert(client != NULL);
+    conn.client = client;
 
     /* 2. Create client session to feed a request on stream 0 */
     nghttp3_conn*     cl = NULL;
@@ -662,7 +658,7 @@ test_h3_response_streaming_and_backpressure(void)
     memset(chunk1, 'X', sizeof(chunk1));
     rc = csilk_response_write(ctx, chunk1, sizeof(chunk1));
     assert(rc == 1); /* writable */
-    assert(ctx->write_paused == 0);
+    assert(spi->ctx_is_write_paused(ctx) == 0);
     assert(csilk_response_is_writable(ctx) == 1);
     assert(csilk_response_get_write_queue_size(ctx) == 50);
 
@@ -671,7 +667,7 @@ test_h3_response_streaming_and_backpressure(void)
     memset(chunk2, 'Y', sizeof(chunk2));
     rc = csilk_response_write(ctx, chunk2, sizeof(chunk2));
     assert(rc == 0); /* backpressure active! */
-    assert(ctx->write_paused == 1);
+    assert(spi->ctx_is_write_paused(ctx) == 1);
     assert(csilk_response_is_writable(ctx) == 0);
     assert(csilk_response_get_write_queue_size(ctx) == 110);
     assert(g_h3_drain_callback_called == 0);
@@ -702,7 +698,7 @@ test_h3_response_streaming_and_backpressure(void)
 
     /* Queue drops to 38 (<= 40 Low Water Mark): drain callback must trigger */
     assert(csilk_response_get_write_queue_size(ctx) == 38);
-    assert(ctx->write_paused == 0);
+    assert(spi->ctx_is_write_paused(ctx) == 0);
     assert(csilk_response_is_writable(ctx) == 1);
     assert(g_h3_drain_callback_called == 1);
     assert(g_h3_drain_callback_data == &custom_data);
@@ -714,6 +710,7 @@ test_h3_response_streaming_and_backpressure(void)
     nghttp3_conn_del(cl);
     nghttp3_conn_close_stream(s, 0, NGHTTP3_H3_NO_ERROR);
     csilk_h3_session_destroy(s);
+    spi->client_release(NULL, NULL, client);
 
     printf("test_h3_response_streaming_and_backpressure: PASS\n");
 }
@@ -744,7 +741,9 @@ static void
 test_h3_response_ops_registered(void)
 {
     printf("Testing HTTP/3 response ops registration at module load...\n");
-    const csilk_h3_response_ops_t* ops = _csilk_get_h3_response_ops();
+    const csilk_h3_transport_spi_t* spi = _test_h3_spi();
+    assert(spi != NULL);
+    const csilk_h3_response_ops_t* ops = spi->get_response_ops();
     assert(ops != NULL);
     assert(ops->write != NULL);
     assert(ops->end != NULL);

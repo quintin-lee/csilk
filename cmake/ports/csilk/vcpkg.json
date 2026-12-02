@@ -23,7 +23,7 @@
   ],
   "features": {
     "full": {
-      "description": "Enable all supported optional domain modules (DB, MQ, gRPC, Perm, Observability)",
+      "description": "Enable all supported optional domain modules (DB, MQ, Observability)",
       "dependencies": [
         "sqlite3"
       ]
@@ -36,12 +36,6 @@
     },
     "mq": {
       "description": "Message queue, PubSub, and WAL"
-    },
-    "grpc": {
-      "description": "gRPC wire codec and HTTP/JSON transcoding gateway"
-    },
-    "perm": {
-      "description": "RBAC permission module"
     },
     "observability": {
       "description": "OTLP tracing, CPU flamegraph profiler, and Admin/APM dashboard"

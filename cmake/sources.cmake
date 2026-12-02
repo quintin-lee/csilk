@@ -60,6 +60,7 @@ set(CSILK_SERVER_SOURCES
     src/http/server/connection_timer.c
     src/http/server/connection_close.c
     src/http/server/connection_io.c
+    src/http/server/h3_transport_spi.c
     src/http/server/server_lifecycle.c
     src/http/server/server_spa.c
     src/http/server/server_shutdown.c
@@ -116,13 +117,6 @@ set(CSILK_HTTP2_SOURCES
     src/http/h2/h2_response.c
 )
 
-# ── HTTP/3 Module (ngtcp2 & nghttp3 QUIC adapter, optional) ───────────────
-set(CSILK_HTTP3_SOURCES
-    src/modules/http3/h3.c
-    src/modules/http3/h3_session.c
-    src/modules/http3/http3.c
-)
-
 # ── Database Module ───────────────────────────────────────────────────────
 set(CSILK_DB_SOURCES
     src/modules/db/db.c
@@ -145,18 +139,6 @@ set(CSILK_PROTOCOLS_SOURCES
     src/http/openapi/openapi_gen.c
     src/http/openapi/swagger_serve.c
     src/app/middleware/sse.c
-)
-
-# ── gRPC Module (gRPC wire codec & gateway, optional) ────────────────────
-set(CSILK_GRPC_SOURCES
-    src/modules/grpc/grpc.c
-    src/modules/grpc/grpc_gateway.c
-)
-
-# ── Permission Module ─────────────────────────────────────────────────────
-set(CSILK_PERMISSION_SOURCES
-    src/modules/permission/perm.c
-    src/modules/permission/simple.c
 )
 
 # ── Middleware Module ─────────────────────────────────────────────────────
@@ -229,15 +211,6 @@ set(CSILK_SOURCES
     ${CSILK_REFLECTION_SOURCES}
     ${CSILK_APP_SOURCES}
 )
-if(CSILK_ENABLE_HTTP3)
-  list(APPEND CSILK_SOURCES ${CSILK_HTTP3_SOURCES})
-endif()
-if(CSILK_ENABLE_GRPC)
-  list(APPEND CSILK_SOURCES ${CSILK_GRPC_SOURCES})
-endif()
-if(CSILK_ENABLE_PERM)
-  list(APPEND CSILK_SOURCES ${CSILK_PERMISSION_SOURCES})
-endif()
 if(CSILK_ENABLE_DB)
   list(APPEND CSILK_SOURCES ${CSILK_DB_SOURCES})
 endif()

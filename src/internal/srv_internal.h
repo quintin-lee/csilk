@@ -217,6 +217,8 @@ typedef struct csilk_runtime_config_s {
     _Atomic(unsigned int) backpressure_max_latency_us;
 } csilk_runtime_config_t;
 
+#ifndef CSILK_H3_RESPONSE_OPS_DEFINED
+#define CSILK_H3_RESPONSE_OPS_DEFINED
 /**
  * @brief Transport operations table for HTTP/3 streaming responses.
  *
@@ -230,6 +232,7 @@ typedef struct {
     size_t (*get_write_queue_size)(csilk_ctx_t* c);
     int (*is_writable)(csilk_ctx_t* c);
 } csilk_h3_response_ops_t;
+#endif
 
 /**
  * @brief HTTP runtime operations table registered by csilk_http.

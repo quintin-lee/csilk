@@ -32,9 +32,6 @@ function(csilk_compile_setup TARGET)
       "$<$<BOOL:${CSILK_USE_URING_ONLY}>:CSILK_USE_URING>"
       "$<$<BOOL:${CSILK_ENABLE_DB}>:CSILK_HAS_DB=1>"
       "$<$<BOOL:${CSILK_ENABLE_MQ}>:CSILK_HAS_MQ=1>"
-      "$<$<BOOL:${CSILK_ENABLE_GRPC}>:CSILK_HAS_GRPC=1>"
-      "$<$<BOOL:${CSILK_ENABLE_PERM}>:CSILK_HAS_PERM=1>"
-      "$<$<BOOL:${CSILK_ENABLE_HTTP3}>:CSILK_HAS_HTTP3=1>"
       "$<$<BOOL:${CSILK_ENABLE_OBSERVABILITY}>:CSILK_HAS_OBSERVABILITY=1>"
       "CSILK_HEADER_BUCKETS=${CSILK_HEADER_BUCKETS}"
       "CSILK_MAX_PARAMS=${CSILK_MAX_PARAMS}"
@@ -241,21 +238,12 @@ csilk_add_module(csilk_runtime CSILK_RUNTIME_LAYER_SOURCES "csilk-runtime")
 csilk_add_module(csilk_http CSILK_HTTP_LAYER_SOURCES "csilk-http")
 csilk_add_module(csilk_app CSILK_APP_LAYER_SOURCES "csilk-app")
 
-# ── Optional Feature Modules (Controlled via CSILK_ENABLE_* / CSILK_BUILD_STABLE / CSILK_BUILD_EXPERIMENTAL) ──
-if(CSILK_ENABLE_HTTP3)
-  csilk_add_module(csilk_h3 CSILK_HTTP3_SOURCES "csilk-h3")
-endif()
-if(CSILK_ENABLE_GRPC)
-  csilk_add_module(csilk_grpc CSILK_GRPC_SOURCES "csilk-grpc")
-endif()
+# ── Optional Feature Modules (Controlled via CSILK_ENABLE_* / CSILK_BUILD_STABLE) ──
 if(CSILK_ENABLE_MQ)
   csilk_add_module(csilk_mq CSILK_MQ_SOURCES "csilk-mq")
 endif()
 if(CSILK_ENABLE_DB)
   csilk_add_module(csilk_db CSILK_DB_SOURCES "csilk-db")
-endif()
-if(CSILK_ENABLE_PERM)
-  csilk_add_module(csilk_permission CSILK_PERMISSION_SOURCES "csilk-permission")
 endif()
 if(CSILK_ENABLE_OBSERVABILITY)
   csilk_add_module(csilk_observability CSILK_OBSERVABILITY_SOURCES "csilk-observability")
@@ -323,17 +311,6 @@ csilk_link_module(csilk_app
     Threads::Threads
 )
 
-if(CSILK_ENABLE_HTTP3)
-  csilk_link_module(csilk_h3
-      csilk_runtime
-      csilk_http
-      OpenSSL::SSL
-      OpenSSL::Crypto
-  )
-  if(TARGET csilk::ngtcp2 AND TARGET csilk::nghttp3)
-    csilk_link_module(csilk_h3 csilk::ngtcp2 csilk::nghttp3)
-  endif()
-endif()
 if(CSILK_ENABLE_MQ)
   if(TARGET csilk::libuv)
     csilk_link_module(csilk_mq csilk_http csilk_runtime csilk::libuv)
@@ -348,12 +325,6 @@ if(CSILK_ENABLE_DB)
       csilk_link_module(csilk_db ${DB_TARGET})
     endif()
   endforeach()
-endif()
-if(CSILK_ENABLE_PERM)
-  csilk_link_module(csilk_permission csilk_http csilk_runtime csilk_base)
-endif()
-if(CSILK_ENABLE_GRPC)
-  csilk_link_module(csilk_grpc csilk_app csilk_http csilk_runtime csilk_base)
 endif()
 if(CSILK_ENABLE_OBSERVABILITY)
   csilk_link_module(csilk_observability csilk_app csilk_http csilk_runtime csilk_base Threads::Threads)
@@ -388,15 +359,6 @@ set(CSILK_ENABLED_MODULES
     csilk_base
     yyjson
 )
-if(CSILK_ENABLE_GRPC)
-  list(APPEND CSILK_ENABLED_MODULES csilk_grpc)
-endif()
-if(CSILK_ENABLE_HTTP3)
-  list(APPEND CSILK_ENABLED_MODULES csilk_h3)
-endif()
-if(CSILK_ENABLE_PERM)
-  list(APPEND CSILK_ENABLED_MODULES csilk_permission)
-endif()
 if(CSILK_ENABLE_DB)
   list(APPEND CSILK_ENABLED_MODULES csilk_db)
 endif()
@@ -430,14 +392,6 @@ else()
     target_link_libraries(csilk INTERFACE csilk::libuv)
   endif()
 endif()
-if(CSILK_ENABLE_HTTP3)
-  if(TARGET csilk::ngtcp2)
-    target_link_libraries(csilk INTERFACE csilk::ngtcp2)
-  endif()
-  if(TARGET csilk::nghttp3)
-    target_link_libraries(csilk INTERFACE csilk::nghttp3)
-  endif()
-endif()
 target_include_directories(csilk INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
@@ -465,9 +419,6 @@ if(CSILK_BUILD_SHARED)
         target_link_libraries(csilk_shared PRIVATE ${_db_target})
       endif()
     endforeach()
-  endif()
-  if(CSILK_ENABLE_HTTP3 AND TARGET csilk::ngtcp2 AND TARGET csilk::nghttp3)
-    target_link_libraries(csilk_shared PRIVATE csilk::ngtcp2 csilk::nghttp3)
   endif()
   if(TARGET csilk::yaml)
     target_link_libraries(csilk_shared PRIVATE csilk::yaml)

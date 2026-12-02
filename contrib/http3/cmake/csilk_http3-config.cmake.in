@@ -1,0 +1,15 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(csilk)
+find_dependency(OpenSSL)
+find_dependency(Threads)
+
+include("${CMAKE_CURRENT_LIST_DIR}/csilk_http3-targets.cmake")
+
+if(TARGET csilk_http3::h3 AND NOT TARGET csilk_http3::http3)
+  add_library(csilk_http3::http3 INTERFACE IMPORTED)
+  target_link_libraries(csilk_http3::http3 INTERFACE csilk_http3::h3)
+endif()
+
+check_required_components(csilk_http3)

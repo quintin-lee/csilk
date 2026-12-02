@@ -323,7 +323,7 @@ void csilk_h3_stream_data_free(csilk_h3_stream_data_t* sd);
  * @param sd      The completed stream data (headers_complete must be 1).
  * @return 0 on success, -1 if stream data is incomplete or client is NULL.
  */
-int csilk_h3_dispatch_stream(csilk_client_t* client, csilk_h3_stream_data_t* sd);
+int csilk_h3_dispatch_stream(void* client, csilk_h3_stream_data_t* sd);
 
 /**
  * @brief Submit an HTTP/3 response for a completed request context.

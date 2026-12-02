@@ -18,11 +18,11 @@
  * @copyright MIT License
  */
 
-#include "csilk/protocols/h3.h"
+#include "csilk/core/h3_spi.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/csilk.h"
+#include "csilk/protocols/h3.h"
 #include "http3_internal.h"
-#include "internal/srv_internal.h"
-#include "internal/srv_impl.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -35,8 +35,6 @@
 
 #include "h3_compat.h"
 
-static _Thread_local char g_h3_worker_recv_buf[65536];
-
 static const csilk_h3_response_ops_t g_h3_response_ops = {
     .write = csilk_h3_response_write,
     .end = csilk_h3_response_end,
@@ -44,14 +42,23 @@ static const csilk_h3_response_ops_t g_h3_response_ops = {
     .is_writable = csilk_h3_response_is_writable,
 };
 
+static const csilk_h3_transport_spi_t*
+_h3_spi(void)
+{
+    return (const csilk_h3_transport_spi_t*)csilk_plugin_get_capability(CSILK_CAP_H3_TRANSPORT_SPI);
+}
+
 static void
 _h3_register_response_ops(void)
 {
-    _csilk_register_h3_response_ops(&g_h3_response_ops);
+    const csilk_h3_transport_spi_t* spi = _h3_spi();
+    if (spi && spi->register_response_ops) {
+        spi->register_response_ops(&g_h3_response_ops);
+    }
 }
 
 #if defined(__GNUC__) || defined(__clang__)
-__attribute__((constructor)) static void
+__attribute__((constructor(200))) static void
 _csilk_h3_response_ops_constructor(void)
 {
     _h3_register_response_ops();
@@ -354,7 +361,7 @@ _h3_find_conn(csilk_h3_transport_t* t, const uint8_t* dcid, size_t dcid_len)
 /**
  * @brief Allocate and register a new QUIC connection.
  */
-CSILK_INTERNAL struct csilk_h3_conn_s*
+struct csilk_h3_conn_s*
 _h3_new_conn(csilk_h3_transport_t*  t,
              const ngtcp2_cid*      dcid,
              const struct sockaddr* remote,
@@ -375,48 +382,10 @@ _h3_new_conn(csilk_h3_transport_t*  t,
     c->stream_count = 0;
     c->transport = t;
 
-    worker_pool_t*  wp = (worker_pool_t*)t->wp;
-    csilk_server_t* srv = (csilk_server_t*)t->server;
-    if (wp) {
-        c->client = pool_get(wp);
-        if (c->client) {
-            csilk_client_t* cl = (csilk_client_t*)c->client;
-            cl->protocol = CSILK_PROTO_HTTP3;
-            cl->h3_conn = c;
-            cl->server = srv;
-            cl->owner_pool = wp;
-            cl->ctx._internal_client = cl;
-            cl->ctx.server = srv;
-            cl->ctx.arena = pool_get_arena(wp);
-            cl->ctx.file_fd = -1;
-            cl->ctx.handler_index = -1;
-            cl->ctx.request_seq = 1;
-            cl->ctx.write_high_water_mark = CSILK_WRITE_HWM_DEFAULT;
-            cl->ctx.write_low_water_mark = CSILK_WRITE_LWM_DEFAULT;
-            cl->ctx.max_write_buffer_size = CSILK_WRITE_MAX_BUFFER_DEFAULT;
-            _csilk_conn_set_state(cl, CSILK_CONN_ACCEPTED);
-            if (srv) {
-                client_list_add(srv, cl);
-            }
-        }
-    } else {
-        c->client = calloc(1, sizeof(csilk_client_t));
-        if (c->client) {
-            csilk_client_t* cl = (csilk_client_t*)c->client;
-            cl->protocol = CSILK_PROTO_HTTP3;
-            cl->h3_conn = c;
-            cl->server = srv;
-            cl->ctx._internal_client = cl;
-            cl->ctx.server = srv;
-            cl->ctx.arena = csilk_arena_new(4096);
-            cl->ctx.file_fd = -1;
-            cl->ctx.handler_index = -1;
-            cl->ctx.request_seq = 1;
-            cl->ctx.write_high_water_mark = CSILK_WRITE_HWM_DEFAULT;
-            cl->ctx.write_low_water_mark = CSILK_WRITE_LWM_DEFAULT;
-            cl->ctx.max_write_buffer_size = CSILK_WRITE_MAX_BUFFER_DEFAULT;
-            _csilk_conn_set_state(cl, CSILK_CONN_ACCEPTED);
-        }
+    csilk_server_t*                 srv = (csilk_server_t*)t->server;
+    const csilk_h3_transport_spi_t* spi = _h3_spi();
+    if (spi && spi->client_acquire) {
+        c->client = spi->client_acquire(srv, t->wp, c);
     }
     c->dcid_len = dcid->datalen;
     if (dcid->datalen > 0) {
@@ -440,12 +409,12 @@ _h3_new_conn(csilk_h3_transport_t*  t,
 }
 
 /* Forward. */
-CSILK_INTERNAL int _h3_send_quic_packets(csilk_h3_transport_t* t, struct csilk_h3_conn_s* conn);
+int _h3_send_quic_packets(csilk_h3_transport_t* t, struct csilk_h3_conn_s* conn);
 
 /**
  * @brief Unregister and free a QUIC connection.
  */
-CSILK_INTERNAL void
+void
 _h3_del_conn(csilk_h3_transport_t* t, struct csilk_h3_conn_s* c)
 {
     if (!c) {
@@ -476,30 +445,11 @@ _h3_del_conn(csilk_h3_transport_t* t, struct csilk_h3_conn_s* c)
         c->ssl = NULL;
     }
 
-    worker_pool_t*  wp = (worker_pool_t*)t->wp;
-    csilk_server_t* srv = (csilk_server_t*)t->server;
-
+    csilk_server_t*                 srv = (csilk_server_t*)t->server;
+    const csilk_h3_transport_spi_t* spi = _h3_spi();
     if (c->client) {
-        csilk_client_t* cl = (csilk_client_t*)c->client;
-        _csilk_conn_set_state(cl, CSILK_CONN_CLOSING);
-        _csilk_conn_set_state(cl, CSILK_CONN_CLOSED);
-        if (wp) {
-            if (srv) {
-                client_list_remove(srv, cl);
-            }
-            if (cl->ctx.arena) {
-                pool_put_arena(wp, cl->ctx.arena);
-                cl->ctx.arena = NULL;
-            }
-            csilk_ctx_cleanup(&cl->ctx);
-            pool_put(wp, cl);
-        } else {
-            if (cl->ctx.arena) {
-                csilk_arena_free(cl->ctx.arena);
-                cl->ctx.arena = NULL;
-            }
-            csilk_ctx_cleanup(&cl->ctx);
-            free(cl);
+        if (spi && spi->client_release) {
+            spi->client_release(srv, t->wp, c->client);
         }
         c->client = NULL;
     }
@@ -508,13 +458,8 @@ _h3_del_conn(csilk_h3_transport_t* t, struct csilk_h3_conn_s* c)
     for (int i = 0; i < CSILK_H3_MAX_STREAMS; i++) {
         if (c->streams[i].state != 0) {
             csilk_ctx_t* sctx = (csilk_ctx_t*)c->streams[i].ctx;
-            if (sctx) {
-                csilk_ctx_cleanup(sctx);
-                if (sctx->arena) {
-                    csilk_arena_free(sctx->arena);
-                    sctx->arena = NULL;
-                }
-                free(sctx);
+            if (sctx && spi && spi->stream_ctx_free) {
+                spi->stream_ctx_free(sctx);
                 c->streams[i].ctx = NULL;
             }
             c->streams[i].state = 0;
@@ -1264,7 +1209,7 @@ csilk_h3_transport_destroy(csilk_h3_transport_t* t)
     free(t);
 }
 
-CSILK_INTERNAL csilk_h3_transport_t*
+csilk_h3_transport_t*
 csilk_h3_worker_transport_new(csilk_server_t* server, void* wp, int udp_fd)
 {
     _h3_register_response_ops();
@@ -1278,14 +1223,15 @@ csilk_h3_worker_transport_new(csilk_server_t* server, void* wp, int udp_fd)
 #ifdef CSILK_HAS_NGTCP2
     t->udp_nonblocking = 1;
     _h3_init_crypto_vtable();
-    if (server && server->h3_state) {
-        t->ssl_ctx = (SSL_CTX*)server->h3_state->ssl_ctx;
+    const csilk_h3_transport_spi_t* spi = _h3_spi();
+    if (server && spi && spi->server_get_ssl_ctx) {
+        t->ssl_ctx = (SSL_CTX*)spi->server_get_ssl_ctx(server);
     }
 #endif
     return t;
 }
 
-CSILK_INTERNAL void
+void
 csilk_h3_worker_transport_destroy(csilk_h3_transport_t* t)
 {
     if (!t) {
@@ -1304,15 +1250,16 @@ csilk_h3_worker_transport_destroy(csilk_h3_transport_t* t)
     free(t);
 }
 
-CSILK_INTERNAL void
-csilk_h3_conn_close(csilk_client_t* client)
+void
+csilk_h3_conn_close(void* client)
 {
-    if (!client || !client->h3_conn) {
+    const csilk_h3_transport_spi_t* spi = _h3_spi();
+    if (!client || !spi || !spi->client_get_h3_conn) {
         return;
     }
 #ifdef CSILK_HAS_NGTCP2
-    struct csilk_h3_conn_s* c = (struct csilk_h3_conn_s*)client->h3_conn;
-    if (c->transport) {
+    struct csilk_h3_conn_s* c = (struct csilk_h3_conn_s*)spi->client_get_h3_conn(client);
+    if (c && c->transport) {
         _h3_del_conn(c->transport, c);
     }
 #endif
@@ -1431,68 +1378,30 @@ csilk_h3_quic_tls_new(SSL_CTX* ssl_ctx)
 }
 #endif /* CSILK_HAS_NGTCP2 */
 
-#ifndef CSILK_USE_URING
 static void
-on_worker_h3_uv_alloc(csilk_io_handle_t* handle, size_t suggested_size, csilk_io_buf_t* buf)
+_h3_worker_on_datagram(void*                  wp,
+                       const uint8_t*         data,
+                       size_t                 len,
+                       const struct sockaddr* addr,
+                       socklen_t              addrlen)
 {
-    (void)handle;
-    (void)suggested_size;
-    buf->base = g_h3_worker_recv_buf;
-    buf->len = sizeof(g_h3_worker_recv_buf);
+    const csilk_h3_transport_spi_t* spi = _h3_spi();
+    if (!spi || !spi->worker_get_h3_transport) {
+        return;
+    }
+    void* wt = spi->worker_get_h3_transport(wp);
+    if (!wt) {
+        return;
+    }
+    _h3_process_datagram((struct csilk_h3_transport_s*)wt, data, len, addr, addrlen);
 }
-
-static void
-on_worker_h3_uv_recv(csilk_io_udp_t*        handle,
-                     ssize_t                nread,
-                     const csilk_io_buf_t*  buf,
-                     const struct sockaddr* addr,
-                     unsigned int           flags)
-{
-    (void)flags;
-    if (nread <= 0 || !addr || !buf || !buf->base) {
-        return;
-    }
-    worker_pool_t* wp = (worker_pool_t*)handle->data;
-    if (!wp || !wp->h3_transport) {
-        return;
-    }
-    socklen_t addrlen =
-        (addr->sa_family == AF_INET6) ? sizeof(struct sockaddr_in6) : sizeof(struct sockaddr_in);
-    _h3_process_datagram((struct csilk_h3_transport_s*)wp->h3_transport,
-                         (const uint8_t*)buf->base,
-                         (size_t)nread,
-                         addr,
-                         addrlen);
-}
-#else
-static void
-on_worker_h3_recv_uring(csilk_io_udp_t*        handle,
-                        size_t                 nread,
-                        const csilk_io_buf_t*  buf,
-                        const struct sockaddr* addr)
-{
-    if (nread == 0 || !addr || !buf || !buf->base) {
-        return;
-    }
-    worker_pool_t* wp = (worker_pool_t*)handle->data;
-    if (!wp || !wp->h3_transport) {
-        return;
-    }
-    socklen_t addrlen =
-        (addr->sa_family == AF_INET6) ? sizeof(struct sockaddr_in6) : sizeof(struct sockaddr_in);
-    _h3_process_datagram((struct csilk_h3_transport_s*)wp->h3_transport,
-                         (const uint8_t*)buf->base,
-                         nread,
-                         addr,
-                         addrlen);
-}
-#endif
 
 static int
-_h3_worker_init_cb(csilk_server_t* server, void* wp_arg, csilk_io_loop_t* loop)
+_h3_worker_init_cb(csilk_server_t* server, void* wp, csilk_io_loop_t* loop)
 {
-    worker_pool_t* wp = (worker_pool_t*)wp_arg;
-    if (!server || !server->h3_state || server->h3_state->port <= 0 || !wp || !loop) {
+    const csilk_h3_transport_spi_t* spi = _h3_spi();
+    int                             port = (spi && spi->server_get_port) ? spi->server_get_port(server) : 0;
+    if (!server || port <= 0 || !wp || !loop || !spi) {
         return 0;
     }
 #ifndef _WIN32
@@ -1506,9 +1415,10 @@ _h3_worker_init_cb(csilk_server_t* server, void* wp_arg, csilk_io_loop_t* loop)
 #else
     fd = socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
 #endif
+    int worker_index = spi->worker_get_index ? spi->worker_get_index(wp) : 0;
     if (fd < 0) {
         CSILK_LOG_E("Server: worker %d failed to create HTTP/3 UDP socket: %s",
-                    wp->worker_index,
+                    worker_index,
                     strerror(errno));
         return -1;
     }
@@ -1520,10 +1430,10 @@ _h3_worker_init_cb(csilk_server_t* server, void* wp_arg, csilk_io_loop_t* loop)
 #endif
 
 #if defined(__linux__) && defined(SO_INCOMING_CPU)
-    if (wp->worker_index >= 0) {
+    if (worker_index >= 0) {
         long num_cores = sysconf(_SC_NPROCESSORS_ONLN);
         if (num_cores > 0) {
-            int cpu = (int)(wp->worker_index % num_cores);
+            int cpu = (int)(worker_index % num_cores);
             setsockopt(fd, SOL_SOCKET, SO_INCOMING_CPU, &cpu, sizeof(cpu));
         }
     }
@@ -1532,38 +1442,32 @@ _h3_worker_init_cb(csilk_server_t* server, void* wp_arg, csilk_io_loop_t* loop)
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof(addr));
     addr.sin_family = AF_INET;
-    addr.sin_port = htons((uint16_t)server->h3_state->port);
+    addr.sin_port = htons((uint16_t)port);
     addr.sin_addr.s_addr = htonl(INADDR_ANY);
     if (bind(fd, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
         CSILK_LOG_E("Server: worker %d failed to bind HTTP/3 UDP port %d: %s",
-                    wp->worker_index,
-                    server->h3_state->port,
+                    worker_index,
+                    port,
                     strerror(errno));
         close(fd);
         return -1;
     }
 
-    wp->h3_transport = csilk_h3_worker_transport_new(server, wp, fd);
-    if (!wp->h3_transport) {
+    csilk_h3_transport_t* wt = csilk_h3_worker_transport_new(server, wp, fd);
+    if (!wt) {
         close(fd);
         return -1;
     }
+    spi->worker_set_h3_transport(wp, wt);
 
-#ifdef CSILK_USE_URING
-    csilk_io_udp_init(loop, &wp->h3_udp_handle);
-    wp->h3_udp_handle.data = wp;
-    csilk_io_udp_open(&wp->h3_udp_handle, fd);
-    csilk_io_udp_recv_start(&wp->h3_udp_handle, on_worker_h3_recv_uring);
-#else
-    csilk_io_udp_init(loop, &wp->h3_udp_handle);
-    wp->h3_udp_handle.data = wp;
-    csilk_io_udp_open(&wp->h3_udp_handle, (csilk_io_os_sock_t)fd);
-    csilk_io_udp_recv_start_raw(&wp->h3_udp_handle, on_worker_h3_uv_alloc, on_worker_h3_uv_recv);
-#endif
-    wp->h3_udp_active = true;
-    CSILK_LOG_I("Server: worker %d listening for HTTP/3 on UDP port %d",
-                wp->worker_index,
-                server->h3_state->port);
+    if (spi->worker_udp_start(wp, loop, fd, _h3_worker_on_datagram) != 0) {
+        spi->worker_set_h3_transport(wp, NULL);
+        wt->udp_fd = -1;
+        csilk_h3_worker_transport_destroy(wt);
+        close(fd);
+        return -1;
+    }
+    CSILK_LOG_I("Server: worker %d listening for HTTP/3 on UDP port %d", worker_index, port);
     return 0;
 #else
     return 0;
@@ -1571,49 +1475,50 @@ _h3_worker_init_cb(csilk_server_t* server, void* wp_arg, csilk_io_loop_t* loop)
 }
 
 static void
-_h3_worker_stop_cb(void* wp_arg)
+_h3_worker_stop_cb(void* wp)
 {
-    worker_pool_t* wp = (worker_pool_t*)wp_arg;
-    if (!wp) {
+    const csilk_h3_transport_spi_t* spi = _h3_spi();
+    if (!wp || !spi) {
         return;
     }
-    if (wp->h3_udp_active) {
-#ifdef CSILK_USE_URING
-        csilk_io_udp_recv_stop(&wp->h3_udp_handle);
-        csilk_io_udp_close(&wp->h3_udp_handle);
-#else
-        csilk_io_udp_recv_stop(&wp->h3_udp_handle);
-        csilk_io_close((csilk_io_handle_t*)&wp->h3_udp_handle, NULL);
-#endif
-        wp->h3_udp_active = false;
+    if (spi->worker_udp_stop) {
+        spi->worker_udp_stop(wp);
     }
-    if (wp->h3_transport) {
-        struct csilk_h3_transport_s* wt = (struct csilk_h3_transport_s*)wp->h3_transport;
-        wt->udp_fd = -1; /* Owned & closed by wp->h3_udp_handle */
+    void* wt_raw = spi->worker_get_h3_transport ? spi->worker_get_h3_transport(wp) : NULL;
+    if (wt_raw) {
+        struct csilk_h3_transport_s* wt = (struct csilk_h3_transport_s*)wt_raw;
+        wt->udp_fd = -1; /* Owned & closed by wp UDP handle */
         csilk_h3_worker_transport_destroy(wt);
-        wp->h3_transport = NULL;
+        spi->worker_set_h3_transport(wp, NULL);
     }
 }
 
 static void
 _csilk_h3_server_teardown(csilk_server_t* server)
 {
-    if (!server || !server->h3_state) {
+    const csilk_h3_transport_spi_t* spi = _h3_spi();
+    if (!server || !spi) {
         return;
     }
-    if (server->h3_state->transport) {
-        csilk_h3_transport_destroy((csilk_h3_transport_t*)server->h3_state->transport);
-        server->h3_state->transport = NULL;
-        server->h3_state->ssl_ctx = NULL;
+    void* transport = spi->server_get_transport ? spi->server_get_transport(server) : NULL;
+#ifdef CSILK_HAS_NGTCP2
+    void* ssl_ctx = spi->server_get_ssl_ctx ? spi->server_get_ssl_ctx(server) : NULL;
+#endif
+    if (transport) {
+        csilk_h3_transport_destroy((csilk_h3_transport_t*)transport);
+        spi->server_set_transport(server, NULL);
+#ifdef CSILK_HAS_NGTCP2
+        ssl_ctx = NULL;
+#endif
     }
 #ifdef CSILK_HAS_NGTCP2
-    if (server->h3_state->ssl_ctx) {
-        SSL_CTX_free((SSL_CTX*)server->h3_state->ssl_ctx);
-        server->h3_state->ssl_ctx = NULL;
+    if (ssl_ctx) {
+        SSL_CTX_free((SSL_CTX*)ssl_ctx);
     }
 #endif
-    free(server->h3_state);
-    server->h3_state = NULL;
+    if (spi->server_clear_state) {
+        spi->server_clear_state(server);
+    }
 }
 
 int
@@ -1623,28 +1528,21 @@ csilk_h3_set_enabled_tls(void* server, int port, const char* cert_pem, const cha
         return -1;
     }
     _h3_register_response_ops();
-    csilk_server_t* srv = (csilk_server_t*)server;
-    if (!srv->h3_state) {
-        srv->h3_state = calloc(1, sizeof(csilk_h3_state_t));
-        if (!srv->h3_state) {
-            return -1;
-        }
-        _csilk_server_register_teardown(srv, _csilk_h3_server_teardown);
+    const csilk_h3_transport_spi_t* spi = _h3_spi();
+    if (!spi || !spi->server_configure) {
+        return -1;
     }
-    srv->h3_state->port = port;
-    srv->h3_state->worker_init = _h3_worker_init_cb;
-    srv->h3_state->worker_stop = _h3_worker_stop_cb;
-    srv->h3_state->send_response = csilk_h3_send_response_for_ctx;
-    srv->h3_state->conn_close = csilk_h3_conn_close;
+    csilk_server_t* srv = (csilk_server_t*)server;
+    void*           new_ssl_ctx = NULL;
 #ifdef CSILK_HAS_NGTCP2
     _h3_init_crypto_vtable();
     if (cert_pem && key_pem) {
-        if (srv->h3_state->ssl_ctx) {
-            SSL_CTX_free((SSL_CTX*)srv->h3_state->ssl_ctx);
-            srv->h3_state->ssl_ctx = NULL;
+        void* old_ssl_ctx = spi->server_get_ssl_ctx ? spi->server_get_ssl_ctx(srv) : NULL;
+        if (old_ssl_ctx) {
+            SSL_CTX_free((SSL_CTX*)old_ssl_ctx);
         }
-        srv->h3_state->ssl_ctx = _h3_create_ssl_ctx(cert_pem, key_pem);
-        if (!srv->h3_state->ssl_ctx) {
+        new_ssl_ctx = _h3_create_ssl_ctx(cert_pem, key_pem);
+        if (!new_ssl_ctx) {
             return -1;
         }
     }
@@ -1652,6 +1550,21 @@ csilk_h3_set_enabled_tls(void* server, int port, const char* cert_pem, const cha
     (void)cert_pem;
     (void)key_pem;
 #endif
+    if (spi->server_configure(srv,
+                              port,
+                              new_ssl_ctx,
+                              _h3_worker_init_cb,
+                              _h3_worker_stop_cb,
+                              csilk_h3_send_response_for_ctx,
+                              csilk_h3_conn_close,
+                              _csilk_h3_server_teardown) != 0) {
+#ifdef CSILK_HAS_NGTCP2
+        if (new_ssl_ctx) {
+            SSL_CTX_free((SSL_CTX*)new_ssl_ctx);
+        }
+#endif
+        return -1;
+    }
     CSILK_LOG_I("HTTP/3: enabled on server, UDP port %d", port);
     return 0;
 }

@@ -39,7 +39,7 @@ mkdir -p "$PREFIX" "$BUILD_ROOT"
 
 NPROC="$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
 
-PACKAGES=(csv vector raft ai workflow mcp)
+PACKAGES=(csv vector raft grpc permission http3 ai workflow mcp)
 if [ "$WITH_WASM" -eq 1 ]; then
   PACKAGES+=(wasm)
 fi

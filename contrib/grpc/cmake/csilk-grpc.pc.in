@@ -1,0 +1,11 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+exec_prefix=${prefix}
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: csilk-grpc
+Description: gRPC wire codec and HTTP/JSON transcoding gateway extension for csilk
+Version: @PROJECT_VERSION@
+Requires: csilk-app csilk-http csilk-runtime csilk-base
+Libs: -L${libdir} -lcsilk_grpc
+Cflags: -I${includedir}
