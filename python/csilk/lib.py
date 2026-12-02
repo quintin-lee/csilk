@@ -220,7 +220,7 @@ def has_symbol(lib, name: str) -> bool:
 
     Args:
         lib: Loaded csilk shared library handle (e.g., from ``get_bindings()``).
-        name: C symbol name to probe (e.g., ``"csilk_ai_new"``).
+        name: C symbol name to probe (e.g., ``"csilk_mq_new"``).
     """
     return getattr(lib, name, None) is not None
 
@@ -230,8 +230,8 @@ def require_symbol(lib, name: str, feature: str):
 
     Args:
         lib: Loaded csilk shared library handle (e.g., from ``get_bindings()``).
-        name: Required C symbol name (e.g., ``"csilk_ai_new"``).
-        feature: Feature or CMake build flag name (e.g., ``"CSILK_ENABLE_AI"``).
+        name: Required C symbol name (e.g., ``"csilk_mq_new"``).
+        feature: Feature or CMake build flag name (e.g., ``"CSILK_ENABLE_MQ"``).
 
     Raises:
         NotImplementedError: When ``lib`` was built without ``feature`` support.

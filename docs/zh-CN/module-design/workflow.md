@@ -399,7 +399,7 @@ csilk_wf_t* wf = csilk_wf_load_yaml("workflow.yaml");
 | `contrib/workflow/src/policy/workflow_wal.c` | WAL 实现 (44 行) |
 | `contrib/workflow/src/dag/workflow_loader.c` | 声明式加载器 (268 行) |
 | `contrib/workflow/src/agent/skill.c` | Agent Skill 注册表 + L1/L2/L3 分发 + 有界本地 L3 执行器 (fork/execvpe) |
-| `tests/workflow/test_workflow_agentic.c` | 代理循环测试 |
-| `tests/workflow/test_workflow_monitor.c` | 监控集成测试 |
-| `tests/drivers/test_ai_skill.c` | Agent Skill 单元测试 |
-| `examples/ai/example_ai_workflow.c` | 完整工作流示例 |
+| `contrib/workflow/tests/test_workflow_agentic.c` | 代理循环测试 |
+| `contrib/workflow/tests/test_workflow_monitor.c` | 监控集成测试 |
+| `contrib/workflow/tests/test_ai_skill.c` | Agent Skill 单元测试 |
+| `contrib/workflow/examples/example_ai_workflow.c` | 完整工作流示例 |

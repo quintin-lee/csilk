@@ -383,7 +383,7 @@ The `_wf_wal_append()` function in `workflow_wal.c` uses raw POSIX I/O (`open`/`
 | `contrib/workflow/src/policy/workflow_wal.c` | WAL implementation (44 lines) |
 | `contrib/workflow/src/dag/workflow_loader.c` | Declarative loader (268 lines) |
 | `contrib/workflow/src/agent/skill.c` | Agent Skill registry + L1/L2/L3 dispatch + bounded local L3 executor (fork/execvpe) |
-| `tests/workflow/test_workflow_agentic.c` | Agentic loop test |
-| `tests/workflow/test_workflow_monitor.c` | Monitor integration test |
-| `tests/drivers/test_ai_skill.c` | Agent Skill unit tests |
-| `examples/ai/example_ai_workflow.c` | Full workflow example |
+| `contrib/workflow/tests/test_workflow_agentic.c` | Agentic loop test |
+| `contrib/workflow/tests/test_workflow_monitor.c` | Monitor integration test |
+| `contrib/workflow/tests/test_ai_skill.c` | Agent Skill unit tests |
+| `contrib/workflow/examples/example_ai_workflow.c` | Full workflow example |

@@ -8,10 +8,10 @@ These modules are kept as reference bindings for teams that build the correspond
 
 ## Layout
 
-- `csilk_contrib/ai.py` — LLM client bindings (`AI`, `AIContext`)
+- `csilk_contrib/ai.py{,i}` — LLM client bindings (`AI`, `AIContext`)
 - `csilk_contrib/vector.py{,i}` — Vector DB bindings (`VectorDB`)
 - `csilk_contrib/workflow.py{,i}` — Workflow DAG / ReAct / Skill bindings
-- `csilk_contrib/worker.py` — Distributed workflow worker bindings
+- `csilk_contrib/worker.py{,i}` — Distributed workflow worker bindings
 - `csilk_contrib/mcp.py{,i}` — MCP stdio/SSE bridge bindings
 - `csilk_contrib/perm.py{,i}` — RBAC permission bindings (`Perm`)
-- `tests/` — Corresponding unit tests (`test_ai.py`, `test_ai_safety.py`, `test_vector.py`, `test_workflow.py`, `test_mcp.py`)
+- `tests/` — Corresponding unit tests (`test_ai.py`, `test_ai_safety.py`, `test_vector.py`, `test_workflow.py`, `test_workflow_distributed.py`, `test_workflow_sse.py`, `test_mcp.py`)

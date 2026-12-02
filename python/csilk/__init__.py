@@ -3,7 +3,7 @@ csilk — Python bindings for the csilk C web framework.
 
 Provides high-level Pythonic wrappers around the native csilk C library,
 exposing routing, middleware, WebSocket, SSE, database pools, cryptography,
-permissions, and the internal event bus.
+and the internal event bus.
 
 Typical usage::
 
