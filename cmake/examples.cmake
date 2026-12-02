@@ -39,8 +39,10 @@ add_executable(example_rest_api examples/basic/example_rest_api.c)
 target_link_libraries(example_rest_api csilk)
 
 # Middleware examples
-add_executable(example_security_stack examples/middleware/example_security_stack.c)
-target_link_libraries(example_security_stack csilk)
+if(CSILK_ENABLE_MIDDLEWARE)
+  add_executable(example_security_stack examples/middleware/example_security_stack.c)
+  target_link_libraries(example_security_stack csilk)
+endif()
 
 add_executable(example_hooks_request_id examples/middleware/example_hooks_request_id.c)
 target_link_libraries(example_hooks_request_id csilk)

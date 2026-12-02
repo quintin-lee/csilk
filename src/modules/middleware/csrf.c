@@ -12,7 +12,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "internal/internal.h"
+#include "middleware_internal.h"
 #include "csilk/crypto/crypto.h"
 
 /**
@@ -104,7 +104,6 @@ csilk_csrf_middleware_ext(csilk_ctx_t* c, const csilk_csrf_config_t* config)
     const char* token = csilk_get_header(c, header_name);
     if (!token) {
         CSILK_LOG_W("CSRF: Blocked request %p: missing %s header", (void*)c, header_name);
-        void _csilk_metrics_inc_csrf_violations(void);
         _csilk_metrics_inc_csrf_violations();
         csilk_json_error(c, CSILK_STATUS_FORBIDDEN, "Forbidden: CSRF token missing");
         csilk_abort(c);
@@ -128,7 +127,6 @@ csilk_csrf_middleware_ext(csilk_ctx_t* c, const csilk_csrf_config_t* config)
                     (void*)c,
                     token,
                     cookie_token ? cookie_token : "missing");
-        void _csilk_metrics_inc_csrf_violations(void);
         _csilk_metrics_inc_csrf_violations();
         csilk_json_error(c, CSILK_STATUS_FORBIDDEN, "Forbidden: Invalid CSRF token");
         csilk_abort(c);

@@ -6,6 +6,8 @@
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
 #include "internal/internal.h"
+#include "modules/middleware/middleware_internal.h"
+#include "csilk/middleware/middleware.h"
 
 /*
  * P4 regression tests for csilk#9a (keyed rate limiting).

@@ -5,6 +5,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
+#include "csilk/middleware/middleware.h"
 
 static void
 test_sliding_ratelimit_basic()

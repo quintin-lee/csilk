@@ -26,11 +26,11 @@
 #include <openssl/crypto.h>
 
 #include "csilk/core/sync.h"
-#include "internal/internal.h"
+#include "middleware_internal.h"
 #include "csilk/core/middleware.h"
 #include "csilk/core/server/server.h"
 #include "csilk/crypto/crypto.h"
-#include "internal/srv_internal.h"
+#include "csilk/core/plugin_spi.h"
 
 /** @brief Default session TTL in seconds. */
 enum { SESSION_TTL = 3600 };
@@ -65,7 +65,7 @@ typedef struct csilk_session_data_s {
  * in the same hash bucket (singly-linked list).
  */
 typedef struct csilk_session_s {
-    char                    id[CSILK_UUID_BUF_SIZE];
+    char                    id[CSILK_MW_UUID_BUF_SIZE];
     csilk_session_data_t*   data;
     time_t                  expires_at;
     _Atomic time_t          last_access; /* LRU tracking */
@@ -210,7 +210,7 @@ _session_store_create(void* arg)
 static session_store_t*
 session_store_ensure_server(csilk_server_t* server)
 {
-    return (session_store_t*)_csilk_server_ensure_ext(
+    return (session_store_t*)csilk_server_ensure_ext(
         server, "session_store", _session_store_create, NULL, _csilk_session_store_free);
 }
 
@@ -273,7 +273,7 @@ session_bucket_unlock(session_store_t* store, size_t idx)
 /**
  * @brief Generate a cryptographically random session ID.
  *
- * Delegates to _csilk_generate_uuid() to produce a UUID v4 string and
+ * Delegates to csilk_generate_uuid() to produce a UUID v4 string and
  * writes it into the provided 37-character buffer.
  *
  * @param c   The request context.
@@ -281,9 +281,10 @@ session_bucket_unlock(session_store_t* store, size_t idx)
  *            null-terminated UUID string.
  */
 static void
-generate_session_id(csilk_ctx_t* c, char id[CSILK_UUID_BUF_SIZE])
+generate_session_id(csilk_ctx_t* c, char id[CSILK_MW_UUID_BUF_SIZE])
 {
-    _csilk_generate_uuid(c, id);
+    (void)c;
+    csilk_generate_uuid(id);
 }
 
 /**
@@ -348,7 +349,7 @@ _session_ctx_release(void* ptr)
 static void
 _csilk_session_store_free(csilk_server_t* server)
 {
-    session_store_t* store = (session_store_t*)_csilk_server_get_ext(server, "session_store");
+    session_store_t* store = (session_store_t*)csilk_server_get_ext(server, "session_store");
     if (!store) {
         return;
     }
@@ -364,7 +365,7 @@ _csilk_session_store_free(csilk_server_t* server)
         csilk_mutex_destroy(&store->buckets[i].mutex);
     }
     free(store);
-    _csilk_server_set_ext(server, "session_store", NULL, NULL);
+    csilk_server_set_ext(server, "session_store", NULL, NULL);
 }
 
 static csilk_session_t*
@@ -446,7 +447,7 @@ add_session_locked(session_store_t* store, csilk_session_t* session)
             session_bucket_unlock(store, b);
         }
         if (victim) {
-            char victim_id[CSILK_UUID_BUF_SIZE];
+            char victim_id[CSILK_MW_UUID_BUF_SIZE];
             strncpy(victim_id, victim->id, sizeof(victim_id) - 1);
             victim_id[sizeof(victim_id) - 1] = '\0';
 
@@ -615,7 +616,7 @@ csilk_session_init_server(csilk_server_t* server)
  * @param c  The request context.
  *
  * @note Must be called after csilk_request_id_middleware (or equivalent)
- *       so that _csilk_generate_uuid is available.
+ *       so that csilk_generate_uuid is available.
  * @warning The session's data items are NOT automatically serialized to
  *          persistent storage. All sessions are in-memory and are lost on
  *          process restart.

@@ -9,8 +9,9 @@
 #include <string.h>
 
 #include "csilk/csilk.h"
-#include "csilk/core/session_store.h"
+#include "csilk/middleware/session_store.h"
 #include "csilk/test/test.h"
+#include "csilk/middleware/middleware.h"
 
 static void
 test_local_store(void)

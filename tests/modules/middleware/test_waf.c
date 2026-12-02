@@ -5,6 +5,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
+#include "csilk/middleware/middleware.h"
 
 void test_waf_long_and_non_nul_body(void);
 

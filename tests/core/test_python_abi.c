@@ -12,6 +12,7 @@
 #include "csilk/core/types.h"
 #include "csilk/drivers/db.h"
 #include "csilk/messaging/mq.h"
+#include "csilk/middleware/middleware.h"
 
 typedef struct {
     const char* name;

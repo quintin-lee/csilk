@@ -12,6 +12,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/core/middleware.h"
+#include "csilk/middleware/middleware.h"
 #include "csilk/core/sync.h"
 
 typedef struct {

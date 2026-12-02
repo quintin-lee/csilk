@@ -6,6 +6,7 @@
 #include "csilk/csilk.h"
 #include "csilk/core/sync.h"
 #include "csilk/test/test.h"
+#include "csilk/middleware/middleware.h"
 
 typedef struct {
     int tid;

@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "csilk/core/middleware.h"
+#include "csilk/middleware/middleware.h"
 
 static void
 test_waf_filter_ip_and_pattern(void)

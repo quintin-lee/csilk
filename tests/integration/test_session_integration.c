@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include "csilk/app/app.h"
 #include "csilk/csilk.h"
+#include "csilk/middleware/middleware.h"
 #define PORT 8210
 #define BUF 8192
 static int             pass = 0, fail = 0;

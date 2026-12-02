@@ -6,7 +6,7 @@
 
 #include <string.h>
 
-#include "internal/internal.h"
+#include "middleware_internal.h"
 
 /**
  * @brief Token-based authentication middleware.

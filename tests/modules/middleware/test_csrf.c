@@ -3,8 +3,10 @@
 #include <string.h>
 
 #include "internal/internal.h"
+#include "modules/middleware/middleware_internal.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
+#include "csilk/middleware/middleware.h"
 
 void
 test_csrf_token_generation()

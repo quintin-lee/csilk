@@ -213,6 +213,7 @@ echo_handler(csilk_ctx_t* c)
     }
 }
 
+#ifdef CSILK_HAS_MIDDLEWARE
 static void
 ratelimit_target_handler(csilk_ctx_t* c)
 {
@@ -224,6 +225,7 @@ test_ratelimit_mw(csilk_ctx_t* c)
 {
     csilk_rate_limit_middleware(c, 2);
 }
+#endif
 
 /* ---- Server thread ---- */
 static _Atomic int     server_ready = 0;
@@ -252,8 +254,10 @@ run_server(void* arg)
     csilk_router_add(router, "GET", "/ws", h6, 1);
     csilk_handler_t h7[] = {stream_handler};
     csilk_router_add(router, "GET", "/stream", h7, 1);
+#ifdef CSILK_HAS_MIDDLEWARE
     csilk_handler_t h8[] = {test_ratelimit_mw, ratelimit_target_handler};
     csilk_router_add(router, "GET", "/limited", h8, 2);
+#endif
 
     csilk_server_t* server = csilk_server_new(router);
     server_ready = 1;
@@ -568,6 +572,7 @@ test_websocket_handshake()
     close(sock);
 }
 
+#ifdef CSILK_HAS_MIDDLEWARE
 static void
 test_ratelimit_integration()
 {
@@ -601,6 +606,7 @@ test_ratelimit_integration()
     close(sock2);
     close(sock3);
 }
+#endif
 
 int
 main()
@@ -627,7 +633,9 @@ main()
     test_keepalive();
     test_streaming_response();
     test_websocket_handshake();
+#ifdef CSILK_HAS_MIDDLEWARE
     test_ratelimit_integration();
+#endif
 
     /* Stop the server and wait for the server thread to finish */
     if (test_server) {

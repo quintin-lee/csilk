@@ -4,6 +4,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
+#include "csilk/middleware/middleware.h"
 
 // Minimal test setup
 int

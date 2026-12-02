@@ -15,6 +15,7 @@
 #include "csilk/core/sync.h"
 #include "csilk/core/sys_io.h"
 #include "csilk/test/test.h"
+#include "csilk/middleware/middleware.h"
 
 static void
 test_cb_new_null_config(void)

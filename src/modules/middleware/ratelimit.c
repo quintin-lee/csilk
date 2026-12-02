@@ -10,11 +10,11 @@
 #include <string.h>
 #include <time.h>
 
-#include "internal/internal.h"
+#include "middleware_internal.h"
 #include "csilk/core/middleware.h"
 #include "csilk/core/sync.h"
 #include "csilk/core/sys_io.h"
-#include "internal/ctx_internal.h"
+#include "csilk/core/plugin_spi.h"
 
 /** @brief Maximum number of distinct IP addresses tracked concurrently. */
 enum { MAX_IP_ENTRIES = 65536 };
@@ -94,7 +94,6 @@ struct csilk_sliding_limiter_s {
 };
 
 /* Forward declaration for metrics counter — used in the rate-limit middleware */
-extern void _csilk_metrics_inc_rate_limit_blocks(void);
 
 static inline time_t
 ratelimit_now(void)
@@ -672,7 +671,7 @@ csilk_rate_limit_middleware(csilk_ctx_t* c, int limit)
     CSILK_LOG_T("RateLimit: Checking request %p from IP %s (limit: %d)", (void*)c, ip, limit);
 
     /* Distributed rate limiting using storage driver */
-    if (c->storage_driver) {
+    if (csilk_ctx_get_storage_driver(c)) {
         char key[128];
         snprintf(key, sizeof(key), "ratelimit:%s", ip);
         long long remaining_ttl_ms = 0;

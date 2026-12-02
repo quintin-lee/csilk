@@ -52,6 +52,7 @@
 #include "csilk/csilk.h"
 #include "csilk/core/sync.h"
 #include "csilk/test/test.h"
+#include "csilk/middleware/middleware.h"
 
 /* ------------------------------------------------------------------ */
 /* 1. N-times csilk_session_init() on the process-level store.         */

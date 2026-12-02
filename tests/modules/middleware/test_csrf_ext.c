@@ -5,6 +5,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
+#include "csilk/middleware/middleware.h"
 
 static int test_handler_called = 0;
 

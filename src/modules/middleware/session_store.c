@@ -9,7 +9,7 @@
  * @copyright MIT License
  */
 
-#include "csilk/core/session_store.h"
+#include "csilk/middleware/session_store.h"
 #include "csilk/csilk.h"
 #include "csilk/core/plugin_spi.h"
 #include "csilk/core/sync.h"
