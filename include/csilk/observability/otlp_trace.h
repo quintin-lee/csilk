@@ -141,7 +141,9 @@ csilk_otlp_exporter_t* csilk_otlp_exporter_new(const char* endpoint_url, int bat
  * @param span Span data to record. */
 void csilk_otlp_exporter_record_span(csilk_otlp_exporter_t* exp, const csilk_otlp_span_t* span);
 
-/** @brief Encapsulate buffered OTLP spans into a 5-byte gRPC binary frame for OTLP/gRPC collectors.
+/** @brief Serialise buffered spans as a protobuf ExportTraceServiceRequest
+ * and wrap it in a 5-byte gRPC frame (uncompressed, big-endian length) for
+ * OTLP/gRPC collectors (Jaeger, Zipkin, OTel Collector).
  * @param exp Exporter handle.
  * @param[out] out_buf Output binary buffer.
  * @param buf_size Capacity of output buffer.

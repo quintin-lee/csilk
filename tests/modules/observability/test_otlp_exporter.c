@@ -7,6 +7,20 @@
 #include "csilk/csilk.h"
 #include "modules/observability/otlp_internal.h"
 
+static int
+bytes_contain(const uint8_t* hay, size_t hay_len, const uint8_t* needle, size_t needle_len)
+{
+    if (needle_len == 0 || needle_len > hay_len) {
+        return 0;
+    }
+    for (size_t i = 0; i + needle_len <= hay_len; i++) {
+        if (memcmp(hay + i, needle, needle_len) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static void
 test_otlp_exporter_basic()
 {
@@ -61,8 +75,46 @@ test_otlp_exporter_export_grpc()
     int     frame_len = csilk_otlp_exporter_export_grpc(exp, grpc_buf, sizeof(grpc_buf));
 
     assert(frame_len > 5);
-    /* Verify 5-byte gRPC prefix header: Compressed-Flag = 0 */
+    const uint8_t* payload = grpc_buf + 5;
+    size_t         payload_len = (size_t)frame_len - 5;
+
+    /* gRPC envelope: uncompressed flag + 4-byte big-endian length must match. */
     assert(grpc_buf[0] == 0x00);
+    uint32_t be_len = ((uint32_t)grpc_buf[1] << 24) | ((uint32_t)grpc_buf[2] << 16) |
+                      ((uint32_t)grpc_buf[3] << 8) | (uint32_t)grpc_buf[4];
+    assert(be_len == payload_len);
+
+    /* The payload must be genuine protobuf: trace_id is emitted as 16 raw bytes
+     * (field 1), not as its ASCII hex string. */
+    const uint8_t trace_id_bytes[16] = {0x4b,
+                                        0xf9,
+                                        0x2f,
+                                        0x35,
+                                        0x77,
+                                        0xb3,
+                                        0x4d,
+                                        0xa6,
+                                        0xa3,
+                                        0xce,
+                                        0x92,
+                                        0x9d,
+                                        0x0e,
+                                        0x0e,
+                                        0x47,
+                                        0x36};
+    assert(bytes_contain(payload, payload_len, trace_id_bytes, sizeof(trace_id_bytes)));
+
+    /* Span name is a length-delimited string (field 5). */
+    assert(bytes_contain(
+        payload, payload_len, (const uint8_t*)"POST /api/v1/grpc", strlen("POST /api/v1/grpc")));
+
+    /* status_code=200 maps to OTLP StatusCode OK=1, encoded as the Status
+     * submessage at field 15 (tag 0x7A, len=2, code field 1 = 1) -> 0x7A 0x02 0x08 0x01. */
+    const uint8_t status_bytes[4] = {0x7A, 0x02, 0x08, 0x01};
+    assert(bytes_contain(payload, payload_len, status_bytes, sizeof(status_bytes)));
+
+    /* The ASCII hex trace string must NOT be present (that would indicate JSON). */
+    assert(bytes_contain(payload, payload_len, (const uint8_t*)"4bf92f3577b34da6", 16) == 0);
 
     csilk_otlp_exporter_free(exp);
     printf("test_otlp_exporter_export_grpc: PASS\n");

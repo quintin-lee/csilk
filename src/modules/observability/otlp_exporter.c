@@ -2,16 +2,18 @@
  * @file otlp_exporter.c
  * @brief OpenTelemetry (OTLP) Tracing Span exporter implementation.
  *
- * Provides batching, thread-safe queuing, and formatting of OpenTelemetry spans
- * into standard OTLP/JSON format (`resourceSpans` / `scopeSpans` schema) for consumption
- * by OpenTelemetry Collectors, Jaeger, or Zipkin.
+ * Provides batching, thread-safe queuing, and formatting of OpenTelemetry spans.
+ * The background flush path serializes spans into standard OTLP/JSON
+ * (`resourceSpans` / `scopeSpans` schema); the `csilk_otlp_exporter_export_grpc`
+ * entry point encodes a genuine protobuf `ExportTraceServiceRequest`
+ * (ResourceSpans -> ScopeSpans -> Span) wrapped in a gRPC frame. Both are
+ * consumable by OpenTelemetry Collectors, Jaeger, or Zipkin.
  */
 
 #include "csilk/csilk.h"
 #include "csilk/core/middleware.h"
 #include "csilk/core/sync.h"
 
-#include <limits.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -153,30 +155,213 @@ _csilk_otlp_exporter_export_json(csilk_otlp_exporter_t* exp, char* out_buf, size
     return exported_count;
 }
 
-static int
-otlp_wrap_grpc_frame(const uint8_t* payload, size_t payload_len, uint8_t* out_buf, size_t out_cap)
+/* --- Minimal protobuf wire encoding for OTLP/gRPC --- */
+
+static size_t
+pb_put_varint(uint8_t* out, uint64_t value)
 {
-    if (!out_buf || payload_len > (size_t)INT_MAX - 5 || out_cap < payload_len + 5) {
-        return -1;
+    size_t n = 0;
+    do {
+        uint8_t byte = (uint8_t)(value & 0x7F);
+        value >>= 7;
+        if (value) {
+            byte |= 0x80;
+        }
+        out[n++] = byte;
+    } while (value);
+    return n;
+}
+
+static size_t
+pb_put_tag(uint8_t* out, uint32_t field, uint32_t wire_type)
+{
+    return pb_put_varint(out, ((uint64_t)field << 3) | wire_type);
+}
+
+static size_t
+pb_put_bytes(uint8_t* out, uint32_t field, const void* data, size_t len)
+{
+    size_t pos = pb_put_tag(out, field, 2);
+    pos += pb_put_varint(out + pos, (uint64_t)len);
+    if (len > 0) {
+        memcpy(out + pos, data, len);
     }
-    out_buf[0] = 0x00; /* uncompressed */
-    uint32_t len_be = (uint32_t)payload_len;
-    out_buf[1] = (uint8_t)((len_be >> 24) & 0xFF);
-    out_buf[2] = (uint8_t)((len_be >> 16) & 0xFF);
-    out_buf[3] = (uint8_t)((len_be >> 8) & 0xFF);
-    out_buf[4] = (uint8_t)(len_be & 0xFF);
-    if (payload_len > 0 && payload) {
-        memcpy(out_buf + 5, payload, payload_len);
+    return pos + len;
+}
+
+static size_t
+pb_put_varint_field(uint8_t* out, uint32_t field, uint64_t value)
+{
+    size_t pos = pb_put_tag(out, field, 0);
+    pos += pb_put_varint(out + pos, value);
+    return pos;
+}
+
+static size_t
+pb_put_fixed64(uint8_t* out, uint32_t field, uint64_t value)
+{
+    size_t pos = pb_put_tag(out, field, 1);
+    for (int i = 0; i < 8; i++) {
+        out[pos++] = (uint8_t)((value >> (8 * i)) & 0xFF);
     }
-    return (int)(payload_len + 5);
+    return pos;
+}
+
+static int
+hex_val(char c)
+{
+    if (c >= '0' && c <= '9') {
+        return c - '0';
+    }
+    if (c >= 'a' && c <= 'f') {
+        return c - 'a' + 10;
+    }
+    if (c >= 'A' && c <= 'F') {
+        return c - 'A' + 10;
+    }
+    return -1;
+}
+
+/** Decode exactly @p n bytes from a 2n-character hex string. */
+static int
+hex_to_bytes(const char* hex, uint8_t* out, size_t n)
+{
+    if (!hex) {
+        return 0;
+    }
+    for (size_t i = 0; i < n; i++) {
+        int hi = hex_val(hex[2 * i]);
+        int lo = hex_val(hex[2 * i + 1]);
+        if (hi < 0 || lo < 0) {
+            return 0;
+        }
+        out[i] = (uint8_t)((hi << 4) | lo);
+    }
+    return hex[2 * n] == '\0';
+}
+
+/** Map an HTTP/explicit status to the OTLP span StatusCode enum. */
+static uint64_t
+span_status_code(int status)
+{
+    if (status <= 0) {
+        return 0;                /* UNSET */
+    }
+    if (status <= 2) {
+        return (uint64_t)status; /* explicit OTel code 1=OK, 2=ERROR */
+    }
+    return status >= 400 ? 2 : 1;
 }
 
 /**
- * @brief Serialize buffered spans into an OTLP/gRPC binary frame.
+ * @brief Encode one Span message (otlp.proto trace/v1 Span).
  *
- * First renders the spans to OTLP/JSON via _csilk_otlp_exporter_export_json()
- * (which also flushes the buffer), then wraps that JSON in a standard 5-byte
- * gRPC frame (uncompressed, big-endian length prefix).
+ * Field numbers: trace_id=1, span_id=2, parent_span_id=4, name=5,
+ * start=7, end=8, status=15 (nested Status.code = field 1; omitted when UNSET).
+ */
+static size_t
+encode_span(const csilk_otlp_span_t* span, uint8_t* out)
+{
+    size_t  pos = 0;
+    uint8_t id[16];
+
+    if (hex_to_bytes(span->trace_id, id, 16)) {
+        pos += pb_put_bytes(out + pos, 1, id, 16);
+    }
+    if (hex_to_bytes(span->span_id, id, 8)) {
+        pos += pb_put_bytes(out + pos, 2, id, 8);
+    }
+    if (span->parent_span_id[0] != '\0' && hex_to_bytes(span->parent_span_id, id, 8)) {
+        pos += pb_put_bytes(out + pos, 4, id, 8);
+    }
+
+    const char* nul = memchr(span->name, '\0', sizeof(span->name));
+    size_t      name_len = nul ? (size_t)(nul - span->name) : sizeof(span->name);
+    pos += pb_put_bytes(out + pos, 5, span->name, name_len);
+
+    pos += pb_put_fixed64(out + pos, 7, span->start_time_ns);
+    pos += pb_put_fixed64(out + pos, 8, span->end_time_ns);
+
+    uint64_t code = span_status_code(span->status_code);
+    if (code != 0) {
+        uint8_t status_msg[8];
+        size_t  status_len = pb_put_varint_field(status_msg, 1, code);
+        pos += pb_put_bytes(out + pos, 15, status_msg, status_len);
+    }
+
+    return pos;
+}
+
+/**
+ * @brief Serialize buffered spans as an OTLP ExportTraceServiceRequest.
+ *
+ * Layout: request.resource_spans(1) -> ScopeSpans.spans(2),
+ * ScopeSpans.scope(1) = InstrumentationScope{name, version}.
+ *
+ * @return Protobuf payload length, or -1 on error/empty batch.
+ */
+static int
+otlp_encode_protobuf(csilk_otlp_exporter_t* exp, uint8_t* out_buf, size_t out_cap)
+{
+    csilk_mutex_lock(&exp->mutex);
+    int count = exp->count;
+    if (count <= 0) {
+        csilk_mutex_unlock(&exp->mutex);
+        return -1;
+    }
+
+    /* A span encodes to well under 256 bytes (fixed IDs + 127-byte name). */
+    size_t   ss_cap = (size_t)count * 320 + 256;
+    uint8_t* ss = malloc(ss_cap);
+    if (!ss) {
+        csilk_mutex_unlock(&exp->mutex);
+        return -1;
+    }
+
+    uint8_t scope[128];
+    size_t  scope_len = pb_put_bytes(scope, 1, "csilk", 5);
+    scope_len += pb_put_bytes(scope + scope_len, 2, CSILK_VERSION, strlen(CSILK_VERSION));
+
+    size_t ss_len = pb_put_bytes(ss, 1, scope, scope_len);
+    for (int i = 0; i < count; i++) {
+        uint8_t span_buf[320];
+        size_t  span_len = encode_span(&exp->spans[i], span_buf);
+        if (ss_len + span_len + 8 > ss_cap) {
+            free(ss);
+            csilk_mutex_unlock(&exp->mutex);
+            return -1;
+        }
+        ss_len += pb_put_bytes(ss + ss_len, 2, span_buf, span_len);
+    }
+
+    uint8_t* rs = malloc(ss_len + 8);
+    if (!rs) {
+        free(ss);
+        csilk_mutex_unlock(&exp->mutex);
+        return -1;
+    }
+    size_t rs_len = pb_put_bytes(rs, 2, ss, ss_len);
+
+    if (5 + rs_len + 8 > out_cap) {
+        free(rs);
+        free(ss);
+        csilk_mutex_unlock(&exp->mutex);
+        return -1;
+    }
+    size_t out_len = pb_put_bytes(out_buf, 1, rs, rs_len);
+
+    free(rs);
+    free(ss);
+    exp->count = 0;
+    csilk_mutex_unlock(&exp->mutex);
+    return (int)out_len;
+}
+
+/**
+ * @brief Serialize buffered spans into an OTLP/gRPC frame.
+ *
+ * Encodes a protobuf ExportTraceServiceRequest and prefixes it with the
+ * standard 5-byte gRPC frame header (uncompressed, big-endian length).
  *
  * @param exp       Exporter instance. Must not be NULL.
  * @param[out] out_buf  Destination buffer for the gRPC frame.
@@ -192,14 +377,19 @@ csilk_otlp_exporter_export_grpc(csilk_otlp_exporter_t* exp, uint8_t* out_buf, si
         return -1;
     }
 
-    char json_buf[4096] = {0};
-    int  count = _csilk_otlp_exporter_export_json(exp, json_buf, sizeof(json_buf));
-    if (count <= 0) {
+    int payload_len = otlp_encode_protobuf(exp, out_buf + 5, buf_size - 5);
+    if (payload_len <= 0) {
         return -1;
     }
 
-    size_t json_len = strlen(json_buf);
-    return otlp_wrap_grpc_frame((const uint8_t*)json_buf, json_len, out_buf, buf_size);
+    /* Write the gRPC envelope in front of the protobuf payload. */
+    out_buf[0] = 0x00; /* uncompressed */
+    uint32_t len_be = (uint32_t)payload_len;
+    out_buf[1] = (uint8_t)((len_be >> 24) & 0xFF);
+    out_buf[2] = (uint8_t)((len_be >> 16) & 0xFF);
+    out_buf[3] = (uint8_t)((len_be >> 8) & 0xFF);
+    out_buf[4] = (uint8_t)(len_be & 0xFF);
+    return payload_len + 5;
 }
 
 static void
