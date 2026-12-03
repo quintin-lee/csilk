@@ -328,9 +328,11 @@ csilk_jwt_generate_json
 csilk_jwt_middleware
 csilk_jwt_middleware_ex
 csilk_jwt_middleware_options
+csilk_jwt_middleware_options_ext
 csilk_jwt_verify
 csilk_jwt_verify_ex
 csilk_jwt_verify_options
+csilk_jwt_verify_options_ext
 csilk_load_config
 csilk_load_config_memory
 csilk_log_close

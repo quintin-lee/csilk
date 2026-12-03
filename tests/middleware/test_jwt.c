@@ -313,6 +313,94 @@ test_jwt_options()
 }
 
 static void
+test_jwt_iss_aud(void)
+{
+    printf("Testing JWT issuer/audience validation...\n");
+
+    const char*   secret = "supersecretkey12345";
+    csilk_ctx_t*  c = csilk_test_ctx_new();
+    csilk_json_t* payload = csilk_json_object();
+    csilk_json_add_string(payload, "sub", "alice");
+    csilk_json_add_string(payload, "iss", "https://auth.example.com");
+    csilk_json_add_string(payload, "aud", "api");
+
+    char* token = csilk_jwt_generate(c, payload, secret);
+    assert(token != nullptr);
+
+    csilk_jwt_options_ext_t opts = {
+        .base =
+            {
+                   .algorithm = CSILK_JWT_HS256,
+                   .flags = CSILK_JWT_REQUIRE_ISS | CSILK_JWT_REQUIRE_AUD,
+                   .leeway_sec = 0,
+                   },
+        .expected_issuer = "https://auth.example.com",
+        .expected_audience = "api",
+    };
+
+    /* Matching issuer + audience succeeds. */
+    csilk_json_t* verified = csilk_jwt_verify_options_ext(c, token, secret, strlen(secret), &opts);
+    assert(verified != nullptr);
+    csilk_json_free(verified);
+
+    /* Wrong issuer is rejected. */
+    csilk_jwt_options_ext_t bad_iss = opts;
+    bad_iss.expected_issuer = "https://evil.example.com";
+    verified = csilk_jwt_verify_options_ext(c, token, secret, strlen(secret), &bad_iss);
+    assert(verified == nullptr);
+
+    /* Wrong audience is rejected. */
+    csilk_jwt_options_ext_t bad_aud = opts;
+    bad_aud.expected_audience = "other-api";
+    verified = csilk_jwt_verify_options_ext(c, token, secret, strlen(secret), &bad_aud);
+    assert(verified == nullptr);
+
+    /* Tokens without iss/aud are rejected when the flags require them. */
+    csilk_json_t* bare = csilk_json_object();
+    csilk_json_add_string(bare, "sub", "alice");
+    char* bare_token = csilk_jwt_generate(c, bare, secret);
+    assert(bare_token != nullptr);
+
+    csilk_jwt_options_ext_t require_iss = {
+        .base = {.algorithm = CSILK_JWT_HS256, .flags = CSILK_JWT_REQUIRE_ISS},
+    };
+    verified = csilk_jwt_verify_options_ext(c, bare_token, secret, strlen(secret), &require_iss);
+    assert(verified == nullptr);
+
+    csilk_jwt_options_ext_t require_aud = {
+        .base = {.algorithm = CSILK_JWT_HS256, .flags = CSILK_JWT_REQUIRE_AUD},
+    };
+    verified = csilk_jwt_verify_options_ext(c, bare_token, secret, strlen(secret), &require_aud);
+    assert(verified == nullptr);
+
+    /* Middleware path: matching options accept, mismatched audience aborts. */
+    csilk_handler_t handlers[] = {dummy_handler, NULL};
+    char            auth_header[512];
+    snprintf(auth_header, sizeof(auth_header), "Bearer %s", token);
+
+    csilk_ctx_t* mc = csilk_test_ctx_new();
+    csilk_test_ctx_set_handlers(mc, handlers);
+    csilk_set_request_header(mc, "Authorization", auth_header);
+    csilk_jwt_middleware_options_ext(mc, secret, strlen(secret), &opts);
+    assert(csilk_is_aborted(mc) == 0);
+    csilk_test_ctx_free(mc);
+
+    mc = csilk_test_ctx_new();
+    csilk_test_ctx_set_handlers(mc, handlers);
+    csilk_set_request_header(mc, "Authorization", auth_header);
+    csilk_jwt_middleware_options_ext(mc, secret, strlen(secret), &bad_aud);
+    assert(csilk_is_aborted(mc) == 1);
+    assert(csilk_get_status(mc) == CSILK_STATUS_UNAUTHORIZED);
+    csilk_test_ctx_free(mc);
+
+    free(bare_token);
+    csilk_json_free(bare);
+    free(token);
+    csilk_json_free(payload);
+    csilk_test_ctx_free(c);
+}
+
+static void
 test_jwt_middleware_null_key(void)
 {
     printf("Testing JWT middleware with NULL key...\n");
@@ -333,6 +421,7 @@ main()
     test_jwt_middleware();
     test_jwt_expiration();
     test_jwt_options();
+    test_jwt_iss_aud();
     test_jwt_rs256();
     test_jwt_es256();
     test_jwt_middleware_null_key();

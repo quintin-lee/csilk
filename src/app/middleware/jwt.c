@@ -449,7 +449,95 @@ jwt_verify_internal(csilk_ctx_t*               c,
         return NULL;
     }
 
+    /* Validate 'iss' claim type / presence */
+    csilk_json_t* iss = csilk_json_get(payload, "iss");
+    if (iss) {
+        if (!csilk_json_is_string(iss)) {
+            CSILK_LOG_W("JWT: 'iss' claim is not a string");
+            csilk_json_free(payload);
+            return NULL;
+        }
+    } else if (flags & CSILK_JWT_REQUIRE_ISS) {
+        CSILK_LOG_W("JWT: Missing required 'iss' claim");
+        csilk_json_free(payload);
+        return NULL;
+    }
+
+    /* Validate 'aud' claim type / presence (RFC 7519: string or array of strings) */
+    csilk_json_t* aud = csilk_json_get(payload, "aud");
+    if (aud) {
+        if (csilk_json_is_string(aud)) {
+            /* ok */
+        } else if (csilk_json_is_array(aud)) {
+            size_t aud_count = csilk_json_array_size(aud);
+            for (size_t i = 0; i < aud_count; i++) {
+                csilk_json_t* item = csilk_json_array_get(aud, i);
+                if (!item || !csilk_json_is_string(item)) {
+                    CSILK_LOG_W("JWT: 'aud' array contains a non-string element");
+                    csilk_json_free(payload);
+                    return NULL;
+                }
+            }
+        } else {
+            CSILK_LOG_W("JWT: 'aud' claim is neither a string nor an array");
+            csilk_json_free(payload);
+            return NULL;
+        }
+    } else if (flags & CSILK_JWT_REQUIRE_AUD) {
+        CSILK_LOG_W("JWT: Missing required 'aud' claim");
+        csilk_json_free(payload);
+        return NULL;
+    }
+
     return payload;
+}
+
+/** @brief Check that claim @p aud (string or array) contains @p expected. */
+static bool
+jwt_audience_matches(const csilk_json_t* aud, const char* expected)
+{
+    if (!aud || !expected) {
+        return false;
+    }
+    if (csilk_json_is_string(aud)) {
+        const char* value = csilk_json_string_value(aud);
+        return value != NULL && strcmp(value, expected) == 0;
+    }
+    if (csilk_json_is_array(aud)) {
+        size_t count = csilk_json_array_size(aud);
+        for (size_t i = 0; i < count; i++) {
+            const csilk_json_t* item = csilk_json_array_get(aud, i);
+            const char*         value = item ? csilk_json_string_value(item) : NULL;
+            if (value != NULL && strcmp(value, expected) == 0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/** @brief Enforce exact iss/aud values after signature and claim validation. */
+static bool
+jwt_validate_iss_aud(const csilk_json_t* payload, const csilk_jwt_options_ext_t* options)
+{
+    if (!options) {
+        return true;
+    }
+    if (options->expected_issuer != NULL) {
+        const char* iss = csilk_json_get_string(payload, "iss");
+        if (iss == NULL || strcmp(iss, options->expected_issuer) != 0) {
+            CSILK_LOG_W("JWT: 'iss' claim does not match the expected issuer");
+            return false;
+        }
+    }
+    if (options->expected_audience != NULL) {
+        const csilk_json_t* aud = csilk_json_get(payload, "aud");
+        if (!jwt_audience_matches(aud, options->expected_audience)) {
+            CSILK_LOG_W("JWT: 'aud' claim does not include the expected audience");
+            return false;
+        }
+    }
+    return true;
 }
 
 /**
@@ -527,6 +615,28 @@ csilk_jwt_verify_options(csilk_ctx_t*               c,
     return jwt_verify_internal(c, token, key, key_len, options);
 }
 
+csilk_json_t*
+csilk_jwt_verify_options_ext(csilk_ctx_t*                   c,
+                             const char*                    token,
+                             const char*                    key,
+                             size_t                         key_len,
+                             const csilk_jwt_options_ext_t* options)
+{
+    if (!options) {
+        CSILK_LOG_E("JWT: verify_options_ext requires non-NULL options");
+        return NULL;
+    }
+    csilk_json_t* payload = jwt_verify_internal(c, token, key, key_len, &options->base);
+    if (!payload) {
+        return NULL;
+    }
+    if (!jwt_validate_iss_aud(payload, options)) {
+        csilk_json_free(payload);
+        return NULL;
+    }
+    return payload;
+}
+
 /**
  * @brief JWT authentication middleware with configurable validation policy (e.g. CSILK_JWT_REQUIRE_EXP).
  *
@@ -538,12 +648,14 @@ csilk_jwt_verify_options(csilk_ctx_t*               c,
  * @param key_len    Key length in bytes.
  * @param options    JWT validation options (algorithm, flags, leeway). May be NULL.
  */
-void
-csilk_jwt_middleware_options(csilk_ctx_t*               c,
-                             const char*                key,
-                             size_t                     key_len,
-                             const csilk_jwt_options_t* options)
+static void
+jwt_middleware_impl(csilk_ctx_t*                   c,
+                    const char*                    key,
+                    size_t                         key_len,
+                    const csilk_jwt_options_ext_t* ext_options)
 {
+    const csilk_jwt_options_t* options = ext_options ? &ext_options->base : NULL;
+
     if (!c || !key) {
         CSILK_LOG_E("JWT: Middleware error: invalid arguments");
         if (c) {
@@ -590,6 +702,10 @@ csilk_jwt_middleware_options(csilk_ctx_t*               c,
 
     const char*   token = auth_header + 7;
     csilk_json_t* payload = jwt_verify_internal(c, token, key, key_len, options);
+    if (payload && !jwt_validate_iss_aud(payload, ext_options)) {
+        csilk_json_free(payload);
+        payload = NULL;
+    }
     if (!payload) {
         csilk_json_error(c, CSILK_STATUS_UNAUTHORIZED, "Invalid or expired token");
         csilk_abort(c);
@@ -598,6 +714,37 @@ csilk_jwt_middleware_options(csilk_ctx_t*               c,
 
     csilk_set_ex(c, "jwt_payload", payload, _csilk_jwt_json_free);
     csilk_next(c);
+}
+
+void
+csilk_jwt_middleware_options(csilk_ctx_t*               c,
+                             const char*                key,
+                             size_t                     key_len,
+                             const csilk_jwt_options_t* options)
+{
+    csilk_jwt_options_ext_t ext = {
+        .base = options ? *options : (csilk_jwt_options_t){0},
+        .expected_issuer = NULL,
+        .expected_audience = NULL,
+    };
+    jwt_middleware_impl(c, key, key_len, &ext);
+}
+
+void
+csilk_jwt_middleware_options_ext(csilk_ctx_t*                   c,
+                                 const char*                    key,
+                                 size_t                         key_len,
+                                 const csilk_jwt_options_ext_t* options)
+{
+    if (!options) {
+        CSILK_LOG_E("JWT: middleware_options_ext requires non-NULL options");
+        if (c) {
+            csilk_json_error(c, CSILK_STATUS_INTERNAL_SERVER_ERROR, "JWT configuration error");
+            csilk_abort(c);
+        }
+        return;
+    }
+    jwt_middleware_impl(c, key, key_len, options);
 }
 
 /**

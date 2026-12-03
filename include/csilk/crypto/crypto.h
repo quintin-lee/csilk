@@ -43,7 +43,9 @@ typedef enum {
     CSILK_JWT_NONE = 0,
     CSILK_JWT_REQUIRE_EXP = (1 << 0), /**< Require 'exp' claim to be present and non-expired. */
     CSILK_JWT_REQUIRE_NBF = (1 << 1), /**< Require 'nbf' claim to be present and valid. */
-    CSILK_JWT_REQUIRE_IAT = (1 << 2)  /**< Require 'iat' claim to be present. */
+    CSILK_JWT_REQUIRE_IAT = (1 << 2), /**< Require 'iat' claim to be present. */
+    CSILK_JWT_REQUIRE_ISS = (1 << 3), /**< Require a string 'iss' claim. */
+    CSILK_JWT_REQUIRE_AUD = (1 << 4)  /**< Require an 'aud' claim (string or array). */
 } csilk_jwt_flags_t;
 
 struct csilk_ctx_s;
@@ -60,6 +62,21 @@ typedef struct {
     const char**    exclude_prefixes; /**< NULL-terminated array of path prefixes to bypass. */
     bool (*skip_fn)(csilk_ctx_t* c);  /**< Custom predicate callback to bypass verification. */
 } csilk_jwt_options_t;
+
+/**
+ * @brief Extended JWT options adding expected `iss` / `aud` values.
+ *
+ * Separate from csilk_jwt_options_t so adding this validation does not change
+ * the layout of the original options struct (ABI compatibility).  A non-NULL
+ * expected value is always enforced; setting CSILK_JWT_REQUIRE_ISS /
+ * CSILK_JWT_REQUIRE_AUD without an expected value only requires the claim to
+ * be present.
+ */
+typedef struct {
+    csilk_jwt_options_t base;              /**< Algorithm, flags, leeway, skips. */
+    const char*         expected_issuer;   /**< Exact `iss` value, or NULL. */
+    const char*         expected_audience; /**< Exact `aud` member, or NULL. */
+} csilk_jwt_options_ext_t;
 
 /**
  * @brief Generate a cryptographically secure random nonce for AES-256-GCM.

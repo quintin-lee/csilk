@@ -284,6 +284,29 @@ void csilk_jwt_middleware_options(csilk_ctx_t*               c,
                                   size_t                     key_len,
                                   const csilk_jwt_options_t* options);
 
+/** @brief Verify a JWT with issuer/audience validation (see csilk_jwt_options_ext_t).
+ *  @param c         Request context.
+ *  @param token     The JWT string to verify.
+ *  @param key       Verification key (HMAC secret or PEM public key).
+ *  @param key_len   Length of @p key in bytes.
+ *  @param options   Extended validation options (must not be NULL).
+ *  @return Heap-allocated cJSON payload (caller frees), or NULL on failure. */
+csilk_json_t* csilk_jwt_verify_options_ext(csilk_ctx_t*                   c,
+                                           const char*                    token,
+                                           const char*                    key,
+                                           size_t                         key_len,
+                                           const csilk_jwt_options_ext_t* options);
+
+/** @brief JWT middleware with issuer/audience validation.
+ *  @param c         Request context.
+ *  @param key       Verification key (HMAC secret or PEM public key).
+ *  @param key_len   Length of @p key in bytes.
+ *  @param options   Extended validation options (must not be NULL). */
+void csilk_jwt_middleware_options_ext(csilk_ctx_t*                   c,
+                                      const char*                    key,
+                                      size_t                         key_len,
+                                      const csilk_jwt_options_ext_t* options);
+
 /* --- JWT Payload Accessors --- */
 /** @brief Get the JWT payload as a raw JSON string.
  *  @param c  Request context (after successful JWT verification).
