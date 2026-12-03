@@ -501,6 +501,7 @@ csilk_server_set_router_ex
 csilk_server_set_router_full
 csilk_server_set_spa_fallback
 csilk_server_set_storage_driver
+csilk_server_set_trust_proxy_headers
 csilk_server_stop
 csilk_server_use
 csilk_server_wait_grace_period

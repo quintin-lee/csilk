@@ -153,6 +153,21 @@ int csilk_server_get_config(const csilk_server_t* server, csilk_server_config_t*
 int csilk_server_set_max_connections(csilk_server_t* server, int max);
 
 /**
+ * @brief Opt in to trusting reverse-proxy forwarded headers for client IPs.
+ *
+ * When disabled (the default), csilk_get_client_ip() ignores the
+ * X-Forwarded-For and X-Real-IP request headers because any direct client can
+ * forge them; the peer address from the TCP socket is used instead. Enable this
+ * only when the server sits behind a trusted reverse proxy that overwrites these
+ * headers.
+ *
+ * @param server  Server instance.
+ * @param enabled Non-zero to trust forwarded headers.
+ * @return The previous setting (0 or 1), or -1 if @p server is NULL.
+ */
+int csilk_server_set_trust_proxy_headers(csilk_server_t* server, int enabled);
+
+/**
  * @brief Set the global crypto driver for the server.
  *
  * Replaces the default software crypto routines with a user-provided

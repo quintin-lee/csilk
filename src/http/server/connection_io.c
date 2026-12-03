@@ -351,28 +351,44 @@ csilk_get_client_ip(csilk_ctx_t* c)
     if (!c) {
         return NULL;
     }
-    const char* xff = csilk_get_header(c, "X-Forwarded-For");
-    if (xff && xff[0] != '\0') {
-        const char* comma = strchr(xff, ',');
-        if (comma) {
-            size_t len = (size_t)(comma - xff);
-            char   ip[64];
-            if (len < sizeof(ip)) {
-                memcpy(ip, xff, len);
-                ip[len] = '\0';
-                return csilk_arena_strdup(c->arena, ip);
-            }
+    csilk_client_t* client = (csilk_client_t*)c->_internal_client;
+
+    /* Forwarded headers are attacker-controlled unless the deployment sits
+     * behind a trusted reverse proxy. Honor them only when explicitly opted in,
+     * or when there is no live socket to derive the peer address from
+     * (synthetic/unit-test contexts). */
+    bool trust_forwarded = (client == NULL);
+    if (client) {
+        csilk_server_t* srv = csilk_ctx_get_server(c);
+        if (srv && atomic_load_explicit(&srv->trust_proxy_headers, memory_order_acquire) != 0) {
+            trust_forwarded = true;
         }
-        return csilk_arena_strdup(c->arena, xff);
     }
-    const char* x_real = csilk_get_header(c, "X-Real-IP");
-    if (x_real && x_real[0] != '\0') {
-        return csilk_arena_strdup(c->arena, x_real);
+
+    if (trust_forwarded) {
+        const char* xff = csilk_get_header(c, "X-Forwarded-For");
+        if (xff && xff[0] != '\0') {
+            const char* comma = strchr(xff, ',');
+            if (comma) {
+                size_t len = (size_t)(comma - xff);
+                char   ip[64];
+                if (len < sizeof(ip)) {
+                    memcpy(ip, xff, len);
+                    ip[len] = '\0';
+                    return csilk_arena_strdup(c->arena, ip);
+                }
+            }
+            return csilk_arena_strdup(c->arena, xff);
+        }
+        const char* x_real = csilk_get_header(c, "X-Real-IP");
+        if (x_real && x_real[0] != '\0') {
+            return csilk_arena_strdup(c->arena, x_real);
+        }
     }
-    if (!c->_internal_client) {
+
+    if (!client) {
         return NULL;
     }
-    csilk_client_t*         client = (csilk_client_t*)c->_internal_client;
     struct sockaddr_storage addr;
     int                     len = sizeof(addr);
     if (csilk_io_tcp_getpeername(&client->handle, (struct sockaddr*)&addr, &len) == 0) {

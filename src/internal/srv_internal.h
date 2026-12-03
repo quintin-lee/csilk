@@ -290,15 +290,16 @@ struct csilk_server_s {
     csilk_io_async_t         async_handle;   /**< Async handle for cross-thread wakeup. */
     alignas(max_align_t) unsigned char h1_settings_storage
         [256]; /**< Opaque storage for llhttp_settings_t (see http1_internal.h). */
-    csilk_server_config_t  config;             /**< Immutable startup base configuration. */
-    csilk_runtime_config_t runtime_config;     /**< Atomic dynamic runtime settings. */
-    csilk_handler_t        middlewares[32];    /**< Global middlewares. */
-    int                    middleware_count;   /**< Number of global middlewares. */
-    atomic_int             max_connections;    /**< Max concurrent connections (0=unlimited). */
-    atomic_int             active_connections; /**< Current connection count (atomic). */
-    csilk_thread_t*        worker_tids;        /**< Worker thread IDs (NULL if single-thread). */
-    int                    worker_count;       /**< Number of worker threads created. */
-    csilk_barrier_t*       worker_barrier;     /**< Barrier for worker thread startup sync. */
+    csilk_server_config_t  config;              /**< Immutable startup base configuration. */
+    csilk_runtime_config_t runtime_config;      /**< Atomic dynamic runtime settings. */
+    _Atomic int            trust_proxy_headers; /**< Trust X-Forwarded-For/X-Real-IP (opt-in). */
+    csilk_handler_t        middlewares[32];     /**< Global middlewares. */
+    int                    middleware_count;    /**< Number of global middlewares. */
+    atomic_int             max_connections;     /**< Max concurrent connections (0=unlimited). */
+    atomic_int             active_connections;  /**< Current connection count (atomic). */
+    csilk_thread_t*        worker_tids;         /**< Worker thread IDs (NULL if single-thread). */
+    int                    worker_count;        /**< Number of worker threads created. */
+    csilk_barrier_t*       worker_barrier;      /**< Barrier for worker thread startup sync. */
     worker_pool_t*
         worker_pools;      /**< Per-worker pools (size = worker_threads, index 0 = main loop). */
     int worker_pool_count; /**< Number of worker pools (= worker_threads). */

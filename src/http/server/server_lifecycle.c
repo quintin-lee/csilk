@@ -297,6 +297,7 @@ _csilk_server_atomics_init(csilk_server_t* s, csilk_router_t* router)
     atomic_init(&s->router, router);
     atomic_init(&s->max_connections, 0);
     atomic_init(&s->active_connections, 0);
+    atomic_init(&s->trust_proxy_headers, 0);
     for (int i = 0; i < CSILK_HOOK_COUNT; i++) {
         atomic_init(&s->hooks[i], NULL);
     }
@@ -706,6 +707,19 @@ csilk_server_set_max_connections(csilk_server_t* server, int max)
     server->config.max_connections = max;
     csilk_mutex_unlock(&server->config_mutex);
     return prev;
+}
+
+/* --- Trusted proxy headers --- */
+
+/** @brief Opt in to trusting X-Forwarded-For / X-Real-IP for client IP resolution. */
+int
+csilk_server_set_trust_proxy_headers(csilk_server_t* server, int enabled)
+{
+    if (!server) {
+        return -1;
+    }
+    return atomic_exchange_explicit(
+        &server->trust_proxy_headers, enabled ? 1 : 0, memory_order_relaxed);
 }
 
 /* --- Server run --- */
