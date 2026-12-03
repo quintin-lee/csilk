@@ -50,6 +50,27 @@ on_header_callback(nghttp2_session*     session,
         return NGHTTP2_ERR_CALLBACK_FAILURE;
     }
 
+    /* Enforce the same header limits as HTTP/1.1: cumulative size and count.
+     * Returning CALLBACK_FAILURE makes nghttp2 close the misbehaving session. */
+    if (frame->headers.cat == NGHTTP2_HCAT_REQUEST || frame->headers.cat == NGHTTP2_HCAT_HEADERS) {
+        size_t max_header = _csilk_server_get_max_header_size(client->server);
+        size_t max_count = _csilk_server_get_max_headers_count(client->server);
+        if (c->h2_header_bytes > max_header || namelen > max_header - c->h2_header_bytes ||
+            valuelen > max_header - c->h2_header_bytes - namelen) {
+            CSILK_LOG_W("HTTP/2 header size limit exceeded on stream %d", (int)frame->hd.stream_id);
+            c->request_cancelled = 1;
+            return NGHTTP2_ERR_CALLBACK_FAILURE;
+        }
+        c->h2_header_bytes += namelen + valuelen;
+        c->h2_header_count++;
+        if (max_count > 0 && (size_t)c->h2_header_count > max_count) {
+            CSILK_LOG_W("HTTP/2 header count limit exceeded on stream %d",
+                        (int)frame->hd.stream_id);
+            c->request_cancelled = 1;
+            return NGHTTP2_ERR_CALLBACK_FAILURE;
+        }
+    }
+
     /* Distinguish initial request headers from trailing headers (trailers) */
     if (frame->headers.cat == NGHTTP2_HCAT_REQUEST) {
         c->headers_received = 1;

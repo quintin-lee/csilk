@@ -385,11 +385,17 @@ csilk_h2_init_session(csilk_client_t* client)
 
     nghttp2_session_callbacks_del(callbacks);
 
-    nghttp2_settings_entry iv[1] = {
-        {NGHTTP2_SETTINGS_MAX_CONCURRENT_STREAMS, 100}
+    size_t max_header = _csilk_server_get_max_header_size(client->server);
+    if (max_header > UINT32_MAX) {
+        max_header = UINT32_MAX;
+    }
+
+    nghttp2_settings_entry iv[2] = {
+        {NGHTTP2_SETTINGS_MAX_CONCURRENT_STREAMS, 100                 },
+        {NGHTTP2_SETTINGS_MAX_HEADER_LIST_SIZE,   (uint32_t)max_header},
     };
 
-    if (nghttp2_submit_settings(client->h2_session, NGHTTP2_FLAG_NONE, iv, 1) != 0) {
+    if (nghttp2_submit_settings(client->h2_session, NGHTTP2_FLAG_NONE, iv, 2) != 0) {
         return -1;
     }
 

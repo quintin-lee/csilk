@@ -433,6 +433,99 @@ test_h2_100_concurrent_streams_dispatch(void)
     printf("test_h2_100_concurrent_streams_dispatch: PASS\n");
 }
 
+/* -------------------------------------------------------------------------- */
+/* Test 6: Header Size and Count Limits                                       */
+/* -------------------------------------------------------------------------- */
+static void
+test_h2_header_limits(void)
+{
+    printf("Testing HTTP/2 header size and count limits...\n");
+
+    csilk_router_t* router = csilk_router_new();
+    csilk_handler_t handlers[] = {_test_handler};
+    csilk_router_add(router, "GET", "/", handlers, 1);
+
+    csilk_server_t* server = csilk_server_new(router);
+    assert(server != NULL);
+
+    csilk_server_config_t cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.max_header_size = 64;
+    cfg.max_headers_count = 2;
+    csilk_server_set_config(server, &cfg);
+
+    csilk_client_t client;
+    memset(&client, 0, sizeof(client));
+    client.server = server;
+    client.protocol = CSILK_PROTO_HTTP2;
+
+    nghttp2_frame h_frame;
+    memset(&h_frame, 0, sizeof(h_frame));
+    h_frame.hd.type = NGHTTP2_HEADERS;
+    h_frame.hd.stream_id = 1;
+    h_frame.headers.cat = NGHTTP2_HCAT_REQUEST;
+
+    const char* m_name = ":method";
+    const char* m_val = "GET";
+    assert(on_header_callback(NULL,
+                              &h_frame,
+                              (const uint8_t*)m_name,
+                              strlen(m_name),
+                              (const uint8_t*)m_val,
+                              strlen(m_val),
+                              0,
+                              &client) == 0);
+
+    const char* p_name = ":path";
+    const char* p_val = "/";
+    assert(on_header_callback(NULL,
+                              &h_frame,
+                              (const uint8_t*)p_name,
+                              strlen(p_name),
+                              (const uint8_t*)p_val,
+                              strlen(p_val),
+                              0,
+                              &client) == 0);
+
+    /* Third header exceeds max_headers_count = 2. */
+    const char* x_name = "x-extra";
+    const char* x_val = "v";
+    assert(on_header_callback(NULL,
+                              &h_frame,
+                              (const uint8_t*)x_name,
+                              strlen(x_name),
+                              (const uint8_t*)x_val,
+                              strlen(x_val),
+                              0,
+                              &client) == NGHTTP2_ERR_CALLBACK_FAILURE);
+
+    /* Fresh stream: a single header block larger than max_header_size. */
+    char big_val[100];
+    memset(big_val, 'a', sizeof(big_val) - 1);
+    big_val[sizeof(big_val) - 1] = '\0';
+    const char* big_name = "x-huge";
+
+    nghttp2_frame big_frame;
+    memset(&big_frame, 0, sizeof(big_frame));
+    big_frame.hd.type = NGHTTP2_HEADERS;
+    big_frame.hd.stream_id = 3;
+    big_frame.headers.cat = NGHTTP2_HCAT_REQUEST;
+
+    assert(on_header_callback(NULL,
+                              &big_frame,
+                              (const uint8_t*)big_name,
+                              strlen(big_name),
+                              (const uint8_t*)big_val,
+                              strlen(big_val),
+                              0,
+                              &client) == NGHTTP2_ERR_CALLBACK_FAILURE);
+
+    csilk_h2_free_streams(&client);
+    csilk_server_free(server);
+    csilk_router_free(router);
+    printf("test_h2_header_limits: PASS\n");
+}
+
 int
 main(void)
 {
@@ -442,6 +535,7 @@ main(void)
     test_h2_headers_data_trailers_end_stream();
     test_h2_rst_stream_before_dispatch();
     test_h2_100_concurrent_streams_dispatch();
+    test_h2_header_limits();
     printf("=== All HTTP/2 Dispatch Lifecycle Tests Passed! ===\n");
     return 0;
 }
