@@ -240,6 +240,13 @@ csilk_core_unload_plugin(csilk_server_t* server, const char* name)
     g_plugin_count--;
     csilk_mutex_unlock(&g_registry_mutex);
 
+    /* The slot is already unpublished, so no new lookup can obtain this
+     * plugin's code. In-flight requests may still be executing its callbacks
+     * under a request-scoped RCU lease; wait one grace period before running
+     * cleanup and unmapping the shared object to avoid a use-after-free. */
+    extern void csilk_server_wait_grace_period(csilk_server_t * server);
+    csilk_server_wait_grace_period(server);
+
     if (cleanup != NULL) {
         cleanup();
     }
