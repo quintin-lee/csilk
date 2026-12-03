@@ -60,6 +60,42 @@ if [ -n "$STALE_HEADERS" ]; then
 fi
 echo "✓ Header/source @version tags OK ($CMAKE_VERSION)"
 
+# Packaging manifests and tooling must track the same version.  These files
+# are not covered by the @version sweep above, so drift there ships stale
+# packages under the current tag.
+VERSION_MISMATCH=0
+
+check_version_ref() {
+  local label="$1" file="$2" value="$3"
+  if [[ ! -f "$PROJECT_DIR/$file" ]]; then
+    return 0
+  fi
+  if [[ -z "$value" ]]; then
+    echo "✗ Could not parse a version string from $file"
+    VERSION_MISMATCH=1
+  elif [[ "$value" != "$CMAKE_VERSION" ]]; then
+    echo "✗ $file version $value does not match CMake $CMAKE_VERSION"
+    VERSION_MISMATCH=1
+  else
+    echo "✓ $label version OK ($value)"
+  fi
+}
+
+CONAN_VERSION=$(sed -n 's/^[[:space:]]*version = "\([0-9][0-9.]*\)"/\1/p' "$PROJECT_DIR/conanfile.py" 2>/dev/null | head -n1)
+VCPKG_VERSION=$(sed -n 's/.*"version-semver"[[:space:]]*:[[:space:]]*"\([0-9][0-9.]*\)".*/\1/p' "$PROJECT_DIR/cmake/ports/csilk/vcpkg.json" 2>/dev/null | head -n1)
+PY_VERSION=$(sed -n 's/^__version__ = "\([0-9][0-9.]*\)"/\1/p' "$PROJECT_DIR/python/csilk/_version.py" 2>/dev/null | head -n1)
+SKEL_VERSION=$(sed -n 's/^VERSION = "\([0-9][0-9.]*\)"/\1/p' "$PROJECT_DIR/scripts/csilkskel" 2>/dev/null | head -n1)
+
+check_version_ref "conanfile.py" "conanfile.py" "$CONAN_VERSION"
+check_version_ref "vcpkg.json" "cmake/ports/csilk/vcpkg.json" "$VCPKG_VERSION"
+check_version_ref "python/_version.py" "python/csilk/_version.py" "$PY_VERSION"
+check_version_ref "csilkskel" "scripts/csilkskel" "$SKEL_VERSION"
+
+if [[ "$VERSION_MISMATCH" -ne 0 ]]; then
+  echo "✗ Version drift detected; run ./scripts/tag-release.sh <version> or fix the files above."
+  exit 1
+fi
+
 # If expected version was explicitly provided, verify CMake matches it
 if [ -n "$EXPECTED_VERSION" ]; then
   EXPECTED_CLEAN="${EXPECTED_VERSION#v}"

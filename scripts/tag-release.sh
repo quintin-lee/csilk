@@ -284,6 +284,13 @@ if [[ -f "$VCPKG_FILE" ]]; then
     ok "  $VCPKG_FILE updated"
 fi
 
+# Conan recipe
+CONAN_FILE="conanfile.py"
+if [[ -f "$CONAN_FILE" ]]; then
+    run_or_print "sed -i 's/^    version = \"${OLD_VERSION}\"/    version = \"${VERSION}\"/' '$CONAN_FILE'"
+    ok "  $CONAN_FILE updated"
+fi
+
 # csilkskel generator tool
 CSILKSKEL_FILE="scripts/csilkskel"
 if [[ -f "$CSILKSKEL_FILE" ]]; then
