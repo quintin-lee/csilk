@@ -15,14 +15,11 @@
 #include "csilk/drivers/db.h"
 #include "db_internal.h"
 
-/* PostgreSQL 19 removed the PostgresErrorField/PQdiag_* enum; the field
- * codes moved to PG_DIAG_* macros in postgres_ext.h (pulled in by
- * libpq-fe.h).  PG_VERSION is defined by libpq-fe.h on every release. */
-#if PG_VERSION >= 190000
+/* libpq 14+ takes a plain `int` field code for PQresultErrorField() and no
+ * longer ships the PQdiag_* enum.  PG_DIAG_SQLSTATE is a char macro defined
+ * in postgres_ext.h (pulled in by libpq-fe.h) and is valid on every release
+ * we support, so use it unconditionally. */
 #define CSILK_PG_DIAG_SQLSTATE PG_DIAG_SQLSTATE
-#else
-#define CSILK_PG_DIAG_SQLSTATE PQdiag_SQLSTATE
-#endif
 
 /** @brief Per-connection data for the PostgreSQL driver. */
 typedef struct {
