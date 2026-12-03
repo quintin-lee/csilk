@@ -160,4 +160,10 @@ void csilk_test_ctx_add_param(csilk_ctx_t* c, const char* key, const char* value
 int
 csilk_test_ctx_count_response_headers(csilk_ctx_t* c, const char* key, const char* value_contains);
 
+/** @brief Allocate a free loopback IPv4 port for test servers.
+ *  Binds an ephemeral socket to 127.0.0.1:0 so concurrently running
+ *  test binaries (e.g. `ctest -j`) do not collide on fixed ports.
+ *  @return Free port in host byte order, or -1 on failure. */
+int csilk_test_pick_localhost_port(void);
+
 /** @} */

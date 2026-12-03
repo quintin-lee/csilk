@@ -19,12 +19,13 @@
 
 #include "internal/internal.h"
 #include "csilk/csilk.h"
+#include "csilk/test/test.h"
 
-#define PORT 8443
 #define BUFSIZE 4096
 
 static int g_tests_passed = 0;
 static int g_tests_failed = 0;
+static int g_port = 0;
 
 static void
 test_result(const char* name, int ok)
@@ -54,7 +55,7 @@ static void*
 run_server(void* arg)
 {
     (void)arg;
-    printf("  [SERVER] Starting HTTPS server on port %d...\n", PORT);
+    printf("  [SERVER] Starting HTTPS server on port %d...\n", g_port);
 
     csilk_log_config_t log_cfg = {CSILK_LOG_DEBUG, nullptr};
     csilk_log_init(log_cfg); // Enable debug logging
@@ -89,7 +90,7 @@ run_server(void* arg)
     csilk_server_set_config(server, &config);
 
     server_ready = 1;
-    if (csilk_server_run(server, PORT) < 0) {
+    if (csilk_server_run(server, g_port) < 0) {
         fprintf(stderr, "  [SERVER] Failed to run server\n");
     }
 
@@ -125,10 +126,10 @@ test_https_get()
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof(addr));
     addr.sin_family = AF_INET;
-    addr.sin_port = htons(PORT);
+    addr.sin_port = htons(g_port);
     inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
 
-    printf("  [CLIENT] Connecting to 127.0.0.1:%d...\n", PORT);
+    printf("  [CLIENT] Connecting to 127.0.0.1:%d...\n", g_port);
     if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) != 0) {
         perror("  [CLIENT] Connect failed");
         test_result("HTTPS GET (connect)", 0);
@@ -189,7 +190,7 @@ test_https_keepalive()
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof(addr));
     addr.sin_family = AF_INET;
-    addr.sin_port = htons(PORT);
+    addr.sin_port = htons(g_port);
     inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
 
     if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) != 0) {
@@ -255,6 +256,11 @@ main()
     }
 
     pthread_t thread;
+    g_port = csilk_test_pick_localhost_port();
+    if (g_port < 0) {
+        fprintf(stderr, "Error: failed to allocate a free loopback port\n");
+        return 1;
+    }
     pthread_create(&thread, nullptr, run_server, nullptr);
     while (!server_ready) {
         usleep(100000);

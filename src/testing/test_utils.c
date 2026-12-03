@@ -4,8 +4,12 @@
  * @copyright MIT License
  */
 
+#include <arpa/inet.h>
+#include <netinet/in.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
 
 #include "internal/ctx_internal.h"
 #include "csilk/csilk.h"
@@ -204,4 +208,39 @@ csilk_test_ctx_count_response_headers(csilk_ctx_t* c, const char* key, const cha
         }
     }
     return count;
+}
+
+/** @brief Allocate a free IPv4 port on loopback.
+ *
+ * Binds an ephemeral socket to 127.0.0.1:0, retrieves the assigned
+ * port and releases it, so concurrently running test binaries
+ * (e.g. `ctest -j`) do not collide on fixed port numbers.
+ *
+ * @return A free loopback port in host byte order, or -1 on failure.
+ */
+int
+csilk_test_pick_localhost_port(void)
+{
+    int s = socket(AF_INET, SOCK_STREAM, 0);
+    if (s < 0) {
+        return -1;
+    }
+    int opt = 1;
+    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    struct sockaddr_in addr = {0};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = inet_addr("127.0.0.1");
+    addr.sin_port = 0;
+    if (bind(s, (struct sockaddr*)&addr, sizeof(addr)) != 0) {
+        close(s);
+        return -1;
+    }
+    socklen_t len = sizeof(addr);
+    if (getsockname(s, (struct sockaddr*)&addr, &len) != 0) {
+        close(s);
+        return -1;
+    }
+    int port = (int)ntohs(addr.sin_port);
+    close(s);
+    return port;
 }
