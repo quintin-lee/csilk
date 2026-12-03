@@ -181,6 +181,19 @@ csilk_redirect_simple(csilk_ctx_t* c, const char* url)
 
 /* --- Cookie --- */
 
+/** @brief True when @p s can be embedded in a Set-Cookie header safely. */
+static bool
+cookie_attr_safe(const char* s, bool reject_separators)
+{
+    for (const unsigned char* p = (const unsigned char*)s; *p != '\0'; p++) {
+        if (*p < 0x20 || *p == 0x7f || *p == ';' ||
+            (reject_separators && (*p == '=' || *p == ',' || *p == ' '))) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /** @brief Set a cookie in the response via Set-Cookie header.
  *
  * Constructs a properly formatted Set-Cookie header with the given name,
@@ -210,6 +223,14 @@ csilk_set_cookie_ex(csilk_ctx_t* c,
                     const char*  same_site)
 {
     if (!c || !c->arena || !name || !value) {
+        return;
+    }
+    /* Reject header-splitting / attribute-injection attempts instead of
+     * emitting a malformed or attacker-extended Set-Cookie. */
+    if (!cookie_attr_safe(name, true) || !cookie_attr_safe(value, true) ||
+        (path && !cookie_attr_safe(path, false)) || (domain && !cookie_attr_safe(domain, false)) ||
+        (same_site && !cookie_attr_safe(same_site, false))) {
+        CSILK_LOG_W("Cookie: rejecting unsafe attribute value for '%s'", name);
         return;
     }
     size_t buf_size = strlen(name) + strlen(value) + 256;

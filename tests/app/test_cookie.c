@@ -144,6 +144,32 @@ test_malformed_cookie()
 }
 
 void
+test_set_cookie_rejects_injection()
+{
+    printf("Testing Set-Cookie rejects header/attribute injection...\n");
+    csilk_ctx_t* c = csilk_test_ctx_new();
+
+    /* CRLF in the value would split the response headers. */
+    csilk_set_cookie(c, "session", "abc\r\nX-Injected: 1", 0, "/", nullptr, 0, 0);
+    assert(csilk_test_ctx_count_response_headers(c, "Set-Cookie", nullptr) == 0);
+
+    /* Separator characters in the name would forge extra attributes. */
+    csilk_set_cookie(c, "bad;name", "v", 0, nullptr, nullptr, 0, 0);
+    assert(csilk_test_ctx_count_response_headers(c, "Set-Cookie", nullptr) == 0);
+
+    /* Semicolon in the path would inject an attribute. */
+    csilk_set_cookie(c, "ok", "v", 0, "/p; HttpOnly", nullptr, 0, 0);
+    assert(csilk_test_ctx_count_response_headers(c, "Set-Cookie", nullptr) == 0);
+
+    /* Ordinary cookies still work afterwards. */
+    csilk_set_cookie(c, "ok", "v", 0, "/path", nullptr, 0, 0);
+    assert(csilk_test_ctx_count_response_headers(c, "Set-Cookie", nullptr) == 1);
+
+    csilk_test_ctx_free(c);
+    printf("test_set_cookie_rejects_injection passed\n");
+}
+
+void
 test_get_cookie_with_nulls()
 {
     printf("Testing csilk_get_cookie with nullptr context...\n");
@@ -163,6 +189,7 @@ main()
     test_empty_cookie_header();
     test_cookie_with_spaces();
     test_malformed_cookie();
+    test_set_cookie_rejects_injection();
     test_get_cookie_with_nulls();
     printf("All cookie tests passed!\n");
     return 0;
