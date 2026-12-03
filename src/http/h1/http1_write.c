@@ -174,6 +174,46 @@ on_write(csilk_io_write_t* req, int status)
 
 /* --- Client write --- */
 
+/* Push @p len bytes through SSL, draining the write BIO between retries.
+ * SSL_write may accept only part of the buffer or return WANT_READ/WANT_WRITE;
+ * ignoring its result silently truncates the response. On unrecoverable
+ * failure we close the connection instead of emitting a torn payload. */
+static void
+_csilk_tls_write_all(csilk_client_t* client, const uint8_t* data, size_t len)
+{
+    extern void flush_tls_write(csilk_client_t * client);
+    extern void on_close(csilk_io_handle_t * handle);
+
+    size_t off = 0;
+    int    spins = 0;
+    while (off < len) {
+        size_t chunk = (len - off) > (size_t)INT_MAX ? (size_t)INT_MAX : (len - off);
+        int    n = SSL_write(client->ssl, data + off, (int)chunk);
+        if (n > 0) {
+            off += (size_t)n;
+            spins = 0;
+            continue;
+        }
+        int err = SSL_get_error(client->ssl, n);
+        if (err == SSL_ERROR_WANT_WRITE || err == SSL_ERROR_WANT_READ) {
+            flush_tls_write(client);
+            if (++spins > 64) {
+                break;
+            }
+            continue;
+        }
+        break;
+    }
+    flush_tls_write(client);
+
+    if (off < len) {
+        CSILK_LOG_E("TLS: write truncated (%zu/%zu bytes); closing connection", off, len);
+        if (!csilk_io_is_closing((csilk_io_handle_t*)&client->handle)) {
+            csilk_io_close((csilk_io_handle_t*)&client->handle, on_close);
+        }
+    }
+}
+
 void
 _csilk_client_write(csilk_client_t* client, const uint8_t* data, size_t len)
 {
@@ -185,9 +225,7 @@ _csilk_client_write(csilk_client_t* client, const uint8_t* data, size_t len)
     assert(len <= INT_MAX);
 
     if (client->ssl) {
-        extern void flush_tls_write(csilk_client_t * client);
-        SSL_write(client->ssl, data, (int)len);
-        flush_tls_write(client);
+        _csilk_tls_write_all(client, data, len);
         return;
     }
 
@@ -303,10 +341,7 @@ _csilk_send_data_owned(csilk_ctx_t* c, char* data, size_t len)
     }
 
     if (client->ssl) {
-        assert(len <= INT_MAX);
-        extern void flush_tls_write(csilk_client_t * client);
-        SSL_write(client->ssl, (const uint8_t*)data, (int)len);
-        flush_tls_write(client);
+        _csilk_tls_write_all(client, (const uint8_t*)data, len);
         free(data);
         return;
     }
