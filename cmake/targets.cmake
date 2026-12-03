@@ -68,10 +68,12 @@ function(csilk_target_setup TARGET VISIBILITY TYPE)
   endif()
 
   if(TYPE STREQUAL "SHARED")
-    if("${TARGET}" STREQUAL "csilk_shared")
-      if((CMAKE_C_COMPILER_ID STREQUAL "GNU" OR CMAKE_C_COMPILER_ID MATCHES "Clang") AND NOT APPLE)
-        target_link_options(${TARGET} PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/cmake/libcsilk.map")
-      endif()
+    # Restrict dynamic exports to csilk_* for every shared library (the
+    # monolithic csilk_shared and each per-module csilk_<mod>_shared), so
+    # internal _csilk_* helpers and vendored third-party symbols never leak
+    # into the dynamic symbol table.
+    if((CMAKE_C_COMPILER_ID STREQUAL "GNU" OR CMAKE_C_COMPILER_ID MATCHES "Clang") AND NOT APPLE)
+      target_link_options(${TARGET} PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/cmake/libcsilk.map")
     endif()
     if(APPLE)
       set_target_properties(${TARGET} PROPERTIES
