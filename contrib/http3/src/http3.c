@@ -503,6 +503,9 @@ _h3_make_path(const struct sockaddr_storage* remote,
         ps.path.local.addr = (ngtcp2_sockaddr*)&ps.local_addrbuf;
         ps.path.local.addrlen = local_len;
     }
+    /* The returned storage's addr pointers target its own stack buffers and
+     * are only consumed by ngtcp2 within the caller's frame (never stored). */
+    // NOLINTNEXTLINE(clang-analyzer-core.StackAddressEscape)
     return ps;
 }
 

@@ -631,7 +631,7 @@ jobs:
       uses: ./.github/actions/setup-apt
       with:
         packages: >-
-          cmake clang libyaml-dev zlib1g-dev libcurl4-openssl-dev
+          cmake clang clang-tidy libyaml-dev zlib1g-dev libcurl4-openssl-dev
           libpq-dev libsqlite3-dev libuv1-dev pkg-config
 
     - name: Build and install core csilk
@@ -646,8 +646,8 @@ jobs:
         cmake --build build -j$(nproc)
         cmake --install build --prefix /tmp/csilk-prefix
 
-    - name: Build and test contrib packages (static & shared)
+    - name: Build, test, lint, and fuzz contrib packages (static & shared)
       run: |
-        CC=clang bash ./contrib/build_all.sh /tmp/csilk-prefix
+        CC=clang bash ./contrib/build_all.sh --tidy --fuzzers /tmp/csilk-prefix
         CC=clang bash ./contrib/build_all.sh --shared /tmp/csilk-prefix
 

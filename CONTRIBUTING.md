@@ -338,7 +338,11 @@ cmake --build build --target fuzz_test fuzz_yaml fuzz_url fuzz_headers fuzz_h2 f
 
 `fuzz_sql_rewrite` additionally requires `-DCSILK_BUILD_STABLE=ON` (or
 `CSILK_ENABLE_DB`). `fuzz_raft_rpc`, `fuzz_mcp`, `fuzz_h3`, and `fuzz_wasm` live
-under their `contrib/` packages. Add seeds under `fuzz/corpus/<name>/`.
+under their `contrib/` packages. Seed corpora live in `fuzz/corpus/<name>/`
+(core) and `contrib/<pkg>/fuzz/corpus/` (contrib). The CI contrib job builds,
+tests, lints (clang-tidy), and smoke-runs the contrib fuzzers via
+`bash ./contrib/build_all.sh --tidy --fuzzers [PREFIX]` (add
+`--fuzz-time N` to change the smoke-run duration).
 
 ### Python bindings
 
