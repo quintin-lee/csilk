@@ -142,7 +142,11 @@ csilk_grpc_stream_t* csilk_grpc_stream_new(csilk_grpc_stream_type_t type,
                                            void*                    user_data);
 
 /**
- * @brief Send a gRPC frame on a stream.
+ * @brief Signal a message send on a stream.
+ *
+ * The stream object carries no transport sink, so sending a non-empty
+ * payload fails closed with errno=ENOTSUP.  Passing payload=NULL and
+ * payload_len=0 with is_last=1 only records the end-of-stream transition.
  */
 int csilk_grpc_stream_send(csilk_grpc_stream_t* stream,
                            const uint8_t*       payload,

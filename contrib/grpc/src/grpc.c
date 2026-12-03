@@ -13,6 +13,7 @@
 
 #include "csilk/protocols/grpc.h"
 
+#include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -279,8 +280,14 @@ csilk_grpc_stream_send(csilk_grpc_stream_t* stream,
         return -1;
     }
 
-    (void)payload;
-    (void)payload_len;
+    /* This stream object only models the parser/state machine; it owns no
+     * transport sink, so there is nowhere to write a frame.  Report that
+     * honestly instead of silently dropping the payload.  A terminal
+     * zero-length send is still accepted as an end-of-stream signal. */
+    if (payload != NULL || payload_len > 0) {
+        errno = ENOTSUP;
+        return -1;
+    }
 
     if (is_last) {
         stream->half_closed = 1;

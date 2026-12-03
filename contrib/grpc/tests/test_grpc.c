@@ -5,6 +5,7 @@
  */
 
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -237,6 +238,12 @@ test_streaming(void)
     rc = csilk_grpc_stream_send(s, NULL, 0, 1);
     assert(rc == 0);
     assert(csilk_grpc_stream_closed(s) == 0);
+
+    /* No transport sink is attached: a non-empty send fails closed. */
+    uint8_t payload = 0x2A;
+    errno = 0;
+    assert(csilk_grpc_stream_send(s, &payload, 1, 0) == -1);
+    assert(errno == ENOTSUP);
 
     csilk_grpc_stream_end(s);
     assert(csilk_grpc_stream_closed(s) == 1);
