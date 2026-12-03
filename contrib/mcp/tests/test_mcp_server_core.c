@@ -5,6 +5,7 @@
  */
 
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -173,6 +174,12 @@ test_mcp_server_register_wasm_tool_null(void)
     /* Check signature - needs correct number of args */
     int res = csilk_mcp_server_register_wasm_tool(server, NULL, NULL, NULL);
     assert(res == -1);
+
+    /* No WASM runtime is linked: even a fully specified tool fails closed. */
+    errno = 0;
+    res = csilk_mcp_server_register_wasm_tool(server, "/tmp/x.wasm", "tool", "desc");
+    assert(res == -1);
+    assert(errno == ENOTSUP);
 
     csilk_mcp_server_free(server);
     printf("  passed\n");

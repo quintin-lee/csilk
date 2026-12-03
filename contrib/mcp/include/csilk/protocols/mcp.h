@@ -91,11 +91,15 @@ int csilk_mcp_server_register_workflow(csilk_mcp_server_t* server, csilk_wf_t* w
 
 /**
  * @brief Registers a WASM module as an MCP server tool.
+ *
+ * Fails closed with errno=ENOTSUP: this package carries no WASM runtime, so
+ * no executable handler exists for the module.
+ *
  * @param server         MCP server handle.
  * @param wasm_filepath  Path to the .wasm file backing the tool.
  * @param tool_name      Tool name.
  * @param description    Tool description.
- * @return 0 on success, negative on failure.
+ * @return -1 with errno=ENOTSUP.
  */
 int csilk_mcp_server_register_wasm_tool(csilk_mcp_server_t* server,
                                         const char*         wasm_filepath,

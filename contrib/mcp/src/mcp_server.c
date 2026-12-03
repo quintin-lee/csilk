@@ -10,6 +10,7 @@
  * @copyright MIT License
  */
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -934,6 +935,12 @@ csilk_mcp_server_set_allow_anonymous(csilk_mcp_server_t* server, int allow)
 
 /**
  * @brief Register a WASM module as an MCP server tool.
+ *
+ * The MCP package does not link a WASM runtime, so there is no handler that
+ * can execute @p wasm_filepath.  Registering a tool without a handler would
+ * advertise a tool that always fails at call time; fail closed instead.
+ *
+ * @return -1 with errno=ENOTSUP.
  */
 int
 csilk_mcp_server_register_wasm_tool(csilk_mcp_server_t* server,
@@ -941,15 +948,11 @@ csilk_mcp_server_register_wasm_tool(csilk_mcp_server_t* server,
                                     const char*         tool_name,
                                     const char*         description)
 {
+    (void)description;
     if (!server || !wasm_filepath || !tool_name) {
         return -1;
     }
 
-    csilk_wf_tool_entry_t tool;
-    memset(&tool, 0, sizeof(tool));
-    tool.name = (char*)tool_name;
-    tool.description = (char*)description;
-    tool.parameters_json = "{\"type\":\"object\"}";
-
-    return csilk_mcp_server_register_tool(server, &tool);
+    errno = ENOTSUP;
+    return -1;
 }
