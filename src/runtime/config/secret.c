@@ -175,10 +175,11 @@ init_test_mode_from_env(void)
     if (s_test_mode_initialized) {
         return;
     }
+    /* Only an explicit CSILK_TEST opt-in may relax production secret checks.
+     * CI=true is inherited by many container images, Kubernetes sidecars and
+     * CI runners and MUST NOT disable the forbidden-secret guard. */
     const char* env_test = getenv("CSILK_TEST");
-    const char* env_ci = getenv("CI");
-    if ((env_test && env_test[0] && strcmp(env_test, "0") != 0) ||
-        (env_ci && env_ci[0] && strcmp(env_ci, "0") != 0)) {
+    if (env_test && env_test[0] && strcmp(env_test, "0") != 0) {
         s_test_mode = true;
     }
     s_test_mode_initialized = true;
