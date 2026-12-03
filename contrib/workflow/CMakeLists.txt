@@ -79,6 +79,11 @@ target_compile_options(csilk_workflow PRIVATE -Wall -Wextra)
 target_compile_definitions(csilk_workflow PRIVATE
     CSILK_WF_CLUSTER_MAX_BINDINGS=${CSILK_WF_CLUSTER_MAX_BINDINGS}
 )
+# Compile the seccomp/namespace skill sandbox on Linux (skill_exec.c checks for
+# the kernel headers itself) so CSILK_SKILL_SANDBOX_* flags are really enforced.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_compile_definitions(csilk_workflow PRIVATE CSILK_HAS_SECCOMP_SANDBOX=1)
+endif()
 target_include_directories(csilk_workflow PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
@@ -120,6 +125,9 @@ if(CSILK_BUILD_SHARED)
   target_compile_definitions(csilk_workflow_shared PRIVATE
       CSILK_WF_CLUSTER_MAX_BINDINGS=${CSILK_WF_CLUSTER_MAX_BINDINGS}
   )
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_compile_definitions(csilk_workflow_shared PRIVATE CSILK_HAS_SECCOMP_SANDBOX=1)
+  endif()
   target_include_directories(csilk_workflow_shared PUBLIC
       $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
       $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
@@ -223,6 +231,9 @@ if(CSILK_BUILD_TESTS)
     target_compile_options(${_t} PRIVATE -Wall -Wextra -UNDEBUG)
     target_include_directories(${_t} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(${_t} PRIVATE csilk_workflow::workflow)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      target_compile_definitions(${_t} PRIVATE CSILK_HAS_SECCOMP_SANDBOX=1)
+    endif()
     if(_t STREQUAL "test_wf_wasm_node" AND TARGET csilk_wasm::wasm)
       target_compile_definitions(${_t} PRIVATE CSILK_HAS_WASM=1)
       target_link_libraries(${_t} PRIVATE csilk_wasm::wasm)

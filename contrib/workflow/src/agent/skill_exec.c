@@ -12,6 +12,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -99,8 +100,64 @@ path_within_root(const char* root, const char* path)
     return 0;
 }
 
+/** @brief Canonicalize @p root/@p path and reject directory-symlink escapes.
+ *
+ * path_within_root() only inspects the literal string; a symlinked directory
+ * inside the root could still point outside it. Resolve the parent directory
+ * with realpath() and require it to stay under the canonical root. The final
+ * component is deliberately left unresolved so legitimate executable symlinks
+ * (e.g. bin/sh -> /bin/sh) keep working. Runs in the parent (before fork)
+ * because realpath() is not async-signal-safe. */
+static int
+path_resolve_in_root(const char* root, const char* path, char* out, size_t out_size)
+{
+    char root_real[PATH_MAX];
+    if (!realpath(root, root_real)) {
+        return -1;
+    }
+    char joined[PATH_MAX];
+    int  n = snprintf(joined, sizeof(joined), "%s/%s", root_real, path);
+    if (n < 0 || (size_t)n >= sizeof(joined)) {
+        return -1;
+    }
+
+    char* slash = strrchr(joined, '/');
+    if (!slash || slash[1] == '\0') {
+        return -1;
+    }
+    const char* base = slash + 1;
+    *slash = '\0';
+
+    char parent_real[PATH_MAX];
+    if (!realpath(joined, parent_real)) {
+        return -1;
+    }
+    size_t root_len = strlen(root_real);
+    bool   under_root;
+    if (root_len == 1 && root_real[0] == '/') {
+        under_root = true; /* root is the filesystem root */
+    } else {
+        under_root = strncmp(parent_real, root_real, root_len) == 0 &&
+                     (parent_real[root_len] == '/' || parent_real[root_len] == '\0');
+    }
+    if (!under_root) {
+        return -1;
+    }
+
+    n = snprintf(out, out_size, "%s/%s", parent_real, base);
+    if (n < 0 || (size_t)n >= out_size) {
+        return -1;
+    }
+    return 0;
+}
+
 #if defined(__linux__) && defined(CSILK_HAS_SECCOMP_SANDBOX) &&                                    \
     defined(CSILK_HAVE_LINUX_SECCOMP_HEADERS)
+/* Emit a deny-with-EPERM pair for syscall `name`. */
+#define _CSILK_DENY_SYSCALL(name)                                                                  \
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_##name, 0, 1),                                        \
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (EPERM & SECCOMP_RET_DATA))
+
 static int
 _csilk_skill_apply_sandbox(int flags)
 {
@@ -182,6 +239,24 @@ _csilk_skill_apply_sandbox(int flags)
             BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_sendmsg, 0, 1),
             BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (EPERM & SECCOMP_RET_DATA)),
 #endif
+#ifdef __NR_socketpair
+            _CSILK_DENY_SYSCALL(socketpair),
+#endif
+#ifdef __NR_sendmmsg
+            _CSILK_DENY_SYSCALL(sendmmsg),
+#endif
+#ifdef __NR_recvmmsg
+            _CSILK_DENY_SYSCALL(recvmmsg),
+#endif
+#ifdef __NR_io_uring_setup
+            _CSILK_DENY_SYSCALL(io_uring_setup),
+#endif
+#ifdef __NR_io_uring_enter
+            _CSILK_DENY_SYSCALL(io_uring_enter),
+#endif
+#ifdef __NR_io_uring_register
+            _CSILK_DENY_SYSCALL(io_uring_register),
+#endif
 
         /* 3.4 Deny dangerous privileges and system alteration */
 #ifdef __NR_ptrace
@@ -216,6 +291,39 @@ _csilk_skill_apply_sandbox(int flags)
             BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_setgid, 0, 1),
             BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (EPERM & SECCOMP_RET_DATA)),
 #endif
+#ifdef __NR_setns
+            _CSILK_DENY_SYSCALL(setns),
+#endif
+#ifdef __NR_unshare
+            _CSILK_DENY_SYSCALL(unshare),
+#endif
+#ifdef __NR_pivot_root
+            _CSILK_DENY_SYSCALL(pivot_root),
+#endif
+#ifdef __NR_open_by_handle_at
+            _CSILK_DENY_SYSCALL(open_by_handle_at),
+#endif
+#ifdef __NR_name_to_handle_at
+            _CSILK_DENY_SYSCALL(name_to_handle_at),
+#endif
+#ifdef __NR_init_module
+            _CSILK_DENY_SYSCALL(init_module),
+#endif
+#ifdef __NR_finit_module
+            _CSILK_DENY_SYSCALL(finit_module),
+#endif
+#ifdef __NR_delete_module
+            _CSILK_DENY_SYSCALL(delete_module),
+#endif
+#ifdef __NR_kexec_load
+            _CSILK_DENY_SYSCALL(kexec_load),
+#endif
+#ifdef __NR_swapon
+            _CSILK_DENY_SYSCALL(swapon),
+#endif
+#ifdef __NR_swapoff
+            _CSILK_DENY_SYSCALL(swapoff),
+#endif
 
             /* 3.5 Allow normal syscalls */
             BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
@@ -233,12 +341,14 @@ _csilk_skill_apply_sandbox(int flags)
 
     return 0;
 }
+#undef _CSILK_DENY_SYSCALL
 #else
 static inline int
 _csilk_skill_apply_sandbox(int flags)
 {
-    (void)flags;
-    return 0;
+    /* Sandbox requested but this platform/build cannot enforce it: refuse to
+     * run rather than silently executing the skill unsandboxed. */
+    return flags ? -1 : 0;
 }
 #endif
 
@@ -261,12 +371,17 @@ csilk_skill_exec_local(
         *out_result = strdup("{\"error\":\"path escapes exec root\"}");
         return -1;
     }
+    char resolved_path[PATH_MAX];
+    if (path_resolve_in_root(sk->exec_cfg.root, path, resolved_path, sizeof(resolved_path)) != 0) {
+        *out_result = strdup("{\"error\":\"path escapes exec root\"}");
+        return -1;
+    }
 
     /* `path` is an executable; `args` are space-separated argv. */
     char  argbuf[4096];
     char* argv[256];
     int   argc = 0;
-    argv[argc++] = strdup(path);
+    argv[argc++] = strdup(resolved_path);
     if (!argv[0]) {
         return -1;
     }
