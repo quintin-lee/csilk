@@ -10,12 +10,13 @@
 
 #include "internal/internal.h"
 #include "csilk/csilk.h"
+#include "csilk/test/test.h"
 
-#define PORT 8100
 #define BUFSIZE 4096
 
 static int g_tests_passed = 0;
 static int g_tests_failed = 0;
+static int g_port = 0;
 
 static void
 test_result(const char* name, int ok)
@@ -97,7 +98,7 @@ connect_server()
         struct sockaddr_in addr;
         addr.sin_family = AF_INET;
         addr.sin_addr.s_addr = inet_addr("127.0.0.1");
-        addr.sin_port = htons(PORT);
+        addr.sin_port = htons(g_port);
         if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) >= 0) {
             return sock;
         }
@@ -262,7 +263,7 @@ run_server(void* arg)
     csilk_server_t* server = csilk_server_new(router);
     server_ready = 1;
     test_server = server;
-    csilk_server_run(server, PORT);
+    csilk_server_run(server, g_port);
 
     csilk_server_free(server);
     csilk_group_free(api);
@@ -613,6 +614,11 @@ main()
 {
     printf("=== Integration Tests ===\n\n");
 
+    g_port = csilk_test_pick_localhost_port();
+    if (g_port < 0) {
+        fprintf(stderr, "Error: failed to allocate a free loopback port\n");
+        return 1;
+    }
     pthread_t thread;
     pthread_create(&thread, nullptr, run_server, nullptr);
     while (!server_ready) {

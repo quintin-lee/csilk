@@ -6,6 +6,7 @@
 
 #include "csilk/csilk.h"
 #include "csilk/core/sys_io.h"
+#include "csilk/test/test.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,8 +27,6 @@
 
 #include <unistd.h>
 
-#define BENCH_PORT 9188
-
 static inline uint64_t
 get_monotonic_ns(void)
 {
@@ -38,6 +37,7 @@ get_monotonic_ns(void)
 
 static char        g_1kb_body[1025];
 static atomic_bool g_server_ready = false;
+static int         g_port = 0;
 
 static void
 hello_handler(csilk_ctx_t* c)
@@ -68,7 +68,7 @@ static void*
 server_thread_func(void* arg)
 {
     server_runner_t* r = (server_runner_t*)arg;
-    csilk_server_run(r->server, BENCH_PORT);
+    csilk_server_run(r->server, g_port);
     return NULL;
 }
 
@@ -147,7 +147,7 @@ run_client_benchmark(void* arg)
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof(addr));
     addr.sin_family = AF_INET;
-    addr.sin_port = htons(BENCH_PORT);
+    addr.sin_port = htons(g_port);
     inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
 
     if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
@@ -251,6 +251,11 @@ run_scenario(const char* name, const char* path, int concurrency, int total_requ
 int
 main(void)
 {
+    g_port = csilk_test_pick_localhost_port();
+    if (g_port < 0) {
+        fprintf(stderr, "Error: failed to allocate a free loopback port\n");
+        return EXIT_FAILURE;
+    }
     printf("=== Linux io_uring Native IORING_OP_RECV Benchmark & Architectural Profiling ===\n\n");
 
     server_runner_t* runner = start_benchmark_server();

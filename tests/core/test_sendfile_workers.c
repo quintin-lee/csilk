@@ -24,11 +24,11 @@
 #include <unistd.h>
 
 #include "csilk/csilk.h"
+#include "csilk/test/test.h"
 #include "internal/srv_internal.h"
 
 #define TEST_FILE_SIZE (64 * 1024) /* 64 KB */
 #define TEST_FILE_PATH "/tmp/csilk_sendfile_test_file.dat"
-#define BASE_PORT 8920
 
 static char g_expected_file_data[TEST_FILE_SIZE];
 
@@ -263,13 +263,21 @@ run_sendfile_worker_test(int num_workers, int port)
 int
 main(void)
 {
+    int p1 = csilk_test_pick_localhost_port();
+    int p2 = csilk_test_pick_localhost_port();
+    int p4 = csilk_test_pick_localhost_port();
+    if (p1 < 0 || p2 < 0 || p4 < 0) {
+        fprintf(stderr, "Error: failed to allocate a free loopback port\n");
+        return 1;
+    }
+
     alarm(10);
     printf("=== Starting Multi-Worker Sendfile Lifecycle & Affinity Test ===\n");
     setup_test_file();
 
-    run_sendfile_worker_test(1, BASE_PORT + 1);
-    run_sendfile_worker_test(2, BASE_PORT + 2);
-    run_sendfile_worker_test(4, BASE_PORT + 4);
+    run_sendfile_worker_test(1, p1);
+    run_sendfile_worker_test(2, p2);
+    run_sendfile_worker_test(4, p4);
 
     cleanup_test_file();
     printf("=== All Multi-Worker Sendfile Tests Passed Successfully! ===\n");

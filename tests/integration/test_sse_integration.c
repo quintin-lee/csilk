@@ -9,9 +9,10 @@
 #include "csilk/app/app.h"
 #include "csilk/csilk.h"
 #include "csilk/protocols/sse.h"
-#define PORT 8215
+#include "csilk/test/test.h"
 #define BUF 8192
 static int             pass = 0, fail = 0;
+static int             g_port = 0;
 static csilk_server_t* srv = NULL;
 #define TR(n, o)                                                                                   \
     do {                                                                                           \
@@ -30,8 +31,9 @@ conn(void)
     if (s < 0) {
         return -1;
     }
-    struct sockaddr_in a = {
-        .sin_family = AF_INET, .sin_addr.s_addr = inet_addr("127.0.0.1"), .sin_port = htons(PORT)};
+    struct sockaddr_in a = {.sin_family = AF_INET,
+                            .sin_addr.s_addr = inet_addr("127.0.0.1"),
+                            .sin_port = htons(g_port)};
     if (connect(s, (struct sockaddr*)&a, sizeof(a)) < 0) {
         close(s);
         return -1;
@@ -103,7 +105,7 @@ run_srv(void* a)
     csilk_app_get(app, "/events", sse_h);
     ready = 1;
     srv = csilk_app_server(app);
-    csilk_app_run(app, PORT);
+    csilk_app_run(app, g_port);
     csilk_app_free(app);
     return NULL;
 }
@@ -149,6 +151,11 @@ main(void)
 {
     printf("=== SSE Integration ===\n\n");
     signal(SIGPIPE, SIG_IGN);
+    g_port = csilk_test_pick_localhost_port();
+    if (g_port < 0) {
+        fprintf(stderr, "Error: failed to allocate a free loopback port\n");
+        return 1;
+    }
     pthread_t th;
     pthread_create(&th, NULL, run_srv, NULL);
     while (!ready) {

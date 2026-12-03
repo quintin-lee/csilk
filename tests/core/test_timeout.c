@@ -10,11 +10,11 @@
 
 #include "internal/internal.h"
 #include "csilk/csilk.h"
-
-#define TEST_PORT 8111
+#include "csilk/test/test.h"
 
 static csilk_server_t* g_server = nullptr;
 static _Atomic int     server_ready = 0;
+static int             g_port = 0;
 
 void
 idle_handler(csilk_ctx_t* c)
@@ -40,7 +40,7 @@ run_server(void* arg)
     atomic_thread_fence(memory_order_seq_cst);
     server_ready = 1;
 
-    csilk_server_run(g_server, TEST_PORT);
+    csilk_server_run(g_server, g_port);
 
     csilk_server_free(g_server);
     csilk_group_free(group);
@@ -51,6 +51,12 @@ run_server(void* arg)
 int
 main()
 {
+    g_port = csilk_test_pick_localhost_port();
+    if (g_port < 0) {
+        fprintf(stderr, "Error: failed to allocate a free loopback port\n");
+        return 1;
+    }
+
     pthread_t thread;
     pthread_create(&thread, nullptr, run_server, nullptr);
 
@@ -65,7 +71,7 @@ main()
     struct sockaddr_in addr;
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = inet_addr("127.0.0.1");
-    addr.sin_port = htons(TEST_PORT);
+    addr.sin_port = htons(g_port);
 
     for (int r = 0; r < 50; r++) {
         sock = socket(AF_INET, SOCK_STREAM, 0);

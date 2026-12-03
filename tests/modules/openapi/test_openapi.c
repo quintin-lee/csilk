@@ -8,10 +8,10 @@
 
 #include "csilk/csilk.h"
 #include "csilk/openapi/openapi.h"
-
-#define PORT 8899
+#include "csilk/test/test.h"
 
 static _Atomic int server_ready = 0;
+static int         g_port = 0;
 
 static void
 test_handler(csilk_ctx_t* c)
@@ -50,7 +50,7 @@ run_server(void* arg)
 
     csilk_server_add_hook(server, CSILK_HOOK_SERVER_START, on_server_start);
 
-    csilk_server_run(server, PORT);
+    csilk_server_run(server, g_port);
     return nullptr;
 }
 
@@ -73,7 +73,7 @@ test_openapi_json()
     assert(curl != nullptr);
 
     char url[256];
-    snprintf(url, sizeof(url), "http://127.0.0.1:%d/openapi.json", PORT);
+    snprintf(url, sizeof(url), "http://127.0.0.1:%d/openapi.json", g_port);
 
     char* response = nullptr;
     curl_easy_setopt(curl, CURLOPT_URL, url);
@@ -111,6 +111,12 @@ test_openapi_json()
 int
 main()
 {
+    g_port = csilk_test_pick_localhost_port();
+    if (g_port < 0) {
+        fprintf(stderr, "Error: failed to allocate a free loopback port\n");
+        return 1;
+    }
+
     pthread_t tid;
     pthread_create(&tid, nullptr, run_server, nullptr);
     while (!server_ready) {

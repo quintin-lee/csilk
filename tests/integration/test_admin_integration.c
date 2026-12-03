@@ -9,9 +9,10 @@
 #include <unistd.h>
 #include "csilk/app/app.h"
 #include "csilk/csilk.h"
-#define PORT 8200
+#include "csilk/test/test.h"
 #define BUF 32768
 static int             pass = 0, fail = 0;
+static int             g_port = 0;
 static csilk_server_t* srv = NULL;
 #define TR(n, o)                                                                                   \
     do {                                                                                           \
@@ -30,8 +31,9 @@ conn(void)
     if (s < 0) {
         return -1;
     }
-    struct sockaddr_in a = {
-        .sin_family = AF_INET, .sin_addr.s_addr = inet_addr("127.0.0.1"), .sin_port = htons(PORT)};
+    struct sockaddr_in a = {.sin_family = AF_INET,
+                            .sin_addr.s_addr = inet_addr("127.0.0.1"),
+                            .sin_port = htons(g_port)};
     if (connect(s, (struct sockaddr*)&a, sizeof(a)) < 0) {
         close(s);
         return -1;
@@ -108,7 +110,7 @@ run_srv(void* a)
     csilk_admin_serve_secure(app, "/admin", dummy_auth_middleware);
     ready = 1;
     srv = csilk_app_server(app);
-    csilk_app_run(app, PORT);
+    csilk_app_run(app, g_port);
     csilk_app_free(app);
     return NULL;
 }
@@ -183,6 +185,11 @@ int
 main(void)
 {
     printf("=== Admin Integration ===\n\n");
+    g_port = csilk_test_pick_localhost_port();
+    if (g_port < 0) {
+        fprintf(stderr, "Error: failed to allocate a free loopback port\n");
+        return 1;
+    }
     signal(SIGPIPE, SIG_IGN);
     pthread_t th;
     pthread_create(&th, NULL, run_srv, NULL);

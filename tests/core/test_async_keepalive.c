@@ -10,12 +10,13 @@
 
 #include "internal/internal.h"
 #include "csilk/csilk.h"
+#include "csilk/test/test.h"
 
-#define PORT 8097
 #define BUFSIZE 8192
 
 static _Atomic int     server_ready = 0;
 static csilk_server_t* g_server = nullptr;
+static int             g_port = 0;
 
 static void
 hello_handler(csilk_ctx_t* c)
@@ -37,7 +38,7 @@ run_server(void* arg)
 
     g_server = csilk_server_new(router);
     server_ready = 1;
-    csilk_server_run(g_server, PORT);
+    csilk_server_run(g_server, g_port);
     csilk_server_free(g_server);
     csilk_router_free(router);
     return nullptr;
@@ -53,7 +54,7 @@ connect_server()
     struct sockaddr_in addr;
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = inet_addr("127.0.0.1");
-    addr.sin_port = htons(PORT);
+    addr.sin_port = htons(g_port);
     if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
         close(sock);
         return -1;
@@ -64,6 +65,12 @@ connect_server()
 int
 main()
 {
+    g_port = csilk_test_pick_localhost_port();
+    if (g_port < 0) {
+        fprintf(stderr, "Error: failed to allocate a free loopback port\n");
+        return 1;
+    }
+
     pthread_t thread;
     pthread_create(&thread, nullptr, run_server, nullptr);
     while (!server_ready) {

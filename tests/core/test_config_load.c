@@ -10,12 +10,13 @@
 
 #include "internal/internal.h"
 #include "csilk/csilk.h"
+#include "csilk/test/test.h"
 
-#define CONFIG_LOAD_PORT 8098
 #define TEST_YAML "test_config_load_tmp.yaml"
 
 static _Atomic int     server_ready = 0;
 static csilk_server_t* g_server = nullptr;
+static int             g_port = 0;
 
 static void
 hello_handler(csilk_ctx_t* c)
@@ -47,7 +48,7 @@ run_server(void* arg)
     }
 
     /* Verify key fields were parsed correctly */
-    assert(config.port == CONFIG_LOAD_PORT);
+    assert(config.port == g_port);
     assert(config.server.idle_timeout_ms == 3000);
     assert(config.server.max_header_size == 16384);
     assert(config.server.max_connections == 100);
@@ -59,7 +60,7 @@ run_server(void* arg)
     csilk_config_free(&config);
 
     server_ready = 1;
-    csilk_server_run(g_server, CONFIG_LOAD_PORT);
+    csilk_server_run(g_server, g_port);
     return nullptr;
 }
 
@@ -73,7 +74,7 @@ do_request(const char* req, char* buf, size_t bufsize)
     struct sockaddr_in addr;
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = inet_addr("127.0.0.1");
-    addr.sin_port = htons(CONFIG_LOAD_PORT);
+    addr.sin_port = htons(g_port);
     if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
         close(sock);
         return -1;
@@ -98,30 +99,38 @@ do_request(const char* req, char* buf, size_t bufsize)
 int
 main()
 {
-    const char* yaml = "port: 8098\n"
-                       "server:\n"
-                       "  idle_timeout_ms: 3000\n"
-                       "  max_body_size: 1048576\n"
-                       "  max_header_size: 16384\n"
-                       "  max_url_size: 4096\n"
-                       "  max_headers_count: 50\n"
-                       "  max_connections: 100\n"
-                       "  listen_backlog: 64\n"
-                       "  tcp_nodelay: 1\n"
-                       "  tcp_keepalive: 30\n"
-                       "  worker_threads: 1\n"
-                       "logger:\n"
-                       "  level: DEBUG\n"
-                       "middleware:\n"
-                       "  enable_logger: 1\n"
-                       "  enable_recovery: 1\n";
+    g_port = csilk_test_pick_localhost_port();
+    if (g_port < 0) {
+        fprintf(stderr, "Error: failed to allocate a free loopback port\n");
+        return 1;
+    }
+
+    char yaml_port_line[64];
+    snprintf(yaml_port_line, sizeof(yaml_port_line), "port: %d\n", g_port);
+    const char* yaml_rest = "server:\n"
+                            "  idle_timeout_ms: 3000\n"
+                            "  max_body_size: 1048576\n"
+                            "  max_header_size: 16384\n"
+                            "  max_url_size: 4096\n"
+                            "  max_headers_count: 50\n"
+                            "  max_connections: 100\n"
+                            "  listen_backlog: 64\n"
+                            "  tcp_nodelay: 1\n"
+                            "  tcp_keepalive: 30\n"
+                            "  worker_threads: 1\n"
+                            "logger:\n"
+                            "  level: DEBUG\n"
+                            "middleware:\n"
+                            "  enable_logger: 1\n"
+                            "  enable_recovery: 1\n";
 
     FILE* f = fopen(TEST_YAML, "w");
     if (!f) {
         perror("fopen");
         return 1;
     }
-    fputs(yaml, f);
+    fputs(yaml_port_line, f);
+    fputs(yaml_rest, f);
     fclose(f);
     csilk_log_config_t log_cfg;
     memset(&log_cfg, 0, sizeof(log_cfg));

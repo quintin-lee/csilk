@@ -12,7 +12,7 @@
 #include "csilk/test/test.h"
 #include "modules/observability/otlp_internal.h"
 
-#define OTLP_TEST_PORT 18397
+static int                      g_port = 0;
 static _Atomic(csilk_server_t*) g_test_srv = nullptr;
 static _Atomic int              g_srv_ready = 0;
 
@@ -48,7 +48,7 @@ otlp_srv_thread(void* arg)
     csilk_otlp_serve_apm_ui(app, "/apm/");
     atomic_store(&g_test_srv, srv);
     atomic_store(&g_srv_ready, 1);
-    csilk_app_run(app, OTLP_TEST_PORT);
+    csilk_app_run(app, g_port);
     atomic_store(&g_test_srv, nullptr);
     csilk_app_free(app);
 }
@@ -62,10 +62,10 @@ otlp_http_exchange(const char* raw_req, char* resp_buf, size_t resp_cap)
         if (fd < 0) {
             return -1;
         }
-        struct sockaddr_in addr = {
-            .sin_family = AF_INET,
-            .sin_port = htons(OTLP_TEST_PORT),
-        };
+        struct sockaddr_in addr;
+        memset(&addr, 0, sizeof(addr));
+        addr.sin_family = AF_INET;
+        addr.sin_port = htons(g_port);
         addr.sin_addr.s_addr = inet_addr("127.0.0.1");
         if (connect(fd, (struct sockaddr*)&addr, sizeof(addr)) == 0) {
             break;
@@ -394,6 +394,11 @@ test_otlp_export_ui_and_sampling(void)
 int
 main(void)
 {
+    g_port = csilk_test_pick_localhost_port();
+    if (g_port < 0) {
+        fprintf(stderr, "Error: failed to allocate a free loopback port\n");
+        return 1;
+    }
     test_otlp_trace_span_lifecycle();
     test_otlp_trace_child_span_nesting();
     test_otlp_apm_spans_json_handler();

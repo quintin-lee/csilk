@@ -18,8 +18,8 @@
 #include <unistd.h>
 
 #include "csilk/csilk.h"
+#include "csilk/test/test.h"
 
-#define E2E_BASE_PORT 18991
 #define E2E_CLIENTS 4
 #define E2E_REQUESTS_PER_CLIENT 250
 #define E2E_ROUNDS 5
@@ -293,10 +293,19 @@ run_worker_benchmark(int workers, int port)
 int
 main(void)
 {
+    int p[4];
+    for (int i = 0; i < 4; i++) {
+        p[i] = csilk_test_pick_localhost_port();
+        if (p[i] < 0) {
+            fprintf(stderr, "Error: failed to allocate a free loopback port\n");
+            return 1;
+        }
+    }
+
     alarm(120);
     const int worker_counts[] = {1, 2, 4, 8};
     for (size_t i = 0; i < sizeof(worker_counts) / sizeof(worker_counts[0]); i++) {
-        run_worker_benchmark(worker_counts[i], E2E_BASE_PORT + (int)i);
+        run_worker_benchmark(worker_counts[i], p[i]);
     }
     return 0;
 }

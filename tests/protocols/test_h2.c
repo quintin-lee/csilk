@@ -13,12 +13,13 @@
 #include <unistd.h>
 
 #include "csilk/csilk.h"
+#include "csilk/test/test.h"
 
-#define PORT 8444
 #define BUFSIZE 4096
 
 static int g_tests_passed = 0;
 static int g_tests_failed = 0;
+static int g_port = 0;
 
 static void
 test_result(const char* name, int ok)
@@ -69,7 +70,7 @@ static void*
 run_server(void* arg)
 {
     (void)arg;
-    printf("  [SERVER] Starting HTTP/2 server on port %d...\n", PORT);
+    printf("  [SERVER] Starting HTTP/2 server on port %d...\n", g_port);
 
     csilk_router_t* router = csilk_router_new();
     csilk_handler_t h[] = {hello_handler};
@@ -103,8 +104,8 @@ run_server(void* arg)
     csilk_server_set_config(server, &config);
 
     server_ready = 1;
-    if (csilk_server_run(server, PORT) < 0) {
-        fprintf(stderr, "  [SERVER] Failed to run server on port %d\n", PORT);
+    if (csilk_server_run(server, g_port) < 0) {
+        fprintf(stderr, "  [SERVER] Failed to run server on port %d\n", g_port);
         server_ready = -1;
     }
 
@@ -122,7 +123,8 @@ test_h2_get()
     /* Use -k to ignore self-signed certificate. 
        Use --http2 to force H2. */
     char cmd[256];
-    snprintf(cmd, sizeof(cmd), "curl --noproxy '*' -v -k --http2 https://127.0.0.1:%d/ 2>&1", PORT);
+    snprintf(
+        cmd, sizeof(cmd), "curl --noproxy '*' -v -k --http2 https://127.0.0.1:%d/ 2>&1", g_port);
 
     FILE* fp = popen(cmd, "r");
     if (!fp) {
@@ -149,7 +151,7 @@ test_h2_post()
     snprintf(cmd,
              sizeof(cmd),
              "curl --noproxy '*' -s -k --http2 -d 'echo me' https://127.0.0.1:%d/echo 2>&1",
-             PORT);
+             g_port);
 
     FILE* fp = popen(cmd, "r");
     if (!fp) {
@@ -174,8 +176,10 @@ test_h2_push()
 
     /* Check for PUSH_PROMISE in verbose output */
     char cmd[256];
-    snprintf(
-        cmd, sizeof(cmd), "curl --noproxy '*' -v -k --http2 https://127.0.0.1:%d/push 2>&1", PORT);
+    snprintf(cmd,
+             sizeof(cmd),
+             "curl --noproxy '*' -v -k --http2 https://127.0.0.1:%d/push 2>&1",
+             g_port);
 
     FILE* fp = popen(cmd, "r");
     if (!fp) {
@@ -198,6 +202,12 @@ test_h2_push()
 int
 main()
 {
+    g_port = csilk_test_pick_localhost_port();
+    if (g_port < 0) {
+        fprintf(stderr, "Error: failed to allocate a free loopback port\n");
+        return 1;
+    }
+
     printf("=== HTTP/2 Integration Tests ===\n\n");
     signal(SIGPIPE, SIG_IGN);
 
