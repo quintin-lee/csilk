@@ -333,7 +333,10 @@ ws_room_deliver(ws_room_manager_t* mgr,
                 csilk_ws_send(target, payload, payload_len, 1);
                 continue;
             }
-            if (_csilk_client_ref(cl) != 0) {
+            /* _csilk_client_ref returns the new refcount (always >= 1 for a
+             * non-NULL client) and 0 only on failure/NULL. The previous
+             * `!= 0` test skipped every live connection. */
+            if (_csilk_client_ref(cl) == 0) {
                 continue;
             }
             ws_room_send_job_t* job = malloc(sizeof(ws_room_send_job_t));
