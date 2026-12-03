@@ -313,16 +313,27 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
                 }
             }
 
-            /* Release the receive buffer only once a full message completed in
-             * this read (parser paused at the message end, HPE_PAUSED /
-             * HPE_PAUSED_UPGRADE) or the connection is tearing down. When
-             * err == HPE_OK the request is still in progress (e.g. headers
-             * parsed, body pending), so the zero-copy URL/header/body views
-             * still reference this buffer; it must survive until the next
-             * read and be reclaimed at ctx cleanup. Releasing it here would
-             * hand the pool buffer back early, so a later read reuses it and
-             * clobbers the not-yet-consumed views, corrupting the route. */
-            if (err != HPE_OK) {
+            /* Release the receive buffer only when no HTTP/1 message is active
+             * (i.e. a completed synchronous keep-alive request already ran
+             * csilk_ctx_cleanup() while in_read_execute == 1, or only inter-request
+             * whitespace was parsed) or on upgrade / fatal parse error.
+             *
+             * Gating on err != HPE_OK is insufficient because on_message_complete()
+             * calls llhttp_pause() and returns 0, and keep-alive responses call
+             * llhttp_resume() synchronously, so llhttp_execute() returns HPE_OK for
+             * normal completed requests too.
+             *
+             * Conversely, when err == HPE_OK with msg_active == 1, either the
+             * request is split across reads (headers parsed, body pending) or an
+             * async/sendfile/SSE handler kept the context alive; the buffer must
+             * stay registered so zero-copy URL/header/body views remain valid until
+             * the later csilk_ctx_cleanup() (with in_read_execute == 0) reclaims it. */
+            bool fatal_parse_err = (err != HPE_OK && err != HPE_PAUSED &&
+                                    err != HPE_PAUSED_UPGRADE && err != HPE_CLOSED_CONNECTION);
+            if (!client->msg_active || err == HPE_PAUSED_UPGRADE || fatal_parse_err) {
+                if (err == HPE_PAUSED_UPGRADE || fatal_parse_err) {
+                    client->msg_active = 0;
+                }
                 _csilk_ctx_release_read_buffers(&client->ctx);
                 base = NULL;
                 is_registered = 0;

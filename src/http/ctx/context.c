@@ -482,6 +482,9 @@ csilk_ctx_cleanup(csilk_ctx_t* c)
      *    llhttp_execute() the caller still reads the buffer (pipelined tail),
      *    so defer release to the read path in that case. */
     csilk_client_t* cleanup_client = (csilk_client_t*)c->_internal_client;
+    if (cleanup_client) {
+        cleanup_client->msg_active = 0;
+    }
     if (!cleanup_client || !cleanup_client->in_read_execute) {
         _csilk_ctx_release_read_buffers(c);
     }

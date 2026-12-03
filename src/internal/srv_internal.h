@@ -387,6 +387,7 @@ struct csilk_client_s {
     char*    pipeline_buf;        /**< Buffered tail of a pipelined request awaiting dispatch. */
     size_t   pipeline_len;        /**< Bytes valid in pipeline_buf. */
     unsigned in_read_execute : 1; /**< Inside llhttp_execute; defer read-buffer release. */
+    unsigned msg_active : 1;      /**< HTTP/1 message active (on_message_begin .. ctx cleanup). */
     unsigned pipeline_draining : 1;        /**< Re-entrancy guard for the pipeline drain loop. */
 
     csilk_protocol_t protocol;             /**< Protocol negotiated for this connection. */

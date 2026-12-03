@@ -20,6 +20,8 @@
 
 static int tests_run = 0;
 static int tests_passed = 0;
+static int sync_cb_path_ok = 0;
+static int sync_cb_body_ok = 0;
 
 #define PASS() (tests_run++, tests_passed++)
 #define FAIL(msg)                                                                                  \
@@ -92,6 +94,23 @@ test_on_message_complete(llhttp_t* p)
 
     client->ctx.request.method = (char*)llhttp_method_name(llhttp_get_method(p));
     llhttp_pause(p);
+    return 0;
+}
+
+/* Simulates synchronous on_message_complete() + _csilk_handle_post_response():
+ * pauses, verifies/dispatches, cleans up ctx while in_read_execute == 1, and
+ * resumes the parser for keep-alive so llhttp_execute() returns HPE_OK. */
+static int
+test_sync_on_message_complete(llhttp_t* p)
+{
+    csilk_client_t* client = (csilk_client_t*)p->data;
+    test_on_message_complete(p);
+    sync_cb_path_ok =
+        (client->ctx.request.path && strcmp(client->ctx.request.path, "/split/path") == 0);
+    sync_cb_body_ok = (client->ctx.request.body && client->ctx.request.body_len == 5 &&
+                       memcmp(client->ctx.request.body, "HELLO", 5) == 0);
+    csilk_ctx_cleanup(&client->ctx);
+    llhttp_resume(p);
     return 0;
 }
 
@@ -614,6 +633,172 @@ test_chunk_boundary_random_fuzzing(void)
 }
 
 /* ------------------------------------------------------------------ */
+/* Test 7: Keep-Alive Buffer Reclaim vs Split & Async Retention       */
+/* ------------------------------------------------------------------ */
+
+static void
+test_keepalive_and_split_read_buffer_reclaim(void)
+{
+    csilk_server_t* s = mock_server_setup();
+    worker_pool_t*  wp = &s->worker_pools[0];
+
+    csilk_client_t client;
+    memset(&client, 0, sizeof(client));
+    client.server = s;
+    client.owner_pool = wp;
+    client.ctx.server = s;
+    client.ctx.arena = csilk_arena_new(8192);
+    client.ctx.read_buffers = client.ctx.read_buffers_embedded;
+    client.ctx.read_buffers_capacity = CSILK_READ_BUF_EMBEDDED;
+    client.ctx.read_buf_sizes = client.ctx.read_buf_sizes_embedded;
+    _csilk_set_internal_client(&client.ctx, &client);
+
+    llhttp_settings_t settings;
+    llhttp_settings_init(&settings);
+    settings.on_message_begin = on_message_begin;
+    settings.on_url = on_url;
+    settings.on_header_field = on_header_field;
+    settings.on_header_field_complete = on_header_field_complete;
+    settings.on_header_value = on_header_value;
+    settings.on_header_value_complete = on_header_value_complete;
+    settings.on_headers_complete = on_headers_complete;
+    settings.on_body = on_body;
+    settings.on_message_complete = test_sync_on_message_complete;
+    *_csilk_server_h1_settings(s) = settings;
+
+    llhttp_init(_csilk_client_parser(&client), HTTP_REQUEST, &settings);
+    _csilk_client_parser(&client)->data = &client;
+
+    /* 1. Sync keep-alive completion: llhttp_execute() returns HPE_OK,
+     *    msg_active becomes 0 inside csilk_ctx_cleanup(), and read buffers
+     *    must be reclaimed immediately after llhttp_execute() returns. */
+    const char* get_req = "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n";
+    size_t      get_len = strlen(get_req);
+    for (int i = 0; i < 100; i++) {
+        char* buf = (char*)wp->read_buf_tiers[0][--wp->read_buf_counts[0]];
+        memcpy(buf, get_req, get_len);
+        if (_csilk_ctx_register_pooled_read_buffer(&client.ctx, buf, CSILK_READ_BUF_4KB) != 0) {
+            FAIL("Failed to register keep-alive read buffer");
+            csilk_arena_free(client.ctx.arena);
+            mock_server_teardown(s);
+            return;
+        }
+        client.in_read_execute = 1;
+        enum llhttp_errno err = llhttp_execute(_csilk_client_parser(&client), buf, get_len);
+        client.in_read_execute = 0;
+        if (!client.msg_active) {
+            _csilk_ctx_release_read_buffers(&client.ctx);
+        }
+
+        if (err != HPE_OK || client.msg_active != 0 || client.ctx.read_buffers_count != 0 ||
+            wp->read_buf_counts[0] != CSILK_READ_BUF_POOL_SIZE) {
+            FAIL("Keep-alive sync request leaked or mis-tracked read buffer");
+            _csilk_ctx_release_read_buffers(&client.ctx);
+            csilk_arena_free(client.ctx.arena);
+            mock_server_teardown(s);
+            return;
+        }
+    }
+
+    /* 2. Split-packet request: headers in read 1, body in read 2.
+     *    After read 1, msg_active == 1 must retain buf1 across reads. */
+    const char* part1 = "POST /split/path HTTP/1.1\r\n"
+                        "Host: localhost\r\n"
+                        "Content-Length: 5\r\n"
+                        "\r\n";
+    const char* part2 = "HELLO";
+    char*       buf1 = (char*)wp->read_buf_tiers[0][--wp->read_buf_counts[0]];
+    memcpy(buf1, part1, strlen(part1));
+    _csilk_ctx_register_pooled_read_buffer(&client.ctx, buf1, CSILK_READ_BUF_4KB);
+
+    sync_cb_path_ok = 0;
+    sync_cb_body_ok = 0;
+    client.in_read_execute = 1;
+    enum llhttp_errno err1 = llhttp_execute(_csilk_client_parser(&client), buf1, strlen(part1));
+    client.in_read_execute = 0;
+    if (!client.msg_active) {
+        _csilk_ctx_release_read_buffers(&client.ctx);
+    }
+
+    if (err1 != HPE_OK || client.msg_active != 1 || client.ctx.read_buffers_count != 1 ||
+        wp->read_buf_counts[0] != CSILK_READ_BUF_POOL_SIZE - 1 || !client.current_url.data ||
+        client.current_url.len != 11 || memcmp(client.current_url.data, "/split/path", 11) != 0) {
+        FAIL("Split-packet read 1 did not retain read buffer or URL view");
+        _csilk_ctx_release_read_buffers(&client.ctx);
+        csilk_arena_free(client.ctx.arena);
+        mock_server_teardown(s);
+        return;
+    }
+
+    char* buf2 = (char*)wp->read_buf_tiers[0][--wp->read_buf_counts[0]];
+    memcpy(buf2, part2, strlen(part2));
+    _csilk_ctx_register_pooled_read_buffer(&client.ctx, buf2, CSILK_READ_BUF_4KB);
+
+    client.in_read_execute = 1;
+    enum llhttp_errno err2 = llhttp_execute(_csilk_client_parser(&client), buf2, strlen(part2));
+    client.in_read_execute = 0;
+    if (!client.msg_active) {
+        _csilk_ctx_release_read_buffers(&client.ctx);
+    }
+
+    if (err2 != HPE_OK || !sync_cb_path_ok || !sync_cb_body_ok || client.msg_active != 0 ||
+        client.ctx.read_buffers_count != 0 || wp->read_buf_counts[0] != CSILK_READ_BUF_POOL_SIZE) {
+        FAIL("Split-packet read 2 failed path/body verification or buffer reclaim");
+        _csilk_ctx_release_read_buffers(&client.ctx);
+        csilk_arena_free(client.ctx.arena);
+        mock_server_teardown(s);
+        return;
+    }
+
+    /* 3. Async handler retention: on_message_complete does NOT clean up ctx.
+     *    msg_active remains 1 after llhttp_execute(), retaining the buffer until
+     *    csilk_ctx_cleanup() later runs with in_read_execute == 0. */
+    settings.on_message_complete = test_on_message_complete;
+    *_csilk_server_h1_settings(s) = settings;
+    llhttp_init(_csilk_client_parser(&client), HTTP_REQUEST, &settings);
+    _csilk_client_parser(&client)->data = &client;
+
+    const char* async_req = "POST /async/keep HTTP/1.1\r\n"
+                            "Host: localhost\r\n"
+                            "Content-Length: 5\r\n"
+                            "\r\n"
+                            "WORLD";
+    char*       buf3 = (char*)wp->read_buf_tiers[0][--wp->read_buf_counts[0]];
+    memcpy(buf3, async_req, strlen(async_req));
+    _csilk_ctx_register_pooled_read_buffer(&client.ctx, buf3, CSILK_READ_BUF_4KB);
+
+    client.in_read_execute = 1;
+    enum llhttp_errno err3 = llhttp_execute(_csilk_client_parser(&client), buf3, strlen(async_req));
+    client.in_read_execute = 0;
+    if (!client.msg_active) {
+        _csilk_ctx_release_read_buffers(&client.ctx);
+    }
+
+    if (err3 != HPE_OK || client.msg_active != 1 || client.ctx.read_buffers_count != 1 ||
+        wp->read_buf_counts[0] != CSILK_READ_BUF_POOL_SIZE - 1 || !client.ctx.request.body ||
+        client.ctx.request.body_len != 5 || memcmp(client.ctx.request.body, "WORLD", 5) != 0) {
+        FAIL("Async handler did not retain read buffer after llhttp_execute");
+        _csilk_ctx_release_read_buffers(&client.ctx);
+        csilk_arena_free(client.ctx.arena);
+        mock_server_teardown(s);
+        return;
+    }
+
+    csilk_ctx_cleanup(&client.ctx);
+    if (client.msg_active != 0 || client.ctx.read_buffers_count != 0 ||
+        wp->read_buf_counts[0] != CSILK_READ_BUF_POOL_SIZE) {
+        FAIL("Async handler cleanup did not clear msg_active or release read buffer");
+        csilk_arena_free(client.ctx.arena);
+        mock_server_teardown(s);
+        return;
+    }
+
+    csilk_arena_free(client.ctx.arena);
+    mock_server_teardown(s);
+    PASS();
+}
+
+/* ------------------------------------------------------------------ */
 /* Main Test Runner                                                   */
 /* ------------------------------------------------------------------ */
 
@@ -635,6 +820,9 @@ main(void)
 
     printf("\n--- Chunk Boundary Random Fuzzing (1,000 iterations) ---\n");
     test_chunk_boundary_random_fuzzing();
+
+    printf("\n--- Keep-Alive Buffer Reclaim vs Split & Async Retention ---\n");
+    test_keepalive_and_split_read_buffer_reclaim();
 
     printf("\n=== Results: %d passed, %d failed ===\n", tests_passed, tests_run - tests_passed);
     return (tests_passed == tests_run) ? EXIT_SUCCESS : EXIT_FAILURE;

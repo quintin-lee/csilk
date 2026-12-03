@@ -57,6 +57,7 @@ int
 on_message_begin(llhttp_t* p)
 {
     csilk_client_t* client = (csilk_client_t*)p->data;
+    client->msg_active = 1;
     client->total_header_size = 0;
     client->header_count = 0;
     client->header_field_completed = 0;

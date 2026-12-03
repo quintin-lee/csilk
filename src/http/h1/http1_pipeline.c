@@ -91,11 +91,19 @@ _csilk_client_drain_pipeline(csilk_client_t* client)
 
         if (consumed > 0 && consumed < len && err != HPE_PAUSED_UPGRADE) {
             if (_csilk_client_buffer_pipeline(client, buf + consumed, len - consumed) != 0) {
+                client->msg_active = 0;
                 _csilk_ctx_release_read_buffers(&client->ctx);
                 break;
             }
         }
-        _csilk_ctx_release_read_buffers(&client->ctx);
+        bool fatal_parse_err = (err != HPE_OK && err != HPE_PAUSED && err != HPE_PAUSED_UPGRADE &&
+                                err != HPE_CLOSED_CONNECTION);
+        if (!client->msg_active || err == HPE_PAUSED_UPGRADE || fatal_parse_err) {
+            if (err == HPE_PAUSED_UPGRADE || fatal_parse_err) {
+                client->msg_active = 0;
+            }
+            _csilk_ctx_release_read_buffers(&client->ctx);
+        }
 
         if (err == HPE_PAUSED_UPGRADE) {
             break;
