@@ -31,8 +31,10 @@
 
 /** @brief Per-connection data for the PostgreSQL driver. */
 typedef struct {
-    PGconn*  db;          /**< libpq connection handle. */
-    uint64_t stmt_serial; /**< Counter for unique prepared-statement names. */
+    PGconn*  db;               /**< libpq connection handle. */
+    uint64_t stmt_serial;      /**< Counter for unique prepared-statement names. */
+    char     last_sqlstate[6]; /**< SQLSTATE (5 chars + NUL) of the last failed command. */
+    int      last_oom; /**< 1 if the last failure was a NULL libpq result (out of memory). */
 } pg_conn_t;
 
 /** @brief Maximum parameters supported per prepared statement. */
@@ -46,12 +48,13 @@ typedef struct {
  * NULL pointers so that PQexecPrepared passes them correctly.
  */
 typedef struct {
-    PGconn* db;                           /**< Borrowed connection (no ownership). */
-    char    stmt_name[64];                /**< Unique name registered with PostgreSQL. */
-    int     param_count;                  /**< Number of parameters bound so far. */
-    char*   param_values[PG_MAX_PARAMS];  /**< Heap copies of each parameter value. */
-    int     param_lengths[PG_MAX_PARAMS]; /**< Byte lengths (text mode — not used). */
-    int     param_formats[PG_MAX_PARAMS]; /**< 0 = text. Always text here. */
+    PGconn*    db;                           /**< Borrowed connection (no ownership). */
+    pg_conn_t* owner;                        /**< Owning connection (error-state recording). */
+    char       stmt_name[64];                /**< Unique name registered with PostgreSQL. */
+    int        param_count;                  /**< Number of parameters bound so far. */
+    char*      param_values[PG_MAX_PARAMS];  /**< Heap copies of each parameter value. */
+    int        param_lengths[PG_MAX_PARAMS]; /**< Byte lengths (text mode — not used). */
+    int        param_formats[PG_MAX_PARAMS]; /**< 0 = text. Always text here. */
 } pg_stmt_t;
 
 /* -----------------------------------------------------------------------
@@ -97,6 +100,77 @@ pg_result_to_json(PGresult* pg_res)
         csilk_json_array_append(arr, row);
     }
     return arr;
+}
+
+/* -----------------------------------------------------------------------
+ * Error recording & SQLSTATE-based classification
+ * ----------------------------------------------------------------------- */
+
+/** @brief Record a failed command on the connection (SQLSTATE, or OOM flag). */
+static void
+pg_record_failure(pg_conn_t* conn, PGresult* res)
+{
+    if (res) {
+        const char* sqlstate = PQresultErrorField(res, PQdiag_SQLSTATE);
+        if (sqlstate && sqlstate[0]) {
+            snprintf(conn->last_sqlstate, sizeof(conn->last_sqlstate), "%s", sqlstate);
+        } else {
+            conn->last_sqlstate[0] = '\0';
+        }
+        conn->last_oom = 0;
+    } else {
+        /* libpq returns NULL only on allocation failure. */
+        conn->last_sqlstate[0] = '\0';
+        conn->last_oom = 1;
+    }
+}
+
+/** @brief Clear the recorded failure state after a successful command. */
+static void
+pg_clear_failure(pg_conn_t* conn)
+{
+    conn->last_sqlstate[0] = '\0';
+    conn->last_oom = 0;
+}
+
+/**
+ * @brief Map a 5-character PostgreSQL SQLSTATE to a csilk_db_err_t.
+ *
+ * '08' connection exception is CSILK_DB_ERR_CONN; 40001/40P01 (transaction
+ * rollback), 55P03 (lock not available) and 57008 (query canceled) are
+ * retryable and map to CSILK_DB_ERR_BUSY; a NULL/empty state maps to
+ * CSILK_DB_OK (nothing recorded); everything else, including 42P01-style
+ * syntax/undefined-object errors, is plain CSILK_DB_ERR_SQL.
+ */
+static csilk_db_err_t
+pg_classify_sqlstate(const char* sqlstate)
+{
+    if (sqlstate && sqlstate[0]) {
+        if (sqlstate[0] == '0' && sqlstate[1] == '8') {
+            return CSILK_DB_ERR_CONN;
+        }
+        if (sqlstate[0] == '4' && sqlstate[1] == '0') {
+            return CSILK_DB_ERR_BUSY;
+        }
+        if (!strncmp(sqlstate, "55P03", 5) || !strncmp(sqlstate, "57008", 5)) {
+            return CSILK_DB_ERR_BUSY;
+        }
+        return CSILK_DB_ERR_SQL;
+    }
+    return CSILK_DB_OK;
+}
+
+/**
+ * @brief Map the connection's last recorded failure to a csilk_db_err_t.
+ * A NULL libpq result (out of memory) wins over the recorded SQLSTATE.
+ */
+static csilk_db_err_t
+pg_classify_error(const pg_conn_t* conn)
+{
+    if (conn->last_oom) {
+        return CSILK_DB_ERR_OOM;
+    }
+    return pg_classify_sqlstate(conn->last_sqlstate);
 }
 
 /* -----------------------------------------------------------------------
@@ -224,18 +298,21 @@ postgres_query(csilk_db_pool_t* pool, const char* sql, csilk_db_result_t* result
 
     PGresult* pg_res = PQexec(conn->db, sql);
     if (!pg_res) {
+        pg_record_failure(conn, NULL);
         return -1;
     }
 
     ExecStatusType status = PQresultStatus(pg_res);
     if (status != PGRES_TUPLES_OK && status != PGRES_COMMAND_OK) {
         CSILK_LOG_E("csilk_db_postgres: query failed: %s", PQresultErrorMessage(pg_res));
+        pg_record_failure(conn, pg_res);
         PQclear(pg_res);
         return -1;
     }
 
     /* Non-SELECT commands produce no tuples */
     if (status == PGRES_COMMAND_OK) {
+        pg_clear_failure(conn);
         PQclear(pg_res);
         return 0;
     }
@@ -247,6 +324,7 @@ postgres_query(csilk_db_pool_t* pool, const char* sql, csilk_db_result_t* result
     result->column_count = nfields;
     result->column_names = calloc(nfields, sizeof(char*));
     if (!result->column_names && nfields > 0) {
+        conn->last_oom = 1;
         PQclear(pg_res);
         return -1;
     }
@@ -258,6 +336,7 @@ postgres_query(csilk_db_pool_t* pool, const char* sql, csilk_db_result_t* result
     for (int i = 0; i < ntuples; i++) {
         csilk_db_row_t* drow = calloc(1, sizeof(csilk_db_row_t));
         if (!drow) {
+            conn->last_oom = 1;
             PQclear(pg_res);
             postgres_free_result(result);
             return -1;
@@ -266,6 +345,7 @@ postgres_query(csilk_db_pool_t* pool, const char* sql, csilk_db_result_t* result
         drow->count = nfields;
         drow->values = calloc(nfields, sizeof(char*));
         if (!drow->values) {
+            conn->last_oom = 1;
             free(drow);
             PQclear(pg_res);
             postgres_free_result(result);
@@ -281,6 +361,7 @@ postgres_query(csilk_db_pool_t* pool, const char* sql, csilk_db_result_t* result
         csilk_db_row_t** new_rows =
             realloc(result->rows, (result->row_count + 1) * sizeof(csilk_db_row_t*));
         if (!new_rows) {
+            conn->last_oom = 1;
             free(drow->values);
             free(drow);
             PQclear(pg_res);
@@ -292,6 +373,7 @@ postgres_query(csilk_db_pool_t* pool, const char* sql, csilk_db_result_t* result
     }
 
     PQclear(pg_res);
+    pg_clear_failure(conn);
     return 0;
 }
 
@@ -317,16 +399,19 @@ postgres_exec(csilk_db_pool_t* pool, const char* sql)
 
     PGresult* pg_res = PQexec(conn->db, sql);
     if (!pg_res) {
+        pg_record_failure(conn, NULL);
         return -1;
     }
 
     ExecStatusType status = PQresultStatus(pg_res);
     if (status != PGRES_COMMAND_OK && status != PGRES_TUPLES_OK) {
         CSILK_LOG_E("csilk_db_postgres: exec failed: %s", PQresultErrorMessage(pg_res));
+        pg_record_failure(conn, pg_res);
         PQclear(pg_res);
         return -1;
     }
 
+    pg_clear_failure(conn);
     PQclear(pg_res);
     return 0;
 }
@@ -413,16 +498,19 @@ postgres_stmt_prepare(csilk_db_pool_t* pool, const char* sql, csilk_stmt_t** out
     if (!res || PQresultStatus(res) != PGRES_COMMAND_OK) {
         CSILK_LOG_E("postgres_stmt_prepare: PQprepare failed: %s",
                     res ? PQresultErrorMessage(res) : "(null)");
+        pg_record_failure(conn, res);
         if (res) {
             PQclear(res);
         }
         return -1;
     }
     PQclear(res);
+    pg_clear_failure(conn);
 
     /* Allocate pg_stmt_t */
     pg_stmt_t* ps = calloc(1, sizeof(pg_stmt_t));
     if (!ps) {
+        conn->last_oom = 1;
         /* Deallocate the plan to avoid leaking server-side resources */
         char deallocate_sql[128];
         snprintf(deallocate_sql, sizeof(deallocate_sql), "DEALLOCATE \"%s\";", stmt_name);
@@ -433,12 +521,14 @@ postgres_stmt_prepare(csilk_db_pool_t* pool, const char* sql, csilk_stmt_t** out
         return -1;
     }
     ps->db = conn->db;
+    ps->owner = conn;
     ps->param_count = 0; /* params bound via bind_* calls */
     strncpy(ps->stmt_name, stmt_name, sizeof(ps->stmt_name) - 1);
 
     /* Wrap in csilk_stmt_t */
     csilk_stmt_t* stmt = calloc(1, sizeof(csilk_stmt_t));
     if (!stmt) {
+        conn->last_oom = 1;
         char deallocate_sql[128];
         snprintf(deallocate_sql, sizeof(deallocate_sql), "DEALLOCATE \"%s\";", stmt_name);
         PGresult* dr = PQexec(conn->db, deallocate_sql);
@@ -578,12 +668,18 @@ postgres_stmt_execute(csilk_stmt_t* stmt, int64_t* out_affected_rows)
                                    0 /* results in text format */);
     if (!res) {
         CSILK_LOG_E("postgres_stmt_execute: PQexecPrepared returned NULL");
+        if (ps->owner) {
+            pg_record_failure(ps->owner, NULL);
+        }
         return -1;
     }
 
     ExecStatusType status = PQresultStatus(res);
     if (status != PGRES_COMMAND_OK && status != PGRES_TUPLES_OK) {
         CSILK_LOG_E("postgres_stmt_execute failed: %s", PQresultErrorMessage(res));
+        if (ps->owner) {
+            pg_record_failure(ps->owner, res);
+        }
         PQclear(res);
         return -1;
     }
@@ -594,6 +690,9 @@ postgres_stmt_execute(csilk_stmt_t* stmt, int64_t* out_affected_rows)
     }
 
     PQclear(res);
+    if (ps->owner) {
+        pg_clear_failure(ps->owner);
+    }
     return 0;
 }
 
@@ -620,6 +719,9 @@ postgres_stmt_query_json(csilk_stmt_t* stmt)
                                    0);
     if (!res) {
         CSILK_LOG_E("postgres_stmt_query_json: PQexecPrepared returned NULL");
+        if (ps->owner) {
+            pg_record_failure(ps->owner, NULL);
+        }
         return NULL;
     }
 
@@ -627,16 +729,25 @@ postgres_stmt_query_json(csilk_stmt_t* stmt)
     if (status == PGRES_COMMAND_OK) {
         /* No rows (e.g. UPDATE/DELETE called via query path) */
         PQclear(res);
+        if (ps->owner) {
+            pg_clear_failure(ps->owner);
+        }
         return csilk_json_array();
     }
     if (status != PGRES_TUPLES_OK) {
         CSILK_LOG_E("postgres_stmt_query_json failed: %s", PQresultErrorMessage(res));
+        if (ps->owner) {
+            pg_record_failure(ps->owner, res);
+        }
         PQclear(res);
         return NULL;
     }
 
     csilk_json_t* arr = pg_result_to_json(res);
     PQclear(res);
+    if (ps->owner && !arr) {
+        ps->owner->last_oom = 1;
+    }
     return arr;
 }
 
@@ -677,8 +788,11 @@ postgres_stmt_close(csilk_stmt_t* stmt)
 
 /*
  * Map the most recent PostgreSQL failure to a csilk_db_err_t (csilk#8).
- * pg_conn_t does not store the last PQstatus, so this falls back to a
- * connection liveness check.
+ *
+ * A dead or missing connection is CSILK_DB_ERR_CONN.  Otherwise the
+ * SQLSTATE recorded by the last failed command is classified via
+ * pg_classify_error(); a connection with no recorded failure reports
+ * CSILK_DB_OK and the caller falls back to the generic mapping.
  */
 static int
 postgres_last_error(csilk_db_pool_t* pool, csilk_db_err_t* out_err)
@@ -687,11 +801,11 @@ postgres_last_error(csilk_db_pool_t* pool, csilk_db_err_t* out_err)
         return -1;
     }
     pg_conn_t* conn = (pg_conn_t*)csilk_db_pool_get_connection(pool);
-    if (!conn) {
+    if (!conn || !conn->db || PQstatus(conn->db) != CONNECTION_OK) {
         *out_err = CSILK_DB_ERR_CONN;
         return 0;
     }
-    *out_err = CSILK_DB_ERR_SQL;
+    *out_err = pg_classify_error(conn);
     return 0;
 }
 
@@ -902,7 +1016,11 @@ on_pg_async_poll(csilk_io_poll_t* handle, int status, int events)
             } else if (st == PGRES_COMMAND_OK) {
                 rc = 0;
             } else {
-                err = CSILK_DB_ERR_SQL;
+                pg_record_failure(op->conn, last_res);
+                err = pg_classify_sqlstate(PQresultErrorField(last_res, PQdiag_SQLSTATE));
+                if (err == CSILK_DB_OK) {
+                    err = CSILK_DB_ERR_SQL;
+                }
             }
             PQclear(last_res);
         } else {
