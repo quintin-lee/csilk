@@ -156,6 +156,37 @@ if [[ -n "$EXTRA_SYMBOLS" ]]; then
 fi
 echo "  ✔ Bidirectional baseline check passed (0 unregistered symbols added)."
 
+# 2d. Per-module shared libraries are independent ABI artifacts: apply the same
+#     export whitelist and registry checks to each libcsilk-<module>.so.  The
+#     missing-baseline check is intentionally skipped (a module is a subset).
+LIB_DIR=$(dirname "$LIB_PATH")
+for mod_lib in "$LIB_DIR"/libcsilk-*.so; do
+    [[ -e "$mod_lib" ]] || continue
+    MOD_SYMS_TMP=$(mktemp)
+    if [[ "$OSTYPE" == "darwin"* ]]; then
+        nm -gU "$mod_lib" | grep " T " | awk '{print $3}' | sed 's/^_//' | sort -u > "$MOD_SYMS_TMP"
+    else
+        nm -D --defined-only "$mod_lib" | grep " T " | awk '{print $3}' | sort -u > "$MOD_SYMS_TMP"
+    fi
+    MOD_BAD=$(grep -v "^csilk_" "$MOD_SYMS_TMP" || true)
+    if [[ -n "$MOD_BAD" ]]; then
+        echo "❌ ABI Gate Failure: non-csilk symbol exported by $mod_lib:" >&2
+        echo "$MOD_BAD" >&2
+        rm -f "$MOD_SYMS_TMP"
+        exit 1
+    fi
+    MOD_EXTRA=$(comm -13 "$SORTED_BASELINE" "$MOD_SYMS_TMP" | grep -v -F -f "$VARIANT_SYMBOLS" || true)
+    if [[ -n "$MOD_EXTRA" ]]; then
+        echo "❌ ABI Gate Failure: unregistered new symbols exported by $mod_lib:" >&2
+        echo "$MOD_EXTRA" >&2
+        echo "   Regenerate the baseline or register variant-only hooks." >&2
+        rm -f "$MOD_SYMS_TMP"
+        exit 1
+    fi
+    rm -f "$MOD_SYMS_TMP"
+    echo "  ✔ Module export check passed: $(basename "$mod_lib")"
+done
+
 # 2c. Every symbol in the frozen baseline must be declared in public include/ headers.
 if command -v python3 >/dev/null 2>&1; then
     UNDECLARED_BASELINE=$(python3 -c '
