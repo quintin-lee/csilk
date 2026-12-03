@@ -7,6 +7,7 @@
  */
 
 #include <errno.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -166,29 +167,35 @@ send_chunked_headers(csilk_ctx_t* c)
  * @param len  Length of payload in bytes.
  * @note The terminal chunk (zero-length) should be sent via
  * csilk_response_end(). */
-static void
+static int
 write_chunk_frame(csilk_ctx_t* c, const uint8_t* data, size_t len)
 {
     char size_buf[32];
     int  size_len = snprintf(size_buf, sizeof(size_buf), "%zx\r\n", len);
     if (size_len <= 0) {
-        return;
+        return -1;
     }
 
-    size_t total = (size_t)size_len + len + 2;
+    size_t prefix = (size_t)size_len;
+    if (len > SIZE_MAX - prefix - 2) {
+        return -1; /* [hex-size]\r\n + payload + \r\n would wrap */
+    }
+
+    size_t total = prefix + len + 2;
     char*  buf = malloc(total);
     if (!buf) {
-        return;
+        return -1;
     }
 
-    memcpy(buf, size_buf, (size_t)size_len);
+    memcpy(buf, size_buf, prefix);
     if (len > 0 && data) {
-        memcpy(buf + (size_t)size_len, data, len);
+        memcpy(buf + prefix, data, len);
     }
-    buf[(size_t)size_len + len] = '\r';
-    buf[(size_t)size_len + len + 1] = '\n';
+    buf[prefix + len] = '\r';
+    buf[prefix + len + 1] = '\n';
 
     _csilk_send_data_owned(c, buf, total);
+    return 0;
 }
 
 /** @brief Write data to a streaming response using chunked transfer encoding with backpressure.
@@ -227,7 +234,8 @@ csilk_response_write(csilk_ctx_t* c, const uint8_t* data, size_t len)
     _csilk_conn_set_state(client, CSILK_CONN_STREAMING);
     size_t q = _csilk_client_get_write_queue_size(client);
 
-    if (c->max_write_buffer_size > 0 && q + len > c->max_write_buffer_size) {
+    if (c->max_write_buffer_size > 0 &&
+        (q >= c->max_write_buffer_size || len > c->max_write_buffer_size - q)) {
         CSILK_LOG_E("Response: max write buffer exceeded (%zu + %zu > %zu), dropping write",
                     q,
                     len,
@@ -247,7 +255,9 @@ csilk_response_write(csilk_ctx_t* c, const uint8_t* data, size_t len)
         return (c->write_high_water_mark == 0 || q < c->write_high_water_mark) ? 1 : 0;
     }
 
-    write_chunk_frame(c, data, len);
+    if (write_chunk_frame(c, data, len) != 0) {
+        return -1;
+    }
 
     q = _csilk_client_get_write_queue_size(client);
     if (c->write_high_water_mark > 0 && q >= c->write_high_water_mark) {
