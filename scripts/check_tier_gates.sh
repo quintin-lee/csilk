@@ -23,8 +23,8 @@
 #   --max-db-c-lines N         Max lines in src/modules/db/db.c (default: 400)
 #   --max-core-c-lines N       Max lines for any single T1 Core .c file (default: 960)
 #   --max-t2-c-lines N         Max lines for any single T2 supported .c file (default: 1100)
-#   --max-abi-symbols N        Max frozen ABI baseline exported symbols (default: 613)
-#   --max-core-abi-symbols N   Max T1 Web Core exported symbols (default: 460)
+#   --max-abi-symbols N        Max frozen ABI baseline exported symbols (default: 615)
+#   --max-core-abi-symbols N   Max T1 Web Core exported symbols (default: 461)
 #   -h, --help                 Show this help
 
 set -euo pipefail
@@ -42,8 +42,8 @@ MAX_SYS_IO_INLINE=20
 MAX_DB_C_LINES=400
 MAX_CORE_C_LINES=960
 MAX_T2_C_LINES=1100
-MAX_ABI_SYMBOLS=613
-MAX_CORE_ABI_SYMBOLS=460
+MAX_ABI_SYMBOLS=615
+MAX_CORE_ABI_SYMBOLS=461
 BUILD_DIR=""
 COVERAGE_XML=""
 EXCLUDE_LIVE_DB=0

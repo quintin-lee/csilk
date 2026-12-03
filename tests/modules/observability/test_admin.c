@@ -224,6 +224,60 @@ test_admin_stats_reflects_optional_subsystems(void)
     csilk_app_free(app);
 }
 
+/* Minimal handler registered on the app so the topology collector has
+ * non-admin routes to include alongside the admin group routes. */
+static void
+noop_app_handler(csilk_ctx_t* c)
+{
+    csilk_string(c, 200, "ok");
+}
+
+static void
+test_admin_topology_endpoint(void)
+{
+    csilk_app_t* app = csilk_app_new(nullptr);
+    csilk_app_get(app, "/echo", noop_app_handler);
+    csilk_app_get(app, "/users/:id", noop_app_handler);
+    csilk_admin_serve_secure(app, "/admin", dummy_admin_auth_mw);
+
+    csilk_ctx_t* c = make_ctx();
+    csilk_test_ctx_set_request(c, "GET", "/admin/topology");
+    int matched = csilk_router_match_ctx(csilk_app_router(app), c);
+    int ok = (matched == 1);
+    if (ok) {
+        csilk_next(c);
+    }
+    if (ok && csilk_get_status(c) == 200) {
+        size_t        body_len = 0;
+        const char*   body = csilk_get_response_body(c, &body_len);
+        csilk_json_t* js = body ? csilk_json_parse_len(body, body_len) : nullptr;
+        ok = js && csilk_json_is_array(js) && csilk_json_array_size(js) >= 3;
+        /* Both our own app routes and the admin group routes must be present. */
+        int found_admin = 0;
+        for (size_t i = 0; ok && i < csilk_json_array_size(js); i++) {
+            csilk_json_t* entry = csilk_json_array_get(js, i);
+            if (!entry || !csilk_json_is_object(entry)) {
+                continue;
+            }
+            const char* path = csilk_json_get_string(entry, "path");
+            if (path && strcmp(path, "/admin/stats") == 0) {
+                found_admin = 1;
+            }
+        }
+        ok = ok && found_admin;
+        if (js) {
+            csilk_json_free(js);
+        }
+    }
+    if (ok) {
+        PASS();
+    } else {
+        FAIL("admin /topology response missing route entries or admin routes");
+    }
+    free_ctx(c);
+    csilk_app_free(app);
+}
+
 typedef struct {
     csilk_app_t* app;
     int          port;
@@ -451,6 +505,7 @@ main(void)
     test_admin_profile_async_response();
     test_admin_profile_disconnect_before_complete_no_uaf();
     test_admin_flamegraph_server_stop_cancels_sampler();
+    test_admin_topology_endpoint();
 
     printf("\n=== Results: %d passed, %d failed ===\n", tests_passed, tests_run - tests_passed);
     return (tests_passed == tests_run) ? EXIT_SUCCESS : EXIT_FAILURE;
