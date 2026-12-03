@@ -3,10 +3,11 @@
  * @brief Panic-safe deferred resource cleanup for csilk context.
  *
  * Deferred cleanups are registered during normal handler execution and
- * automatically invoked when csilk_panic() triggers a longjmp back to
- * the recovery handler.  Because longjmp does NOT unwind the C stack,
- * deferred cleanups are the only way to safely release resources across
- * a panic boundary.
+ * invoked once the handler chain has fully unwound: by the recovery
+ * middleware after a panic, or by csilk_ctx_cleanup() when no recovery
+ * middleware is installed.  They are deliberately not run inside
+ * csilk_panic(), which returns to its caller and therefore cannot know
+ * whether frames above it still reference the registered resources.
  *
  * @copyright MIT License
  */
@@ -48,7 +49,13 @@ csilk_ctx_defer(csilk_ctx_t* c, void (*fn)(void*), void* arg)
  *
  * Called by the recovery handler after catching a panic.  Walks the
  * deferred item linked list (LIFO — most recently registered first) and
- * invokes each cleanup function.  The list is cleared by this call.
+ * invokes each cleanup function.
+ *
+ * The list is detached before callbacks run, so a cleanup that re-enters
+ * csilk_ctx_defer_free() cannot double-invoke the remaining items, and
+ * cleanups registered during the sweep are executed by a follow-up pass.
+ * The pass count is bounded so a callback that always re-registers itself
+ * cannot spin forever.
  *
  * @param c The request context. */
 void
@@ -58,12 +65,22 @@ csilk_ctx_defer_free(csilk_ctx_t* c)
         return;
     }
 
-    csilk_defer_item_t* item = c->defer_head;
-    while (item) {
-        if (item->fn) {
-            item->fn(item->arg);
+    for (int pass = 0; pass < 8; pass++) {
+        csilk_defer_item_t* item = c->defer_head;
+        if (!item) {
+            return;
         }
-        item = item->next;
+        c->defer_head = NULL;
+
+        while (item) {
+            csilk_defer_item_t* next = item->next;
+            if (item->fn) {
+                item->fn(item->arg);
+            }
+            item = next;
+        }
     }
+
+    /* Pathological re-registration: drop the remainder instead of looping. */
     c->defer_head = NULL;
 }

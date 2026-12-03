@@ -37,8 +37,13 @@ csilk_recovery_handler(csilk_ctx_t* c)
 /**
  * @brief Trigger a panic (safely aborts context and sets panicked flag).
  *
- * Marks the context as panicked and aborted, stops the handler chain execution,
- * and triggers the recovery cleanup path.
+ * Marks the context as panicked and aborted, which makes every subsequent
+ * csilk_next() a no-op.  Deferred cleanups are intentionally NOT run here:
+ * csilk_panic returns to its caller (there is no stack unwind), so frames
+ * above it may still touch resources registered as deferred cleanups.
+ * Releasing them now would hand those frames freed memory.  The recovery
+ * middleware runs the deferred list once the whole chain has unwound, and
+ * csilk_ctx_cleanup() covers panics without a recovery middleware.
  *
  * @param c  The request context.
  */
@@ -52,5 +57,4 @@ csilk_panic(csilk_ctx_t* c)
     CSILK_LOG_W("Recovery: triggering panic (safe error propagation)");
     c->panicked = 1;
     c->aborted = 1;
-    csilk_ctx_defer_free(c);
 }
