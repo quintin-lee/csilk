@@ -276,6 +276,13 @@ csilk_db_pool_free(csilk_db_pool_t* pool)
      * may NULL out pool->driver (or the vtable) as part of teardown, and the
      * next iteration must not re-read a stale/dangling vtable pointer. */
     const csilk_db_driver_t* drv = pool->driver;
+    /* Drop any thread-local binding to this pool so disconnect() resolves the
+     * handle from pool->connection for the slot being closed, not a stale
+     * bound connection. */
+    if (tls_bound_pool == pool) {
+        tls_bound_pool = NULL;
+        tls_bound_conn = NULL;
+    }
     if (drv && drv->disconnect) {
         for (int i = 0; i < n; i++) {
             if (pool->connections[i]) {

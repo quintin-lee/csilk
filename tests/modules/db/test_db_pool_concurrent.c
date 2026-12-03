@@ -577,6 +577,115 @@ test_non_stmt_driver_null_guard(void)
     printf("test_non_stmt_driver_null_guard passed\n");
 }
 
+/* ------------------------------------------------------------------
+ * Sync/async exclusivity: the same connection must never be handed to a
+ * synchronous holder and an asynchronous lease at the same time.
+ * ------------------------------------------------------------------ */
+
+static void
+test_sync_async_exclusive_single(void)
+{
+    printf("Testing sync/async connection exclusivity (single connection)...\n");
+    cleanup();
+    csilk_db_init();
+
+    csilk_db_pool_t* pool = csilk_db_pool_new("sqlite", TEST_DB_PATH);
+    assert(pool != nullptr);
+
+    void* async_conn = NULL;
+    int   lease_id = 0;
+    assert(csilk_db_pool_acquire_async(pool, &async_conn, &lease_id) == 0);
+    assert(async_conn != NULL && lease_id > 0);
+
+    /* While leased asynchronously, sync acquisitions must be refused. */
+    void* sync_conn = NULL;
+    assert(csilk_db_pool_acquire(pool, &sync_conn) == -1);
+    assert(csilk_db_pool_acquire_timeout(pool, &sync_conn, 50) == -1);
+
+    csilk_db_pool_put_async(pool, async_conn, lease_id, true);
+
+    /* Now the sync path can take the connection... */
+    assert(csilk_db_pool_acquire(pool, &sync_conn) == 0);
+    assert(sync_conn != NULL);
+
+    /* ...and while it is held, async acquisition must fail. */
+    assert(csilk_db_pool_acquire_async(pool, &async_conn, &lease_id) == -1);
+
+    assert(csilk_db_pool_put(pool, sync_conn) == 0);
+
+    csilk_db_pool_free(pool);
+    cleanup();
+    printf("  passed\n");
+}
+
+/* ------------------------------------------------------------------
+ * Async eviction: closing a poisoned slot must not leave the
+ * backward-compatible pool->connection alias dangling or NULL when a
+ * live connection remains.
+ * ------------------------------------------------------------------ */
+
+static void
+test_async_eviction_refreshes_alias(void)
+{
+    printf("Testing async eviction keeps the pool connection alias live...\n");
+    cleanup();
+    csilk_db_init();
+
+    csilk_db_pool_t* pool = csilk_db_pool_new_ex("sqlite", TEST_DB_PATH, 2);
+    assert(pool != nullptr);
+
+    void* c0 = NULL;
+    void* c1 = NULL;
+    int   l0 = 0;
+    int   l1 = 0;
+    assert(csilk_db_pool_acquire_async(pool, &c0, &l0) == 0);
+    assert(csilk_db_pool_acquire_async(pool, &c1, &l1) == 0);
+    assert(c0 != NULL && c1 != NULL && c0 != c1);
+    assert(csilk_db_pool_get_connection(pool) == c0);
+
+    /* Evict the second connection; the alias must fall back to slot 0. */
+    csilk_db_pool_put_async(pool, c1, l1, false);
+    assert(csilk_db_pool_get_connection(pool) == c0);
+
+    csilk_db_pool_put_async(pool, c0, l0, true);
+
+    /* The surviving connection is still usable. */
+    void* sync_conn = NULL;
+    assert(csilk_db_pool_acquire(pool, &sync_conn) == 0);
+    assert(sync_conn != NULL);
+    assert(csilk_db_pool_put(pool, sync_conn) == 0);
+
+    csilk_db_pool_free(pool);
+    cleanup();
+    printf("  passed\n");
+}
+
+static void
+test_async_eviction_last_connection(void)
+{
+    printf("Testing async eviction of the last connection clears the pool...\n");
+    cleanup();
+    csilk_db_init();
+
+    csilk_db_pool_t* pool = csilk_db_pool_new("sqlite", TEST_DB_PATH);
+    assert(pool != nullptr);
+
+    void* conn = NULL;
+    int   lease_id = 0;
+    assert(csilk_db_pool_acquire_async(pool, &conn, &lease_id) == 0);
+    assert(conn != NULL);
+
+    csilk_db_pool_put_async(pool, conn, lease_id, false);
+    assert(csilk_db_pool_get_connection(pool) == NULL);
+
+    void* sync_conn = NULL;
+    assert(csilk_db_pool_acquire(pool, &sync_conn) == -1);
+
+    csilk_db_pool_free(pool);
+    cleanup();
+    printf("  passed\n");
+}
+
 int
 main(void)
 {
@@ -590,6 +699,9 @@ main(void)
     test_with_conn_signals_timeout_waiter();
     test_with_conn_concurrent_with_hl_api();
     test_non_stmt_driver_null_guard();
+    test_sync_async_exclusive_single();
+    test_async_eviction_refreshes_alias();
+    test_async_eviction_last_connection();
 
     printf("test_db_pool_concurrent: ALL PASSED\n");
     return 0;

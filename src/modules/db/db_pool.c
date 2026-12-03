@@ -57,13 +57,14 @@ _db_pool_has_free_slot_locked(const csilk_db_pool_t* pool)
     int n = pool->max_conns > 0 ? pool->max_conns : 1;
     if (n > 1) {
         for (int i = 0; i < n; i++) {
-            if (pool->connections[i] && !pool->conn_holder_flags[i]) {
+            if (pool->connections[i] && !pool->conn_holder_flags[i] &&
+                pool->conn_async_lease[i] == 0) {
                 return true;
             }
         }
         return false;
     }
-    return (pool->connection != NULL && !pool->conn_holder_set);
+    return (pool->connection != NULL && !pool->conn_holder_set && pool->conn_async_lease[0] == 0);
 }
 
 static bool
@@ -91,7 +92,7 @@ _db_claim_slot_locked(csilk_db_pool_t* pool,
             if (!pool->connections[i]) {
                 continue;
             }
-            if (!pool->conn_holder_flags[i]) {
+            if (!pool->conn_holder_flags[i] && pool->conn_async_lease[i] == 0) {
                 pool->conn_holder_flags[i] = true;
                 pool->conn_holders[i] = me;
                 *out_slot = i;
@@ -104,6 +105,11 @@ _db_claim_slot_locked(csilk_db_pool_t* pool,
     }
 
     if (!pool->connection) {
+        return false;
+    }
+    /* Slot 0 may be leased to an asynchronous (non-blocking) operation;
+     * the sync holder fields do not track that, so check both. */
+    if (pool->conn_async_lease[0] != 0) {
         return false;
     }
     if (pool->conn_holder_set) {
@@ -238,8 +244,8 @@ csilk_db_pool_acquire(csilk_db_pool_t* pool, void** conn)
                 csilk_mutex_unlock(&pool->mutex);
                 return 0;
             }
-            /* Free slot — claim it. */
-            if (!pool->conn_holder_flags[i]) {
+            /* Free slot — claim it (never steal an asynchronously-leased slot). */
+            if (!pool->conn_holder_flags[i] && pool->conn_async_lease[i] == 0) {
                 pool->conn_holder_flags[i] = true;
                 pool->conn_holders[i] = me;
                 *conn = pool->connections[i];
@@ -261,6 +267,13 @@ csilk_db_pool_acquire(csilk_db_pool_t* pool, void** conn)
         csilk_mutex_unlock(&pool->mutex);
         CSILK_LOG_E("csilk_db_pool_acquire: pool '%s' has no open connection",
                     pool->driver ? pool->driver->name : "(null)");
+        return -1;
+    }
+    if (pool->conn_async_lease[0] != 0) {
+        CSILK_LOG_W("csilk_db_pool_acquire: pool '%s' connection is leased to an "
+                    "asynchronous operation; refusing concurrent acquire",
+                    pool->driver ? pool->driver->name : "(null)");
+        csilk_mutex_unlock(&pool->mutex);
         return -1;
     }
     if (pool->conn_holder_set) {
@@ -313,7 +326,7 @@ csilk_db_pool_acquire_timeout(csilk_db_pool_t* pool, void** conn, uint64_t timeo
                 csilk_mutex_unlock(&pool->mutex);
                 return 0;
             }
-            if (!pool->conn_holder_flags[i]) {
+            if (!pool->conn_holder_flags[i] && pool->conn_async_lease[i] == 0) {
                 pool->conn_holder_flags[i] = true;
                 pool->conn_holders[i] = me;
                 *conn = pool->connections[i];
@@ -328,22 +341,21 @@ csilk_db_pool_acquire_timeout(csilk_db_pool_t* pool, void** conn, uint64_t timeo
                         pool->driver ? pool->driver->name : "(null)");
             return -1;
         }
-        if (pool->conn_holder_set) {
-            csilk_thread_t me = csilk_thread_self();
-            if (me != pool->conn_holder) {
-                /* Held by another thread — fall through to timed wait. */
-            } else {
+        if (pool->conn_async_lease[0] == 0) {
+            if (!pool->conn_holder_set) {
+                pool->conn_holder = csilk_thread_self();
+                pool->conn_holder_set = true;
                 *conn = pool->connection;
                 csilk_mutex_unlock(&pool->mutex);
                 return 0;
             }
-        } else {
-            pool->conn_holder = csilk_thread_self();
-            pool->conn_holder_set = true;
-            *conn = pool->connection;
-            csilk_mutex_unlock(&pool->mutex);
-            return 0;
+            if (pool->conn_holder == csilk_thread_self()) {
+                *conn = pool->connection;
+                csilk_mutex_unlock(&pool->mutex);
+                return 0;
+            }
         }
+        /* Held by another thread or leased asynchronously — timed wait. */
     }
 
     /* Pool exhausted — wait up to timeout_ms for a slot to free. */
@@ -398,7 +410,7 @@ csilk_db_pool_acquire_timeout(csilk_db_pool_t* pool, void** conn, uint64_t timeo
                     csilk_mutex_unlock(&pool->mutex);
                     return 0;
                 }
-                if (!pool->conn_holder_flags[i]) {
+                if (!pool->conn_holder_flags[i] && pool->conn_async_lease[i] == 0) {
                     pool->conn_holder_flags[i] = true;
                     pool->conn_holders[i] = me;
                     *conn = pool->connections[i];
@@ -408,9 +420,13 @@ csilk_db_pool_acquire_timeout(csilk_db_pool_t* pool, void** conn, uint64_t timeo
             }
         } else {
             if (!pool->connection) {
-                continue; /* no connection at all — keep waiting */
+                /* Single-connection pool lost its only connection. */
+                csilk_mutex_unlock(&pool->mutex);
+                return -1;
             }
-            if (pool->conn_holder_set) {
+            if (pool->conn_async_lease[0] != 0) {
+                /* Leased to an asynchronous operation — keep waiting. */
+            } else if (pool->conn_holder_set) {
                 if (me == pool->conn_holder) {
                     *conn = pool->connection;
                     csilk_mutex_unlock(&pool->mutex);
@@ -496,6 +512,13 @@ csilk_db_pool_put(csilk_db_pool_t* pool, void* conn)
         csilk_mutex_unlock(&pool->mutex);
         return -1;
     }
+    if (pool->conn_async_lease[0] != 0) {
+        CSILK_LOG_W("csilk_db_pool_put: connection is leased to an asynchronous "
+                    "operation (driver '%s'); refusing sync release",
+                    pool->driver ? pool->driver->name : "(null)");
+        csilk_mutex_unlock(&pool->mutex);
+        return -1;
+    }
     if (pool->conn_holder_set) {
         csilk_thread_t me = csilk_thread_self();
         if (me != pool->conn_holder) {
@@ -529,7 +552,10 @@ csilk_db_pool_acquire_async(csilk_db_pool_t* pool, void** conn, int* lease_id)
         if (!pool->connections[i]) {
             continue;
         }
-        if (!pool->conn_holder_flags[i] && pool->conn_async_lease[i] == 0) {
+        /* Single-connection pools track sync ownership in conn_holder_set,
+         * which the per-slot flags do not mirror. */
+        bool sync_busy = (n == 1 && pool->conn_holder_set);
+        if (!sync_busy && !pool->conn_holder_flags[i] && pool->conn_async_lease[i] == 0) {
             uint32_t lid = ++pool->next_async_lease_id;
             if (lid == 0) {
                 lid = ++pool->next_async_lease_id;
@@ -560,11 +586,29 @@ csilk_db_pool_put_async(csilk_db_pool_t* pool, void* conn, int lease_id, bool is
     for (int i = 0; i < n; i++) {
         if (pool->connections[i] == conn && pool->conn_async_lease[i] == (uint32_t)lease_id) {
             if (!is_healthy) {
-                if (pool->driver && pool->driver->disconnect) {
-                    pool->connection = pool->connections[i];
-                    pool->driver->disconnect(pool);
-                }
+                /* Close exactly this slot's connection: bind it in TLS so the
+                 * driver's disconnect() (which reads csilk_db_pool_get_connection)
+                 * cannot target a different slot on this thread. */
+                void* doomed = pool->connections[i];
                 pool->connections[i] = NULL;
+                if (pool->driver && pool->driver->disconnect) {
+                    csilk_db_pool_t* prev_pool = tls_bound_pool;
+                    void*            prev_conn = tls_bound_conn;
+                    tls_bound_pool = pool;
+                    tls_bound_conn = doomed;
+                    pool->connection = doomed;
+                    pool->driver->disconnect(pool);
+                    pool->connection = NULL;
+                    tls_bound_pool = prev_pool;
+                    tls_bound_conn = prev_conn;
+                }
+                /* Refresh the backward-compat alias to a still-live slot. */
+                for (int j = 0; j < n; j++) {
+                    if (pool->connections[j]) {
+                        pool->connection = pool->connections[j];
+                        break;
+                    }
+                }
                 CSILK_LOG_W("csilk_db_pool_put_async: evicted poisoned connection in slot %d", i);
             }
             /* If healthy, pop the next waiter from FIFO queue */
