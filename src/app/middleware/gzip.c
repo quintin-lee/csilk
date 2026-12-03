@@ -220,6 +220,15 @@ csilk_gzip_middleware(csilk_ctx_t* c)
         }
     }
 
+    /* This representation is negotiable even when we end up skipping
+     * compression (client did not offer gzip, body below the size floor).
+     * Advertise that to shared caches so they never serve a compressed body
+     * to a client that cannot decode it, or vice versa. */
+    const char* vary = csilk_get_header(c, "Vary");
+    if (!vary || strstr(vary, "Accept-Encoding") == NULL) {
+        csilk_set_header(c, "Vary", "Accept-Encoding");
+    }
+
     /* Client capability check: only compress if the client advertises support
      for gzip content-encoding. */
     const char* accept_encoding = csilk_get_header(c, "Accept-Encoding");

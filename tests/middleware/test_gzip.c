@@ -213,6 +213,9 @@ test_gzip_skip_no_accept_encoding(void)
     printf("Testing gzip skip missing Accept-Encoding gzip...\n");
     csilk_ctx_t* c = run_gzip(0, 2000, "deflate", NULL, NULL);
     assert(csilk_get_response_header(c, "Content-Encoding") == NULL);
+    /* Caches still must key on Accept-Encoding. */
+    const char* vary = csilk_get_response_header(c, "Vary");
+    assert(vary != NULL && strstr(vary, "Accept-Encoding") != NULL);
     csilk_test_ctx_free(c);
     printf("skip no accept-encoding passed!\n");
 }
@@ -223,6 +226,8 @@ test_gzip_skip_below_min_length(void)
     printf("Testing gzip skip body below minimum length...\n");
     csilk_ctx_t* c = run_gzip(0, 100, "gzip", NULL, NULL);
     assert(csilk_get_response_header(c, "Content-Encoding") == NULL);
+    const char* vary = csilk_get_response_header(c, "Vary");
+    assert(vary != NULL && strstr(vary, "Accept-Encoding") != NULL);
     csilk_test_ctx_free(c);
     printf("skip below min length passed!\n");
 }
