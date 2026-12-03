@@ -525,10 +525,29 @@ test_serve_swagger_ui_ext()
     const char* body = csilk_get_response_body(ctx, &body_len);
     assert(body != nullptr);
     assert(strstr(body, "/v2/api-docs") != nullptr);
-    assert(strstr(body, "unpkg.com/swagger-ui-dist") != nullptr);
+    /* Assets are local-only; no third-party CDN script may be loaded. */
+    assert(strstr(body, "unpkg.com") == nullptr);
 
     csilk_test_ctx_free(ctx);
     printf("test_serve_swagger_ui_ext PASSED\n");
+}
+
+void
+test_serve_swagger_ui_escapes_spec_url()
+{
+    csilk_ctx_t* ctx = csilk_test_ctx_new();
+
+    csilk_serve_swagger_ui_ext(ctx, "</script><script>alert(1)</script>");
+
+    assert(csilk_get_status(ctx) == 200);
+    size_t      body_len = 0;
+    const char* body = csilk_get_response_body(ctx, &body_len);
+    assert(body != nullptr);
+    assert(strstr(body, "<script>alert(1)") == nullptr);
+    assert(strstr(body, "\\u003c/script\\u003e") != nullptr);
+
+    csilk_test_ctx_free(ctx);
+    printf("test_serve_swagger_ui_escapes_spec_url PASSED\n");
 }
 
 void
@@ -677,6 +696,7 @@ main()
     test_group_extended_macros();
     test_serve_swagger_ui();
     test_serve_swagger_ui_ext();
+    test_serve_swagger_ui_escapes_spec_url();
     test_serve_swagger_ui_null_ctx();
     test_empty_router();
     test_auto_register_all_types();

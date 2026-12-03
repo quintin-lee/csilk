@@ -11,6 +11,7 @@
  */
 
 #include <ctype.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,20 +45,19 @@ static const csilk_openapi_ops_t g_openapi_ops = {
 
 /** @brief Compiled-in Swagger UI HTML page template.
  *
- * Provides self-contained API documentation rendering with local asset loading
- * and automatic CDN fallback for seamless operation when embedded in external
- * applications. */
+ * Assets are served from this origin (`/csilk-docs/`).  There is deliberately
+ * no third-party CDN fallback: loading executable script from a remote origin
+ * would both violate a strict CSP and add a supply-chain dependency for a
+ * documentation page. */
 static const char swagger_ui_html_template[] =
-    "<!-- HTML for csilk Swagger UI with local and CDN fallback -->\n"
+    "<!-- HTML for csilk Swagger UI (local assets only) -->\n"
     "<!DOCTYPE html>\n"
     "<html lang=\"en\">\n"
     "<head>\n"
     "<meta charset=\"utf-8\">\n"
     "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
     "<title>csilk API Documentation</title>\n"
-    "<link rel=\"stylesheet\" href=\"/csilk-docs/swagger-ui.css\" "
-    "onerror=\"this.onerror=null;this.href='https://unpkg.com/swagger-ui-dist@5/"
-    "swagger-ui.css';\">\n"
+    "<link rel=\"stylesheet\" href=\"/csilk-docs/swagger-ui.css\">\n"
     "<link rel=\"icon\" type=\"image/png\" href=\"/csilk-docs/favicon-32x32.png\" "
     "sizes=\"32x32\">\n"
     "<link rel=\"icon\" type=\"image/png\" href=\"/csilk-docs/favicon-16x16.png\" "
@@ -93,27 +93,16 @@ static const char swagger_ui_html_template[] =
     "    showCommonExtensions: true\n"
     "  });\n"
     "}\n"
-    "function loadScript(src, fallbackSrc, cb) {\n"
+    "function loadScript(src, cb) {\n"
     "  var s = document.createElement('script');\n"
     "  s.src = src;\n"
     "  s.onload = cb;\n"
-    "  s.onerror = function() {\n"
-    "    if (fallbackSrc) {\n"
-    "      var fb = document.createElement('script');\n"
-    "      fb.src = fallbackSrc;\n"
-    "      fb.onload = cb;\n"
-    "      fb.onerror = function() { console.error('Failed to load Swagger UI script:', "
-    "fallbackSrc); };\n"
-    "      document.head.appendChild(fb);\n"
-    "    }\n"
-    "  };\n"
+    "  s.onerror = function() { console.error('Failed to load Swagger UI script:', src); };\n"
     "  document.head.appendChild(s);\n"
     "}\n"
     "window.onload = function() {\n"
-    "  loadScript('/csilk-docs/swagger-ui-bundle.js', "
-    "'https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js', function() {\n"
-    "    loadScript('/csilk-docs/swagger-ui-standalone-preset.js', "
-    "'https://unpkg.com/swagger-ui-dist@5/swagger-ui-standalone-preset.js', function() {\n"
+    "  loadScript('/csilk-docs/swagger-ui-bundle.js', function() {\n"
+    "    loadScript('/csilk-docs/swagger-ui-standalone-preset.js', function() {\n"
     "      initSwaggerUI();\n"
     "    });\n"
     "  });\n"
@@ -231,6 +220,68 @@ csilk_serve_openapi(csilk_ctx_t*    c,
     csilk_mutex_unlock(&s_openapi_cache_mutex);
 }
 
+/**
+ * @brief Escape a string for safe embedding inside a JavaScript double-quoted
+ *        literal in an inline <script> element.
+ *
+ * `<`, `>` and `&` become \uXXXX so a hostile `</script>` cannot terminate
+ * the element; quote, backslash and control characters are escaped so the
+ * value cannot break out of the literal.
+ *
+ * @return Heap buffer owned by the caller, or NULL on allocation failure.
+ */
+static char*
+js_string_escape(const char* src)
+{
+    size_t len = strlen(src);
+    if (len > (SIZE_MAX - 1) / 6) {
+        return NULL;
+    }
+    char* out = malloc(len * 6 + 1);
+    if (!out) {
+        return NULL;
+    }
+
+    size_t o = 0;
+    for (const unsigned char* p = (const unsigned char*)src; *p; p++) {
+        unsigned char ch = *p;
+        char          tmp[8];
+        const char*   rep;
+        switch (ch) {
+        case '\\':
+            rep = "\\\\";
+            break;
+        case '"':
+            rep = "\\\"";
+            break;
+        case '\n':
+            rep = "\\n";
+            break;
+        case '\r':
+            rep = "\\r";
+            break;
+        case '\t':
+            rep = "\\t";
+            break;
+        default:
+            if (ch < 0x20 || ch == '<' || ch == '>' || ch == '&') {
+                snprintf(tmp, sizeof(tmp), "\\u%04x", ch);
+                rep = tmp;
+            } else {
+                tmp[0] = (char)ch;
+                tmp[1] = '\0';
+                rep = tmp;
+            }
+            break;
+        }
+        size_t rl = strlen(rep);
+        memcpy(out + o, rep, rl);
+        o += rl;
+    }
+    out[o] = '\0';
+    return out;
+}
+
 /** @brief Serve the embedded Swagger UI page with a custom OpenAPI spec URL.
  *  @param c        The request context.
  *  @param spec_url URL of the OpenAPI JSON specification (e.g. "/openapi.json").
@@ -241,19 +292,23 @@ csilk_serve_swagger_ui_ext(csilk_ctx_t* c, const char* spec_url)
     if (!c) {
         return;
     }
-    const char*    url = (spec_url && *spec_url) ? spec_url : "/openapi.json";
-    csilk_arena_t* arena = csilk_get_arena(c);
-    char* html = arena ? csilk_arena_alloc(arena, sizeof(swagger_ui_html_template) + 256) : NULL;
+    const char* url = (spec_url && *spec_url) ? spec_url : "/openapi.json";
+
+    char* escaped = js_string_escape(url);
+    if (!escaped) {
+        csilk_string(c, CSILK_STATUS_INTERNAL_SERVER_ERROR, "Out of memory");
+        return;
+    }
+
+    size_t html_cap = sizeof(swagger_ui_html_template) + strlen(escaped) + 1;
+    char*  html = malloc(html_cap);
     if (html) {
-        snprintf(html, sizeof(swagger_ui_html_template) + 256, swagger_ui_html_template, url);
+        snprintf(html, html_cap, swagger_ui_html_template, escaped);
         csilk_set_header(c, "Content-Type", "text/html; charset=utf-8");
         csilk_string(c, CSILK_STATUS_OK, html);
-    } else {
-        char buf[sizeof(swagger_ui_html_template) + 256];
-        snprintf(buf, sizeof(buf), swagger_ui_html_template, url);
-        csilk_set_header(c, "Content-Type", "text/html; charset=utf-8");
-        csilk_string(c, CSILK_STATUS_OK, buf);
+        free(html);
     }
+    free(escaped);
 }
 
 /** @brief Serve the embedded Swagger UI page.
