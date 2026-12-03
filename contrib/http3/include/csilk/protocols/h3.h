@@ -202,6 +202,7 @@ typedef struct csilk_h3_stream_data_s {
     char**         header_values;
     char*          body_buf;
     uint32_t       body_len;
+    uint32_t       body_offset; /**< Read cursor for csilk_h3_transport_recv(). */
     int            headers_complete;
     int            dispatched;
     const uint8_t* resp_body;

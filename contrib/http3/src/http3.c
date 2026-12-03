@@ -1109,17 +1109,18 @@ csilk_h3_transport_recv(
         return -1;
     }
 
-    /* Drain the nghttp3 session's pending data for this stream. */
-    uint8_t       out[4096];
-    nghttp3_ssize nr = nghttp3_conn_read_stream(
-        h3c->nghttp3_conn, (int64_t)stream_id, out, sizeof(out), 0 /* fin */);
-    if (nr < 0) {
-        return -1;
+    /* Inbound payload is captured by the nghttp3 recv_data callback into the
+     * per-stream body buffer; nghttp3_conn_read_stream is an *input* API and
+     * must not be used here. Copy buffered bytes from the read cursor. */
+    csilk_h3_stream_data_t* sd = (csilk_h3_stream_data_t*)nghttp3_conn_get_stream_user_data(
+        h3c->nghttp3_conn, (int64_t)stream_id);
+    if (!sd || !sd->body_buf || sd->body_offset >= sd->body_len) {
+        return 0;
     }
-    size_t copy = (size_t)nr < buf_len ? (size_t)nr : buf_len;
-    if (copy > 0) {
-        memcpy(buf, out, copy);
-    }
+    size_t avail = (size_t)(sd->body_len - sd->body_offset);
+    size_t copy = avail < buf_len ? avail : buf_len;
+    memcpy(buf, sd->body_buf + sd->body_offset, copy);
+    sd->body_offset += (uint32_t)copy;
     return (int)copy;
 #else
     (void)stream_id;
@@ -1379,11 +1380,8 @@ csilk_h3_quic_tls_new(SSL_CTX* ssl_ctx)
 #endif /* CSILK_HAS_NGTCP2 */
 
 static void
-_h3_worker_on_datagram(void*                  wp,
-                       const uint8_t*         data,
-                       size_t                 len,
-                       const struct sockaddr* addr,
-                       socklen_t              addrlen)
+_h3_worker_on_datagram(
+    void* wp, const uint8_t* data, size_t len, const struct sockaddr* addr, socklen_t addrlen)
 {
     const csilk_h3_transport_spi_t* spi = _h3_spi();
     if (!spi || !spi->worker_get_h3_transport) {
@@ -1400,7 +1398,7 @@ static int
 _h3_worker_init_cb(csilk_server_t* server, void* wp, csilk_io_loop_t* loop)
 {
     const csilk_h3_transport_spi_t* spi = _h3_spi();
-    int                             port = (spi && spi->server_get_port) ? spi->server_get_port(server) : 0;
+    int port = (spi && spi->server_get_port) ? spi->server_get_port(server) : 0;
     if (!server || port <= 0 || !wp || !loop || !spi) {
         return 0;
     }
