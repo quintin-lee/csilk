@@ -38,6 +38,14 @@ test_ipv4_private_ranges(void)
     assert(csilk_security_is_private_ip("0.0.0.0") == true);
     assert(csilk_security_is_private_ip("255.255.255.255") == true);
 
+    /* Reserved, benchmarking and multicast ranges */
+    assert(csilk_security_is_private_ip("192.0.0.8") == true);
+    assert(csilk_security_is_private_ip("198.18.0.1") == true);
+    assert(csilk_security_is_private_ip("198.19.255.254") == true);
+    assert(csilk_security_is_private_ip("224.0.0.1") == true);
+    assert(csilk_security_is_private_ip("239.255.255.250") == true);
+    assert(csilk_security_is_private_ip("240.0.0.1") == true);
+
     /* Public IPs */
     assert(csilk_security_is_private_ip("8.8.8.8") == false);
     assert(csilk_security_is_private_ip("1.1.1.1") == false);
@@ -68,6 +76,11 @@ test_ipv6_private_ranges(void)
     assert(csilk_security_is_private_ip("::ffff:169.254.169.254") == true);
     assert(csilk_security_is_private_ip("::ffff:10.0.0.1") == true);
     assert(csilk_security_is_private_ip("::ffff:8.8.8.8") == false);
+
+    /* IPv4-compatible, NAT64 and multicast */
+    assert(csilk_security_is_private_ip("::127.0.0.1") == true);
+    assert(csilk_security_is_private_ip("64:ff9b::127.0.0.1") == true);
+    assert(csilk_security_is_private_ip("ff02::1") == true);
 
     /* Public IPv6 */
     assert(csilk_security_is_private_ip("2001:4860:4860::8888") == false);
@@ -123,12 +136,71 @@ test_url_ssrf_safety(void)
     printf("  URL SSRF validation passed!\n");
 }
 
+static void
+test_url_resolve_ssrf_safety(void)
+{
+    printf("Testing DNS-resolving SSRF validation and pinning...\n");
+
+    char host[256];
+    char ip[64];
+    int  port = 0;
+
+    /* Public IP literal: nothing to pin, numeric address echoed back. */
+    assert(csilk_security_url_resolve_ssrf_safe(
+               "http://8.8.8.8/dns-query", false, host, sizeof(host), ip, sizeof(ip), &port) ==
+           true);
+    assert(host[0] == '\0');
+    assert(strcmp(ip, "8.8.8.8") == 0);
+    assert(port == 80);
+
+    /* Default HTTPS port is 443. */
+    assert(csilk_security_url_resolve_ssrf_safe(
+               "https://93.184.216.34/", false, host, sizeof(host), ip, sizeof(ip), &port) == true);
+    assert(port == 443);
+
+    /* Private literals are rejected regardless of IPv4/IPv6 shape. */
+    assert(csilk_security_url_resolve_ssrf_safe(
+               "http://10.0.0.5:9200/", false, host, sizeof(host), ip, sizeof(ip), &port) == false);
+    assert(csilk_security_url_resolve_ssrf_safe(
+               "http://[::1]:8080/", false, host, sizeof(host), ip, sizeof(ip), &port) == false);
+    assert(csilk_security_url_resolve_ssrf_safe(
+               "http://[::ffff:127.0.0.1]/", false, host, sizeof(host), ip, sizeof(ip), &port) ==
+           false);
+
+    /* Localhost names are rejected before any DNS lookup. */
+    assert(csilk_security_url_resolve_ssrf_safe(
+               "http://localhost/admin", false, host, sizeof(host), ip, sizeof(ip), &port) ==
+           false);
+
+    /* With allow_private, loopback names resolve and are returned for pinning. */
+    assert(csilk_security_url_resolve_ssrf_safe(
+               "http://localhost:8080/test", true, host, sizeof(host), ip, sizeof(ip), &port) ==
+           true);
+    assert(strcmp(host, "localhost") == 0);
+    assert(ip[0] != '\0');
+    assert(port == 8080);
+
+    /* Unresolvable names fail closed. */
+    assert(csilk_security_url_resolve_ssrf_safe(
+               "http://no-such-host.invalid/", true, host, sizeof(host), ip, sizeof(ip), &port) ==
+           false);
+
+    /* Protocol and parse rejections. */
+    assert(csilk_security_url_resolve_ssrf_safe(
+               "file:///etc/passwd", true, host, sizeof(host), ip, sizeof(ip), &port) == false);
+    assert(csilk_security_url_resolve_ssrf_safe(
+               nullptr, true, host, sizeof(host), ip, sizeof(ip), &port) == false);
+
+    printf("  Resolving SSRF validation passed!\n");
+}
+
 int
 main(void)
 {
     test_ipv4_private_ranges();
     test_ipv6_private_ranges();
     test_url_ssrf_safety();
+    test_url_resolve_ssrf_safety();
     printf("All SSRF tests passed successfully!\n");
     return 0;
 }

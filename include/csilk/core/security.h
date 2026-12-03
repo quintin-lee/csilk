@@ -43,6 +43,37 @@ bool csilk_security_is_private_ip(const char* ip_str);
  */
 bool csilk_security_url_is_ssrf_safe(const char* url, bool allow_private);
 
+/**
+ * @brief Validates a URL and resolves its host to a pinned numeric address.
+ *
+ * Like csilk_security_url_is_ssrf_safe(), but additionally resolves the host
+ * name with getaddrinfo() and rejects the URL if *any* resolved address is
+ * private/internal/restricted (unless allow_private is true). This defends
+ * against DNS rebinding: callers should connect to the returned numeric
+ * address (for libcurl, via CURLOPT_RESOLVE) instead of resolving the host
+ * again at connect time.
+ *
+ * For URL hosts that are already IP literals, @p host_out is left empty
+ * (nothing to pin) and @p ip_out receives the literal.
+ *
+ * @param url           The full URL string to check.
+ * @param allow_private If true, private/internal addresses are permitted.
+ * @param host_out      Receives the hostname to pin (empty for IP literals).
+ * @param host_cap      Capacity of @p host_out (may be 0/NULL to skip).
+ * @param ip_out        Receives the validated numeric address.
+ * @param ip_cap        Capacity of @p ip_out (may be 0/NULL to skip).
+ * @param port_out      Receives the effective port (may be NULL).
+ * @return true if the URL is safe and resolved; false on rejection or
+ *         resolution failure.
+ */
+bool csilk_security_url_resolve_ssrf_safe(const char* url,
+                                          bool        allow_private,
+                                          char*       host_out,
+                                          size_t      host_cap,
+                                          char*       ip_out,
+                                          size_t      ip_cap,
+                                          int*        port_out);
+
 #ifdef __cplusplus
 }
 #endif

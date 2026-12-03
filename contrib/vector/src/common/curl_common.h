@@ -81,6 +81,22 @@ csilk_curl_url_allowed(const char* url)
     return csilk_security_url_is_ssrf_safe(url, allow_private);
 }
 
+/* Resolve the URL host and validate every resolved address. Returns the
+ * hostname to pin and the validated numeric address so the connection cannot
+ * be redirected to a private IP by a DNS rebinding answer. */
+static inline bool
+csilk_curl_resolve_target(
+    const char* url, char* host_out, size_t host_cap, char* ip_out, size_t ip_cap, int* port_out)
+{
+    if (!url || !url[0]) {
+        return false;
+    }
+    const char* strict = getenv("CSILK_STRICT_SSRF");
+    bool        allow_private = !(strict && strcmp(strict, "1") == 0);
+    return csilk_security_url_resolve_ssrf_safe(
+        url, allow_private, host_out, host_cap, ip_out, ip_cap, port_out);
+}
+
 static inline void
 csilk_curl_apply_safe_defaults(CURL* curl, long connect_timeout_ms, long total_timeout_ms)
 {
@@ -204,7 +220,14 @@ _csilk_curl_perform_raw(const char*         method,
     if (out_http_code) {
         *out_http_code = 0;
     }
-    if (!csilk_curl_url_allowed(url)) {
+
+    /* Resolve now and pin the connection to the validated address, so a
+     * DNS-rebinding answer cannot redirect the request to an internal host. */
+    char pin_host[256] = {0};
+    char pin_ip[64] = {0};
+    int  pin_port = 0;
+    if (!csilk_curl_resolve_target(
+            url, pin_host, sizeof(pin_host), pin_ip, sizeof(pin_ip), &pin_port)) {
         if (err_buf && err_cap > 0) {
             snprintf(err_buf, err_cap, "URL rejected by SSRF/protocol policy");
         }
@@ -239,7 +262,27 @@ _csilk_curl_perform_raw(const char*         method,
     }
     csilk_curl_apply_safe_defaults(curl, connect_timeout_ms, total_timeout_ms);
 
+    struct curl_slist* pinned = NULL;
+    if (pin_host[0] != '\0' && pin_ip[0] != '\0') {
+        char resolve_line[400];
+        if (strchr(pin_ip, ':') != NULL) {
+            snprintf(resolve_line, sizeof(resolve_line), "%s:%d:[%s]", pin_host, pin_port, pin_ip);
+        } else {
+            snprintf(resolve_line, sizeof(resolve_line), "%s:%d:%s", pin_host, pin_port, pin_ip);
+        }
+        pinned = curl_slist_append(NULL, resolve_line);
+        if (!pinned) {
+            if (err_buf && err_cap > 0) {
+                snprintf(err_buf, err_cap, "Failed to pin resolved address");
+            }
+            curl_easy_cleanup(curl);
+            return -1;
+        }
+        curl_easy_setopt(curl, CURLOPT_RESOLVE, pinned);
+    }
+
     CURLcode rc = curl_easy_perform(curl);
+    curl_slist_free_all(pinned);
     if (rc != CURLE_OK) {
         if (err_buf && err_cap > 0) {
             snprintf(err_buf, err_cap, "%s", curl_easy_strerror(rc));

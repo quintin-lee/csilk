@@ -472,6 +472,7 @@ csilk_security_headers_middleware
 csilk_security_headers_middleware_ex
 csilk_security_is_private_ip
 csilk_security_url_is_ssrf_safe
+csilk_security_url_resolve_ssrf_safe
 csilk_serve_openapi
 csilk_serve_swagger_ui
 csilk_serve_swagger_ui_ext
