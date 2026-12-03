@@ -172,7 +172,8 @@ main(void)
     csilk_app_get(app, "/no-role", handler_simple_no_role);
     csilk_app_get(app, "/role-jwt", handler_simple_role_and_jwt);
     csilk_app_get(app, "/custom-driver", handler_custom_driver);
-    csilk_app_add_route_perm(app, "GET", "/route-perm", handler_route_perm_meta, "read", "resource");
+    csilk_app_add_route_perm(
+        app, "GET", "/route-perm", handler_route_perm_meta, "read", "resource");
     csilk_app_add_route_extended_perm(app,
                                       "GET",
                                       "/route-ext-perm",
@@ -232,8 +233,8 @@ main(void)
                port2, "/articles/edit", "X-Test-Role: admin\r\n", resp, sizeof(resp)) > 0);
     assert(strstr(resp, "200") != nullptr && strstr(resp, "auto-ok") != nullptr);
 
-    assert(perm_test_http_get(
-               port2, "/users/delete", "X-Test-Role: user\r\n", resp, sizeof(resp)) > 0);
+    assert(perm_test_http_get(port2, "/users/delete", "X-Test-Role: user\r\n", resp, sizeof(resp)) >
+           0);
     assert(strstr(resp, "403") != nullptr);
 
     assert(perm_test_http_get(port2, "/public", nullptr, resp, sizeof(resp)) > 0);

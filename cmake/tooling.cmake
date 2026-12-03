@@ -30,6 +30,14 @@ if(CLANG_FORMAT_EXECUTABLE)
         "${CMAKE_CURRENT_SOURCE_DIR}/examples/*.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/examples/*.h"
     )
+    # Standalone contrib packages share the root .clang-format; include them in
+    # the gate too (skipping any in-tree CMake build output directories).
+    file(GLOB_RECURSE CSILK_CONTRIB_FORMAT_FILES
+        "${CMAKE_CURRENT_SOURCE_DIR}/contrib/*.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/contrib/*.h"
+    )
+    list(FILTER CSILK_CONTRIB_FORMAT_FILES EXCLUDE REGEX "/build[^/]*/")
+    list(APPEND CSILK_FORMAT_FILES ${CSILK_CONTRIB_FORMAT_FILES})
 
     add_custom_target(format
         COMMAND ${CMAKE_COMMAND}

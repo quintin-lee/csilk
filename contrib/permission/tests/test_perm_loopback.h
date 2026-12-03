@@ -66,12 +66,12 @@ perm_test_http_get(int port, const char* path, const char* extra_hdr, char* resp
 
     char req[1024];
     int  req_len = snprintf(req,
-                            sizeof(req),
-                            "GET %s HTTP/1.1\r\nHost: 127.0.0.1:%d\r\n%s"
+                           sizeof(req),
+                           "GET %s HTTP/1.1\r\nHost: 127.0.0.1:%d\r\n%s"
                             "Connection: close\r\n\r\n",
-                            path,
-                            port,
-                            extra_hdr ? extra_hdr : "");
+                           path,
+                           port,
+                           extra_hdr ? extra_hdr : "");
     assert(req_len > 0 && send(sock, req, (size_t)req_len, 0) == req_len);
 
     size_t total = 0;

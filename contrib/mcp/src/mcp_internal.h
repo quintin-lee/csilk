@@ -94,7 +94,7 @@ struct csilk_mcp_client_s {
 /* --- Internal Helper Declarations --- */
 
 CSILK_INTERNAL csilk_mcp_msg_t*
-_csilk_mcp_msg_parse(const char* buf, size_t len, csilk_arena_t* arena);
+                     _csilk_mcp_msg_parse(const char* buf, size_t len, csilk_arena_t* arena);
 CSILK_INTERNAL char* _csilk_mcp_msg_serialize(const csilk_mcp_msg_t* msg, csilk_arena_t* arena);
 CSILK_INTERNAL csilk_mcp_msg_t*
 _csilk_mcp_msg_create_error(csilk_json_t* id, int code, const char* message);

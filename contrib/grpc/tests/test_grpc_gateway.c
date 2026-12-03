@@ -69,11 +69,7 @@ gw_test_handler(csilk_ctx_t* c)
 }
 
 static int
-send_raw_http(int         port,
-              const char* raw_req,
-              size_t      raw_len,
-              char*       resp_buf,
-              size_t      resp_cap)
+send_raw_http(int port, const char* raw_req, size_t raw_len, char* resp_buf, size_t resp_cap)
 {
     int sock = -1;
     for (int i = 0; i < 200; i++) {
@@ -111,8 +107,7 @@ static const char*
 find_body(const char* resp, size_t total_len, size_t* out_body_len)
 {
     for (size_t i = 0; i + 3 < total_len; i++) {
-        if (resp[i] == '\r' && resp[i + 1] == '\n' && resp[i + 2] == '\r' &&
-            resp[i + 3] == '\n') {
+        if (resp[i] == '\r' && resp[i + 1] == '\n' && resp[i + 2] == '\r' && resp[i + 3] == '\n') {
             *out_body_len = total_len - (i + 4);
             return resp + i + 4;
         }

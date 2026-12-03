@@ -15,6 +15,13 @@ file(GLOB_RECURSE SOURCE_FILES
   "${SOURCE_DIR}/examples/*.h"
 )
 
+file(GLOB_RECURSE CONTRIB_FILES
+  "${SOURCE_DIR}/contrib/*.c"
+  "${SOURCE_DIR}/contrib/*.h"
+)
+list(FILTER CONTRIB_FILES EXCLUDE REGEX "/build[^/]*/")
+list(APPEND SOURCE_FILES ${CONTRIB_FILES})
+
 foreach(F ${SOURCE_FILES})
   execute_process(
     COMMAND ${CLANG_FORMAT} --output-replacements-xml ${F}

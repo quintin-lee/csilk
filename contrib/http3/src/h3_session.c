@@ -675,11 +675,8 @@ typedef struct {
 } _h3_hdr_fill_ctx_t;
 
 static void
-_h3_count_hdr_cb(const char* key,
-                 size_t      key_len,
-                 const char* value,
-                 size_t      value_len,
-                 void*       user_data)
+_h3_count_hdr_cb(
+    const char* key, size_t key_len, const char* value, size_t value_len, void* user_data)
 {
     (void)key;
     (void)key_len;
@@ -690,11 +687,8 @@ _h3_count_hdr_cb(const char* key,
 }
 
 static void
-_h3_fill_nv_cb(const char* key,
-               size_t      key_len,
-               const char* value,
-               size_t      value_len,
-               void*       user_data)
+_h3_fill_nv_cb(
+    const char* key, size_t key_len, const char* value, size_t value_len, void* user_data)
 {
     _h3_hdr_fill_ctx_t* fc = (_h3_hdr_fill_ctx_t*)user_data;
     if (fc->idx >= fc->cap) {

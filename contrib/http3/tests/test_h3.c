@@ -314,7 +314,7 @@ test_h3_router_dispatch(void)
 
     const csilk_h3_transport_spi_t* spi = _test_h3_spi();
     assert(spi != NULL);
-    void*        client = spi->client_acquire(server, NULL, NULL);
+    void* client = spi->client_acquire(server, NULL, NULL);
     assert(client != NULL);
     csilk_ctx_t* c = spi->client_get_ctx(client);
     assert(c != NULL);

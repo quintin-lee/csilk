@@ -216,10 +216,11 @@ test_h3_shutdown_drain_active_clients(void)
     remote.sin_port = htons(54321);
 
     /* Allocate an H3 connection */
-    struct csilk_h3_conn_s* conn = _h3_new_conn((csilk_h3_transport_t*)spi->worker_get_h3_transport(wp),
-                                                &dcid,
-                                                (struct sockaddr*)&remote,
-                                                sizeof(remote));
+    struct csilk_h3_conn_s* conn =
+        _h3_new_conn((csilk_h3_transport_t*)spi->worker_get_h3_transport(wp),
+                     &dcid,
+                     (struct sockaddr*)&remote,
+                     sizeof(remote));
     assert(conn != NULL);
     void* cl = spi->worker_pool_first_active_client(wp);
     assert(cl != NULL);
