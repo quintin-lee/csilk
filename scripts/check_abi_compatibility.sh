@@ -70,8 +70,9 @@ if [[ -z "$LIB_PATH" ]]; then
 fi
 
 if [[ -z "$LIB_PATH" || ! -f "$LIB_PATH" ]]; then
-    echo "⚠️ Warning: Shared library libcsilk not found. Build target 'csilk_shared' first."
-    exit 0
+    echo "❌ Error: shared library not found (${LIB_PATH:-no candidate matched build/libcsilk.so})." >&2
+    echo "   Build target 'csilk_shared' first; this gate fails closed rather than passing silently." >&2
+    exit 1
 fi
 
 echo "🔍 Verifying ABI symbol export whitelist on $LIB_PATH ..."
@@ -129,8 +130,11 @@ fi
 
 # 2a. Missing baseline symbols (detect backward-incompatible deletions).
 #     Optional third-party database driver symbols are conditionally compiled,
-#     so their absence in a build without that driver is not an ABI break.
-MISSING_SYMBOLS=$(comm -23 "$SORTED_BASELINE" "$SORTED_CURRENT" | grep -v -E "redis_|mysql_|postgres_|mongodb_" || true)
+#     so the absence of exactly the csilk_db_<driver>_* API in a build without
+#     that driver is not an ABI break. Anchor on the driver prefix so an
+#     unrelated symbol that merely contains e.g. "redis_" is still enforced.
+MISSING_SYMBOLS=$(comm -23 "$SORTED_BASELINE" "$SORTED_CURRENT" |
+    grep -v -E '^csilk_db_(redis|mysql|postgres|mongodb)_' || true)
 if [[ -n "$MISSING_SYMBOLS" ]]; then
     echo "❌ ABI Gate Failure: The following core baseline symbols are MISSING from the current shared library:" >&2
     echo "$MISSING_SYMBOLS" >&2
