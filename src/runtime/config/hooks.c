@@ -23,6 +23,56 @@
 
 void csilk_server_wait_grace_period(csilk_server_t* server);
 
+/* Queue an unpublished hook array for a deferred, grace-period-safe free.
+ * The caller holds hook_mutex.  Freeing inline would require waiting for every
+ * reader slot to go idle; a hook handler that registers/removes a hook while
+ * holding its own RCU lease would then wait on itself forever. */
+static void
+hooks_retire_locked(csilk_server_t* s, csilk_hook_array_t* arr)
+{
+    if (!arr) {
+        return;
+    }
+    if (s->retired_hook_count == s->retired_hook_cap) {
+        size_t               cap = s->retired_hook_cap ? s->retired_hook_cap * 2 : 8;
+        csilk_hook_array_t** grown = realloc(s->retired_hook_arrays, cap * sizeof(*grown));
+        if (!grown) {
+            /* Leaking is the only safe option: freeing now could race a
+             * reader that still holds a pointer to the array. */
+            CSILK_LOG_W("Hooks: OOM while queuing retired array; leaking it");
+            return;
+        }
+        s->retired_hook_arrays = grown;
+        s->retired_hook_cap = cap;
+    }
+    s->retired_hook_arrays[s->retired_hook_count++] = arr;
+}
+
+CSILK_INTERNAL void
+_csilk_hooks_reclaim_retired(csilk_server_t* s)
+{
+    if (!s) {
+        return;
+    }
+    csilk_hook_array_t** arrays = NULL;
+    size_t               count = 0;
+
+    csilk_mutex_lock(&s->hook_mutex);
+    if (s->retired_hook_count > 0) {
+        arrays = s->retired_hook_arrays;
+        count = s->retired_hook_count;
+        s->retired_hook_arrays = NULL;
+        s->retired_hook_count = 0;
+        s->retired_hook_cap = 0;
+    }
+    csilk_mutex_unlock(&s->hook_mutex);
+
+    for (size_t i = 0; i < count; i++) {
+        free(arrays[i]);
+    }
+    free(arrays);
+}
+
 /** @brief Register a lifecycle hook on the server with Copy-On-Write semantics.
  *
  * Hooks are invoked at specific points in the request lifecycle
@@ -62,12 +112,9 @@ csilk_server_add_hook(csilk_server_t* s, csilk_hook_type_t type, void* handler)
     /* Atomically publish the new immutable array */
     atomic_store_explicit(&s->hooks[type], new_arr, memory_order_release);
 
-    /* Reclaim old array after ensuring no concurrent reader is reading it */
-    if (old_arr) {
-        atomic_fetch_add_explicit(&s->reload_mgr.global_epoch, 1, memory_order_acq_rel);
-        csilk_server_wait_grace_period(s);
-        free(old_arr);
-    }
+    /* The old array is unreachable for new readers but may still be in use;
+     * hand it to the deferred list so no grace wait happens under the lock. */
+    hooks_retire_locked(s, old_arr);
 
     csilk_mutex_unlock(&s->hook_mutex);
 }
@@ -109,9 +156,7 @@ csilk_server_remove_hook(csilk_server_t* s, csilk_hook_type_t type, void* handle
 
     if (old_arr->count == 1) {
         atomic_store_explicit(&s->hooks[type], NULL, memory_order_release);
-        atomic_fetch_add_explicit(&s->reload_mgr.global_epoch, 1, memory_order_acq_rel);
-        csilk_server_wait_grace_period(s);
-        free(old_arr);
+        hooks_retire_locked(s, old_arr);
         csilk_mutex_unlock(&s->hook_mutex);
         return 0;
     }
@@ -133,9 +178,7 @@ csilk_server_remove_hook(csilk_server_t* s, csilk_hook_type_t type, void* handle
     }
 
     atomic_store_explicit(&s->hooks[type], new_arr, memory_order_release);
-    atomic_fetch_add_explicit(&s->reload_mgr.global_epoch, 1, memory_order_acq_rel);
-    csilk_server_wait_grace_period(s);
-    free(old_arr);
+    hooks_retire_locked(s, old_arr);
 
     csilk_mutex_unlock(&s->hook_mutex);
     return 0;
@@ -157,9 +200,7 @@ csilk_server_clear_hooks(csilk_server_t* s, csilk_hook_type_t type)
     csilk_hook_array_t* old_arr = atomic_load_explicit(&s->hooks[type], memory_order_relaxed);
     if (old_arr) {
         atomic_store_explicit(&s->hooks[type], NULL, memory_order_release);
-        atomic_fetch_add_explicit(&s->reload_mgr.global_epoch, 1, memory_order_acq_rel);
-        csilk_server_wait_grace_period(s);
-        free(old_arr);
+        hooks_retire_locked(s, old_arr);
     }
 
     csilk_mutex_unlock(&s->hook_mutex);

@@ -312,12 +312,15 @@ struct csilk_server_s {
     csilk_cipher_driver_t*  cipher_driver;                /**< Cipher algorithm driver. */
     SSL_CTX*                ssl_ctx;                      /**< OpenSSL context. */
     _Atomic(csilk_hook_array_t*) hooks[CSILK_HOOK_COUNT]; /**< Registered immutable hook arrays. */
-    csilk_mutex_t                hook_mutex;   /**< Protects hook registration/removal CoW. */
-    csilk_mutex_t                config_mutex; /**< Protects runtime config updates. */
-    csilk_h3_state_t*  h3_state; /**< Consolidated HTTP/3/QUIC state (NULL unless H3 enabled). */
-    void*              app; /**< Back-reference to owning csilk_app_t (NULL for bare servers). */
-    csilk_server_ext_t exts[CSILK_SERVER_MAX_EXTS]; /**< Keyed per-server extensions. */
-    size_t             ext_count;
+    csilk_mutex_t                hook_mutex;  /**< Protects hook registration/removal CoW. */
+    csilk_hook_array_t** retired_hook_arrays; /**< Unpublished arrays awaiting a safe free. */
+    size_t               retired_hook_count;  /**< Number of entries in retired_hook_arrays. */
+    size_t               retired_hook_cap;    /**< Allocated capacity of retired_hook_arrays. */
+    csilk_mutex_t        config_mutex;        /**< Protects runtime config updates. */
+    csilk_h3_state_t*    h3_state; /**< Consolidated HTTP/3/QUIC state (NULL unless H3 enabled). */
+    void*                app; /**< Back-reference to owning csilk_app_t (NULL for bare servers). */
+    csilk_server_ext_t   exts[CSILK_SERVER_MAX_EXTS]; /**< Keyed per-server extensions. */
+    size_t               ext_count;
     csilk_server_teardown_fn teardown_cbs[CSILK_SERVER_MAX_EXTS]; /**< Teardown callbacks (LIFO). */
     size_t                   teardown_cb_count;
     void (*ws_parse_cb)(csilk_ctx_t* c, const uint8_t* data, size_t len);
@@ -475,6 +478,16 @@ CSILK_INTERNAL void _csilk_reload_mgr_init(csilk_server_t* server);
 
 /** @brief Try to reclaim retired routers and dynamic libraries whose grace period has expired. */
 CSILK_INTERNAL void _csilk_reload_try_reclaim(csilk_server_t* server);
+
+/**
+ * @brief Free hook arrays retired by CoW registration/removal.
+ *
+ * Safe to call once no reader can still be traversing them (after a grace
+ * period).  Registration only queues arrays here, so hooks can be
+ * added/removed from inside a hook handler without deadlocking on its own
+ * RCU lease.
+ */
+CSILK_INTERNAL void _csilk_hooks_reclaim_retired(csilk_server_t* server);
 
 /** @brief Destroy the reload manager and force reclamation of all remaining records. */
 CSILK_INTERNAL void _csilk_reload_mgr_free(csilk_server_t* server);

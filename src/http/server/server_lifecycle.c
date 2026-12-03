@@ -487,6 +487,9 @@ csilk_server_free(csilk_server_t* server)
 
     cleanup_tls(server);
 
+    /* Workers are joined, so no reader can still hold an unpublished array. */
+    _csilk_hooks_reclaim_retired(server);
+
     for (int i = 0; i < CSILK_HOOK_COUNT; i++) {
         csilk_hook_array_t* arr = atomic_load_explicit(&server->hooks[i], memory_order_relaxed);
         if (arr) {
