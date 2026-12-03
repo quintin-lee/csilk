@@ -407,7 +407,9 @@ hnsw_unlink_node(const csilk_hnsw_index_t* index,
                  int                       min_layer,
                  int                       max_layer)
 {
-    for (int l = min_layer; l <= max_layer; l++) {
+    /* neighbor_count is allocated for node->level + 1 layers */
+    int top = max_layer < node->level ? max_layer : node->level;
+    for (int l = min_layer; l <= top; l++) {
         for (uint16_t i = 0; i < node->neighbor_count[l]; i++) {
             uint32_t nb_id = node->neighbors[l][i];
             if (nb_id >= index->node_count) {
