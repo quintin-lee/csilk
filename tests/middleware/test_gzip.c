@@ -233,6 +233,39 @@ test_gzip_skip_below_min_length(void)
 }
 
 static void
+test_gzip_accept_encoding_negotiation(void)
+{
+    printf("Testing gzip Accept-Encoding qvalue negotiation...\n");
+
+    /* Explicit refusal: gzip;q=0 must not be compressed. */
+    csilk_ctx_t* c = run_gzip(0, 2000, "gzip;q=0", NULL, NULL);
+    assert(csilk_get_response_header(c, "Content-Encoding") == NULL);
+    csilk_test_ctx_free(c);
+
+    /* Wildcard consent allows gzip. */
+    c = run_gzip(0, 2000, "*", NULL, NULL);
+    assert_valid_gzip(c, 2000);
+    csilk_test_ctx_free(c);
+
+    /* Non-zero qvalue allows gzip, case-insensitive token. */
+    c = run_gzip(0, 2000, "GZIP; q=0.5", NULL, NULL);
+    assert_valid_gzip(c, 2000);
+    csilk_test_ctx_free(c);
+
+    /* An explicit gzip;q=0 overrides a wildcard grant. */
+    c = run_gzip(0, 2000, "gzip;q=0, *", NULL, NULL);
+    assert(csilk_get_response_header(c, "Content-Encoding") == NULL);
+    csilk_test_ctx_free(c);
+
+    /* A token that merely contains "gzip" is not gzip. */
+    c = run_gzip(0, 2000, "x-gzip", NULL, NULL);
+    assert(csilk_get_response_header(c, "Content-Encoding") == NULL);
+    csilk_test_ctx_free(c);
+
+    printf("Accept-Encoding qvalue negotiation passed!\n");
+}
+
+static void
 test_gzip_skip_incompressible_payload_sync_and_async(void)
 {
     printf("Testing gzip skip incompressible pseudo-random payload (sync & async)...\n");
@@ -287,6 +320,7 @@ main(void)
     test_gzip_skip_incompressible();
     test_gzip_skip_no_accept_encoding();
     test_gzip_skip_below_min_length();
+    test_gzip_accept_encoding_negotiation();
     test_gzip_skip_incompressible_payload_sync_and_async();
     printf("test_gzip: ALL PASSED\n");
     return 0;

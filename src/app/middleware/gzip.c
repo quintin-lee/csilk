@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <zlib.h>
 
 #include "internal/internal.h"
@@ -19,6 +20,101 @@
 enum { CSILK_GZIP_CHUNK = 16384 };
 /** @brief Minimum content length to enable gzip compression. */
 enum { CSILK_GZIP_MIN_LENGTH = 1024 };
+
+/**
+ * @brief Decide whether the client's Accept-Encoding permits gzip.
+ *
+ * Parses the header as an RFC 9110 list of codings with optional qvalues,
+ * honouring an explicit refusal (`gzip;q=0`) and the `*` wildcard.  A bare
+ * substring match is wrong here: it would treat `gzip;q=0` (or `x-gzip`)
+ * as consent.
+ */
+static int
+_accept_encoding_allows_gzip(const char* header)
+{
+    if (!header || !*header) {
+        return 0;
+    }
+
+    int gzip_ok = 0;
+    int gzip_refused = 0;
+    int wildcard_ok = 0;
+
+    const char* p = header;
+    while (*p) {
+        while (*p == ' ' || *p == '\t' || *p == ',') {
+            p++;
+        }
+        if (!*p) {
+            break;
+        }
+
+        const char* token = p;
+        while (*p && *p != ',' && *p != ';') {
+            p++;
+        }
+        size_t token_len = (size_t)(p - token);
+        while (token_len > 0 && (token[token_len - 1] == ' ' || token[token_len - 1] == '\t')) {
+            token_len--;
+        }
+
+        int q_zero = 0;
+        if (*p == ';') {
+            p++;
+            while (*p && *p != ',') {
+                while (*p == ' ' || *p == '\t') {
+                    p++;
+                }
+                if (*p == 'q' || *p == 'Q') {
+                    const char* q = p + 1;
+                    while (*q == ' ' || *q == '\t') {
+                        q++;
+                    }
+                    if (*q == '=') {
+                        q++;
+                        while (*q == ' ' || *q == '\t') {
+                            q++;
+                        }
+                        const char* value = q;
+                        int         nonzero = 0;
+                        while (*q && *q != ',' && *q != ';' && *q != ' ' && *q != '\t') {
+                            if (*q >= '1' && *q <= '9') {
+                                nonzero = 1;
+                            }
+                            q++;
+                        }
+                        if (q != value && !nonzero) {
+                            q_zero = 1; /* q=0, q=0.000, ... */
+                        }
+                        p = q;
+                        continue;
+                    }
+                }
+                while (*p && *p != ',') {
+                    p++;
+                }
+            }
+        }
+
+        if (token_len == 4 && strncasecmp(token, "gzip", 4) == 0) {
+            if (q_zero) {
+                gzip_refused = 1;
+            } else {
+                gzip_ok = 1;
+            }
+        } else if (token_len == 1 && token[0] == '*') {
+            if (!q_zero) {
+                wildcard_ok = 1;
+            }
+        }
+
+        if (*p == ',') {
+            p++;
+        }
+    }
+
+    return gzip_ok || (wildcard_ok && !gzip_refused);
+}
 
 /**
  * @brief Work callback: perform gzip compression off the event loop.
@@ -232,9 +328,9 @@ csilk_gzip_middleware(csilk_ctx_t* c)
     /* Client capability check: only compress if the client advertises support
      for gzip content-encoding. */
     const char* accept_encoding = csilk_get_header(c, "Accept-Encoding");
-    if (!accept_encoding || !strstr(accept_encoding, "gzip")) {
+    if (!_accept_encoding_allows_gzip(accept_encoding)) {
         CSILK_LOG_D("Gzip: skipping response compression - client Accept-Encoding '%s' "
-                    "does not include gzip",
+                    "does not allow gzip",
                     accept_encoding ? accept_encoding : "");
         return;
     }
