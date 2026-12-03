@@ -33,6 +33,7 @@
 #include "csilk/protocols/mcp.h"
 
 #define MCP_SSE_TEST_PORT 8217
+#define MCP_TEST_TOKEN "test-token"
 
 static char*
 mock_tool_fn(const char* args_json, void* user_data)
@@ -88,7 +89,19 @@ test_mcp_sse_stream_boundary(void)
     assert(csilk_mcp_server_bind_app(srv, app, "/sse") == 0);
     assert(csilk_mcp_server_bind_app(srv, app, NULL) == 0); /* default prefix */
 
-    /* 5. start_stdio NULL server intercept. */
+    /* 5. Auth configuration guards. */
+    assert(csilk_mcp_server_set_auth_token(NULL, "t") == -1);
+    assert(csilk_mcp_server_set_auth_token(srv, NULL) == 0);
+    char long_token[300];
+    memset(long_token, 'x', sizeof(long_token) - 1);
+    long_token[sizeof(long_token) - 1] = '\0';
+    assert(csilk_mcp_server_set_auth_token(srv, long_token) == -1);
+    assert(csilk_mcp_server_set_authorizer(NULL, NULL, NULL) == -1);
+    assert(csilk_mcp_server_set_authorizer(srv, NULL, NULL) == 0);
+    assert(csilk_mcp_server_set_allow_anonymous(NULL, 1) == -1);
+    assert(csilk_mcp_server_set_allow_anonymous(srv, 1) == 0);
+
+    /* 6. start_stdio NULL server intercept. */
     assert(csilk_mcp_server_start_stdio(NULL) == -1);
 
     csilk_app_free(app);
@@ -145,6 +158,7 @@ run_sse_server(void* arg)
     /* Bind registers POST /mcp/message, GET /mcp/sse, GET /mcp/ws.  The MCP
      * server is NOT owned by the app (bind_app only stores the pointer in the
      * handler param), so the test thread frees it before returning. */
+    assert(csilk_mcp_server_set_auth_token(sse_mcp_srv, MCP_TEST_TOKEN) == 0);
     assert(csilk_mcp_server_bind_app(sse_mcp_srv, sse_app, "/mcp") == 0);
 
     atomic_thread_fence(memory_order_seq_cst);
@@ -180,19 +194,24 @@ sse_connect_server(void)
 }
 
 static int
-sse_send_and_read(const char* post_body, char* out_buf, size_t out_size)
+sse_send_with_auth(const char* post_body, const char* auth, char* out_buf, size_t out_size)
 {
     int sock = sse_connect_server();
     if (sock < 0) {
         return -1;
     }
+    char auth_hdr[300] = "";
+    if (auth != NULL) {
+        snprintf(auth_hdr, sizeof(auth_hdr), "Authorization: Bearer %s\r\n", auth);
+    }
     char req[4096];
     snprintf(req,
              sizeof(req),
              "POST /mcp/message HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nContent-Length: %zu\r\n"
-             "Connection: close\r\n\r\n%s",
+             "%sConnection: close\r\n\r\n%s",
              MCP_SSE_TEST_PORT,
              strlen(post_body),
+             auth_hdr,
              post_body);
     if (send(sock, req, strlen(req), 0) < 0) {
         close(sock);
@@ -247,6 +266,12 @@ sse_send_and_read(const char* post_body, char* out_buf, size_t out_size)
     return (int)total;
 }
 
+static int
+sse_send_and_read(const char* post_body, char* out_buf, size_t out_size)
+{
+    return sse_send_with_auth(post_body, MCP_TEST_TOKEN, out_buf, out_size);
+}
+
 static void
 test_mcp_sse_post_integration(void)
 {
@@ -261,6 +286,19 @@ test_mcp_sse_post_integration(void)
      * main thread can stop it deterministically before joining. */
     csilk_server_t* srv = csilk_app_server(sse_app);
 
+    /* Auth is enforced: missing and wrong bearer tokens both get 401. */
+    {
+        const char* body = "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"ping\"}";
+        char        buf[4096] = {0};
+        int         n = sse_send_with_auth(body, NULL, buf, sizeof(buf));
+        assert(n > 0);
+        assert(strstr(buf, "401") != NULL);
+
+        memset(buf, 0, sizeof(buf));
+        n = sse_send_with_auth(body, "wrong-token", buf, sizeof(buf));
+        assert(n > 0);
+        assert(strstr(buf, "401") != NULL);
+    }
     /* initialize -> protocolVersion in the result. */
     {
         const char* body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}";
@@ -350,7 +388,8 @@ test_mcp_sse_post_integration(void)
         char req[256];
         snprintf(req,
                  sizeof(req),
-                 "GET /mcp/sse HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nConnection: close\r\n\r\n",
+                 "GET /mcp/sse HTTP/1.1\r\nHost: 127.0.0.1:%d\r\n"
+                 "Authorization: Bearer " MCP_TEST_TOKEN "\r\nConnection: close\r\n\r\n",
                  MCP_SSE_TEST_PORT);
         assert(send(sock, req, strlen(req), 0) > 0);
         char    buf[4096] = {0};

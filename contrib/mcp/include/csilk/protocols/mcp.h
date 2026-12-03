@@ -128,6 +128,50 @@ csilk_mcp_server_bind_app(csilk_mcp_server_t* server, csilk_app_t* app, const ch
  */
 int csilk_mcp_server_bind_ws(csilk_mcp_server_t* server, csilk_app_t* app, const char* ws_path);
 
+/**
+ * @brief Require a bearer token on the HTTP/SSE/WebSocket MCP endpoints.
+ *
+ * When set, requests to the routes registered by csilk_mcp_server_bind_app()
+ * or csilk_mcp_server_bind_ws() must carry `Authorization: Bearer <token>`;
+ * requests without a matching token are rejected with 401.  HTTP transports
+ * fail closed by default: without a token (and without
+ * csilk_mcp_server_set_allow_anonymous()), every request is rejected.
+ *
+ * The token is copied.  Call before the server starts handling requests.
+ *
+ * @param server MCP server handle.
+ * @param token  Bearer token, or NULL/"" to remove an existing token.
+ * @return 0 on success, -1 on invalid arguments (NULL server or oversized token).
+ */
+int csilk_mcp_server_set_auth_token(csilk_mcp_server_t* server, const char* token);
+
+/**
+ * @brief Install a custom request authorizer for the HTTP MCP transports.
+ *
+ * The callback runs before handler dispatch and overrides token/anonymous
+ * checks when it returns 0 (authorized); any other return rejects with 401.
+ *
+ * @param server     MCP server handle.
+ * @param authorizer Callback receiving the request context, or NULL to clear.
+ * @param user_data  Opaque pointer forwarded to @p authorizer.
+ * @return 0 on success, -1 on invalid arguments.
+ */
+int csilk_mcp_server_set_authorizer(csilk_mcp_server_t* server,
+                                    int (*authorizer)(csilk_ctx_t* c, void* user_data),
+                                    void* user_data);
+
+/**
+ * @brief Explicitly allow unauthenticated access to the HTTP MCP transports.
+ *
+ * Only use for loopback-only or otherwise isolated deployments.  Has no
+ * effect while an auth token or authorizer is configured.
+ *
+ * @param server MCP server handle.
+ * @param allow  Non-zero to allow anonymous requests, 0 to fail closed.
+ * @return 0 on success, -1 on invalid arguments.
+ */
+int csilk_mcp_server_set_allow_anonymous(csilk_mcp_server_t* server, int allow);
+
 /* --- MCP Client API --- */
 
 /**

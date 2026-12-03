@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 
 #include "csilk/protocols/mcp.h"
@@ -54,6 +55,68 @@ _csilk_mcp_server_for_ctx(csilk_ctx_t* c)
         return via_param;
     }
     return (csilk_mcp_server_t*)csilk_get(c, "_mcp_server");
+}
+
+/** @brief Compare two tokens without an early byte-exit side channel. */
+static int
+mcp_token_equal(const char* expected, const char* supplied)
+{
+    size_t        elen = strlen(expected);
+    size_t        slen = strlen(supplied);
+    unsigned char diff = 0;
+    if (elen == 0 || elen != slen) {
+        return 0;
+    }
+    for (size_t i = 0; i < elen; i++) {
+        diff |= (unsigned char)(expected[i] ^ supplied[i]);
+    }
+    return diff == 0;
+}
+
+/**
+ * @brief Authorize an HTTP/SSE/WS MCP request.
+ *
+ * Fail closed: a request is accepted only when a custom authorizer accepts it,
+ * a configured bearer token matches, or anonymous access was explicitly
+ * enabled.  See csilk_mcp_server_set_auth_token().
+ *
+ * @return 0 when authorized, -1 otherwise.
+ */
+static int
+mcp_authorize(csilk_ctx_t* c, csilk_mcp_server_t* server)
+{
+    if (!c || !server) {
+        return -1;
+    }
+    if (server->authorizer != NULL) {
+        return server->authorizer(c, server->authorizer_user_data) == 0 ? 0 : -1;
+    }
+
+    char token[sizeof(server->auth_token)];
+    int  allow_anonymous;
+    csilk_mutex_lock(&server->mutex);
+    memcpy(token, server->auth_token, sizeof(token));
+    allow_anonymous = server->allow_anonymous;
+    csilk_mutex_unlock(&server->mutex);
+
+    if (token[0] != '\0') {
+        const char* hdr = csilk_get_header(c, "Authorization");
+        if (hdr != NULL && strncasecmp(hdr, "Bearer ", 7) == 0 && mcp_token_equal(token, hdr + 7)) {
+            return 0;
+        }
+        return -1;
+    }
+    return allow_anonymous ? 0 : -1;
+}
+
+static void
+mcp_reject_unauthorized(csilk_ctx_t* c)
+{
+    const char* body = "{\"error\":\"Unauthorized\"}";
+    csilk_set_status(c, 401);
+    csilk_set_header(c, "WWW-Authenticate", "Bearer realm=\"mcp\"");
+    csilk_set_header(c, "Content-Type", "application/json");
+    csilk_set_response_body(c, body, strlen(body), 0);
 }
 
 /**
@@ -605,8 +668,13 @@ static void
 mcp_sse_post_handler(csilk_ctx_t* c)
 {
     csilk_mcp_server_t* server = _csilk_mcp_server_for_ctx(c);
-    size_t              body_len = 0;
-    const char*         body = csilk_get_body(c, &body_len);
+    if (server != NULL && mcp_authorize(c, server) != 0) {
+        mcp_reject_unauthorized(c);
+        return;
+    }
+
+    size_t      body_len = 0;
+    const char* body = csilk_get_body(c, &body_len);
 
     if (!server || !body || body_len == 0) {
         csilk_set_status(c, 400);
@@ -668,6 +736,12 @@ mcp_sse_post_handler(csilk_ctx_t* c)
 static void
 mcp_sse_get_handler(csilk_ctx_t* c)
 {
+    csilk_mcp_server_t* server = _csilk_mcp_server_for_ctx(c);
+    if (server != NULL && mcp_authorize(c, server) != 0) {
+        mcp_reject_unauthorized(c);
+        return;
+    }
+
     const char* prefix = (const char*)csilk_get_param(c, "_mcp_prefix");
     if (!prefix) {
         prefix = "/mcp";
@@ -740,6 +814,12 @@ mcp_ws_on_message(csilk_ctx_t* c, const uint8_t* payload, size_t len, int opcode
 static void
 mcp_ws_handler(csilk_ctx_t* c)
 {
+    csilk_mcp_server_t* server = _csilk_mcp_server_for_ctx(c);
+    if (server != NULL && mcp_authorize(c, server) != 0) {
+        mcp_reject_unauthorized(c);
+        return;
+    }
+
     csilk_ws_handshake(c);
     if (csilk_is_websocket(c)) {
         csilk_set_on_ws_message(c, mcp_ws_on_message);
@@ -802,6 +882,53 @@ csilk_mcp_server_bind_app(csilk_mcp_server_t* server, csilk_app_t* app, const ch
     csilk_app_add_route(app, "POST", msg_path, mcp_sse_post_handler);
     csilk_app_add_route(app, "GET", sse_path, mcp_sse_get_handler);
     csilk_app_add_route(app, "GET", ws_path, mcp_ws_handler);
+    return 0;
+}
+
+int
+csilk_mcp_server_set_auth_token(csilk_mcp_server_t* server, const char* token)
+{
+    if (!server) {
+        return -1;
+    }
+    if (token != NULL && strlen(token) >= sizeof(server->auth_token)) {
+        return -1;
+    }
+
+    csilk_mutex_lock(&server->mutex);
+    if (token != NULL) {
+        snprintf(server->auth_token, sizeof(server->auth_token), "%s", token);
+    } else {
+        server->auth_token[0] = '\0';
+    }
+    csilk_mutex_unlock(&server->mutex);
+    return 0;
+}
+
+int
+csilk_mcp_server_set_authorizer(csilk_mcp_server_t* server,
+                                int (*authorizer)(csilk_ctx_t* c, void* user_data),
+                                void* user_data)
+{
+    if (!server) {
+        return -1;
+    }
+    csilk_mutex_lock(&server->mutex);
+    server->authorizer = authorizer;
+    server->authorizer_user_data = user_data;
+    csilk_mutex_unlock(&server->mutex);
+    return 0;
+}
+
+int
+csilk_mcp_server_set_allow_anonymous(csilk_mcp_server_t* server, int allow)
+{
+    if (!server) {
+        return -1;
+    }
+    csilk_mutex_lock(&server->mutex);
+    server->allow_anonymous = allow ? 1 : 0;
+    csilk_mutex_unlock(&server->mutex);
     return 0;
 }
 
