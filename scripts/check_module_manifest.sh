@@ -136,6 +136,58 @@ check_unique pkgconfig   "${ALL_PCS[@]}"
 check_unique guard       "${ALL_GUARDS[@]}"
 check_unique sources_var "${ALL_SRCS[@]}"
 
+# ── Tier-budget convergence ratchet ────────────────────────────────────────
+# Policy (documented in cmake/modules.manifest): for T2 (supported) modules,
+# test_ratio_floor only moves UP and api_budget only moves DOWN; a newly
+# registered T2 module must start at test_ratio_floor >= 0.50. The working
+# tree is compared against the last-committed manifest, so any regression in
+# a single commit is caught even without a separate baseline file.
+
+RATCHET_NEW_FLOOR=50     # 0.50 with the decimal point stripped
+
+scale_floor() { echo "${1/./}"; }  # validated shape X.YY -> integer 100X
+
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1 &&
+   git cat-file -e HEAD:cmake/modules.manifest 2>/dev/null; then
+    RATCHET_PREV="$(mktemp)"
+    if ! git show HEAD:cmake/modules.manifest > "$RATCHET_PREV" 2>/dev/null; then
+        RATCHET_PREV=""
+    fi
+    if [[ -n "$RATCHET_PREV" && -s "$RATCHET_PREV" ]]; then
+        declare -A PREV_FLOOR=() PREV_BUDGET=()
+        while IFS= read -r line; do
+            line="${line#"${line%%[![:space:]]*}"}"
+            line="${line%"${line##*[![:space:]]}"}"
+            [[ -z "$line" || "$line" == \#* || ! "$line" == *"|"* ]] && continue
+            IFS='|' read -r -a pf <<< "$line"
+            (( ${#pf[@]} == 12 )) || continue
+            PREV_FLOOR["${pf[1]}"]="${pf[11]}"
+            PREV_BUDGET["${pf[1]}"]="${pf[9]}"
+        done < "$RATCHET_PREV"
+        rm -f "$RATCHET_PREV"
+
+        for ((i = 0; i < COUNT; i++)); do
+            t=${ALL_TARGS[i]}
+            [[ "${ALL_TIERS[i]}" == "supported" ]] || continue
+            floor=$((10#$(scale_floor "${ALL_TEST_RATIO_FLOOR[i]}")))
+            if [[ -n "${PREV_FLOOR[$t]:-}" ]]; then
+                prev_floor=$((10#$(scale_floor "${PREV_FLOOR[$t]}")))
+                cur_budget=$((10#${ALL_API_BUDGET[i]}))
+                prev_budget=$((10#${PREV_BUDGET[$t]}))
+                (( floor < prev_floor )) && \
+                    fail "$t: ratchet violation: test_ratio_floor ${ALL_TEST_RATIO_FLOOR[i]} regressed below last-committed ${PREV_FLOOR[$t]} (floors only move up)"
+                (( cur_budget > prev_budget )) && \
+                    fail "$t: ratchet violation: api_budget ${ALL_API_BUDGET[i]} expanded past last-committed ${PREV_BUDGET[$t]} (budgets only move down)"
+            else
+                (( floor < RATCHET_NEW_FLOOR )) && \
+                    fail "$t: new T2 module must start at test_ratio_floor >= 0.50, got ${ALL_TEST_RATIO_FLOOR[i]}"
+            fi
+        done
+    fi
+else
+    echo "  ℹ git history unavailable; tier-budget ratchet check skipped"
+fi
+
 # ── Helper: a file must contain a literal string ──────────────────────────
 need() {
     local file="$1" needle="$2" what="$3"
