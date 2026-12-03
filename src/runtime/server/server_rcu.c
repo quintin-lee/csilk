@@ -362,7 +362,6 @@ _csilk_reload_try_reclaim(csilk_server_t* server)
     csilk_retired_router_t* list =
         atomic_exchange_explicit(&mgr->retired_head, NULL, memory_order_acq_rel);
     csilk_retired_router_t* retain_head = NULL;
-    uint32_t                retained_count = 0;
 
     while (list) {
         csilk_retired_router_t* next =
@@ -384,10 +383,13 @@ _csilk_reload_try_reclaim(csilk_server_t* server)
                 free(list->tmp_path);
             }
             free(list);
+            /* Publishers increment retired_count without taking the reclaim
+             * lock, so track reclamation by decrementing rather than storing
+             * an absolute count (which would clobber concurrent increments). */
+            atomic_fetch_sub_explicit(&mgr->retired_count, 1, memory_order_relaxed);
         } else {
             atomic_store_explicit(&list->retired_next, retain_head, memory_order_relaxed);
             retain_head = list;
-            retained_count++;
         }
         list = next;
     }
@@ -408,7 +410,6 @@ _csilk_reload_try_reclaim(csilk_server_t* server)
                                                         memory_order_relaxed));
     }
 
-    atomic_store_explicit(&mgr->retired_count, retained_count, memory_order_relaxed);
     atomic_store_explicit(&mgr->reclaim_lock, 0, memory_order_release);
 }
 
@@ -581,6 +582,9 @@ csilk_server_wait_grace_period(csilk_server_t* server)
     }
 
     _csilk_reload_try_reclaim(server);
+    /* All reader slots are idle past target_epoch: arrays retired by hook
+     * CoW updates can now be freed without an inline grace wait. */
+    _csilk_hooks_reclaim_retired(server);
 }
 
 CSILK_INTERNAL void
@@ -722,7 +726,6 @@ _csilk_reload_mgr_free(csilk_server_t* server)
     csilk_retired_router_t* list =
         atomic_exchange_explicit(&mgr->retired_head, NULL, memory_order_acq_rel);
     csilk_retired_router_t* retain_head = NULL;
-    uint32_t                retained_count = 0;
     while (list) {
         csilk_retired_router_t* next =
             atomic_load_explicit(&list->retired_next, memory_order_relaxed);
@@ -742,15 +745,14 @@ _csilk_reload_mgr_free(csilk_server_t* server)
                 free(list->tmp_path);
             }
             free(list);
+            atomic_fetch_sub_explicit(&mgr->retired_count, 1, memory_order_relaxed);
         } else {
             /* Intentionally retained (permanently leaked at server free) to
              * avoid freeing a router/dl_handle still pinned by a stuck reader. */
             atomic_store_explicit(&list->retired_next, retain_head, memory_order_relaxed);
             retain_head = list;
-            retained_count++;
         }
         list = next;
     }
     atomic_store_explicit(&mgr->retired_head, retain_head, memory_order_release);
-    atomic_store_explicit(&mgr->retired_count, retained_count, memory_order_relaxed);
 }
