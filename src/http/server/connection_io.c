@@ -295,7 +295,28 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
             }
             is_registered = 1;
 
+            client->in_read_execute = 1;
             enum llhttp_errno err = llhttp_execute(_csilk_client_parser(client), base, nread);
+            client->in_read_execute = 0;
+
+            /* Preserve any bytes belonging to a pipelined follow-up request
+             * before releasing the receive buffer; the response path paused
+             * the parser at the end of the first message. */
+            if (err == HPE_PAUSED) {
+                const char* pos = llhttp_get_error_pos(_csilk_client_parser(client));
+                if (pos && pos >= base && (size_t)(pos - base) <= nread) {
+                    size_t consumed = (size_t)(pos - base);
+                    if (consumed < nread && _csilk_client_buffer_pipeline(
+                                                client, base + consumed, nread - consumed) != 0) {
+                        CSILK_LOG_E("Connection: failed to buffer pipelined request tail");
+                    }
+                }
+            }
+
+            _csilk_ctx_release_read_buffers(&client->ctx);
+            base = NULL;
+            is_registered = 0;
+
             if (err == HPE_CLOSED_CONNECTION) {
                 llhttp_init(_csilk_client_parser(client),
                             HTTP_REQUEST,
@@ -323,6 +344,10 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
             extern void on_close(csilk_io_handle_t * handle);
             csilk_io_close((csilk_io_handle_t*)stream, on_close);
         }
+    }
+
+    if (client->pipeline_len > 0) {
+        _csilk_client_drain_pipeline(client);
     }
 
     if (base && !is_registered) {

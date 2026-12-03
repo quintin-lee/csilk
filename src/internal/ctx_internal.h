@@ -442,6 +442,9 @@ CSILK_INTERNAL int _csilk_ctx_register_read_buffer(csilk_ctx_t* c, char* base);
 /** @brief Register a pool-backed read buffer, tracking its size for pool return on cleanup. */
 CSILK_INTERNAL int _csilk_ctx_register_pooled_read_buffer(csilk_ctx_t* c, char* base, size_t size);
 
+/** @brief Return/free all registered zero-copy read buffers and reset the tracking list. */
+CSILK_INTERNAL void _csilk_ctx_release_read_buffers(csilk_ctx_t* c);
+
 /* === Async/Multi-Worker Loop Support === */
 CSILK_INTERNAL csilk_io_loop_t* _csilk_ctx_loop(csilk_ctx_t* c);
 CSILK_INTERNAL void             _csilk_ctx_async_ref_incr(csilk_ctx_t* c);

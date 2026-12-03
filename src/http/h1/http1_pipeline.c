@@ -18,6 +18,113 @@
 #include "http/h1/http1_internal.h"
 #include "internal/srv_impl.h"
 
+/* --- Pipelined request tail --- */
+
+/** @brief Append bytes to the client's pending pipelined tail.
+ *
+ * The bytes are copied out of the (soon-to-be-released) read buffer so they
+ * survive until the current response completes. */
+CSILK_INTERNAL int
+_csilk_client_buffer_pipeline(csilk_client_t* client, const char* data, size_t len)
+{
+    if (!client || !data || len == 0) {
+        return 0;
+    }
+    char* nb = realloc(client->pipeline_buf, client->pipeline_len + len);
+    if (!nb) {
+        return -1;
+    }
+    memcpy(nb + client->pipeline_len, data, len);
+    client->pipeline_buf = nb;
+    client->pipeline_len += len;
+    return 0;
+}
+
+/** @brief Dispatch buffered pipelined requests after a response is produced.
+ *
+ * Must run OUTSIDE llhttp_execute() (the parser may not be re-entered from a
+ * callback). Each buffered chunk is registered with the context so zero-copy
+ * views stay valid through dispatch, then released once parsing returns. */
+CSILK_INTERNAL void
+_csilk_client_drain_pipeline(csilk_client_t* client)
+{
+    if (!client || client->pipeline_draining || client->pipeline_len == 0) {
+        return;
+    }
+
+    extern void on_close(csilk_io_handle_t * handle);
+    llhttp_t*   parser = _csilk_client_parser(client);
+
+    client->pipeline_draining = 1;
+    while (client->pipeline_len > 0) {
+        /* Only parse the next request once the previous one has fully
+         * completed (post-response set state back to READING). An async
+         * handler leaves the context in use, so defer until it finishes. */
+        if (_csilk_conn_get_state(client) != CSILK_CONN_READING) {
+            break;
+        }
+
+        char*  buf = client->pipeline_buf;
+        size_t len = client->pipeline_len;
+        client->pipeline_buf = NULL;
+        client->pipeline_len = 0;
+
+        if (!client->ctx.arena && client->owner_pool) {
+            extern csilk_arena_t* pool_get_arena(worker_pool_t * wp);
+            client->ctx.arena = pool_get_arena(client->owner_pool);
+        }
+        if (_csilk_ctx_register_read_buffer(&client->ctx, buf) != 0) {
+            free(buf);
+            if (!csilk_io_is_closing((csilk_io_handle_t*)&client->handle)) {
+                csilk_io_close((csilk_io_handle_t*)&client->handle, on_close);
+            }
+            break;
+        }
+
+        client->in_read_execute = 1;
+        enum llhttp_errno err = llhttp_execute(parser, buf, len);
+        client->in_read_execute = 0;
+
+        const char* pos = llhttp_get_error_pos(parser);
+        size_t      consumed =
+            (pos && pos >= buf && (size_t)(pos - buf) <= len) ? (size_t)(pos - buf) : len;
+
+        if (consumed > 0 && consumed < len && err != HPE_PAUSED_UPGRADE) {
+            if (_csilk_client_buffer_pipeline(client, buf + consumed, len - consumed) != 0) {
+                _csilk_ctx_release_read_buffers(&client->ctx);
+                break;
+            }
+        }
+        _csilk_ctx_release_read_buffers(&client->ctx);
+
+        if (err == HPE_PAUSED_UPGRADE) {
+            break;
+        }
+        if (err != HPE_OK && err != HPE_PAUSED) {
+            CSILK_LOG_E("Connection: pipelined parse error: %s", llhttp_errno_name(err));
+            if (!csilk_io_is_closing((csilk_io_handle_t*)&client->handle)) {
+                csilk_io_close((csilk_io_handle_t*)&client->handle, on_close);
+            }
+            break;
+        }
+        if (err == HPE_PAUSED) {
+            if (consumed == 0) {
+                /* Parser was already paused at entry; resuming without
+                 * progress would spin. Drop the tail and stop. */
+                break;
+            }
+            llhttp_resume(parser);
+        }
+    }
+    client->pipeline_draining = 0;
+
+    if (_csilk_conn_get_state(client) == CSILK_CONN_READING &&
+        !csilk_io_is_closing((csilk_io_handle_t*)&client->handle)) {
+        extern void _csilk_client_read_start(csilk_client_t * client);
+        _csilk_client_read_start(client);
+    }
+}
+
 /* --- Post-response cleanup --- */
 
 CSILK_INTERNAL void
@@ -78,8 +185,17 @@ _csilk_handle_post_response(csilk_client_t* client, int keep_alive)
         _csilk_conn_set_state(client, CSILK_CONN_READING);
         unsigned int idle_timeout = _csilk_server_get_idle_timeout_ms(client->server);
         csilk_io_timer_start(&client->timer, on_idle_timeout, idle_timeout, 0);
+        if (client->pipeline_draining) {
+            /* The outer drain loop owns parser resume and read restart. */
+            return;
+        }
         llhttp_resume(_csilk_client_parser(client));
         _csilk_client_read_start(client);
+        /* A pipelined tail may have been buffered while an async handler was
+         * still running; drain it now that the context is free. */
+        if (client->pipeline_len > 0) {
+            _csilk_client_drain_pipeline(client);
+        }
     } else {
         if (client->pending_writes > 0) {
             /* Defer closing the socket until queued async writes complete

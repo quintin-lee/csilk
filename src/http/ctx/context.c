@@ -478,33 +478,13 @@ csilk_ctx_cleanup(csilk_ctx_t* c)
     c->request.path = NULL;
 
     /* 6. Zero-copy receive buffers — return to the worker-local pool (or
-     *    free) only those actually registered this request. */
-    for (int i = 0; i < c->read_buffers_count; i++) {
-        char* b = c->read_buffers[i];
-        if (!b) {
-            continue;
-        }
-        size_t          sz = c->read_buf_sizes[i];
-        csilk_client_t* client = (csilk_client_t*)c->_internal_client;
-        if (sz > 0 && c->server && c->server->worker_pools && client && client->owner_pool) {
-            /* Pool-backed buffer — return to worker-local pool instead of free(). */
-            extern void pool_put_read_buf(worker_pool_t * wp, char* base, size_t size);
-            pool_put_read_buf(client->owner_pool, b, sz);
-        } else {
-            free(b);
-        }
-        c->read_buffers[i] = NULL;
+     *    free) only those actually registered this request. While inside
+     *    llhttp_execute() the caller still reads the buffer (pipelined tail),
+     *    so defer release to the read path in that case. */
+    csilk_client_t* cleanup_client = (csilk_client_t*)c->_internal_client;
+    if (!cleanup_client || !cleanup_client->in_read_execute) {
+        _csilk_ctx_release_read_buffers(c);
     }
-    if (c->read_buffers && c->read_buffers != c->read_buffers_embedded) {
-        free(c->read_buffers);
-    }
-    if (c->read_buf_sizes && c->read_buf_sizes != c->read_buf_sizes_embedded) {
-        free(c->read_buf_sizes);
-    }
-    c->read_buffers = c->read_buffers_embedded;
-    c->read_buffers_count = 0;
-    c->read_buffers_capacity = CSILK_READ_BUF_EMBEDDED;
-    c->read_buf_sizes = c->read_buf_sizes_embedded;
 
     /* 7. Arena reset — reclaims ALL request-scoped arena allocations in one
      *    shot: method, header map nodes/keys/values, query/form params,
@@ -797,6 +777,44 @@ _csilk_stream_ctx_init(csilk_ctx_t* c, csilk_client_t* client, int32_t stream_id
         c->crypto_driver = client->server->crypto_driver;
         c->cipher_driver = client->server->cipher_driver;
     }
+}
+
+/** @brief Return/free every registered zero-copy read buffer and reset the list.
+ *
+ * Shared by csilk_ctx_cleanup() and the read path (which defers release while
+ * still parsing a buffer that contains pipelined requests). */
+CSILK_INTERNAL void
+_csilk_ctx_release_read_buffers(csilk_ctx_t* c)
+{
+    if (!c) {
+        return;
+    }
+    for (int i = 0; i < c->read_buffers_count; i++) {
+        char* b = c->read_buffers[i];
+        if (!b) {
+            continue;
+        }
+        size_t          sz = c->read_buf_sizes[i];
+        csilk_client_t* client = (csilk_client_t*)c->_internal_client;
+        if (sz > 0 && c->server && c->server->worker_pools && client && client->owner_pool) {
+            /* Pool-backed buffer — return to worker-local pool instead of free(). */
+            extern void pool_put_read_buf(worker_pool_t * wp, char* base, size_t size);
+            pool_put_read_buf(client->owner_pool, b, sz);
+        } else {
+            free(b);
+        }
+        c->read_buffers[i] = NULL;
+    }
+    if (c->read_buffers && c->read_buffers != c->read_buffers_embedded) {
+        free(c->read_buffers);
+    }
+    if (c->read_buf_sizes && c->read_buf_sizes != c->read_buf_sizes_embedded) {
+        free(c->read_buf_sizes);
+    }
+    c->read_buffers = c->read_buffers_embedded;
+    c->read_buffers_count = 0;
+    c->read_buffers_capacity = CSILK_READ_BUF_EMBEDDED;
+    c->read_buf_sizes = c->read_buf_sizes_embedded;
 }
 
 /** @brief Register a zero-copy read buffer for lifetime management across the request.

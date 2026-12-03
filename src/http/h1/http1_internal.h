@@ -42,3 +42,8 @@ CSILK_INTERNAL int on_header_value_complete(llhttp_t* p);
 CSILK_INTERNAL int on_headers_complete(llhttp_t* p);
 CSILK_INTERNAL int on_body(llhttp_t* p, const char* at, size_t length);
 CSILK_INTERNAL int on_message_complete(llhttp_t* p);
+
+/* Pipelined-request tail handling (implemented in http1_pipeline.c) */
+CSILK_INTERNAL int
+_csilk_client_buffer_pipeline(csilk_client_t* client, const char* data, size_t len);
+CSILK_INTERNAL void _csilk_client_drain_pipeline(csilk_client_t* client);

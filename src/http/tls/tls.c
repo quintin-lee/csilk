@@ -261,7 +261,18 @@ process_tls_read(csilk_client_t* client)
                 break;
             }
         } else {
+            client->in_read_execute = 1;
             enum llhttp_errno err = llhttp_execute(_csilk_client_parser(client), buf, (size_t)n);
+            client->in_read_execute = 0;
+            if (err == HPE_PAUSED) {
+                const char* pos = llhttp_get_error_pos(_csilk_client_parser(client));
+                if (pos && pos >= buf && (size_t)(pos - buf) <= (size_t)n) {
+                    size_t consumed = (size_t)(pos - buf);
+                    if (consumed < (size_t)n) {
+                        _csilk_client_buffer_pipeline(client, buf + consumed, (size_t)n - consumed);
+                    }
+                }
+            }
             if (err != HPE_OK && err != HPE_PAUSED && err != HPE_PAUSED_UPGRADE) {
                 if (err == HPE_CLOSED_CONNECTION) {
                     llhttp_init(_csilk_client_parser(client),
@@ -292,6 +303,10 @@ process_tls_read(csilk_client_t* client)
                 csilk_io_close((csilk_io_handle_t*)&client->handle, on_close);
             }
         }
+    }
+
+    if (client->pipeline_len > 0) {
+        _csilk_client_drain_pipeline(client);
     }
 
     flush_tls_write(client);
@@ -327,8 +342,14 @@ flush_tls_write(csilk_client_t* client)
         req->data = data;
         _csilk_client_ref(client);
         _csilk_client_pending_io_inc(client);
+        /* Track TLS writes like plain writes so close_after_write waits for
+         * the encrypted bytes to leave the socket before closing. */
+        client->pending_writes++;
         int r = csilk_io_write(req, (csilk_io_stream_t*)&client->handle, &uv_buf, 1, on_write);
         if (r < 0) {
+            if (client->pending_writes > 0) {
+                client->pending_writes--;
+            }
             _csilk_client_pending_io_dec(client);
             _csilk_client_unref(client);
             free(data);
