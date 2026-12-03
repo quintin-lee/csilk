@@ -304,7 +304,7 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
              * the parser at the end of the first message. */
             if (err == HPE_PAUSED) {
                 const char* pos = llhttp_get_error_pos(_csilk_client_parser(client));
-                if (pos && pos >= base && (size_t)(pos - base) <= nread) {
+                if (base && pos && pos >= base && (size_t)(pos - base) <= nread) {
                     size_t consumed = (size_t)(pos - base);
                     if (consumed < nread && _csilk_client_buffer_pipeline(
                                                 client, base + consumed, nread - consumed) != 0) {
@@ -313,9 +313,20 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
                 }
             }
 
-            _csilk_ctx_release_read_buffers(&client->ctx);
-            base = NULL;
-            is_registered = 0;
+            /* Release the receive buffer only once a full message completed in
+             * this read (parser paused at the message end, HPE_PAUSED /
+             * HPE_PAUSED_UPGRADE) or the connection is tearing down. When
+             * err == HPE_OK the request is still in progress (e.g. headers
+             * parsed, body pending), so the zero-copy URL/header/body views
+             * still reference this buffer; it must survive until the next
+             * read and be reclaimed at ctx cleanup. Releasing it here would
+             * hand the pool buffer back early, so a later read reuses it and
+             * clobbers the not-yet-consumed views, corrupting the route. */
+            if (err != HPE_OK) {
+                _csilk_ctx_release_read_buffers(&client->ctx);
+                base = NULL;
+                is_registered = 0;
+            }
 
             if (err == HPE_CLOSED_CONNECTION) {
                 llhttp_init(_csilk_client_parser(client),
