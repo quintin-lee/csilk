@@ -329,6 +329,90 @@ test_h3_ops_dispatch(void)
     csilk_test_ctx_free(c);
 }
 
+static void
+test_reason_phrases(void)
+{
+    static const struct {
+        int         code;
+        const char* phrase;
+    } cases[] = {
+        {201, "Created"              },
+        {202, "Accepted"             },
+        {204, "No Content"           },
+        {206, "Partial Content"      },
+        {301, "Moved Permanently"    },
+        {302, "Found"                },
+        {304, "Not Modified"         },
+        {307, "Temporary Redirect"   },
+        {308, "Permanent Redirect"   },
+        {400, "Bad Request"          },
+        {405, "Method Not Allowed"   },
+        {413, "Payload Too Large"    },
+        {418, "I'm a teapot"         },
+        {422, "Unprocessable Entity" },
+        {429, "Too Many Requests"    },
+        {500, "Internal Server Error"},
+        {501, "Not Implemented"      },
+        {503, "Service Unavailable"  },
+        {504, "Gateway Timeout"      },
+        {599, "Unknown"              },
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        if (strcmp(get_status_text(cases[i].code), cases[i].phrase) != 0) {
+            FAIL("wrong reason phrase");
+            return;
+        }
+    }
+    PASS();
+}
+
+static void
+test_head_response_omits_body(void)
+{
+    csilk_ctx_t* c = csilk_test_ctx_new();
+    c->request.method = "HEAD";
+    csilk_string(c, 200, "hello world");
+
+    char   buf[512];
+    size_t n = _csilk_serialize_http1_response(c, buf, sizeof(buf));
+    int    ok = n > 0 && n < sizeof(buf);
+    if (ok) {
+        buf[n] = '\0';
+        ok = strstr(buf, "Content-Length: 11") != nullptr &&
+             strstr(buf, "hello world") == nullptr && n >= 4 &&
+             memcmp(buf + n - 4, "\r\n\r\n", 4) == 0;
+    }
+    if (ok) {
+        PASS();
+    } else {
+        FAIL("HEAD response emitted a body");
+    }
+    csilk_test_ctx_free(c);
+}
+
+static void
+test_get_response_includes_body(void)
+{
+    csilk_ctx_t* c = csilk_test_ctx_new();
+    c->request.method = "GET";
+    csilk_string(c, 200, "hello world");
+
+    char   buf[512];
+    size_t n = _csilk_serialize_http1_response(c, buf, sizeof(buf));
+    int    ok = n > 0 && n < sizeof(buf);
+    if (ok) {
+        buf[n] = '\0';
+        ok = strstr(buf, "Content-Length: 11") != nullptr &&
+             strstr(buf, "\r\n\r\nhello world") != nullptr;
+    }
+    if (ok) {
+        PASS();
+    } else {
+        FAIL("GET response missing body");
+    }
+    csilk_test_ctx_free(c);
+}
+
 int
 main(void)
 {
@@ -355,6 +439,11 @@ main(void)
     test_set_header_single();
     test_set_header_replaces();
     test_add_header_multiple();
+
+    printf("\n--- HTTP/1.1 reason phrases & HEAD ---\n");
+    test_reason_phrases();
+    test_head_response_omits_body();
+    test_get_response_includes_body();
 
     printf("\n--- HTTP/3 response ops dispatch ---\n");
     test_h3_ops_unregistered_fail_closed();

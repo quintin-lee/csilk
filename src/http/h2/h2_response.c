@@ -63,7 +63,8 @@ csilk_h2_send_response(csilk_ctx_t* c)
     nghttp2_data_provider  prd;
     nghttp2_data_provider* p_prd = NULL;
 
-    if (c->response.body_len > 0) {
+    int is_head = (c->request.method && strcmp(c->request.method, "HEAD") == 0);
+    if (c->response.body_len > 0 && !is_head) {
         prd.source.ptr = c;
         prd.read_callback = body_read_callback;
         p_prd = &prd;

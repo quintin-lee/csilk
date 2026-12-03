@@ -25,26 +25,102 @@ const char*
 get_status_text(int status)
 {
     switch (status) {
+    case CSILK_STATUS_CONTINUE:
+        return "Continue";
     case CSILK_STATUS_SWITCHING_PROTOCOLS:
         return "Switching Protocols";
     case CSILK_STATUS_OK:
         return "OK";
     case CSILK_STATUS_CREATED:
         return "Created";
+    case 202:
+        return "Accepted";
+    case 203:
+        return "Non-Authoritative Information";
     case CSILK_STATUS_NO_CONTENT:
         return "No Content";
+    case 205:
+        return "Reset Content";
+    case CSILK_STATUS_PARTIAL_CONTENT:
+        return "Partial Content";
+    case 300:
+        return "Multiple Choices";
+    case CSILK_STATUS_MOVED_PERMANENTLY:
+        return "Moved Permanently";
+    case CSILK_STATUS_FOUND:
+        return "Found";
+    case 303:
+        return "See Other";
+    case CSILK_STATUS_NOT_MODIFIED:
+        return "Not Modified";
+    case 305:
+        return "Use Proxy";
+    case CSILK_STATUS_TEMPORARY_REDIRECT:
+        return "Temporary Redirect";
+    case 308:
+        return "Permanent Redirect";
     case CSILK_STATUS_BAD_REQUEST:
         return "Bad Request";
     case CSILK_STATUS_UNAUTHORIZED:
         return "Unauthorized";
+    case CSILK_STATUS_PAYMENT_REQUIRED:
+        return "Payment Required";
     case CSILK_STATUS_FORBIDDEN:
         return "Forbidden";
     case CSILK_STATUS_NOT_FOUND:
         return "Not Found";
+    case CSILK_STATUS_METHOD_NOT_ALLOWED:
+        return "Method Not Allowed";
+    case 406:
+        return "Not Acceptable";
+    case 407:
+        return "Proxy Authentication Required";
+    case CSILK_STATUS_REQUEST_TIMEOUT:
+        return "Request Timeout";
+    case CSILK_STATUS_CONFLICT:
+        return "Conflict";
+    case CSILK_STATUS_GONE:
+        return "Gone";
+    case 411:
+        return "Length Required";
+    case 412:
+        return "Precondition Failed";
+    case CSILK_STATUS_PAYLOAD_TOO_LARGE:
+        return "Payload Too Large";
+    case CSILK_STATUS_URI_TOO_LONG:
+        return "URI Too Long";
+    case CSILK_STATUS_UNSUPPORTED_MEDIA_TYPE:
+        return "Unsupported Media Type";
+    case CSILK_STATUS_RANGE_NOT_SATISFIABLE:
+        return "Range Not Satisfiable";
+    case 417:
+        return "Expectation Failed";
+    case 418:
+        return "I'm a teapot";
+    case 422:
+        return "Unprocessable Entity";
+    case 425:
+        return "Too Early";
+    case CSILK_STATUS_TOO_MANY_REQUESTS:
+        return "Too Many Requests";
+    case 431:
+        return "Request Header Fields Too Large";
+    case 451:
+        return "Unavailable For Legal Reasons";
     case CSILK_STATUS_INTERNAL_SERVER_ERROR:
         return "Internal Server Error";
+    case CSILK_STATUS_NOT_IMPLEMENTED:
+        return "Not Implemented";
+    case CSILK_STATUS_BAD_GATEWAY:
+        return "Bad Gateway";
+    case CSILK_STATUS_SERVICE_UNAVAILABLE:
+        return "Service Unavailable";
+    case CSILK_STATUS_GATEWAY_TIMEOUT:
+        return "Gateway Timeout";
+    case 505:
+        return "HTTP Version Not Supported";
     default:
-        return "OK";
+        return "Unknown";
     }
 }
 
@@ -168,6 +244,7 @@ _csilk_serialize_http1_response(csilk_ctx_t* c, char* buf, size_t capacity)
     const char*     connection_val = keep_alive ? "keep-alive" : "close";
     size_t          body_len = c->response.body_len;
     const char*     body = c->response.body ? c->response.body : "";
+    int             is_head = c->request.method && strcmp(c->request.method, "HEAD") == 0;
     size_t          custom_headers_len = 0;
     for (int i = 0; i < CSILK_HEADER_BUCKETS; i++) {
         for (csilk_header_t* h = c->response.headers.buckets[i]; h; h = h->next) {
@@ -184,7 +261,9 @@ _csilk_serialize_http1_response(csilk_ctx_t* c, char* buf, size_t capacity)
     pos = append_custom_headers_fast(&c->response.headers, buf, pos);
     buf[pos++] = '\r';
     buf[pos++] = '\n';
-    if (body_len > 0) {
+    /* HEAD responses carry the same headers (including Content-Length) but no
+     * message body (RFC 9110 §9.3.2). */
+    if (body_len > 0 && !is_head) {
         memcpy(buf + pos, body, body_len);
         pos += body_len;
     }
@@ -256,6 +335,7 @@ _csilk_send_response(csilk_ctx_t* c)
     int         is_file = (c->file_fd >= 0 && !client->ssl);
     int         use_chunked = 0; /* Streaming chunked responses use csilk_response_write()/end(). */
     const char* transfer_encoding = "";
+    int         is_head = (c->request.method && strcmp(c->request.method, "HEAD") == 0);
 
     size_t custom_headers_len = 0;
     for (int i = 0; i < CSILK_HEADER_BUCKETS; i++) {
@@ -296,7 +376,20 @@ _csilk_send_response(csilk_ctx_t* c)
         }
         write_base[pos] = '\0';
 
+        /* HEAD must not emit a body: close the file now so on_write() does not
+         * kick off sendfile(), but keep the Content-Length of the full entity. */
+        if (is_head && is_file) {
+            csilk_io_fs_t close_req;
+            csilk_io_fs_close(NULL, &close_req, c->file_fd, NULL);
+            c->file_fd = -1;
+        }
+
         _csilk_send_data_owned(c, write_base, pos);
+    }
+
+    if (is_head) {
+        _csilk_handle_post_response(client, keep_alive);
+        return;
     }
 
     if (is_file) {
