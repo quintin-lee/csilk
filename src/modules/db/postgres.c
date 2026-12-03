@@ -1,21 +1,7 @@
 #ifdef HAS_POSTGRES
-/**
- * @file postgres.c
- * @brief PostgreSQL driver for the csilk pluggable DB interface.
- *
- * Implements the csilk_db_driver_t vtable using libpq.
- * Key design points:
- *   - DSN is passed directly to PQconnectdb in standard PostgreSQL
- *     key=value format (e.g., "host=... port=... dbname=...").
- *   - Queries use PQexec (synchronous, full result buffering).
- *   - NULL SQL values are detected via PQgetisnull and stored as NULL
- *     pointers in the result row.
- *   - Transactions use raw SQL sentinel strings (BEGIN/COMMIT/ROLLBACK).
- *   - Prepared statements: ? placeholders are rewritten to $1, $2, …
- *     at prepare time (PQprepare / PQexecPrepared).
- *
- * @copyright MIT License
- */
+/** @file postgres.c
+ * @brief PostgreSQL driver for the csilk pluggable DB interface (libpq).
+ * @copyright MIT License */
 
 #include <libpq-fe.h>
 #include <poll.h>
@@ -29,6 +15,15 @@
 #include "csilk/drivers/db.h"
 #include "db_internal.h"
 
+/* PostgreSQL 19 removed the PostgresErrorField/PQdiag_* enum; the field
+ * codes moved to PG_DIAG_* macros in postgres_ext.h (pulled in by
+ * libpq-fe.h).  PG_VERSION is defined by libpq-fe.h on every release. */
+#if PG_VERSION >= 190000
+#define CSILK_PG_DIAG_SQLSTATE PG_DIAG_SQLSTATE
+#else
+#define CSILK_PG_DIAG_SQLSTATE PQdiag_SQLSTATE
+#endif
+
 /** @brief Per-connection data for the PostgreSQL driver. */
 typedef struct {
     PGconn*  db;               /**< libpq connection handle. */
@@ -40,38 +35,19 @@ typedef struct {
 /** @brief Maximum parameters supported per prepared statement. */
 #define PG_MAX_PARAMS 64
 
-/**
- * @brief Internal state for a PostgreSQL prepared statement.
- *
- * Holds the server-side prepared-statement name, the bound parameter values
- * (heap-allocated copies), and their count.  NULL parameters are stored as
- * NULL pointers so that PQexecPrepared passes them correctly.
- */
+/** Internal state for a PostgreSQL prepared statement (heap params, no ownership of db). */
 typedef struct {
-    PGconn*    db;                           /**< Borrowed connection (no ownership). */
-    pg_conn_t* owner;                        /**< Owning connection (error-state recording). */
-    char       stmt_name[64];                /**< Unique name registered with PostgreSQL. */
-    int        param_count;                  /**< Number of parameters bound so far. */
-    char*      param_values[PG_MAX_PARAMS];  /**< Heap copies of each parameter value. */
-    int        param_lengths[PG_MAX_PARAMS]; /**< Byte lengths (text mode — not used). */
-    int        param_formats[PG_MAX_PARAMS]; /**< 0 = text. Always text here. */
+    PGconn*    db;                           /* borrowed connection (no ownership) */
+    pg_conn_t* owner;                        /* owning connection (error-state recording) */
+    char       stmt_name[64];                /* unique name registered with PostgreSQL */
+    int        param_count;                  /* number of parameters bound so far */
+    char*      param_values[PG_MAX_PARAMS];  /* heap copies of each parameter value */
+    int        param_lengths[PG_MAX_PARAMS]; /* byte lengths (0 — text mode) */
+    int        param_formats[PG_MAX_PARAMS]; /* 0 = text. Always text here. */
 } pg_stmt_t;
 
 /* -----------------------------------------------------------------------
- * Helper: rewrite ? placeholders to $1, $2, … for PostgreSQL protocol.
- *
- * Returns a heap-allocated string (caller must free), or NULL on OOM.
- * Also writes the number of placeholders found to *out_param_count.
- * ----------------------------------------------------------------------- */
-static char*
-pg_rewrite_placeholders(const char* sql, int* out_param_count)
-{
-    return _csilk_sql_rewrite_placeholders(sql, out_param_count);
-}
-
-/* -----------------------------------------------------------------------
- * Helper: build a csilk_json_t* array from a PGresult with TUPLES_OK.
- * ----------------------------------------------------------------------- */
+ * Helper: build a csilk_json_t* array from a PGresult with TUPLES_OK. */
 static csilk_json_t*
 pg_result_to_json(PGresult* pg_res)
 {
@@ -103,15 +79,14 @@ pg_result_to_json(PGresult* pg_res)
 }
 
 /* -----------------------------------------------------------------------
- * Error recording & SQLSTATE-based classification
- * ----------------------------------------------------------------------- */
+ * Error recording & SQLSTATE-based classification */
 
 /** @brief Record a failed command on the connection (SQLSTATE, or OOM flag). */
 static void
 pg_record_failure(pg_conn_t* conn, PGresult* res)
 {
     if (res) {
-        const char* sqlstate = PQresultErrorField(res, PQdiag_SQLSTATE);
+        const char* sqlstate = PQresultErrorField(res, CSILK_PG_DIAG_SQLSTATE);
         if (sqlstate && sqlstate[0]) {
             snprintf(conn->last_sqlstate, sizeof(conn->last_sqlstate), "%s", sqlstate);
         } else {
@@ -133,15 +108,7 @@ pg_clear_failure(pg_conn_t* conn)
     conn->last_oom = 0;
 }
 
-/**
- * @brief Map a 5-character PostgreSQL SQLSTATE to a csilk_db_err_t.
- *
- * '08' connection exception is CSILK_DB_ERR_CONN; 40001/40P01 (transaction
- * rollback), 55P03 (lock not available) and 57008 (query canceled) are
- * retryable and map to CSILK_DB_ERR_BUSY; a NULL/empty state maps to
- * CSILK_DB_OK (nothing recorded); everything else, including 42P01-style
- * syntax/undefined-object errors, is plain CSILK_DB_ERR_SQL.
- */
+/** Map a 5-character PostgreSQL SQLSTATE to a csilk_db_err_t. */
 static csilk_db_err_t
 pg_classify_sqlstate(const char* sqlstate)
 {
@@ -160,10 +127,7 @@ pg_classify_sqlstate(const char* sqlstate)
     return CSILK_DB_OK;
 }
 
-/**
- * @brief Map the connection's last recorded failure to a csilk_db_err_t.
- * A NULL libpq result (out of memory) wins over the recorded SQLSTATE.
- */
+/** Map the connection's last recorded failure to a csilk_db_err_t. */
 static csilk_db_err_t
 pg_classify_error(const pg_conn_t* conn)
 {
@@ -174,16 +138,9 @@ pg_classify_error(const pg_conn_t* conn)
 }
 
 /* -----------------------------------------------------------------------
- * connect / disconnect
- * ----------------------------------------------------------------------- */
+ * connect / disconnect */
 
-/**
- * @brief Open a PostgreSQL connection using the given DSN.
- *
- * The DSN is passed as-is to PQconnectdb, which accepts the standard
- * libpq key=value format.  Connection status is verified via PQstatus
- * before returning success.
- */
+/** Open a PostgreSQL connection using the given DSN. */
 static int
 postgres_connect(csilk_db_pool_t* pool, const char* dsn)
 {
@@ -214,9 +171,7 @@ postgres_connect(csilk_db_pool_t* pool, const char* dsn)
     return 0;
 }
 
-/**
- * @brief Close the PostgreSQL connection and free the connection struct.
- */
+/** Close the PostgreSQL connection and free the connection struct. */
 static int
 postgres_disconnect(csilk_db_pool_t* pool)
 {
@@ -234,14 +189,9 @@ postgres_disconnect(csilk_db_pool_t* pool)
 }
 
 /* -----------------------------------------------------------------------
- * free_result
- * ----------------------------------------------------------------------- */
+ * free_result */
 
-/**
- * @brief Free all memory associated with a query result set.
- * Iterates rows (freeing each value, the values array, and the row),
- * column names, and top-level arrays.  Resets counts to prevent double-free.
- */
+/** Free all memory associated with a query result set. */
 static void
 postgres_free_result(csilk_db_result_t* result)
 {
@@ -270,23 +220,9 @@ postgres_free_result(csilk_db_result_t* result)
 }
 
 /* -----------------------------------------------------------------------
- * query (SELECT → csilk_db_result_t)
- * ----------------------------------------------------------------------- */
+ * query (SELECT → csilk_db_result_t) */
 
-/**
- * @brief Execute a SELECT query and buffer the full result set.
- *
- * Flow:
- *   1. Send the query via PQexec.
- *   2. Check result status: PGRES_TUPLES_OK indicates a query return,
- *      PGRES_COMMAND_OK means no result rows (return empty).
- *   3. Extract column names via PQfname.
- *   4. Iterate rows with PQgetvalue, using PQgetisnull to detect SQL NULLs.
- *   5. On any allocation failure, partial results are freed immediately.
- *
- * @note NULL SQL values are stored as NULL pointers in the row's values
- *       array, not as empty strings.
- */
+/* Execute a SELECT query and buffer the full result set. */
 static int
 postgres_query(csilk_db_pool_t* pool, const char* sql, csilk_db_result_t* result)
 {
@@ -378,16 +314,9 @@ postgres_query(csilk_db_pool_t* pool, const char* sql, csilk_db_result_t* result
 }
 
 /* -----------------------------------------------------------------------
- * exec (DDL / DML, no result rows)
- * ----------------------------------------------------------------------- */
+ * exec (DDL / DML, no result rows) */
 
-/**
- * @brief Execute a SQL statement that returns no result rows.
- *
- * Sends the statement via PQexec and checks for error status.  Unlike the
- * MySQL driver, no extra result draining is needed since PQexec handles
- * single-statement execution atomically.
- */
+/** Execute a SQL statement that returns no result rows. */
 static int
 postgres_exec(csilk_db_pool_t* pool, const char* sql)
 {
@@ -417,8 +346,7 @@ postgres_exec(csilk_db_pool_t* pool, const char* sql)
 }
 
 /* -----------------------------------------------------------------------
- * Transaction helpers
- * ----------------------------------------------------------------------- */
+ * Transaction helpers */
 
 /** @brief Begin a transaction (sends "BEGIN"). */
 static int
@@ -454,20 +382,23 @@ postgres_in_transaction(csilk_db_pool_t* pool)
 }
 
 /* -----------------------------------------------------------------------
- * Prepared-statement API
- *
- * PostgreSQL uses $1, $2, … as parameter placeholders, not ?.
- * We rewrite the SQL at prepare time, then store bound values in a
- * pg_stmt_t and execute with PQexecPrepared.
- * ----------------------------------------------------------------------- */
+ * Prepared-statement API: PostgreSQL uses $N placeholders (not ?), so we
+ * rewrite the SQL at prepare time, store bound values in pg_stmt_t, and
+ * execute with PQexecPrepared. */
 
-/**
- * @brief Prepare a SQL statement (rewriting ? → $N placeholders).
- *
- * Uses PQprepare to register a named plan on the server.  The statement
- * name is unique per connection using an atomic serial counter to avoid
- * conflicts when multiple migrations run sequentially.
- */
+/* Ask the server to discard a named prepared plan (best effort). */
+static void
+pg_deallocate(PGconn* db, const char* name)
+{
+    char sql[128];
+    snprintf(sql, sizeof(sql), "DEALLOCATE \"%s\";", name);
+    PGresult* dr = PQexec(db, sql);
+    if (dr) {
+        PQclear(dr);
+    }
+}
+
+/** @brief Prepare a SQL statement (rewriting ? → $N placeholders via PQprepare). */
 static int
 postgres_stmt_prepare(csilk_db_pool_t* pool, const char* sql, csilk_stmt_t** out_stmt)
 {
@@ -481,17 +412,17 @@ postgres_stmt_prepare(csilk_db_pool_t* pool, const char* sql, csilk_stmt_t** out
 
     /* Rewrite ? → $1, $2, … */
     int   param_count = 0;
-    char* pg_sql = pg_rewrite_placeholders(sql, &param_count);
+    char* pg_sql = _csilk_sql_rewrite_placeholders(sql, &param_count);
     if (!pg_sql) {
         return -1;
     }
 
-    /* Generate a unique statement name for this connection */
+    /* Unique per-connection statement name */
     char stmt_name[64];
     snprintf(
         stmt_name, sizeof(stmt_name), "csilk_stmt_%llu", (unsigned long long)++conn->stmt_serial);
 
-    /* PQprepare: nParams=0 means PostgreSQL infers param types */
+    /* nParams=0: PostgreSQL infers param types */
     PGresult* res = PQprepare(conn->db, stmt_name, pg_sql, 0, NULL);
     free(pg_sql);
 
@@ -511,30 +442,19 @@ postgres_stmt_prepare(csilk_db_pool_t* pool, const char* sql, csilk_stmt_t** out
     pg_stmt_t* ps = calloc(1, sizeof(pg_stmt_t));
     if (!ps) {
         conn->last_oom = 1;
-        /* Deallocate the plan to avoid leaking server-side resources */
-        char deallocate_sql[128];
-        snprintf(deallocate_sql, sizeof(deallocate_sql), "DEALLOCATE \"%s\";", stmt_name);
-        PGresult* dr = PQexec(conn->db, deallocate_sql);
-        if (dr) {
-            PQclear(dr);
-        }
+        pg_deallocate(conn->db, stmt_name);
         return -1;
     }
     ps->db = conn->db;
     ps->owner = conn;
-    ps->param_count = 0; /* params bound via bind_* calls */
+    ps->param_count = 0;
     strncpy(ps->stmt_name, stmt_name, sizeof(ps->stmt_name) - 1);
 
     /* Wrap in csilk_stmt_t */
     csilk_stmt_t* stmt = calloc(1, sizeof(csilk_stmt_t));
     if (!stmt) {
         conn->last_oom = 1;
-        char deallocate_sql[128];
-        snprintf(deallocate_sql, sizeof(deallocate_sql), "DEALLOCATE \"%s\";", stmt_name);
-        PGresult* dr = PQexec(conn->db, deallocate_sql);
-        if (dr) {
-            PQclear(dr);
-        }
+        pg_deallocate(conn->db, stmt_name);
         free(ps);
         return -1;
     }
@@ -645,12 +565,7 @@ postgres_stmt_bind_null(csilk_stmt_t* stmt, int index)
     return 0;
 }
 
-/**
- * @brief Execute a prepared statement (DML path — returns affected rows).
- *
- * Uses PQexecPrepared with the bound parameter array.  PGRES_COMMAND_OK
- * indicates success; affected row count is parsed from PQcmdTuples.
- */
+/** @brief Execute a prepared statement (DML path — returns affected rows). */
 static int
 postgres_stmt_execute(csilk_stmt_t* stmt, int64_t* out_affected_rows)
 {
@@ -696,12 +611,7 @@ postgres_stmt_execute(csilk_stmt_t* stmt, int64_t* out_affected_rows)
     return 0;
 }
 
-/**
- * @brief Execute a prepared statement (SELECT path — returns JSON array).
- *
- * Uses PQexecPrepared and converts the result set to a csilk_json_t* array
- * of objects, mirroring the sqlite driver's behaviour.
- */
+/** @brief Execute a prepared statement (SELECT path — returns JSON array). */
 static csilk_json_t*
 postgres_stmt_query_json(csilk_stmt_t* stmt)
 {
@@ -751,10 +661,7 @@ postgres_stmt_query_json(csilk_stmt_t* stmt)
     return arr;
 }
 
-/**
- * @brief Close a prepared statement: free bound params, deallocate the
- *        server-side plan, and release the pg_stmt_t + csilk_stmt_t.
- */
+/** @brief Close a prepared statement: free params, deallocate plan, release. */
 static void
 postgres_stmt_close(csilk_stmt_t* stmt)
 {
@@ -763,37 +670,20 @@ postgres_stmt_close(csilk_stmt_t* stmt)
     }
     if (stmt->handle) {
         pg_stmt_t* ps = (pg_stmt_t*)stmt->handle;
-
-        /* Free all bound parameter copies */
         for (int i = 0; i < PG_MAX_PARAMS; i++) {
             free(ps->param_values[i]);
             ps->param_values[i] = NULL;
         }
-
-        /* Ask the server to discard the prepared plan */
         if (ps->db && ps->stmt_name[0]) {
-            char deallocate_sql[128];
-            snprintf(deallocate_sql, sizeof(deallocate_sql), "DEALLOCATE \"%s\";", ps->stmt_name);
-            PGresult* dr = PQexec(ps->db, deallocate_sql);
-            if (dr) {
-                PQclear(dr);
-            }
+            pg_deallocate(ps->db, ps->stmt_name);
         }
-
         free(ps);
         stmt->handle = NULL;
     }
     free(stmt);
 }
 
-/*
- * Map the most recent PostgreSQL failure to a csilk_db_err_t (csilk#8).
- *
- * A dead or missing connection is CSILK_DB_ERR_CONN.  Otherwise the
- * SQLSTATE recorded by the last failed command is classified via
- * pg_classify_error(); a connection with no recorded failure reports
- * CSILK_DB_OK and the caller falls back to the generic mapping.
- */
+/* Map the last PostgreSQL failure to a csilk_db_err_t (csilk#8): CONN if dead, else classify. */
 static int
 postgres_last_error(csilk_db_pool_t* pool, csilk_db_err_t* out_err)
 {
@@ -809,11 +699,7 @@ postgres_last_error(csilk_db_pool_t* pool, csilk_db_err_t* out_err)
     return 0;
 }
 
-/*
- * Apply a dialect-specific optimisation on PostgreSQL (csilk#4).  Most
- * SQLite PRAGMA kinds have no PG equivalent: they are a no-op that logs a
- * CSILK_LOG_W.  CSILK_DB_PRAGMA_CUSTOM executes the raw SQL verbatim.
- */
+/* Dialect-specific pragma (csilk#4): most kinds no-op (CSILK_LOG_W); CUSTOM runs raw SQL. */
 static int
 postgres_set_pragma(csilk_db_pool_t* pool, int kind, const char* value)
 {
@@ -1017,7 +903,7 @@ on_pg_async_poll(csilk_io_poll_t* handle, int status, int events)
                 rc = 0;
             } else {
                 pg_record_failure(op->conn, last_res);
-                err = pg_classify_sqlstate(PQresultErrorField(last_res, PQdiag_SQLSTATE));
+                err = pg_classify_sqlstate(PQresultErrorField(last_res, CSILK_PG_DIAG_SQLSTATE));
                 if (err == CSILK_DB_OK) {
                     err = CSILK_DB_ERR_SQL;
                 }
@@ -1028,6 +914,23 @@ on_pg_async_poll(csilk_io_poll_t* handle, int status, int events)
         }
 
         pg_async_finish(op, json, err, rc, err != CSILK_DB_ERR_CONN);
+    }
+}
+
+static void
+pg_async_fail(bool                    is_query,
+              csilk_db_err_t          err,
+              int                     rc,
+              csilk_db_query_async_cb qcb,
+              csilk_db_exec_async_cb  ecb,
+              void*                   ud)
+{
+    if (is_query) {
+        if (qcb) {
+            qcb(NULL, err, ud);
+        }
+    } else if (ecb) {
+        ecb(rc, ud);
     }
 }
 
@@ -1054,11 +957,7 @@ postgres_submit_async_op(csilk_db_pool_t*        pool,
     void* raw_conn = NULL;
     int   lease_id = 0;
     if (csilk_db_pool_acquire_async(pool, &raw_conn, &lease_id) != 0 || !raw_conn) {
-        if (is_query) {
-            query_cb(NULL, CSILK_DB_ERR_CONN, user_data);
-        } else {
-            exec_cb(-1, user_data);
-        }
+        pg_async_fail(is_query, CSILK_DB_ERR_CONN, -1, query_cb, exec_cb, user_data);
         return -1;
     }
 
@@ -1068,14 +967,10 @@ postgres_submit_async_op(csilk_db_pool_t*        pool,
     int ok = 0;
     if (params && params[0]) {
         int   pcount = 0;
-        char* rw = pg_rewrite_placeholders(sql, &pcount);
+        char* rw = _csilk_sql_rewrite_placeholders(sql, &pcount);
         if (!rw) {
             csilk_db_pool_put_async(pool, raw_conn, lease_id, true);
-            if (is_query) {
-                query_cb(NULL, CSILK_DB_ERR_OOM, user_data);
-            } else {
-                exec_cb(-1, user_data);
-            }
+            pg_async_fail(is_query, CSILK_DB_ERR_OOM, -1, query_cb, exec_cb, user_data);
             return -1;
         }
         ok = PQsendQueryParams(conn->db, rw, pcount, NULL, params, NULL, NULL, 0);
@@ -1086,22 +981,14 @@ postgres_submit_async_op(csilk_db_pool_t*        pool,
 
     if (!ok) {
         csilk_db_pool_put_async(pool, raw_conn, lease_id, false);
-        if (is_query) {
-            query_cb(NULL, CSILK_DB_ERR_SQL, user_data);
-        } else {
-            exec_cb(-1, user_data);
-        }
+        pg_async_fail(is_query, CSILK_DB_ERR_SQL, -1, query_cb, exec_cb, user_data);
         return -1;
     }
 
     pg_async_op_t* op = calloc(1, sizeof(*op));
     if (!op) {
         csilk_db_pool_put_async(pool, raw_conn, lease_id, true);
-        if (is_query) {
-            query_cb(NULL, CSILK_DB_ERR_OOM, user_data);
-        } else {
-            exec_cb(-1, user_data);
-        }
+        pg_async_fail(is_query, CSILK_DB_ERR_OOM, -1, query_cb, exec_cb, user_data);
         return -1;
     }
 
@@ -1119,11 +1006,7 @@ postgres_submit_async_op(csilk_db_pool_t*        pool,
     if (sock < 0) {
         csilk_db_pool_put_async(pool, raw_conn, lease_id, false);
         free(op);
-        if (is_query) {
-            query_cb(NULL, CSILK_DB_ERR_CONN, user_data);
-        } else {
-            exec_cb(-1, user_data);
-        }
+        pg_async_fail(is_query, CSILK_DB_ERR_CONN, -1, query_cb, exec_cb, user_data);
         return -1;
     }
 
@@ -1175,8 +1058,7 @@ postgres_exec_async(csilk_db_pool_t*       pool,
 }
 
 /* -----------------------------------------------------------------------
- * Driver vtable
- * ----------------------------------------------------------------------- */
+ * Driver vtable */
 
 /** @brief Pre-built driver vtable for PostgreSQL. */
 csilk_db_driver_t csilk_db_postgres_driver = {
@@ -1205,10 +1087,7 @@ csilk_db_driver_t csilk_db_postgres_driver = {
     .exec_async = postgres_exec_async,
 };
 
-/**
- * @brief Register the PostgreSQL driver with the database subsystem.
- * Only compiled when HAS_POSTGRES is defined.
- */
+/** @brief Register the PostgreSQL driver with the database subsystem. */
 void
 csilk_db_postgres_init(void)
 {
