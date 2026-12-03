@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -146,10 +147,44 @@ test_mq_wal_async_spi(void)
     printf("test_mq_wal_async_spi: PASS\n");
 }
 
+/* Write/fsync failures must surface through the flush error path instead of
+ * being silently discarded (WAL durability contract). */
+static void
+test_mq_wal_async_write_error(void)
+{
+    const csilk_wal_async_ops_t* ops =
+        (const csilk_wal_async_ops_t*)csilk_plugin_get_capability(CSILK_CAP_WAL_ASYNC_OPS);
+    assert(ops != nullptr);
+
+    extern int _csilk_wal_async_flush_ex(csilk_wal_async_t*);
+
+    csilk_wal_async_t* writer = ops->async_new(1);
+    assert(writer != nullptr);
+
+    /* Grab a descriptor number, then close it so the writer's write() fails
+     * with EBADF while the enqueue-time fd check still accepts it. */
+    int doomed_fd = open("/dev/null", O_WRONLY);
+    assert(doomed_fd >= 0);
+    close(doomed_fd);
+
+    char* frame = malloc(8);
+    assert(frame != nullptr);
+    memset(frame, 'x', 8);
+    assert(ops->async_enqueue_fd(writer, doomed_fd, frame, 8) == 0);
+
+    /* Errors are sticky: a second flush must keep reporting failure. */
+    assert(_csilk_wal_async_flush_ex(writer) == -1);
+    assert(_csilk_wal_async_flush_ex(writer) == -1);
+
+    ops->async_free(writer);
+    printf("test_mq_wal_async_write_error: PASS\n");
+}
+
 int
 main()
 {
     test_mq_wal_persistence_recovery();
     test_mq_wal_async_spi();
+    test_mq_wal_async_write_error();
     return 0;
 }

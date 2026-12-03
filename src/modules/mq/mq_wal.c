@@ -61,10 +61,14 @@ mq_wal_checksum(const char* topic, uint32_t topic_len, const void* payload, uint
     return hash;
 }
 
-CSILK_INTERNAL void
+CSILK_INTERNAL int
 _mq_wal_flush(void)
 {
-    _csilk_wal_async_flush(mq_wal_writer());
+    _csilk_wal_async_t* writer = mq_wal_writer();
+    if (!writer) {
+        return -1;
+    }
+    return _csilk_wal_async_flush_ex(writer);
 }
 
 CSILK_INTERNAL int
@@ -125,7 +129,10 @@ _mq_recovery(csilk_mq_t* mq)
         return 0;
     }
 
-    _mq_wal_flush();
+    if (_mq_wal_flush() != 0) {
+        CSILK_LOG_W("MQ: WAL flush reported a write/sync failure before recovery; "
+                    "WAL contents may be incomplete");
+    }
 
     CSILK_LOG_I("MQ: Starting WAL recovery from path '%s'",
                 mq->wal_path ? mq->wal_path : "unknown");
@@ -267,7 +274,11 @@ csilk_mq_set_persistence(csilk_mq_t* mq, const char* wal_path)
 
     csilk_mutex_lock(&mq->wal_mutex);
 
-    _mq_wal_flush();
+    if (_mq_wal_flush() != 0) {
+        CSILK_LOG_E("MQ: Cannot switch WAL persistence: flushing the current WAL failed");
+        csilk_mutex_unlock(&mq->wal_mutex);
+        return -1;
+    }
 
     if (mq->wal_fd >= 0) {
         CSILK_LOG_I("MQ: Closing active WAL file descriptor: %d", mq->wal_fd);

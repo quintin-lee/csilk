@@ -24,6 +24,8 @@ CSILK_INTERNAL _csilk_wal_async_t* _csilk_wal_async_new(uint32_t batch_wait_ms);
 CSILK_INTERNAL void                _csilk_wal_async_free(_csilk_wal_async_t* writer);
 CSILK_INTERNAL int
 _csilk_wal_async_enqueue_fd(_csilk_wal_async_t* writer, int fd, void* frame_buf, size_t len);
+/** @brief Flush all queued frames; returns 0, or -1 if any write/fsync failed. */
+CSILK_INTERNAL int  _csilk_wal_async_flush_ex(_csilk_wal_async_t* writer);
 CSILK_INTERNAL void _csilk_wal_async_flush(_csilk_wal_async_t* writer);
 
 #endif /* CSILK_MQ_WAL_ASYNC_H */
