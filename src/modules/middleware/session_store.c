@@ -28,17 +28,17 @@ typedef struct mem_session_table_s mem_session_table_t;
 
 enum { MEM_SESSION_BUCKETS = 256 };
 
-typedef struct {
-    char    id[128];
-    char*   data;
-    size_t  len;
-    int64_t expire_at;
-    int     in_use;
+typedef struct mem_session_entry_s {
+    char*                       id;
+    char*                       data;
+    size_t                      len;
+    int64_t                     expire_at;
+    struct mem_session_entry_s* next;
 } mem_session_entry_t;
 
 struct mem_session_table_s {
-    csilk_mutex_t       lock;
-    mem_session_entry_t entries[MEM_SESSION_BUCKETS];
+    csilk_mutex_t        lock;
+    mem_session_entry_t* buckets[MEM_SESSION_BUCKETS];
 };
 
 /* ===================================================================
@@ -82,8 +82,13 @@ _mem_table_destroy(mem_session_table_t* table)
     }
     csilk_mutex_destroy(&table->lock);
     for (int i = 0; i < MEM_SESSION_BUCKETS; i++) {
-        if (table->entries[i].in_use) {
-            free(table->entries[i].data);
+        mem_session_entry_t* entry = table->buckets[i];
+        while (entry) {
+            mem_session_entry_t* next = entry->next;
+            free(entry->id);
+            free(entry->data);
+            free(entry);
+            entry = next;
         }
     }
     free(table);
@@ -101,13 +106,18 @@ _mem_table_hash(const char* s)
     return hash;
 }
 
-static mem_session_entry_t*
+/* Returns a pointer to the link that references the matching entry, so the
+ * caller can unlink it.  NULL when absent. */
+static mem_session_entry_t**
 _mem_table_lookup(mem_session_table_t* table, const char* session_id)
 {
-    uint32_t             hash = _mem_table_hash(session_id);
-    mem_session_entry_t* slot = &table->entries[hash % MEM_SESSION_BUCKETS];
-    if (slot->in_use && strcmp(slot->id, session_id) == 0) {
-        return slot;
+    uint32_t              hash = _mem_table_hash(session_id);
+    mem_session_entry_t** link = &table->buckets[hash % MEM_SESSION_BUCKETS];
+    while (*link) {
+        if (strcmp((*link)->id, session_id) == 0) {
+            return link;
+        }
+        link = &(*link)->next;
     }
     return NULL;
 }
@@ -120,13 +130,15 @@ _mem_table_get(mem_session_table_t* table, const char* session_id, char** out_da
     }
 
     csilk_mutex_lock(&table->lock);
-    mem_session_entry_t* slot = _mem_table_lookup(table, session_id);
-    if (slot && slot->in_use) {
-        int64_t now = time(NULL);
+    mem_session_entry_t** link = _mem_table_lookup(table, session_id);
+    if (link) {
+        mem_session_entry_t* slot = *link;
+        int64_t              now = time(NULL);
         if (slot->expire_at > 0 && now >= slot->expire_at) {
-            slot->in_use = 0;
+            *link = slot->next;
+            free(slot->id);
             free(slot->data);
-            slot->data = NULL;
+            free(slot);
             csilk_mutex_unlock(&table->lock);
             if (out_data) {
                 *out_data = NULL;
@@ -179,28 +191,43 @@ _mem_table_set(mem_session_table_t* table,
 
     csilk_mutex_lock(&table->lock);
 
-    uint32_t             hash = _mem_table_hash(session_id);
-    mem_session_entry_t* slot = &table->entries[hash % MEM_SESSION_BUCKETS];
+    mem_session_entry_t** link = _mem_table_lookup(table, session_id);
+    mem_session_entry_t*  slot = link ? *link : NULL;
 
-    if (slot->in_use && strcmp(slot->id, session_id) != 0) {
-        free(slot->data);
-        slot->data = NULL;
-    }
-
-    strncpy(slot->id, session_id, sizeof(slot->id) - 1);
-    slot->id[sizeof(slot->id) - 1] = '\0';
-    free(slot->data);
-    slot->data = malloc(len + 1);
-    if (!slot->data) {
-        slot->in_use = 0;
+    /* Allocate the payload before mutating an existing entry so an OOM keeps
+     * the previously stored value intact. */
+    char* copy = malloc(len + 1);
+    if (!copy) {
         csilk_mutex_unlock(&table->lock);
         return -1;
     }
-    memcpy(slot->data, data, len);
-    slot->data[len] = '\0';
+    memcpy(copy, data, len);
+    copy[len] = '\0';
+
+    if (!slot) {
+        slot = calloc(1, sizeof(*slot));
+        if (!slot) {
+            free(copy);
+            csilk_mutex_unlock(&table->lock);
+            return -1;
+        }
+        slot->id = strdup(session_id);
+        if (!slot->id) {
+            free(copy);
+            free(slot);
+            csilk_mutex_unlock(&table->lock);
+            return -1;
+        }
+        uint32_t idx = _mem_table_hash(session_id) % MEM_SESSION_BUCKETS;
+        slot->next = table->buckets[idx];
+        table->buckets[idx] = slot;
+    } else {
+        free(slot->data);
+    }
+
+    slot->data = copy;
     slot->len = len;
     slot->expire_at = (ttl_sec > 0) ? (int64_t)time(NULL) + ttl_sec : 0;
-    slot->in_use = 1;
 
     csilk_mutex_unlock(&table->lock);
     return 0;
@@ -214,11 +241,13 @@ _mem_table_del(mem_session_table_t* table, const char* session_id)
     }
 
     csilk_mutex_lock(&table->lock);
-    mem_session_entry_t* slot = _mem_table_lookup(table, session_id);
-    if (slot && slot->in_use) {
+    mem_session_entry_t** link = _mem_table_lookup(table, session_id);
+    if (link) {
+        mem_session_entry_t* slot = *link;
+        *link = slot->next;
+        free(slot->id);
         free(slot->data);
-        slot->data = NULL;
-        slot->in_use = 0;
+        free(slot);
     }
     csilk_mutex_unlock(&table->lock);
     return 0;
@@ -471,22 +500,16 @@ csilk_session_store_new_redis(const char* host, int port, const char* prefix)
     struct timeval tv = {5, 0};
     redisContext*  ctx = redisConnectWithTimeout(host ? host : "127.0.0.1", port ? port : 6379, tv);
     if (!ctx || ctx->err) {
+        CSILK_LOG_W("SessionStore(redis): connect to %s:%d failed: %s; returning NULL",
+                    host ? host : "127.0.0.1",
+                    port ? port : 6379,
+                    ctx ? ctx->errstr : "allocation failure");
         if (ctx) {
             redisFree(ctx);
         }
-        /* Degraded mode: no live Redis, but the store remains usable with
-         * no-op Redis ops so callers (and unit tests without a Redis service)
-         * still get a valid handle rather than NULL. get returns -1, set/del
-         * are no-ops — equivalent to the non-HAS_REDIS stubs. */
-        store->redis.redis_ctx = NULL;
-        store->ops = (csilk_session_store_ops_t){
-            .get = _redis_get,
-            .set = _redis_set,
-            .del = _redis_del,
-            .destroy = _redis_destroy,
-            .name = "redis",
-        };
-        return store;
+        csilk_mutex_destroy(&store->redis.lock);
+        free(store);
+        return NULL;
     }
 
     store->redis.redis_ctx = ctx;
@@ -500,76 +523,17 @@ csilk_session_store_new_redis(const char* host, int port, const char* prefix)
     };
     return store;
 }
-#else  /* !HAS_REDIS — fallback stubs */
-
-static int
-_redis_get(csilk_session_store_t* store, const char* session_id, char** out_data, size_t* out_len)
-{
-    (void)store;
-    (void)session_id;
-    if (out_data) {
-        *out_data = NULL;
-    }
-    if (out_len) {
-        *out_len = 0;
-    }
-    return -1;
-}
-
-static int
-_redis_set(csilk_session_store_t* store,
-           const char*            session_id,
-           const char*            data,
-           size_t                 len,
-           int32_t                ttl_sec)
-{
-    (void)store;
-    (void)session_id;
-    (void)data;
-    (void)len;
-    (void)ttl_sec;
-    return 0;
-}
-
-static int
-_redis_del(csilk_session_store_t* store, const char* session_id)
-{
-    (void)store;
-    (void)session_id;
-    return 0;
-}
-
-static void
-_redis_destroy(csilk_session_store_t* store)
-{
-    (void)store;
-}
+#else  /* !HAS_REDIS — fail closed: no hiredis, no Redis-backed store */
 
 csilk_session_store_t*
 csilk_session_store_new_redis(const char* host, int port, const char* prefix)
 {
-    (void)host;
-    (void)port;
-    if (!prefix || prefix[0] == '\0') {
-        prefix = "csilk:session:";
-    }
-
-    csilk_session_store_t* store = calloc(1, sizeof(csilk_session_store_t));
-    if (!store) {
-        return NULL;
-    }
-
-    snprintf(store->redis.prefix, sizeof(store->redis.prefix), "%s", prefix);
-    store->redis.redis_ctx = NULL;
-
-    store->ops = (csilk_session_store_ops_t){
-        .get = _redis_get,
-        .set = _redis_set,
-        .del = _redis_del,
-        .destroy = _redis_destroy,
-        .name = "redis",
-    };
-    return store;
+    (void)prefix;
+    CSILK_LOG_W("SessionStore(redis): hiredis support not compiled in "
+                "(HAS_REDIS undefined); cannot create store for %s:%d",
+                host ? host : "127.0.0.1",
+                port ? port : 6379);
+    return NULL;
 }
 #endif /* HAS_REDIS */
 

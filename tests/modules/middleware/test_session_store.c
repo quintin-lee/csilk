@@ -56,32 +56,32 @@ test_local_store(void)
 }
 
 static void
-test_redis_store_stubs(void)
+test_redis_store_fail_closed(void)
 {
-    printf("Testing Redis session store stubs...\n");
+    printf("Testing Redis session store fail-closed construction...\n");
 
     csilk_session_store_t* store = csilk_session_store_new_redis("127.0.0.1", 6379, "csilk:");
-    assert(store != NULL);
 
-    /* get returns -1 when no live Redis connection (stub or degraded real store) */
+    /* Without hiredis — or without a live Redis server — construction must
+     * fail closed instead of returning a store whose set/del silently lie. */
+    if (!store) {
+        printf("  (no Redis available: constructor returned NULL as expected)\n");
+        return;
+    }
+
+    /* A live Redis is reachable: exercise the real round-trip. */
     char*  data = NULL;
     size_t len = 0;
     assert(csilk_session_store_get(store, "sess-1", &data, &len) == -1);
-
-#if !HAS_REDIS
-    /* Pure stubs (no hiredis) treat set/del as no-ops returning 0. */
-    assert(csilk_session_store_set(store, "sess-1", "v", 1, 3600) == 0);
+    assert(csilk_session_store_set(store, "sess-1", "value", 5, 60) == 0);
+    assert(csilk_session_store_get(store, "sess-1", &data, &len) == 0);
+    assert(len == 5 && data != NULL && strcmp(data, "value") == 0);
+    free(data);
     assert(csilk_session_store_del(store, "sess-1") == 0);
-#else
-    /* Real store degraded without a live Redis: set/del report failure (-1),
-     * which is the correct semantics — do not assert no-op 0 here. */
-    (void)csilk_session_store_set(store, "sess-1", "v", 1, 3600);
-    (void)csilk_session_store_del(store, "sess-1");
-#endif
 
     csilk_session_store_destroy(store);
 
-    printf("test_redis_store_stubs: PASS\n");
+    printf("test_redis_store_fail_closed: PASS\n");
 }
 
 static void
@@ -176,11 +176,72 @@ test_ttl_expiry(void)
     printf("test_ttl_expiry: PASS\n");
 }
 
+/* Hash buckets must chain: storing more sessions than buckets (256) must not
+ * evict entries that collide on the same bucket. */
+static void
+test_local_store_many_sessions(void)
+{
+    printf("Testing local session store with > bucket-count sessions...\n");
+
+    csilk_session_store_t* store = csilk_session_store_new_local();
+    assert(store != NULL);
+
+    enum { N = 1000 };
+    char id[32];
+    char val[32];
+    for (int i = 0; i < N; i++) {
+        snprintf(id, sizeof(id), "session-%d", i);
+        snprintf(val, sizeof(val), "value-%d", i);
+        assert(csilk_session_store_set(store, id, val, strlen(val), 0) == 0);
+    }
+
+    char*  data = NULL;
+    size_t len = 0;
+    for (int i = 0; i < N; i++) {
+        snprintf(id, sizeof(id), "session-%d", i);
+        snprintf(val, sizeof(val), "value-%d", i);
+        data = NULL;
+        len = 0;
+        assert(csilk_session_store_get(store, id, &data, &len) == 0);
+        assert(data != NULL);
+        assert(len == strlen(val));
+        assert(strcmp(data, val) == 0);
+        free(data);
+    }
+
+    /* Long IDs must round-trip untruncated. */
+    char long_id[200];
+    memset(long_id, 'x', sizeof(long_id) - 1);
+    long_id[sizeof(long_id) - 1] = '\0';
+    assert(csilk_session_store_set(store, long_id, "long", 4, 0) == 0);
+    data = NULL;
+    assert(csilk_session_store_get(store, long_id, &data, &len) == 0);
+    assert(data != NULL && len == 4 && memcmp(data, "long", 4) == 0);
+    free(data);
+
+    /* Overwrite replaces the previous value in place. */
+    assert(csilk_session_store_set(store, "session-0", "updated", 7, 0) == 0);
+    data = NULL;
+    assert(csilk_session_store_get(store, "session-0", &data, &len) == 0);
+    assert(data != NULL && strcmp(data, "updated") == 0);
+    free(data);
+
+    for (int i = 0; i < N; i++) {
+        snprintf(id, sizeof(id), "session-%d", i);
+        assert(csilk_session_store_del(store, id) == 0);
+    }
+
+    csilk_session_store_destroy(store);
+
+    printf("test_local_store_many_sessions: PASS\n");
+}
+
 int
 main(void)
 {
     test_local_store();
-    test_redis_store_stubs();
+    test_local_store_many_sessions();
+    test_redis_store_fail_closed();
     test_mq_store();
     test_ttl_expiry();
     printf("All session store tests passed successfully!\n");
