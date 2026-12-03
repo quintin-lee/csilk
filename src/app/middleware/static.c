@@ -218,6 +218,22 @@ contains_path_traversal(const char* path)
     return 0;
 }
 
+/**
+ * @brief Copy a path into a fixed buffer, rejecting truncation.
+ *
+ * @return 0 on success, -1 if @p src does not fit in @p cap (including NUL).
+ */
+static int
+copy_path(char* dst, size_t cap, const char* src)
+{
+    size_t len = strlen(src);
+    if (len >= cap) {
+        return -1;
+    }
+    memcpy(dst, src, len + 1);
+    return 0;
+}
+
 static void
 static_work_cb(csilk_io_work_t* req)
 {
@@ -411,20 +427,38 @@ csilk_static(csilk_ctx_t* c, const char* root_dir)
     }
     data->ctx = c;
     data->fd = -1;
-    strncpy(data->root_dir, root_dir, sizeof(data->root_dir) - 1);
+    if (copy_path(data->root_dir, sizeof(data->root_dir), root_dir) != 0) {
+        CSILK_LOG_E("Static: root path exceeds %zu bytes", sizeof(data->root_dir) - 1);
+        free(data);
+        csilk_string(c, CSILK_STATUS_INTERNAL_SERVER_ERROR, "Static root path too long");
+        _csilk_send_response(c);
+        return;
+    }
 
     const char* prefix = (const char*)csilk_get(c, "static_prefix");
-    if (prefix) {
-        strncpy(data->prefix, prefix, sizeof(data->prefix) - 1);
+    if (prefix && copy_path(data->prefix, sizeof(data->prefix), prefix) != 0) {
+        CSILK_LOG_E("Static: prefix exceeds %zu bytes", sizeof(data->prefix) - 1);
+        free(data);
+        csilk_string(c, CSILK_STATUS_INTERNAL_SERVER_ERROR, "Static prefix too long");
+        _csilk_send_response(c);
+        return;
     }
     const char* path = csilk_get_path(c);
-    if (path) {
-        strncpy(data->request_path, path, sizeof(data->request_path) - 1);
+    if (path && copy_path(data->request_path, sizeof(data->request_path), path) != 0) {
+        free(data);
+        csilk_string(c, CSILK_STATUS_URI_TOO_LONG, "URI Too Long");
+        _csilk_send_response(c);
+        return;
     }
     const char* range = csilk_get_header(c, "Range");
     if (range) {
         data->has_range = true;
-        strncpy(data->range_header, range, sizeof(data->range_header) - 1);
+        if (copy_path(data->range_header, sizeof(data->range_header), range) != 0) {
+            free(data);
+            csilk_string(c, CSILK_STATUS_RANGE_NOT_SATISFIABLE, "Range Not Satisfiable");
+            _csilk_send_response(c);
+            return;
+        }
     }
 
     csilk_ctx_set_async(c, 1);
@@ -458,12 +492,23 @@ csilk_file(csilk_ctx_t* c, const char* file_path)
     data->ctx = c;
     data->fd = -1;
     data->is_file_mode = true;
-    strncpy(data->root_dir, file_path, sizeof(data->root_dir) - 1);
+    if (copy_path(data->root_dir, sizeof(data->root_dir), file_path) != 0) {
+        CSILK_LOG_E("Static: file path exceeds %zu bytes", sizeof(data->root_dir) - 1);
+        free(data);
+        csilk_string(c, CSILK_STATUS_INTERNAL_SERVER_ERROR, "File path too long");
+        _csilk_send_response(c);
+        return;
+    }
 
     const char* range = csilk_get_header(c, "Range");
     if (range) {
         data->has_range = true;
-        strncpy(data->range_header, range, sizeof(data->range_header) - 1);
+        if (copy_path(data->range_header, sizeof(data->range_header), range) != 0) {
+            free(data);
+            csilk_string(c, CSILK_STATUS_RANGE_NOT_SATISFIABLE, "Range Not Satisfiable");
+            _csilk_send_response(c);
+            return;
+        }
     }
 
     csilk_ctx_set_async(c, 1);
