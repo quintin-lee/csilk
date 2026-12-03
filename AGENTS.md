@@ -127,34 +127,24 @@ db-drivers    ──→ bundled optional DB driver package (see contrib/db-drive
 
 ### Module manifest (single source of truth)
 
-`cmake/modules.manifest` enumerates the 4 Web Core layers (`core`) and the 5 optional domain modules (`supported`) as 12 pipe-separated columns: option, target, alias, `.pc`, `CSILK_HAS_*` guard, umbrella header, source list, `tier`, then four policy thresholds — `ext_runtime` (`none|curl|db|ngtcp2|wamr|mixed`), `api_budget` (max exported `csilk_*` symbols), `coupling_max` (max distinct optional modules included), and `test_ratio_floor` (min tests/src LOC ratio). `cmake/manifest.cmake` parses it into CMake lists; `cmake/install.cmake` derives generated `.pc` files and `CSILK_HAS_*` CFLAGS from it; `scripts/check_tier_gates.sh` measures actual values against the thresholds (core layers use `n/a|0|0|0.00` and are exempt). These are enforced budgets, not snapshots — raising one requires an intentional, reviewed change. Adding/removing a module means editing the manifest first, then running `scripts/check_module_manifest.sh` and `scripts/check_tier_gates.sh`.
+`cmake/modules.manifest` lists the 4 Web Core layers (`core`) and 5 optional modules (`supported`) in 12 pipe-separated columns: option, target, alias, `.pc`, `CSILK_HAS_*` guard, umbrella header, source list, `tier`, then policy thresholds `ext_runtime`, `api_budget`, `coupling_max`, `test_ratio_floor` (core layers use `n/a|0|0|0.00` and are exempt). `cmake/manifest.cmake` parses it; `cmake/install.cmake` derives `.pc` files and `CSILK_HAS_*` CFLAGS; `scripts/check_tier_gates.sh` measures actuals against the thresholds. These are enforced budgets — raising one requires an intentional, reviewed change. Add/remove a module by editing the manifest first, then run `check_module_manifest.sh` and `check_tier_gates.sh`.
 
 Optional-module options in `cmake/options.cmake`: `CSILK_ENABLE_DB`, `CSILK_ENABLE_MQ`, `CSILK_ENABLE_OBSERVABILITY`, `CSILK_ENABLE_MIDDLEWARE`, `CSILK_ENABLE_OPENAPI`. `CSILK_BUILD_FULL` is a deprecated alias for `CSILK_BUILD_STABLE`.
 
 ### Key directories
 
-| Path | Purpose |
+| Path | Contents |
 |---|---|
-| `src/base/` | `csilk_base` layer: arena, bounded buffer, KV store, header_map, url, ssrf, ext_registry, logger, JSON (`json/`), crypto (`crypto/`), reflection (`reflection/`) |
-| `src/runtime/` | `csilk_runtime` layer: YAML config & secret provider (`config/`), router trie & SIMD (`router/`), server RCU/driver/conn state (`server/`), plugin loader (`plugin/`), optional `io_uring` loop (`uring/`), `ctx_defer.c` |
-| `src/http/` | `csilk_http` layer: worker/connection/server lifecycle & H3 transport SPI (`server/`), request context/query/recovery/response (`ctx/`), HTTP/1.1 (`h1/`), HTTP/2 (`h2/`), TLS (`tls/`), WebSocket (`ws/`) |
-| `src/app/` | `csilk_app` layer: high-level app API, groups, routes, and core middleware (`middleware/`: cors, gzip, jwt, logger, metrics, multipart, request_id, security_headers, sse, static, validate) |
-| `src/internal/` | Internal-only headers (`ctx_internal`, `srv_internal`, `srv_impl`, `obs_registry`, `ext_registry`, `json_ops`, `gzip_internal`, `pool_stats`) not exposed in `include/` |
-| `src/testing/` | Test-only support helpers (`test_utils.c`), excluded from production libraries |
-| `src/modules/db/` | *(Optional `CSILK_ENABLE_DB`)* SQLite, MySQL, PostgreSQL, Redis, MongoDB drivers, prepared statements, savepoint scope, migrations |
-| `src/modules/mq/` | *(Optional `CSILK_ENABLE_MQ`)* MQ core/pubsub/async WAL (`mq_wal_async.c`) |
-| `src/modules/observability/` | *(Optional `CSILK_ENABLE_OBSERVABILITY`)* OTLP exporter/trace, CPU flame graph (`flamegraph.c`), Admin/APM dashboard (`admin.c`) |
-| `src/modules/middleware/` | *(Optional `CSILK_ENABLE_MIDDLEWARE`)* auth, circuit breaker, csrf, ratelimit, session/session_store, waf |
-| `src/modules/openapi/` | *(Optional `CSILK_ENABLE_OPENAPI`)* OpenAPI 3.0 generation (`openapi_gen.c`) and Swagger UI serving (`swagger_serve.c`) |
-| `contrib/` | Standalone packages: `ai`, `db-drivers`, `grpc`, `http3`, `mcp`, `permission`, `raft`, `vector`, `wasm`, `workflow`, and deprecated `python` wrappers; see [`contrib/README.md`](contrib/README.md) |
-| `include/csilk/` | Public headers mirroring src/ layout (opaque handles only); root `include/csilk.h` → `include/csilk/csilk.h` umbrella shim |
-| `fuzz/` | libFuzzer harnesses: fuzz_test, fuzz_url, fuzz_yaml, fuzz_headers, fuzz_h2, fuzz_websocket, fuzz_sql_rewrite + corpus + dict |
-| `tests/` | Unit, integration, stress, and property-based tests (Web Core under `core/`, `app/`, `middleware/`, `protocols/`, `crypto/`, `security/`, `reflection/`; optional modules under `modules/`) |
-| `python/` | CFFI/ctypes bindings + setup.py + Python unit tests |
-| `examples/` | Example apps: basic, database, websocket, middleware, advanced |
-| `cmake/` | CMake modules: targets, sources, tests, options, dependencies, tooling, install, examples |
-| `docs/` | English (`en/`) and Chinese (`zh-CN/`) docs, superpowers guide, doxy headers |
-| `share/` | Swagger UI assets, embedded APM dashboard HTML |
+| `src/base/` | `csilk_base`: arena, bounded buffer, KV, header_map, url, ssrf, ext_registry, logger, JSON, crypto, reflection |
+| `src/runtime/` | `csilk_runtime`: YAML config & secret provider, router trie & SIMD, server RCU/conn state, plugin loader, optional io_uring |
+| `src/http/` | `csilk_http`: worker/connection/server lifecycle, H3 transport SPI, ctx/query/recovery/response, h1, h2, tls, ws |
+| `src/app/` | `csilk_app`: app builder, groups, routes, core middleware (cors, gzip, jwt, logger, metrics, multipart, request_id, security_headers, sse, static, validate) |
+| `src/internal/` | Private headers (`*_internal.h`, `ext_registry.h`, `obs_registry.h`) — never exposed in `include/` |
+| `src/modules/{db,mq,observability,middleware,openapi}/` | Optional `CSILK_ENABLE_*` domain modules |
+| `src/testing/` | Test-only helpers, excluded from production libraries |
+| `contrib/` | Standalone packages (see [`contrib/README.md`](contrib/README.md)) |
+| `include/csilk/` | Public opaque API mirroring the layer layout; root `include/csilk.h` is the only legacy forwarding shim |
+| `tests/`, `fuzz/`, `examples/`, `python/`, `share/`, `docs/` | Tests, fuzzers, examples, bindings, runtime assets, docs |
 
 ## Development Workflow
 
@@ -194,7 +184,6 @@ ctest --test-dir build -R test_integration --output-on-failure
 - **Always run tests via `ctest`** — never `make test` and never invoke test executables directly.
 - **Timeout-sensitive tests** (configured in `CMakeLists.txt`): `test_timeout` 10s; `test_multi_worker` and `test_mq_concurrent` 30s; `test_ws_concurrent` and `test_sse_concurrent` 15s; `test_cmake_package_target_split` 180s. Pass explicit `--timeout` budgets on CTest invocations.
 - **OOM/deterministic tests**: wrap hash-equality assertions in `#ifdef TEST_OOM`; enable with `-DENABLE_OOM_TEST=ON`.
-- Test groups in `cmake/tests.cmake`: core, app, middleware, optional middleware module, protocols, OpenAPI, security, DB/data, reflection, messaging, observability, and the integration family (`test_integration`, `test_sse_integration`, `test_session_integration`, `test_middleware_chain_integration`, `test_openapi_integration`, `test_admin_integration`).
 
 ### Sanitizers & instrumented builds
 
@@ -212,21 +201,7 @@ cmake -B build -S . -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Debug \
   -DUSE_COVERAGE=ON -DENABLE_OOM_TEST=OFF
 ```
 
-Runtime flags to mirror CI (suppression files live under `cmake/`):
-
-```bash
-# ASAN
-ASAN_OPTIONS="detect_leaks=1:symbolize=1:abort_on_error=1" \
-LSAN_OPTIONS="suppressions=$PWD/cmake/.lsan-suppressions" \
-  ctest --test-dir build -E test_integration --output-on-failure
-
-# TSAN
-TSAN_OPTIONS="halt_on_error=1:print_suppressions=0:suppressions=$PWD/cmake/.tsan-suppressions" \
-  ctest --test-dir build -E test_integration --output-on-failure
-
-# Coverage post-run
-gcovr -r build --filter src/   # excludes flamegraph.c, redis_storage.c, workflow_debug.c
-```
+CI runtime flags (`ASAN_OPTIONS`/`LSAN_OPTIONS`, `TSAN_OPTIONS`, and the post-run `gcovr` filter) are listed under [Sanitizers](CONTRIBUTING.md#sanitizers).
 
 ### io_uring backends (Linux)
 
@@ -251,32 +226,21 @@ UV_USE_IO_URING=1 ctest --test-dir build --output-on-failure
 
 ### Fuzzing
 
-- **Build**: Core harnesses (`fuzz_test fuzz_yaml fuzz_url fuzz_headers fuzz_h2 fuzz_websocket`) build in Core-Only mode; `fuzz_sql_rewrite` requires `-DCSILK_BUILD_STABLE=ON` (or `CSILK_ENABLE_DB`) plus `clang-19` + ASAN. `fuzz_raft_rpc`, `fuzz_mcp`, `fuzz_h3`, and `fuzz_wasm` live under their `contrib/` packages.
-
-```bash
-cmake -B build -S . -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-19 \
-  -DUSE_ASAN=ON -DUSE_FUZZER=ON
-cmake --build build --target fuzz_test fuzz_yaml fuzz_url fuzz_headers fuzz_h2 fuzz_websocket fuzz_sql_rewrite
-```
-
-- **Run**: `./fuzz_test -max_total_time=120 -dict=fuzz/fuzz.dict fuzz/corpus/fuzz_test` (and likewise for other harnesses).
-- **Add corpus**: seed corpora live in `fuzz/corpus/<name>/`; dictionary at `fuzz/fuzz.dict`.
+Core harnesses (`fuzz_test fuzz_yaml fuzz_url fuzz_headers fuzz_h2 fuzz_websocket`) build in Core-Only mode; `fuzz_sql_rewrite` needs `-DCSILK_BUILD_STABLE=ON` (or `CSILK_ENABLE_DB`) + clang-19 + ASAN. Build with `-DCMAKE_C_COMPILER=clang-19 -DUSE_ASAN=ON -DUSE_FUZZER=ON`, then run e.g. `./fuzz_test -max_total_time=120 -dict=fuzz/fuzz.dict fuzz/corpus/fuzz_test`. Seed corpora live in `fuzz/corpus/<name>/`; dictionary at `fuzz/fuzz.dict`. `fuzz_raft_rpc`, `fuzz_mcp`, `fuzz_h3`, `fuzz_wasm` live under their `contrib/` packages.
 
 ### Lint, format & pre-commit gates
 
 ```bash
-cmake --build build_full --target check-format             # dry-run; fails on mismatch
-cmake --build build_full --target format                   # apply clang-format in-place
-cmake --build build_full --target tidy                     # clang-tidy (WarningsAsErrors)
-bash ./scripts/check_sync_primitives.sh                    # ban raw pthread_* in src/
-bash ./scripts/check_abi_compatibility.sh build_full/libcsilk.so  # SOVERSION 4 symbol gate
-./scripts/check_version_sync.sh                            # CMake version ↔ git tag
-python3 scripts/check_mermaid.py .                         # validate Mermaid blocks
+cmake --build build_full --target check-format   # dry-run; fails on mismatch
+cmake --build build_full --target format         # apply clang-format in-place
+cmake --build build_full --target tidy           # clang-tidy (WarningsAsErrors)
+bash ./scripts/check_sync_primitives.sh
+bash ./scripts/check_abi_compatibility.sh build_full/libcsilk.so
+./scripts/check_version_sync.sh
+python3 scripts/check_mermaid.py .
 ```
 
-`clang-format` is applied (via `cmake/format.cmake`, `GLOB_RECURSE`) to `src/**`, `include/**`, `tests/**`, and `examples/**`. `.clang-format` enforces LLVM base, 4-space indentation, 100-column limit, `PointerAlignment: Left`, `BreakBeforeBraces: Linux`, `InsertBraces: true`, and `AlwaysBreakAfterReturnType: AllDefinitions`. Run `format` before committing — every modified or new C/H file must match.
-
-Before committing, also run `check-format`, `check_sync_primitives.sh`, `check_abi_compatibility.sh build_full/libcsilk.so`, `cmake --build build_full --target check-layer-deps`, `check_module_manifest.sh`, `check_tier_gates.sh`, `check_docs_paths.py`, `check_version_sync.sh`, and `check_mermaid.py`, and confirm `ldd build_core/libcsilk.so` has zero `sqlite`/`curl` dependencies. When adding a public `csilk_*` symbol, regenerate the frozen baseline with `bash ./scripts/check_abi_compatibility.sh --update-baseline build_full/libcsilk.so` and commit the diff with the API change. When a source file moves, run `python3 scripts/check_docs_paths.py --fix` to rewrite documentation references (explicit mappings live in `docs/legacy_paths.map`).
+Run `format` before committing — every modified/new C/H file must match `.clang-format`. Adding a public `csilk_*` symbol requires regenerating `cmake/abi_baseline_symbols.txt` via `check_abi_compatibility.sh --update-baseline` and committing the diff. Moving a source file requires `check_docs_paths.py --fix`. The full pre-commit gate list (`check-format`, `check-layer-deps`, `check_module_manifest.sh`, `check_tier_gates.sh`, `check_docs_paths.py`, zero-sqlite/curl `ldd`) is in [`CONTRIBUTING.md`](CONTRIBUTING.md#pre-commit-gates).
 
 ### Version management
 
@@ -286,9 +250,7 @@ Before committing, also run `check-format`, `check_sync_primitives.sh`, `check_a
 
 ### Python bindings
 
-- **Build the full shared lib first**: `cmake --build build_full --target csilk_shared` (the bindings map full optional C symbols).
-- **Run the CI scripts**: export `LIBCSILK_PATH=$PWD/build_full/libcsilk.so` and `PYTHONPATH=$PWD/python`, then run `test_csilk.py`, `test_abi_layout.py` (with `CSILK_ABI_PROBE_BIN="$PWD/build_full/test_python_abi" CSILK_REQUIRE_ABI_PROBE=1`), `test_middleware_bindings.py`, `test_test_context_compat.py`, and `test_asyncio_support.py` under `python/tests/`.
-- **Package**: `python/setup.py` drives PyPI wheel generation.
+Build the full shared lib (`cmake --build build_full --target csilk_shared`) before running the bindings; exact CI commands are in [`CONTRIBUTING.md`](CONTRIBUTING.md#python-bindings).
 
 ### Git & commit convention
 
@@ -323,8 +285,6 @@ Types with emojis: `feat ✨`, `fix 🐛`, `docs 📝`, `style 🎨`, `refactor 
 - **All `#include` directives** must appear at the top of the file, before any function definition or global variable declaration. Conditional includes (`#ifdef HAS_X` → `#include <x.h>`) are allowed only within the top include block, before the first function body.
 - **All global/file-scope `static` declarations** (including `static _Thread_local`, `static _Atomic`, and `static const` tables/arrays) must go in the top declaration block — after includes and typedefs but **before** the first function definition (including `static inline` functions). Do not sprinkle static variables between or after function bodies.
 - **Exception**: an `#include` inside a top-level `#ifdef` guard that protects an entire function group (e.g. `#ifdef CSILK_HAS_NGTCP2 … #endif` wrapping multiple function bodies) is permissible when the guarded functions use types from that header; move the include into the top block if no guarded function exists.
-
-**Rationale**: consistent placement enables fast IDE/clangd navigation, surfaces the file's global state for review, prevents ODR issues from late declarations, and keeps diffs clean (new globals appear at the top).
 
 ### Async & threading
 
@@ -381,9 +341,9 @@ Types with emojis: `feat ✨`, `fix 🐛`, `docs 📝`, `style 🎨`, `refactor 
 
 ### Honest implementation & fail-closed
 
-- **No fake drivers or stub toggles**: simulated `dpdk_pmd`, fake eBPF `xdp_waf`, simulated `llama.c`, dead `quic_vtable`, dead `csilk_h3_listener_*`, `af_xdp` simulation rings (`sim_fr_*`/`sim_cr_*`), `wasm` simulated execution/fuel stubs, fake WASI stdout stubs, and `CSILK_ENABLE_EXPERIMENTAL_STUBS` have been removed. Every public driver/middleware entrypoint must represent real functionality (`session_store` uses a real TTL in-memory hash table; `io_uring` `csilk_io_fs_event_*` uses Linux `inotify`) or explicitly report capability absence.
-- **Fail closed on absent runtimes**: optional native integrations (WASM via `CSILK_ENABLE_WASM` + WAMR, HTTP/3 via `CSILK_HAS_NGTCP2`/`nghttp3`, optional MySQL/PG/Redis/MongoDB DB drivers) must set `errno = ENOTSUP` (or the OS socket errno) and return `-1` / `nullptr` when unconfigured or unavailable. AF_XDP/DPDK bypass and `HAS_WAMR` no longer exist.
-- **No parallel duplicate subsystems**: place shared WAL durability, scan, and async group-commit helpers in `src/modules/mq/mq_wal_async.h`/`.c` (used by MQ, Raft, and Workflow); outbound `libcurl` init/streaming helpers in `contrib/ai/src/common/curl_common.h`; keep the unified name→vtable extension registry in `src/internal/ext_registry.h` / `src/base/ext_registry.c` (backing `obs_registry`, `service_locator`, and `tool_registry`); keep both fixed and sliding rate-limiters in `src/modules/middleware/ratelimit.c`; unify `session_store.c` local/MQ in-memory tables; keep one umbrella header `include/csilk/csilk.h` (with `CSILK_HAS_*` guards) plus its single root forwarding shim `include/csilk.h`; and keep dynamic WAF rules/filtering (`csilk_waf_filter_*`) unified in `src/modules/middleware/waf.c`. All other legacy per-module forwarding headers were removed in SOVERSION 3.
+- **No stubs or fake drivers**: every public entrypoint must do real work (e.g. `session_store` = real TTL hash table; `io_uring` fs events = `inotify`) or explicitly report capability absence.
+- **Fail closed when a runtime is missing**: optional native integrations (WASM/WAMR, HTTP/3 via `CSILK_HAS_NGTCP2`/`nghttp3`, optional MySQL/PG/Redis/Mongo drivers) set `errno = ENOTSUP` (or the OS socket errno) and return `-1` / `nullptr`.
+- **No duplicated subsystems**: shared WAL/scan/group-commit → `src/modules/mq/mq_wal_async.{h,c}` (MQ/Raft/Workflow); outbound libcurl helpers → `contrib/ai/src/common/curl_common.h`; unified extension registry → `src/internal/ext_registry.{h,c}` (backing `obs_registry`, `service_locator`, `tool_registry`); fixed+sliding rate limiters → `ratelimit.c`; one umbrella header `include/csilk/csilk.h` (+ root shim `include/csilk.h`); WAF rules → `src/modules/middleware/waf.c`.
 
 ### Per-server isolation, security & hot path
 
@@ -402,69 +362,27 @@ Types with emojis: `feat ✨`, `fix 🐛`, `docs 📝`, `style 🎨`, `refactor 
 
 ## Reference
 
-### Important files
+### Non-obvious files & gates
 
-| Path | Role |
+| Path | Why it matters |
 |---|---|
-| `CMakeLists.txt` | Top-level orchestrator; pulls in `cmake/*.cmake` modules |
-| `cmake/modules.manifest` | Single source of truth for the module set (parsed by `cmake/manifest.cmake`, enforced by `scripts/check_module_manifest.sh`) |
-| `cmake/manifest.cmake` | Parses `modules.manifest` into parallel `CSILK_MANIFEST_*` CMake lists |
-| `cmake/abi_variant_symbols.txt` | Build-variant-only exports (e.g. `TEST_OOM` hooks) exempt from the frozen ABI baseline |
-| `scripts/check_module_manifest.sh` | Validates all derived module sites and tier defaults against `cmake/modules.manifest` |
-| `scripts/check_tier_gates.sh` | Enforces per-tier minimum test counts (T2 ≥ 2), line-coverage gates (Global ≥ 74%, T1 ≥ 75%, T2 ≥ 70%), the manifest's four metadata thresholds, and structural file budgets (`sys_io.h` ≤ 750 lines / ≤ 20 static inline, `db.c` ≤ 900 lines) |
-| `scripts/check_layer_deps.py` | Verifies real symbol dependencies match declared CMake links and that the link graph is acyclic |
-| `scripts/check_docs_paths.py` | CI gate scanning Markdown for stale `src/` / `include/` references; `--fix` applies `docs/legacy_paths.map` |
-| `docs/legacy_paths.map` | Explicit legacy→current source path overrides for the docs path gate |
-| `cmake/options.cmake` | Single source of truth for version (`CSILK_VERSION_MAJOR/MINOR/PATCH`) and build options |
-| `cmake/targets.cmake` | All library/executable target definitions + alias setup |
-| `cmake/sources.cmake` | Source file lists per modular target |
-| `cmake/tests.cmake` | Test executable registration + per-module grouping |
-| `cmake/tooling.cmake` | clang-format, clang-tidy, doxygen, coverage targets |
-| `cmake/install.cmake` | `make install` rules, CMake package config, pkg-config `.pc` files, CPack |
-| `cmake/format.cmake` | clang-format file-glob and apply logic |
-| `cmake/.lsan-suppressions` | Leak-suppress rules used by CI ASAN runs |
-| `cmake/.tsan-suppressions` | Race-suppress rules used by CI TSAN runs |
-| `.clang-tidy` | Suppressed false positives (blowfish uninitialized assign) |
-| `.clang-format` | Formatter config applied project-wide |
-| `.gcovr` | Coverage report exclusions |
-| `include/csilk.h` | Root umbrella forwarding shim (the only retained legacy forwarding header); includes `csilk/csilk.h` |
-| `include/csilk/version.h.in` | Version string header template |
-| `src/runtime/server/connection_state.c`, `src/http/server/connection_{close,io,pool,timer}.c` | Core connection state machine; handles pool, lifecycle, generation tags, I/O |
-| `src/http/server/server_lifecycle.c` | Server startup, RCU router swap, driver injection, teardown hook registry |
-| `src/http/server/server_shutdown.c` | Ordered teardown path |
-| `src/app/middleware/jwt.c` | JWT HS256 middleware + validation policies |
-| `src/modules/middleware/waf.c` | Dynamic WAF filter (`csilk_waf_filter_*`) + pattern/IP rules |
-| `src/modules/db/` | Database abstraction + SQLite/MySQL/PQ/Redis/Mongo drivers |
-| `contrib/vector/src/vector_hnsw.c` | HNSW skip-graph index with AVX2 SIMD distance kernels |
-| `src/base/reflection/reflect.c` | Reflection marshal/unmarshal for struct↔JSON binding |
-| `cmake/libcsilk.map` | Linker version script enforcing pure `csilk_*` symbol exports |
-| `cmake/abi_baseline_symbols.txt` | Full-build exported symbol baseline (SOVERSION 4) |
-| `scripts/check_abi_compatibility.sh` | Automated ABI export whitelist & baseline checker |
-| `scripts/check_sync_primitives.sh` | Enforces `csilk/core/sync.h` usage (bans raw `pthread_*` in `src/`) |
-| `scripts/check_version_sync.sh` | Verifies CMake version matches git tag; `--expected <ver>` for release validation |
-| `scripts/csilkskel` | Interactive project scaffold generator (C API + CMake + test skeleton) |
-| `scripts/tag-release.sh` | Bumps version across all 18 locations |
-| `scripts/profile.sh` | CPU profiler harness (perf, flamegraph) |
-| `scripts/run_benchmarks.sh` | Benchmark runner; compares against prior results via `compare_benchmarks.py` |
-| `scripts/generate-sdk.py` | TypeScript/Python SDK generator from OpenAPI spec (`--url` or `--file`, `--lang typescript\|python\|both`) |
-| `scripts/setup_bench_tools.sh` | Benchmark toolchain installer |
-| `contrib/build_all.sh` | Builds all standalone `contrib/` packages against an install prefix |
-| `fuzz/fuzz.dict` | libFuzzer dictionary for fuzz_test and fuzz_headers harnesses |
-| `fuzz/corpus/` | Seed corpora for each fuzzer |
-| `share/csilk/apm_ui.html` | Embedded single-page Web APM dashboard served at `/admin/apm` |
-| `share/swagger-ui/` | Swagger UI assets served at `/swagger` |
-| `docs/en/`, `docs/zh-CN/` | English / Chinese documentation (getting-started, architecture, design, performance-tuning, troubleshooting, user-manual, contributing) |
+| `cmake/options.cmake` | Version SSOT (`CSILK_VERSION_*`) + build options |
+| `cmake/modules.manifest` | Module-set SSOT (parsed by `cmake/manifest.cmake`) |
+| `cmake/libcsilk.map` | Export whitelist — only `csilk_*` may be exported |
+| `cmake/abi_baseline_symbols.txt` | Frozen SOVERSION 4 export baseline |
+| `cmake/abi_variant_symbols.txt` | Build-variant-only exports (e.g. `TEST_OOM` hooks) exempt from the baseline |
+| `cmake/.lsan-suppressions`, `cmake/.tsan-suppressions` | Sanitizer suppressions used by CI |
+| `docs/legacy_paths.map` | Legacy→current path overrides for the docs-path gate |
+
+CI gates and their exact invocations are catalogued under [Pre-commit gates](CONTRIBUTING.md#pre-commit-gates).
 
 ### Runtime & tooling preferences
 
-- **CMake** ≥ 3.24 recommended (`LINK_GROUP:RESCAN` support; 3.11+ fallback works for sequential linking); no other build backend is supported.
-- **ccache** is auto-detected and used as the compiler launcher if available.
-- **Web Core system dependencies**: `libyaml-dev`, `libssl-dev` (≥ 1.1.1), `zlib1g-dev`, `libuv1-dev` (or `liburing` via FetchContent).
-- **Optional module dependencies**: `libsqlite3-dev` (`CSILK_ENABLE_DB`), `libcurl4-openssl-dev` (≥ 7.80.0, for `contrib/` AI/vector/MCP packages), plus optional `libpq-dev`, `libmysqlclient-dev`, `hiredis`, `libmongoc` per DB driver.
-- **Auto-fetched** via FetchContent: `yyjson`, plus `liburing` (when `CSILK_USE_URING=ON`) and fallback `llhttp`/`nghttp2`/`ngtcp2`/`nghttp3`/`wamr` when not found on the system.
-- **Compiler**: Clang 19+ is the default; GCC 13+ is used for coverage jobs. Apple Clang and MSVC are rejected.
-- **Shared libs**: `.so` on Linux (SOVERSION 4), `.dylib` on macOS. Always built alongside `.a` when `CSILK_BUILD_SHARED=ON`.
+- **CMake** ≥ 3.24 recommended (3.11+ fallback works); no other build backend. **ccache** auto-detected as compiler launcher.
+- **Compiler**: Clang 19+ default; GCC 13+ for coverage. Apple Clang and MSVC are rejected.
+- **Shared libs**: `.so` on Linux (SOVERSION 4), `.dylib` on macOS; always built alongside `.a` when `CSILK_BUILD_SHARED=ON`.
 - **pkg-config**: `pkg-config --cflags --libs csilk` works after install (reflecting enabled modules).
+- System/optional dependency lists and FetchContent fallbacks: see [`CONTRIBUTING.md`](CONTRIBUTING.md#prerequisites).
 
 ### Testing & QA
 
@@ -472,27 +390,12 @@ Types with emojis: `feat ✨`, `fix 🐛`, `docs 📝`, `style 🎨`, `refactor 
 
 | Category | Filter | Timeout | Notes |
 |---|---|---|---|
-| Unit (core, app, middleware, protocols, security, drivers, reflection, messaging) | `-E test_integration` | 10s–60s | Core property tests (crypto, bcrypt, UUID) use `/dev/urandom` salts — assert-hash tests are `#ifdef TEST_OOM`-guarded |
-| Integration | `-R test_integration` | 30s | Live HTTP server fixture; also SSE, session, middleware-chain, OpenAPI, admin |
+| Unit (core, app, middleware, protocols, security, drivers, reflection, messaging) | `-E test_integration` | 10s–60s | Crypto/bcrypt/UUID property tests use `/dev/urandom` salts — assert-hash tests are `#ifdef TEST_OOM`-guarded |
+| Integration | `-R test_integration` | 30s | Live HTTP fixture; also SSE, session, middleware-chain, OpenAPI, admin |
 | Stress | `test_*_stress` | 30–60s | Multi-worker, RCU reader storm, hot-reload ramp |
-| Package smoke | `-R test_cmake_package_target_split` | 180s | Installs the build tree into a temp prefix and compiles an external `find_package(csilk)` consumer |
-| Fuzz | `fuzz_*` | Manual (CI: 30–120s) | 6 Core harnesses + `fuzz_sql_rewrite`; `fuzz_raft_rpc`, `fuzz_mcp`, `fuzz_h3`, `fuzz_wasm` under `contrib/`; corpus in `fuzz/corpus/`; dict at `fuzz/fuzz.dict` |
+| Package smoke | `-R test_cmake_package_target_split` | 180s | Installs to a temp prefix and compiles an external `find_package(csilk)` consumer |
+| Fuzz | `fuzz_*` | Manual (CI 30–120s) | 6 Core harnesses + `fuzz_sql_rewrite`; `contrib/` fuzzers live with their packages |
 
 #### Coverage
 
-Built with `-DCSILK_BUILD_STABLE=ON -DUSE_COVERAGE=ON -DENABLE_OOM_TEST=OFF` under gcc (ASAN/TSAN incompatible). `.github/workflows/coverage.yml` enforces `--fail-under-line 74` via `gcovr` plus per-tier gates via `scripts/check_tier_gates.sh`, excluding `flamegraph.c`, `redis_storage.c`, and `workflow_debug.c`.
-
-#### CI matrix (`.github/workflows/ci.yml`)
-
-- **test**: ubuntu-24.04 + macos × Debug + Release (`-DCSILK_BUILD_STABLE=ON`); ASAN on Linux Debug; Python bindings on Release/Linux Debug.
-- **lint**: `check-format`, `check_version_sync.sh`, `check_sync_primitives.sh`, `check_abi_compatibility.sh` (SOVERSION 4, bidirectional), `check-layer-deps` (`check_layer_deps.py`), `check_module_manifest.sh`, `check_tier_gates.sh`, `check_docs_paths.py`, `check_mermaid.py`, `tidy`.
-- **fuzz**: clang + ASAN + libFuzzer (`-DCSILK_BUILD_STABLE=ON`); core harnesses + `fuzz_sql_rewrite` with corpus replay.
-- **arm64**: cross-compile via `aarch64-linux-gnu-gcc` (`-DCSILK_BUILD_STABLE=ON`).
-- **io_uring**: libuv + `UV_USE_IO_URING=1` and native `CSILK_USE_URING=ON` (`-DCSILK_BUILD_STABLE=ON`).
-- **tsan**: separate TSAN job with `halt_on_error=1` (`-DCSILK_BUILD_STABLE=ON`).
-- **examples**: builds examples and smoke-tests `example_server` and `example_app`.
-- **db_integration**: tests SQLite, PostgreSQL, MySQL, Redis, and MongoDB drivers against live service containers.
-- **core-minimal**: builds `-DCSILK_BUILD_STABLE=OFF -DCSILK_BUILD_SHARED=ON`, asserts zero SQLite/CURL in `ldd build_core/libcsilk.so`, runs Core unit tests.
-- **contrib**: builds and tests the standalone `contrib/` packages (see `contrib/README.md`) static & shared.
-- **coverage**: gcc + gcovr job (`.github/workflows/coverage.yml`).
-- **release**: version bump + tag + PyPI wheel + GitHub release.
+Built with `-DCSILK_BUILD_STABLE=ON -DUSE_COVERAGE=ON -DENABLE_OOM_TEST=OFF` under gcc (ASAN/TSAN incompatible). `gcovr` enforces `--fail-under-line 74`; `scripts/check_tier_gates.sh` adds per-tier gates. Excludes `flamegraph.c`, `redis_storage.c`, `workflow_debug.c`. The full CI job matrix lives in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).

@@ -10,6 +10,7 @@ Thank you for your interest in contributing to csilk! We welcome all contributio
 - [Coding Standards](#coding-standards)
 - [Testing Guide](#testing-guide)
 - [Debugging Guide](#debugging-guide)
+- [Build, Test & Release Cookbook](#build-test--release-cookbook)
 - [CI/CD Pipeline](#cicd-pipeline)
 - [Pull Request Process](#pull-request-process)
 - [Bug Reports](#bug-reports)
@@ -161,7 +162,7 @@ cd build && ctest --output-on-failure
 
 **Run a single test:**
 ```bash
-cd build && ./test_router
+cd build && ctest -R test_router --output-on-failure
 ```
 
 **Run tests by category:**
@@ -239,21 +240,170 @@ cmake --build build --target tidy
 - ASan failures print a detailed stack trace of the memory error.
 - Use `ctest --output-on-failure -V` for verbose test output.
 
+## Build, Test & Release Cookbook
+
+Detailed build variants, sanitizer runs, and release steps live here so
+[`AGENTS.md`](AGENTS.md) can stay focused on invariants.
+
+### Build variants
+
+```bash
+# Core-only (Release; zero SQLite/libcurl linkage)
+cmake -B build_core -S . -DCMAKE_BUILD_TYPE=Release -DCSILK_BUILD_SHARED=ON
+
+# Stable (all 5 optional modules) Debug with clang + OOM tests
+cmake -B build_full -S . -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang \
+  -DCSILK_BUILD_STABLE=ON -DCSILK_BUILD_SHARED=ON -DENABLE_OOM_TEST=ON
+cmake --build build_full -j$(nproc)
+
+# Native host tuning for benchmarks/profiling
+cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCSILK_ENABLE_NATIVE_ARCH=ON
+```
+
+Use a fresh `-B build_*` directory per sanitizer/backend variant; configuring an
+existing tree mutates state. Changes under `cmake/`, `src/base/`, `src/runtime/`,
+`src/http/`, `src/app/`, or `include/csilk/` must pass `ctest` in **both**
+Core-Only and Stable builds, plus `contrib/build_all.sh` when SPI contracts change.
+
+### Test groups
+
+Tests are registered in `cmake/tests.cmake` in groups: core, app, middleware,
+optional middleware module, protocols, OpenAPI, security, DB/data, reflection,
+messaging, observability, and the integration family (`test_integration`,
+`test_sse_integration`, `test_session_integration`,
+`test_middleware_chain_integration`, `test_openapi_integration`,
+`test_admin_integration`). Timeout-sensitive tests: `test_timeout` 10s;
+`test_multi_worker`/`test_mq_concurrent` 30s;
+`test_ws_concurrent`/`test_sse_concurrent` 15s;
+`test_cmake_package_target_split` 180s. Always pass an explicit `--timeout`.
+
+### Sanitizers
+
+```bash
+# ASAN (Linux only; mutually exclusive with TSAN)
+cmake -B build -S . -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang \
+  -DUSE_ASAN=ON -DENABLE_OOM_TEST=ON -DCSILK_BUILD_SHARED=ON
+
+# TSAN
+cmake -B build -S . -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang \
+  -DUSE_TSAN=ON -DENABLE_OOM_TEST=ON
+
+# Coverage (gcc; TEST_OOM must be OFF)
+cmake -B build -S . -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Debug \
+  -DUSE_COVERAGE=ON -DENABLE_OOM_TEST=OFF
+```
+
+CI runtime flags (suppressions live under `cmake/`):
+
+```bash
+ASAN_OPTIONS="detect_leaks=1:symbolize=1:abort_on_error=1" \
+LSAN_OPTIONS="suppressions=$PWD/cmake/.lsan-suppressions" \
+  ctest --test-dir build -E test_integration --output-on-failure
+
+TSAN_OPTIONS="halt_on_error=1:print_suppressions=0:suppressions=$PWD/cmake/.tsan-suppressions" \
+  ctest --test-dir build -E test_integration --output-on-failure
+
+gcovr -r build --filter src/   # excludes flamegraph.c, redis_storage.c, workflow_debug.c
+```
+
+### io_uring backends (Linux)
+
+```bash
+# Native io_uring event loop
+cmake -B build_uring -S . -DCMAKE_BUILD_TYPE=Debug -DCSILK_USE_URING=ON
+cmake --build build_uring -j$(nproc)
+ctest --test-dir build_uring --timeout 30 --output-on-failure
+
+# libuv backend delegating to io_uring
+cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCSILK_BUILD_SHARED=ON
+UV_USE_IO_URING=1 ctest --test-dir build --output-on-failure
+```
+
+### Benchmarking & profiling
+
+Benchmark/profiling builds must use `-DCSILK_ENABLE_NATIVE_ARCH=ON`. Run
+`scripts/run_benchmarks.sh` and compare against prior results with
+`scripts/compare_benchmarks.py`. `src/modules/observability/flamegraph.c`
+provides backtrace sampling (excluded from coverage by `.gcovr`);
+`scripts/profile.sh` wraps perf/flamegraph.
+
+### Fuzzing
+
+```bash
+cmake -B build -S . -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-19 \
+  -DUSE_ASAN=ON -DUSE_FUZZER=ON
+cmake --build build --target fuzz_test fuzz_yaml fuzz_url fuzz_headers fuzz_h2 fuzz_websocket
+./fuzz_test -max_total_time=120 -dict=fuzz/fuzz.dict fuzz/corpus/fuzz_test
+```
+
+`fuzz_sql_rewrite` additionally requires `-DCSILK_BUILD_STABLE=ON` (or
+`CSILK_ENABLE_DB`). `fuzz_raft_rpc`, `fuzz_mcp`, `fuzz_h3`, and `fuzz_wasm` live
+under their `contrib/` packages. Add seeds under `fuzz/corpus/<name>/`.
+
+### Python bindings
+
+Build the shared library first: `cmake --build build_full --target csilk_shared`.
+Then:
+
+```bash
+export LIBCSILK_PATH=$PWD/build_full/libcsilk.so
+export PYTHONPATH=$PWD/python
+# under python/tests/: test_csilk.py, test_middleware_bindings.py,
+# test_test_context_compat.py, test_asyncio_support.py, and
+CSILK_ABI_PROBE_BIN="$PWD/build_full/test_python_abi" CSILK_REQUIRE_ABI_PROBE=1 \
+  python3 python/tests/test_abi_layout.py
+```
+
+`python/setup.py` drives PyPI wheel generation. Any change to public structs
+mirrored by `ctypes` must also update `tests/core/test_python_abi.c` and keep
+`test_abi_layout.py` passing.
+
+### Versioning & release
+
+The version lives only in `cmake/options.cmake`
+(`CSILK_VERSION_MAJOR/MINOR/PATCH`) — never edit version strings elsewhere.
+Bump with `scripts/tag-release.sh <new-version>` (updates all 18 locations) and
+verify with `./scripts/check_version_sync.sh` (`--expected <ver>` for releases).
+
+### Pre-commit gates
+
+Every gate below must pass before a PR merges:
+
+```bash
+cmake --build build_full --target check-format
+cmake --build build_full --target tidy
+cmake --build build_full --target check-layer-deps
+bash ./scripts/check_sync_primitives.sh
+bash ./scripts/check_abi_compatibility.sh build_full/libcsilk.so
+./scripts/check_version_sync.sh
+bash ./scripts/check_module_manifest.sh
+bash ./scripts/check_tier_gates.sh
+python3 scripts/check_docs_paths.py
+python3 scripts/check_mermaid.py .
+ldd build_core/libcsilk.so | grep -qiE "sqlite|curl" && echo "FAIL: core links sqlite/curl"
+```
+
+When adding a public `csilk_*` symbol, regenerate the frozen baseline with
+`bash ./scripts/check_abi_compatibility.sh --update-baseline build_full/libcsilk.so`
+and commit the diff. When a source file moves, run
+`python3 scripts/check_docs_paths.py --fix`.
+
 ## CI/CD Pipeline
 
-The project uses GitHub Actions (`.github/workflows/ci.yml`) with three jobs:
+The workflows live in `.github/workflows/ci.yml` (plus `coverage.yml`). Jobs:
 
-1. **build_and_test** (on push/PR to `main`):
-   - Install dependencies (clang, cmake, libyaml, zlib, curl, postgres)
-   - Validate Mermaid diagrams in documentation
-   - Configure with ASan + OOM test enabled
-   - Build all targets
-   - Run clang-tidy static analysis
-   - Run all 96+ tests with `ctest`
-
-2. **fuzz** (on push/PR to `main`):
-   - Build fuzz test binary
-   - Run libFuzzer for 10 seconds per input
+- **test**: ubuntu-24.04 + macos × Debug + Release (`-DCSILK_BUILD_STABLE=ON`); ASAN on Linux Debug; Python bindings on Release/Linux Debug.
+- **lint**: `check-format`, `check_version_sync.sh`, `check_sync_primitives.sh`, `check_abi_compatibility.sh` (SOVERSION 4, bidirectional), `check-layer-deps`, `check_module_manifest.sh`, `check_tier_gates.sh`, `check_docs_paths.py`, `check_mermaid.py`, `tidy`.
+- **fuzz**: clang + ASAN + libFuzzer (`-DCSILK_BUILD_STABLE=ON`); core harnesses + `fuzz_sql_rewrite` with corpus replay.
+- **arm64**: cross-compile via `aarch64-linux-gnu-gcc` (`-DCSILK_BUILD_STABLE=ON`).
+- **io_uring**: libuv + `UV_USE_IO_URING=1` and native `CSILK_USE_URING=ON`.
+- **tsan**: dedicated TSAN job with `halt_on_error=1`.
+- **examples**: build examples and smoke-test `example_server` and `example_app`.
+- **db_integration**: SQLite/PostgreSQL/MySQL/Redis/MongoDB against live service containers.
+- **core-minimal**: Core-Only build; asserts zero SQLite/CURL in `ldd build_core/libcsilk.so`.
+- **contrib**: builds and tests the standalone `contrib/` packages (see `contrib/README.md`).
+- **coverage**: gcc + gcovr job (`coverage.yml`).
+- **release**: version bump + tag + PyPI wheel + GitHub release.
 
 **Before submitting a PR**, ensure your branch passes:
 - [ ] `cmake --build build --target format` (code style)
