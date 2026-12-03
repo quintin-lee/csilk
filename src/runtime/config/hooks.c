@@ -34,8 +34,13 @@ hooks_retire_locked(csilk_server_t* s, csilk_hook_array_t* arr)
         return;
     }
     if (s->retired_hook_count == s->retired_hook_cap) {
-        size_t               cap = s->retired_hook_cap ? s->retired_hook_cap * 2 : 8;
-        csilk_hook_array_t** grown = realloc(s->retired_hook_arrays, cap * sizeof(*grown));
+        size_t cap = s->retired_hook_cap ? s->retired_hook_cap * 2 : 8;
+        /* retired_hook_arrays is an array of csilk_hook_array_t* pointers.
+         * Use sizeof(void*) for the element size: all object pointers have
+         * the same size on supported platforms, and this avoids the
+         * bugprone-sizeof-expression warning on sizeof(T*) / sizeof(*ptr)
+         * (which clang-tidy reports as pointer-to-aggregate). */
+        csilk_hook_array_t** grown = realloc(s->retired_hook_arrays, cap * sizeof(void*));
         if (!grown) {
             /* Leaking is the only safe option: freeing now could race a
              * reader that still holds a pointer to the array. */
