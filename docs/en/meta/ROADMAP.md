@@ -1,6 +1,6 @@
-# csilk Roadmap (v1.5.0 / SOVERSION 4)
+# csilk Roadmap (v1.6.0 / SOVERSION 4)
 
-> **Current version**: `1.5.0` | **SOVERSION**: `4` | **Status**: Core + 3 in-repo optional modules; 10 extracted standalone packages under `contrib/`
+> **Current version**: `1.6.0` | **SOVERSION**: `4` | **Status**: Core + 5 in-repo optional modules (`db`/`mq`/`observability`/`middleware`/`openapi`); domain extensions extracted to `contrib/` standalone packages
 >
 > [English](ROADMAP.md) | [中文](../../zh-CN/meta/ROADMAP.md)
 
@@ -15,10 +15,10 @@ by `scripts/check_version_sync.sh` and `scripts/check_module_manifest.sh`.
 | Item | Value |
 |---|---|
 | Language / standard | C23 (GCC 13+ / Clang 19+) |
-| Build layout | 4 layered Web Core libraries (`base`, `runtime`, `http`, `app`) + 3 in-repo optional modules (+ 10 standalone packages under `contrib/`) |
+| Build layout | 4 layered Web Core libraries (`base`, `runtime`, `http`, `app`) + 5 in-repo optional modules (+ standalone packages under `contrib/`) |
 | Module single source of truth | `cmake/modules.manifest` (parsed by `cmake/manifest.cmake`) |
 | Default build | `CSILK_BUILD_STABLE=OFF` — T1 Web Core only, zero `sqlite3` / `libcurl` linkage |
-| Stable tier | `CSILK_BUILD_STABLE=ON` enables all 3 T2 `supported` modules (`db`, `mq`, `observability`) (`CSILK_BUILD_FULL` alias removed at SOVERSION 4 convergence) |
+| Stable tier | `CSILK_BUILD_STABLE=ON` enables all 5 T2 `supported` modules (`db`, `mq`, `observability`, `middleware`, `openapi`) (`CSILK_BUILD_FULL` alias removed at SOVERSION 4 convergence) |
 | Tests | Core-Only + Stable + `contrib/` 9-package CI matrix (`ctest`, 100% pass; enforced per tier via `scripts/check_tier_gates.sh`) |
 | ABI | SOVERSION 4, 613 stable exported symbols + 1 `TEST_OOM` variant hook (see [Public Symbol Review](ABI_SYMBOL_REVIEW.md)) |
 | Implementation policy | fail-closed (`ENOTSUP`) on missing runtimes; no simulated stubs |
@@ -38,6 +38,7 @@ by `scripts/check_version_sync.sh` and `scripts/check_module_manifest.sh`.
 | **v1.3.0** | **Top-down feature convergence + bottom-up architecture hardening**: 4-layer Web Core, `obs_registry` runtime decoupling, deduplicated subsystems, removal of simulated stubs and hollow plugin wrappers, real WASM/HTTP3 runtimes, security hardening |
 | **v1.4.0** | **Architecture convergence release**: SOVERSION 3 ABI freeze (834 stable symbols), module manifest tiers, per-tier coverage gates, hardened T2 DB tests, and fixes for MCP SSE stack-UAF, HTTP/3 OpenSSL compatibility and MySQL 8.0 transactions |
 | **v1.5.0** | **SOVERSION 3 final convergence & guardrail release**: public Plugin SPI (`plugin_spi.h`, +11 symbols → 845), zero `src/internal/` in extraction candidates + `wasm`, out-of-tree package smoke tests (`vector`/`ai`/`raft`/`workflow`/`mcp`), v2.0 deprecation notices, T1/T2 file splits, automated `<= 845` ABI/LOC gates, and macOS `@rpath` / `csilk::shared` packaging fixes |
+| **v1.6.0** | **Web Core convergence & module governance closeout**: `contrib/csv` retirement + `contrib/` metadata gate, T2 per-module API freeze (`cmake/abi_t2/` + `--t2-frozen-check`), `csilk_middleware` / `csilk_openapi` extraction (T1 core symbols 505 → 457), DB driver convergence to `contrib/db-drivers`, `WAL async` promoted to public SPI, `mq` test ratio ratcheted 0.47 → **0.50** |
 
 ### v1.4.0 architectural convergence (released)
 
@@ -49,6 +50,19 @@ The `v1.4.0` release consolidates 26 commits after the `v1.3.0` tag, covering th
 - `curl_common.h`, `wal_common.*`, pointer registries unified; dead helpers dropped.
 - `SOVERSION` bumped 2 → 3; CSV split into a standalone optional module.
 - Real `inotify`-backed io_uring `fs_event`; TSan ABA fix in the logger free pool.
+
+See `CHANGELOG.md` for the commit-by-commit record.
+
+### v1.6.0 Web Core convergence & module governance (released)
+
+`v1.6.0` closes out the SOVERSION 4 governance cycle with module extraction, API freeze, and quantified guardrails:
+
+- **T2 module extraction**: `csilk_middleware` (session / ratelimit / waf / csrf / auth / circuit_breaker) and `csilk_openapi` (spec + Swagger UI) split out of Web Core; T1 core exported symbols 505 → 457.
+- **T2 module API freeze**: each T2 module's `csilk_*` export set is frozen in `cmake/abi_t2/`, enforced bidirectionally by `check_tier_gates.sh --t2-frozen-check` (additions/removals require review).
+- **DB driver convergence**: SQLite3 + PostgreSQL stay in `csilk_db`; MySQL / Redis / MongoDB drivers extracted to `contrib/db-drivers/`; opaque prepared-statement SPI helpers (`csilk_stmt_alloc` / `csilk_stmt_get_handle` / `csilk_stmt_free`) exposed.
+- **WAL async group-commit SPI**: the `mq_wal_async` writer thread and FNV-1a checksum helpers promoted to the public `CSILK_CAP_WAL_ASYNC_OPS` capability (`include/csilk/messaging/wal.h`), reusable by consensus / workflow layers.
+- **Contrib lifecycle**: `csilk-contrib-meta` (`Owner` / `Tier` / `Review-By`) made a mandatory `check_tier_gates.sh` gate; T2 `test_ratio_floor` ratchet moves up only.
+- **Test-density closeout**: the `mq` module `test/src` LOC ratio raised from 0.47 to **0.50** (new `test_mq_async` covering FNV-1a edge cases, WAL async batch write, truncated-frame recovery, handler-chain ordering, zero-length publish, and stats monotonicity).
 
 See `CHANGELOG.md` for the commit-by-commit record.
 
