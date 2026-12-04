@@ -157,7 +157,7 @@ CI gates and their exact invocations are catalogued under
 |---|---|---|---|
 | Unit (core, app, middleware, protocols, security, drivers, reflection, messaging) | `-E test_integration` | 10s–60s | Crypto/bcrypt/UUID property tests use `/dev/urandom` salts — assert-hash tests are `#ifdef TEST_OOM`-guarded |
 | Integration | `-R test_integration` | 30s | Live HTTP fixture; also SSE, session, middleware-chain, OpenAPI, admin |
-| Stress | `test_*_stress` | 30–60s | Multi-worker, RCU reader storm, hot-reload ramp |
+| Stress | `test_*_stress` | 30s–60s | Multi-worker, RCU reader storm, hot-reload ramp |
 | Package smoke | `-R test_cmake_package_target_split` | 180s | Installs to a temp prefix and compiles an external `find_package(csilk)` consumer |
 | Fuzz | `fuzz_*` | Manual (CI 30–120s) | 6 Core harnesses + `fuzz_sql_rewrite`; `contrib/` fuzzers live with their packages |
 
@@ -168,3 +168,48 @@ Built with `-DCSILK_BUILD_STABLE=ON -DUSE_COVERAGE=ON -DENABLE_OOM_TEST=OFF` und
 `scripts/check_tier_gates.sh` adds per-tier gates. Excludes `flamegraph.c`,
 `redis_storage.c`, `workflow_debug.c`. The full CI job matrix lives in
 [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
+
+## SOVERSION 5 convergence plan (removal list)
+
+Nothing on this list may be executed while SOVERSION is 4 — removals only happen
+in a major release cycle, then regenerate `cmake/abi_baseline_symbols.txt` +
+`cmake/abi_t2/*_frozen_symbols.txt` (via `--update-baseline` /
+`--update-t2-baseline`) and ratchet the manifest budgets down in the same cycle.
+
+### Marked `@deprecated` (executed at SOVERSION 5)
+
+| Symbol | Replacement | Status |
+|---|---|---|
+| `csilk_respond_jsonrpc_result` / `csilk_respond_jsonrpc_error` (in `libcsilk-http`) | `csilk_mcp_jsonrpc_*` helpers (contrib/mcp), or `csilk_json_*` + `csilk_respond_ok` | `@deprecated` marker in `include/csilk/core/ctx/response.h`; zero in-tree callers in `src/` |
+| Root shim `include/csilk.h` | include the umbrella `include/csilk/csilk.h` directly | `@deprecated` marker in the shim |
+
+### Audited — no action (evidence recorded so the next cycle doesn't re-litigate)
+
+- **JSON accessor family (64 decls in `core/json/json.h`, 83 of 158 base exports):**
+  census shows no true synonym pairs — constructors (`csilk_json_int/bool/number/string_new`),
+  direct reads (`*_value`), coercion with default (`as_*`), by-key reads (`get_*` / `get_*_v`),
+  and `add_*` mutators each have distinct semantics. `bounded_json` (stack-buffer
+  serializer) is complementary, not duplicative. Keep the family; **freeze its budget
+  at 64 declarations** and route any new accessor through the four canonical families.
+- **`csilk_sha1_*` (3 exports):** already documented as weak/legacy in
+  `include/csilk/core/primitives/hash.h`; retained for RFC 6455 WebSocket key and
+  TOTP-SHA1. Do not mark `@deprecated` — note it in the SOVERSION 5 changelog only.
+- **`CSILK_BUILD_FULL`:** already emits a CMake `DEPRECATION` message forwarding to
+  `CSILK_BUILD_STABLE`; remove the alias handling after the last release documenting
+  the migration.
+
+### Major-only consolidation candidates (design before removing)
+
+| Candidate | Evidence | Target |
+|---|---|---|
+| Unify `session` family in `libcsilk-middleware` | ~22 of 44 exports are session/store-related (`session_store_new`, `session_*`, `session_set_*`, `session_get_*`) | one `csilk_session_t` handle + middleware entry → budget 44 → ~30 |
+| Unify ctx accessor prefixes in `libcsilk-http` | ~63 accessor exports mixing `ctx_get/set_*`, `get_*`, `set_*`, `server_*` | single `csilk_ctx_*` prefix (server-lifecycle accessors stay `server_*`) → 181 → ~120 |
+| Pick one crypto surface | standalone `crypto/cipher.h` (always OpenSSL) coexists with pluggable VFT `drivers/cipher.h` (`csilk_server_set_cipher_driver`) | route everything through the VFT (or drop the VFT if unused in-tree — verify callers first) |
+| `csilk_json_s`-style struct-tag typedef exposure | `include/csilk/core/json/json.h` exports the opaque tag | keep — required for opaque-pointer users |
+
+### New-API rule (ratchet input)
+
+Every new public `csilk_*` export added after this document must carry either a
+`@deprecated SOVERSION N` path or a one-line convergence note in its doxygen block,
+so the next removal cycle has a pre-built input list. Enforce in review; `tidy`
+and the ABI gate cannot detect its absence mechanically.
