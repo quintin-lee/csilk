@@ -152,7 +152,7 @@ test_distributed_ratelimit_basic_block(void)
     mock_reset();
     handler_called = 0;
 
-    /* Without a socket, csilk_get_client_ip returns NULL and the middleware
+    /* Without a socket, csilk_ctx_get_client_ip returns NULL and the middleware
      * skips rate limiting entirely. Verify this is safe (no crash, handler runs). */
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     assert(ctx != NULL);

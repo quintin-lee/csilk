@@ -260,7 +260,7 @@ ws_room_track_join(csilk_ctx_t* c, const char* room_name)
             return;
         }
         mem->c = c;
-        csilk_set_ex(c, "_ws_rooms", mem, ws_room_membership_cleanup);
+        csilk_ctx_set_ex(c, "_ws_rooms", mem, ws_room_membership_cleanup);
     }
     for (int i = 0; i < mem->count; i++) {
         if (mem->rooms[i] && strcmp(mem->rooms[i], room_name) == 0) {

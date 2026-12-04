@@ -34,12 +34,12 @@ csilk_auth_middleware(csilk_ctx_t* c, csilk_auth_validator_t validator)
     /* Missing header or failing validator both yield 401.
      The validator receives the full Authorization value including "Bearer "
      prefix — it must strip it internally if needed. */
-    const char* token = csilk_get_header(c, "Authorization");
+    const char* token = csilk_ctx_get_header(c, "Authorization");
     if (!token || !validator(token)) {
         CSILK_LOG_W("Auth: Authentication failed for request %p (Authorization header: %s)",
                     (void*)c,
                     token ? "present" : "missing");
-        csilk_set_header(c, "WWW-Authenticate", "Bearer");
+        csilk_ctx_set_header(c, "WWW-Authenticate", "Bearer");
         csilk_json_error(c, CSILK_STATUS_UNAUTHORIZED, "Unauthorized");
         csilk_abort(c);
     } else {

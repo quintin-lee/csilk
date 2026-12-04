@@ -39,8 +39,8 @@ stream_large_response_handler(csilk_ctx_t* c)
 {
     csilk_response_on_drain(c, drain_resume_callback, (void*)(intptr_t)12345);
 
-    csilk_set_header(c, "Content-Type", "application/json");
-    csilk_set_header(c, "X-Stream-Id", "chunked-001");
+    csilk_ctx_set_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_header(c, "X-Stream-Id", "chunked-001");
 
     int   chunk_size = 1024;
     char* buffer = malloc(chunk_size + 1);
@@ -86,7 +86,7 @@ stream_large_response_handler(csilk_ctx_t* c)
 static void
 range_download_handler(csilk_ctx_t* c)
 {
-    const char* filename = csilk_get_param(c, "filename");
+    const char* filename = csilk_ctx_get_param(c, "filename");
     if (!filename) {
         csilk_json_error(c, 400, "filename required");
         return;
@@ -100,10 +100,10 @@ range_download_handler(csilk_ctx_t* c)
     size_t      total_len = strlen(content);
 
     /* Parse Range header: "bytes=START-END" or "bytes=START-" */
-    const char* range_hdr = csilk_get_header(c, "Range");
+    const char* range_hdr = csilk_ctx_get_header(c, "Range");
     if (!range_hdr || strncmp(range_hdr, "bytes=", 6) != 0) {
         /* No range — send full content */
-        csilk_set_header(c, "Accept-Ranges", "bytes");
+        csilk_ctx_set_header(c, "Accept-Ranges", "bytes");
         csilk_string(c, 200, content);
         return;
     }
@@ -139,12 +139,12 @@ range_download_handler(csilk_ctx_t* c)
 
     size_t length = (size_t)(end - start + 1);
 
-    csilk_set_header(c, "Accept-Ranges", "bytes");
+    csilk_ctx_set_header(c, "Accept-Ranges", "bytes");
     char range_val[64];
     snprintf(range_val, sizeof(range_val), "bytes %ld-%ld/%ld", start, end, (long)total_len);
-    csilk_set_header(c, "Content-Range", range_val);
+    csilk_ctx_set_header(c, "Content-Range", range_val);
 
-    csilk_set_status(c, 206);
+    csilk_ctx_set_status(c, 206);
     csilk_string(c, 206, content + start);
 }
 
@@ -156,8 +156,8 @@ upload_handler(csilk_ctx_t* c)
 {
     csilk_parse_form_urlencoded(c);
 
-    const char* filename = csilk_get_form_field(c, "filename");
-    const char* content = csilk_get_form_field(c, "content");
+    const char* filename = csilk_ctx_get_form_field(c, "filename");
+    const char* content = csilk_ctx_get_form_field(c, "content");
 
     if (!filename || !content) {
         csilk_json_error(c, 400, "filename and content required");
@@ -183,18 +183,18 @@ file_read_handler(csilk_ctx_t* c)
     const char* content = "Hello from server-generated file!\nSecond line of demo content.\n";
     size_t      len = strlen(content);
 
-    csilk_set_header(c, "Content-Type", "text/plain");
-    csilk_set_header(c, "Content-Disposition", "attachment; filename=\"demo.txt\"");
+    csilk_ctx_set_header(c, "Content-Type", "text/plain");
+    csilk_ctx_set_header(c, "Content-Disposition", "attachment; filename=\"demo.txt\"");
 
     /* Use arena-backed body for efficient lifecycle management */
-    csilk_arena_t* arena = csilk_get_arena(c);
+    csilk_arena_t* arena = csilk_ctx_get_arena(c);
     char*          arena_body = csilk_arena_strndup(arena, content, len);
     if (!arena_body) {
         csilk_json_error(c, 500, "OOM");
         return;
     }
 
-    csilk_set_response_body_ex(c, arena_body, len, CSILK_OWN_ARENA);
+    csilk_ctx_set_response_body_ex(c, arena_body, len, CSILK_OWN_ARENA);
 }
 
 static void

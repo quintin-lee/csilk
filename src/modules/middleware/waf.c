@@ -398,7 +398,7 @@ csilk_waf_middleware(csilk_ctx_t* c)
         return;
     }
 
-    const char* path = csilk_get_path(c);
+    const char* path = csilk_ctx_get_path(c);
     CSILK_LOG_T(
         "WAF: Middleware inspecting request %p (path: '%s')", (void*)c, path ? path : "none");
 
@@ -455,8 +455,8 @@ csilk_waf_middleware(csilk_ctx_t* c)
      * Cap the scan at CSILK_WAF_MAX_BODY_SCAN bytes to prevent CPU-exhaustion
      * DoS via oversized bodies. */
     if (!blocked) {
-        const char* body = csilk_get_body(c, NULL);
-        size_t      body_len = csilk_get_body_len(c);
+        const char* body = csilk_ctx_get_body(c, NULL);
+        size_t      body_len = csilk_ctx_get_body_len(c);
         if (body && body_len > 0) {
             size_t scan_len =
                 body_len < CSILK_WAF_MAX_BODY_SCAN ? body_len : CSILK_WAF_MAX_BODY_SCAN;

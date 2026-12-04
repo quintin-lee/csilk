@@ -291,7 +291,7 @@ csilk_trace_middleware(csilk_ctx_t* c)
 
     _otlp_state_ensure();
 
-    const char* tp = csilk_get_header(c, "traceparent");
+    const char* tp = csilk_ctx_get_header(c, "traceparent");
     char        trace_id_buf[33] = {0};
     char        span_id_buf[17] = {0};
     char        parent_span_id[17] = {0};
@@ -324,10 +324,10 @@ csilk_trace_middleware(csilk_ctx_t* c)
     char new_tp[64];
     snprintf(new_tp, sizeof(new_tp), "00-%s-%s-01", trace_id_buf, span_id_buf);
 
-    csilk_set_header(c, "traceparent", new_tp);
-    csilk_set_header(c, "X-Trace-Id", trace_id_buf);
+    csilk_ctx_set_header(c, "traceparent", new_tp);
+    csilk_ctx_set_header(c, "X-Trace-Id", trace_id_buf);
 
-    csilk_arena_t* arena = csilk_get_arena(c);
+    csilk_arena_t* arena = csilk_ctx_get_arena(c);
     if (arena) {
         char* stored_trace_id = csilk_arena_strdup(arena, trace_id_buf);
         char* stored_span_id = csilk_arena_strdup(arena, span_id_buf);
@@ -341,14 +341,14 @@ csilk_trace_middleware(csilk_ctx_t* c)
 
     /* Push request trace context so child spans automatically inherit trace ID */
     csilk_otlp_push_trace_context(trace_id_buf, parent_span_id[0] ? parent_span_id : NULL);
-    const char*        req_path = csilk_get_path(c);
+    const char*        req_path = csilk_ctx_get_path(c);
     csilk_otlp_span_t* root_span = csilk_otlp_tracer_start_span(
         req_path ? req_path : "HTTP Request", parent_span_id[0] ? parent_span_id : NULL);
     csilk_set(c, "otlp_span", root_span);
 
     csilk_next(c);
 
-    int status = csilk_get_status(c);
+    int status = csilk_ctx_get_status(c);
     int status_code = (status >= 400 || status == 0) ? 2 : 1;
     csilk_otlp_tracer_end_span(root_span, status_code);
     csilk_otlp_pop_trace_context();
@@ -636,7 +636,7 @@ csilk_otlp_apm_spans_handler(csilk_ctx_t* c)
         csilk_json_error(c, 500, "failed to serialize telemetry spans");
         return;
     }
-    csilk_set_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_header(c, "Content-Type", "application/json");
     csilk_string(c, 200, json_str);
     free(json_str);
 }
@@ -658,7 +658,7 @@ csilk_otlp_apm_ui_handler(csilk_ctx_t* c)
                 char* buf = calloc(1, (size_t)sz + 1);
                 if (buf) {
                     if (fread(buf, 1, (size_t)sz, f) == (size_t)sz) {
-                        csilk_set_header(c, "Content-Type", "text/html");
+                        csilk_ctx_set_header(c, "Content-Type", "text/html");
                         csilk_string(c, 200, buf);
                     }
                     free(buf);
@@ -678,7 +678,7 @@ csilk_otlp_apm_ui_handler(csilk_ctx_t* c)
         "<p>Real-Time OpenTelemetry Distributed Tracing Waterfall & Kernel Drop Counter</p>\n"
         "</body></html>\n";
 
-    csilk_set_header(c, "Content-Type", "text/html");
+    csilk_ctx_set_header(c, "Content-Type", "text/html");
     csilk_string(c, 200, g_embedded_apm_ui_html);
 }
 

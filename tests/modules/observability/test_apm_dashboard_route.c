@@ -31,11 +31,11 @@ test_apm_dashboard_handler_content(void)
 
     csilk_otlp_apm_ui_handler(ctx);
 
-    assert(csilk_get_status(ctx) == 200);
-    const char* ct = csilk_get_response_header(ctx, "Content-Type");
+    assert(csilk_ctx_get_status(ctx) == 200);
+    const char* ct = csilk_ctx_get_response_header(ctx, "Content-Type");
     assert(ct != nullptr && strstr(ct, "text/html") != nullptr);
     size_t      body_len = 0;
-    const char* body = csilk_get_response_body(ctx, &body_len);
+    const char* body = csilk_ctx_get_response_body(ctx, &body_len);
     assert(body != nullptr && body_len > 0);
     assert(strstr(body, "csilk APM") != nullptr);
 

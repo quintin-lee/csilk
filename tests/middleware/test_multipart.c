@@ -46,11 +46,11 @@ test_multipart_simple()
 
     csilk_test_ctx_set_body(ctx, body, body_len);
 
-    /* Set Content-Type directly via csilk_set_request_header */
-    csilk_set_request_header(ctx, "Content-Type", "multipart/form-data; boundary=boundary123");
+    /* Set Content-Type directly via csilk_ctx_set_request_header */
+    csilk_ctx_set_request_header(ctx, "Content-Type", "multipart/form-data; boundary=boundary123");
 
     /* Verify the header is set */
-    const char* ct = csilk_get_header(ctx, "Content-Type");
+    const char* ct = csilk_ctx_get_header(ctx, "Content-Type");
     assert(ct != nullptr);
     assert(strstr(ct, "boundary=boundary123") != nullptr);
 
@@ -81,7 +81,7 @@ test_multipart_file()
 
     csilk_test_ctx_set_body(ctx, body, body_len);
 
-    csilk_set_request_header(ctx, "Content-Type", "multipart/form-data; boundary=boundary123");
+    csilk_ctx_set_request_header(ctx, "Content-Type", "multipart/form-data; boundary=boundary123");
 
     reset_counters();
     csilk_multipart_parse(ctx, collect_part);
@@ -150,7 +150,7 @@ test_multipart_non_nul_heap_body(void)
 
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_test_ctx_set_body(ctx, buf, len);
-    csilk_set_request_header(ctx, "Content-Type", "multipart/form-data; boundary=b1");
+    csilk_ctx_set_request_header(ctx, "Content-Type", "multipart/form-data; boundary=b1");
 
     reset_counters();
     csilk_multipart_parse(ctx, collect_part);

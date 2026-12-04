@@ -60,8 +60,8 @@ test_oom_header_map()
 
     g_oom_fail_after = 1; /* Struct allocated, but header entry fails */
     g_oom_count = 0;
-    csilk_set_header(ctx, "Key", "Value");
-    assert(csilk_get_header(ctx, "Key") == nullptr);
+    csilk_ctx_set_header(ctx, "Key", "Value");
+    assert(csilk_ctx_get_header(ctx, "Key") == nullptr);
 
     g_oom_fail_after = -1;
     csilk_test_ctx_free(ctx);

@@ -26,7 +26,7 @@ hello_handler(csilk_ctx_t* c)
 static void
 echo_handler(csilk_ctx_t* c)
 {
-    const char* name = csilk_get_query(c, "name");
+    const char* name = csilk_ctx_get_query(c, "name");
     char        resp[256];
     snprintf(resp, sizeof(resp), "Echo: %s", name ? name : "none");
     csilk_string(c, CSILK_STATUS_OK, resp);

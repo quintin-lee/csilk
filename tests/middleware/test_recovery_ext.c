@@ -25,9 +25,9 @@ test_recovery_handler_catches_panic()
 
     csilk_recovery_handler(ctx);
 
-    assert(csilk_get_status(ctx) == CSILK_STATUS_INTERNAL_SERVER_ERROR);
+    assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_INTERNAL_SERVER_ERROR);
     size_t      body_len = 0;
-    const char* body = csilk_get_response_body(ctx, &body_len);
+    const char* body = csilk_ctx_get_response_body(ctx, &body_len);
     assert(body != nullptr);
     assert(strstr(body, "Internal Server Error") != nullptr);
 

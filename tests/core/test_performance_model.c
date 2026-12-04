@@ -141,7 +141,7 @@ benchmark_headers_scale(int header_count)
     for (int i = 0; i < header_count; i++) {
         snprintf(name, sizeof(name), "X-Benchmark-%d", i);
         snprintf(value, sizeof(value), "value-%d", i);
-        csilk_set_request_header(context, name, value);
+        csilk_ctx_set_request_header(context, name, value);
     }
 
     volatile uintptr_t sink = 0;
@@ -150,7 +150,7 @@ benchmark_headers_scale(int header_count)
     for (int i = 0; i < lookups; i++) {
         int index = i % header_count;
         snprintf(name, sizeof(name), "X-Benchmark-%d", index);
-        sink ^= (uintptr_t)csilk_get_header(context, name);
+        sink ^= (uintptr_t)csilk_ctx_get_header(context, name);
     }
     uint64_t elapsed_cycles = read_cycles() - start_cycles;
     uint64_t elapsed_ns = read_time_ns() - start_ns;

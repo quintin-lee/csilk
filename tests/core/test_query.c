@@ -39,10 +39,10 @@ test_parse_query()
 
     csilk_parse_query(ctx, "a=1&b=2&c=hello");
 
-    const char* a = csilk_get_query(ctx, "a");
-    const char* b = csilk_get_query(ctx, "b");
-    const char* c = csilk_get_query(ctx, "c");
-    const char* d = csilk_get_query(ctx, "d");
+    const char* a = csilk_ctx_get_query(ctx, "a");
+    const char* b = csilk_ctx_get_query(ctx, "b");
+    const char* c = csilk_ctx_get_query(ctx, "c");
+    const char* d = csilk_ctx_get_query(ctx, "d");
 
     assert(a != nullptr && strcmp(a, "1") == 0);
     assert(b != nullptr && strcmp(b, "2") == 0);
@@ -59,10 +59,10 @@ test_empty_query()
     csilk_ctx_t* ctx = csilk_test_ctx_new();
 
     csilk_parse_query(ctx, "");
-    assert(csilk_get_query(ctx, "any") == nullptr);
+    assert(csilk_ctx_get_query(ctx, "any") == nullptr);
 
     csilk_parse_query(ctx, "key_no_val");
-    const char* val = csilk_get_query(ctx, "key_no_val");
+    const char* val = csilk_ctx_get_query(ctx, "key_no_val");
     assert(val != nullptr && strcmp(val, "") == 0);
 
     csilk_test_ctx_free(ctx);
@@ -83,17 +83,17 @@ test_boundary_query()
 
     // nullptr query string
     csilk_parse_query(ctx, nullptr);
-    assert(csilk_get_query(ctx, "any") == nullptr);
+    assert(csilk_ctx_get_query(ctx, "any") == nullptr);
 
     // Consecutive ampersands
     csilk_parse_query(ctx, "a=1&&b=2&");
-    assert(strcmp(csilk_get_query(ctx, "a"), "1") == 0);
-    assert(strcmp(csilk_get_query(ctx, "b"), "2") == 0);
+    assert(strcmp(csilk_ctx_get_query(ctx, "a"), "1") == 0);
+    assert(strcmp(csilk_ctx_get_query(ctx, "b"), "2") == 0);
 
     // Empty values
     csilk_parse_query(ctx, "c=&d");
-    assert(strcmp(csilk_get_query(ctx, "c"), "") == 0);
-    assert(strcmp(csilk_get_query(ctx, "d"), "") == 0);
+    assert(strcmp(csilk_ctx_get_query(ctx, "c"), "") == 0);
+    assert(strcmp(csilk_ctx_get_query(ctx, "d"), "") == 0);
 
     csilk_test_ctx_free(ctx);
     printf("test_boundary_query passed\n");

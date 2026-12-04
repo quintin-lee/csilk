@@ -76,9 +76,9 @@ test_context_response()
     csilk_ctx_t*    c = csilk_test_ctx_new();
     csilk_test_ctx_set_handlers(c, handlers);
     csilk_next(c);
-    assert(csilk_get_status(c) == CSILK_STATUS_OK);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_OK);
     size_t body_len = 0;
-    assert(csilk_get_response_body(c, &body_len) != nullptr);
+    assert(csilk_ctx_get_response_body(c, &body_len) != nullptr);
     assert(body_len == 5);
     csilk_test_ctx_free(c);
     printf("test_context_response passed\n");
@@ -108,7 +108,7 @@ void
 test_context_arena()
 {
     csilk_ctx_t*   c = csilk_test_ctx_new();
-    csilk_arena_t* arena = csilk_get_arena(c);
+    csilk_arena_t* arena = csilk_ctx_get_arena(c);
 
     char* s = csilk_arena_strdup(arena, "arena string");
     assert(strcmp(s, "arena string") == 0);

@@ -39,8 +39,8 @@ test_csilk_file_serves_direct()
     assert(csilk_is_async(ctx) == 1);
     csilk_io_run(csilk_io_default_loop(), CSILK_IO_RUN_DEFAULT);
 
-    assert(csilk_get_status(ctx) == CSILK_STATUS_OK);
-    assert(csilk_get_file_fd(ctx) != -1);
+    assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_OK);
+    assert(csilk_ctx_get_file_fd(ctx) != -1);
 
     csilk_test_ctx_free(ctx);
     printf("test_csilk_file_serves_direct passed\n");
@@ -57,7 +57,7 @@ test_csilk_file_not_found()
     assert(csilk_is_async(ctx) == 1);
     csilk_io_run(csilk_io_default_loop(), CSILK_IO_RUN_DEFAULT);
 
-    assert(csilk_get_status(ctx) == CSILK_STATUS_NOT_FOUND);
+    assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_NOT_FOUND);
 
     csilk_test_ctx_free(ctx);
     printf("test_csilk_file_not_found passed\n");

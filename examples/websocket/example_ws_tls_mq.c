@@ -55,7 +55,7 @@ ws_chat_handler(csilk_ctx_t* c)
     if (csilk_is_websocket(c)) {
         printf("[System] WebSocket connected\n");
         csilk_ws_join_room(c, "lobby");
-        csilk_set_on_ws_message(c, on_ws_chat_message);
+        csilk_ctx_set_on_ws_message(c, on_ws_chat_message);
 
         const char* welcome = "Welcome to the Secure Chat Room!";
         csilk_ws_send(c, (const uint8_t*)welcome, strlen(welcome), 0x1);

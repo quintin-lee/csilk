@@ -128,43 +128,43 @@ test_header_map_correctness(void)
     assert(c != NULL);
 
     /* 1. Set request headers */
-    csilk_set_request_header(c, "Host", "example.com:8080");
-    csilk_set_request_header(c, "Content-Type", "application/json");
-    csilk_set_request_header(c, "Authorization", "Bearer secret-token-12345");
-    csilk_set_request_header(c, "X-Custom-Service", "PaymentGateway/v2");
+    csilk_ctx_set_request_header(c, "Host", "example.com:8080");
+    csilk_ctx_set_request_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_request_header(c, "Authorization", "Bearer secret-token-12345");
+    csilk_ctx_set_request_header(c, "X-Custom-Service", "PaymentGateway/v2");
 
     /* 2. Direct ID lookups */
-    const char* host_val = csilk_get_header_id(c, CSILK_HDR_HOST);
+    const char* host_val = csilk_ctx_get_header_id(c, CSILK_HDR_HOST);
     assert(host_val != NULL && strcmp(host_val, "example.com:8080") == 0);
 
-    const char* ct_val = csilk_get_header_id(c, CSILK_HDR_CONTENT_TYPE);
+    const char* ct_val = csilk_ctx_get_header_id(c, CSILK_HDR_CONTENT_TYPE);
     assert(ct_val != NULL && strcmp(ct_val, "application/json") == 0);
 
-    const char* auth_val = csilk_get_header_id(c, CSILK_HDR_AUTHORIZATION);
+    const char* auth_val = csilk_ctx_get_header_id(c, CSILK_HDR_AUTHORIZATION);
     assert(auth_val != NULL && strcmp(auth_val, "Bearer secret-token-12345") == 0);
 
-    assert(csilk_get_header_id(c, CSILK_HDR_COOKIE) == NULL);
+    assert(csilk_ctx_get_header_id(c, CSILK_HDR_COOKIE) == NULL);
 
     /* 3. Direct ID zero-copy views */
-    csilk_view_t hv = csilk_get_header_id_view(c, CSILK_HDR_HOST);
+    csilk_view_t hv = csilk_ctx_get_header_id_view(c, CSILK_HDR_HOST);
     assert(hv.len == strlen("example.com:8080") && memcmp(hv.ptr, "example.com:8080", hv.len) == 0);
 
     /* 4. String-based name lookups */
-    assert(strcmp(csilk_get_header(c, "host"), "example.com:8080") == 0);
-    assert(strcmp(csilk_get_header(c, "CONTENT-TYPE"), "application/json") == 0);
-    assert(strcmp(csilk_get_header(c, "x-custom-service"), "PaymentGateway/v2") == 0);
-    assert(csilk_get_header(c, "Non-Existent-Header") == NULL);
+    assert(strcmp(csilk_ctx_get_header(c, "host"), "example.com:8080") == 0);
+    assert(strcmp(csilk_ctx_get_header(c, "CONTENT-TYPE"), "application/json") == 0);
+    assert(strcmp(csilk_ctx_get_header(c, "x-custom-service"), "PaymentGateway/v2") == 0);
+    assert(csilk_ctx_get_header(c, "Non-Existent-Header") == NULL);
 
     /* 5. Response headers direct ID test */
-    csilk_set_header(c, "Server", "Csilk/1.0");
-    csilk_set_header(c, "Content-Type", "text/plain");
-    assert(strcmp(csilk_get_response_header_id(c, CSILK_HDR_SERVER), "Csilk/1.0") == 0);
-    assert(strcmp(csilk_get_response_header_id(c, CSILK_HDR_CONTENT_TYPE), "text/plain") == 0);
+    csilk_ctx_set_header(c, "Server", "Csilk/1.0");
+    csilk_ctx_set_header(c, "Content-Type", "text/plain");
+    assert(strcmp(csilk_ctx_get_response_header_id(c, CSILK_HDR_SERVER), "Csilk/1.0") == 0);
+    assert(strcmp(csilk_ctx_get_response_header_id(c, CSILK_HDR_CONTENT_TYPE), "text/plain") == 0);
 
     /* 6. Overwrite check on known ID */
-    csilk_set_header(c, "Server", "Csilk/2.0");
-    assert(strcmp(csilk_get_response_header_id(c, CSILK_HDR_SERVER), "Csilk/2.0") == 0);
-    assert(strcmp(csilk_get_response_header(c, "server"), "Csilk/2.0") == 0);
+    csilk_ctx_set_header(c, "Server", "Csilk/2.0");
+    assert(strcmp(csilk_ctx_get_response_header_id(c, CSILK_HDR_SERVER), "Csilk/2.0") == 0);
+    assert(strcmp(csilk_ctx_get_response_header(c, "server"), "Csilk/2.0") == 0);
 
     csilk_test_ctx_free(c);
     printf("  Header Map & ID Accessors: 100%% Clean!\n\n");
@@ -215,26 +215,26 @@ test_realistic_http_workload_bench(void)
     assert(c != NULL);
 
     /* Populate typical HTTP request headers */
-    csilk_set_request_header(c, "Host", "api.csilk.dev:8443");
-    csilk_set_request_header(
+    csilk_ctx_set_request_header(c, "Host", "api.csilk.dev:8443");
+    csilk_ctx_set_request_header(
         c, "User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0");
-    csilk_set_request_header(
+    csilk_ctx_set_request_header(
         c, "Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
-    csilk_set_request_header(c, "Accept-Language", "en-US,en;q=0.5");
-    csilk_set_request_header(c, "Accept-Encoding", "gzip, deflate, br, zstd");
-    csilk_set_request_header(c, "Connection", "keep-alive");
-    csilk_set_request_header(
+    csilk_ctx_set_request_header(c, "Accept-Language", "en-US,en;q=0.5");
+    csilk_ctx_set_request_header(c, "Accept-Encoding", "gzip, deflate, br, zstd");
+    csilk_ctx_set_request_header(c, "Connection", "keep-alive");
+    csilk_ctx_set_request_header(
         c,
         "Authorization",
         "Bearer "
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
         "eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ");
-    csilk_set_request_header(
+    csilk_ctx_set_request_header(
         c, "Cookie", "session_id=s%3A9876543210.signature; theme=dark; lang=en");
-    csilk_set_request_header(c, "Content-Type", "application/json; charset=utf-8");
-    csilk_set_request_header(c, "Content-Length", "2048");
-    csilk_set_request_header(c, "X-Request-ID", "req_99887766554433221100");
-    csilk_set_request_header(c, "X-Custom-Tenant-ID", "tenant-alpha-9988");
+    csilk_ctx_set_request_header(c, "Content-Type", "application/json; charset=utf-8");
+    csilk_ctx_set_request_header(c, "Content-Length", "2048");
+    csilk_ctx_set_request_header(c, "X-Request-ID", "req_99887766554433221100");
+    csilk_ctx_set_request_header(c, "X-Custom-Tenant-ID", "tenant-alpha-9988");
 
     const int NUM_REQUESTS = 1000000;
 
@@ -291,28 +291,28 @@ test_realistic_http_workload_bench(void)
     uint64_t     c2 = get_cpu_cycles();
     volatile int str_hits = 0;
     for (int i = 0; i < NUM_REQUESTS; i++) {
-        if (csilk_get_header(c, "Host")) {
+        if (csilk_ctx_get_header(c, "Host")) {
             str_hits++;
         }
-        if (csilk_get_header(c, "Authorization")) {
+        if (csilk_ctx_get_header(c, "Authorization")) {
             str_hits++;
         }
-        if (csilk_get_header(c, "Content-Type")) {
+        if (csilk_ctx_get_header(c, "Content-Type")) {
             str_hits++;
         }
-        if (csilk_get_header(c, "Content-Length")) {
+        if (csilk_ctx_get_header(c, "Content-Length")) {
             str_hits++;
         }
-        if (csilk_get_header(c, "Accept-Encoding")) {
+        if (csilk_ctx_get_header(c, "Accept-Encoding")) {
             str_hits++;
         }
-        if (csilk_get_header(c, "Cookie")) {
+        if (csilk_ctx_get_header(c, "Cookie")) {
             str_hits++;
         }
-        if (csilk_get_header(c, "User-Agent")) {
+        if (csilk_ctx_get_header(c, "User-Agent")) {
             str_hits++;
         }
-        if (csilk_get_header(c, "X-Request-ID")) {
+        if (csilk_ctx_get_header(c, "X-Request-ID")) {
             str_hits++;
         }
     }
@@ -327,28 +327,28 @@ test_realistic_http_workload_bench(void)
     uint64_t     c4 = get_cpu_cycles();
     volatile int id_hits = 0;
     for (int i = 0; i < NUM_REQUESTS; i++) {
-        if (csilk_get_header_id(c, CSILK_HDR_HOST)) {
+        if (csilk_ctx_get_header_id(c, CSILK_HDR_HOST)) {
             id_hits++;
         }
-        if (csilk_get_header_id(c, CSILK_HDR_AUTHORIZATION)) {
+        if (csilk_ctx_get_header_id(c, CSILK_HDR_AUTHORIZATION)) {
             id_hits++;
         }
-        if (csilk_get_header_id(c, CSILK_HDR_CONTENT_TYPE)) {
+        if (csilk_ctx_get_header_id(c, CSILK_HDR_CONTENT_TYPE)) {
             id_hits++;
         }
-        if (csilk_get_header_id(c, CSILK_HDR_CONTENT_LENGTH)) {
+        if (csilk_ctx_get_header_id(c, CSILK_HDR_CONTENT_LENGTH)) {
             id_hits++;
         }
-        if (csilk_get_header_id(c, CSILK_HDR_ACCEPT_ENCODING)) {
+        if (csilk_ctx_get_header_id(c, CSILK_HDR_ACCEPT_ENCODING)) {
             id_hits++;
         }
-        if (csilk_get_header_id(c, CSILK_HDR_COOKIE)) {
+        if (csilk_ctx_get_header_id(c, CSILK_HDR_COOKIE)) {
             id_hits++;
         }
-        if (csilk_get_header_id(c, CSILK_HDR_USER_AGENT)) {
+        if (csilk_ctx_get_header_id(c, CSILK_HDR_USER_AGENT)) {
             id_hits++;
         }
-        if (csilk_get_header_id(c, CSILK_HDR_X_REQUEST_ID)) {
+        if (csilk_ctx_get_header_id(c, CSILK_HDR_X_REQUEST_ID)) {
             id_hits++;
         }
     }

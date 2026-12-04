@@ -119,10 +119,10 @@ csilk_h2_submit_push(csilk_ctx_t* c, const char* method, const char* path)
     }
 
     /* Extract :authority and :scheme from the original request, falling back */
-    const char* authority = csilk_get_header(c, ":authority");
-    const char* scheme = csilk_get_header(c, ":scheme");
+    const char* authority = csilk_ctx_get_header(c, ":authority");
+    const char* scheme = csilk_ctx_get_header(c, ":scheme");
     if (!authority) {
-        authority = csilk_get_header(c, "host");
+        authority = csilk_ctx_get_header(c, "host");
     }
     if (!authority || authority[0] == '\0') {
         authority = "localhost";

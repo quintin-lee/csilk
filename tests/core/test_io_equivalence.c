@@ -513,8 +513,8 @@ test_tcp_loopback_equivalence(void)
 static void
 eq_json_handler(csilk_ctx_t* c)
 {
-    csilk_set_header(c, "Content-Type", "application/json");
-    csilk_set_header(c, "X-Backend-Eq", "1");
+    csilk_ctx_set_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_header(c, "X-Backend-Eq", "1");
     csilk_string(c, 200, "{\"equiv\":true}");
 }
 
@@ -522,7 +522,7 @@ static void
 eq_echo_handler(csilk_ctx_t* c)
 {
     size_t      blen = 0;
-    const char* body = csilk_get_body(c, &blen);
+    const char* body = csilk_ctx_get_body(c, &blen);
     char        out[128] = {0};
     if (body && blen > 0) {
         size_t n = blen < sizeof(out) - 1 ? blen : sizeof(out) - 1;
@@ -535,7 +535,7 @@ eq_echo_handler(csilk_ctx_t* c)
 static void
 eq_stream_handler(csilk_ctx_t* c)
 {
-    csilk_set_status(c, 200);
+    csilk_ctx_set_status(c, 200);
     csilk_response_write(c, (const uint8_t*)"part1-", 6);
     csilk_response_write(c, (const uint8_t*)"part2", 5);
     csilk_response_end(c);

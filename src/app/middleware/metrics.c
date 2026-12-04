@@ -302,7 +302,7 @@ csilk_metrics_middleware(csilk_ctx_t* c, const char* arg)
     atomic_fetch_add(&st->http_request_duration_microseconds, duration_us);
 
     /* 2. Update Dimensional Route Metrics & Histograms */
-    const char* method = csilk_get_method(c) ? csilk_get_method(c) : "UNKNOWN";
+    const char* method = csilk_ctx_get_method(c) ? csilk_ctx_get_method(c) : "UNKNOWN";
 
     /* Use the static route pattern (e.g., /users/:id) if available, otherwise
      * fall back. */
@@ -310,7 +310,7 @@ csilk_metrics_middleware(csilk_ctx_t* c, const char* arg)
     if (!route) {
         route = "unmatched";
     }
-    int status = csilk_get_status(c);
+    int status = csilk_ctx_get_status(c);
 
     CSILK_LOG_D("Metrics: recorded request %p (%s %s -> %d) duration: %zu us",
                 (void*)c,
@@ -595,12 +595,12 @@ csilk_metrics_handler(csilk_ctx_t* c)
     offset = collector_writer.offset;
 
     /* Set response headers and body */
-    csilk_set_header(c, "Content-Type", "text/plain; version=0.0.4");
+    csilk_ctx_set_header(c, "Content-Type", "text/plain; version=0.0.4");
 
     /* Wrap the dynamically allocated buffer in the response.
      The framework will automatically call free() when the response is sent
      because body_is_managed is set to 1. */
-    csilk_set_response_body(c, buf, offset, 1);
+    csilk_ctx_set_response_body(c, buf, offset, 1);
     csilk_status(c, CSILK_STATUS_OK);
 
     CSILK_LOG_D("Metrics: scraped metrics response generated, length: %zu bytes", offset);

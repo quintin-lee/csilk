@@ -1,6 +1,6 @@
 /**
  * @file test_ctx_json.c
- * @brief Unit tests for ctx_json.c: csilk_bind_json, csilk_get_cookie, csilk_bind_reflect.
+ * @brief Unit tests for ctx_json.c: csilk_bind_json, csilk_ctx_get_cookie, csilk_bind_reflect.
  */
 #include <assert.h>
 #include <stdio.h>
@@ -74,7 +74,7 @@ static void
 test_get_cookie_null_ctx(void)
 {
     printf("test_get_cookie_null_ctx...\n");
-    assert(csilk_get_cookie(NULL, "x") == NULL);
+    assert(csilk_ctx_get_cookie(NULL, "x") == NULL);
     printf("  passed\n");
 }
 static void
@@ -82,8 +82,8 @@ test_get_cookie_missing(void)
 {
     printf("test_get_cookie_missing...\n");
     csilk_ctx_t* c = csilk_test_ctx_new();
-    csilk_set_request_header(c, "Cookie", "a=1");
-    assert(csilk_get_cookie(c, "b") == NULL);
+    csilk_ctx_set_request_header(c, "Cookie", "a=1");
+    assert(csilk_ctx_get_cookie(c, "b") == NULL);
     csilk_test_ctx_free(c);
     printf("  passed\n");
 }
@@ -92,10 +92,10 @@ test_get_cookie_found(void)
 {
     printf("test_get_cookie_found...\n");
     csilk_ctx_t* c = csilk_test_ctx_new();
-    csilk_set_request_header(c, "Cookie", "user=john; token=abc");
-    const char* u = csilk_get_cookie(c, "user");
+    csilk_ctx_set_request_header(c, "Cookie", "user=john; token=abc");
+    const char* u = csilk_ctx_get_cookie(c, "user");
     assert(u != NULL && strcmp(u, "john") == 0);
-    const char* t = csilk_get_cookie(c, "token");
+    const char* t = csilk_ctx_get_cookie(c, "token");
     assert(t != NULL && strcmp(t, "abc") == 0);
     csilk_test_ctx_free(c);
     printf("  passed\n");

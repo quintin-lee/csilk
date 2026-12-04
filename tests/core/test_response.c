@@ -38,7 +38,7 @@ test_status_sets_code(void)
 {
     csilk_ctx_t* c = csilk_test_ctx_new();
     csilk_status(c, 201);
-    if (csilk_get_status(c) == 201) {
+    if (csilk_ctx_get_status(c) == 201) {
         PASS();
     } else {
         FAIL("status not set");
@@ -59,8 +59,9 @@ test_string_sets_body(void)
     csilk_ctx_t* c = csilk_test_ctx_new();
     csilk_string(c, 200, "hello world");
     size_t      len;
-    const char* body = csilk_get_response_body(c, &len);
-    int ok = (csilk_get_status(c) == 200 && body && strcmp(body, "hello world") == 0 && len == 11);
+    const char* body = csilk_ctx_get_response_body(c, &len);
+    int         ok =
+        (csilk_ctx_get_status(c) == 200 && body && strcmp(body, "hello world") == 0 && len == 11);
     if (ok) {
         PASS();
     } else {
@@ -75,8 +76,8 @@ test_string_empty(void)
     csilk_ctx_t* c = csilk_test_ctx_new();
     csilk_string(c, 200, "");
     size_t len;
-    csilk_get_response_body(c, &len);
-    if (csilk_get_status(c) == 200 && len == 0) {
+    csilk_ctx_get_response_body(c, &len);
+    if (csilk_ctx_get_status(c) == 200 && len == 0) {
         PASS();
     } else {
         FAIL("empty string body");
@@ -91,7 +92,7 @@ test_json_content_type(void)
     csilk_json_t* obj = csilk_json_object();
     csilk_json_add_string(obj, "key", "value");
     csilk_json(c, 200, obj);
-    int ok = (csilk_get_status(c) == 200) &&
+    int ok = (csilk_ctx_get_status(c) == 200) &&
              (csilk_test_ctx_count_response_headers(c, "Content-Type", "application/json") >= 1);
     if (ok) {
         PASS();
@@ -109,7 +110,7 @@ test_json_body_valid(void)
     csilk_json_add_string(obj, "msg", "hello");
     csilk_json(c, 201, obj);
     size_t      len;
-    const char* body = csilk_get_response_body(c, &len);
+    const char* body = csilk_ctx_get_response_body(c, &len);
     int         ok = body && strstr(body, "\"msg\"") && strstr(body, "\"hello\"");
     if (ok) {
         PASS();
@@ -137,8 +138,8 @@ test_json_error_format(void)
     csilk_ctx_t* c = csilk_test_ctx_new();
     csilk_json_error(c, 400, "bad input");
     size_t      len;
-    const char* body = csilk_get_response_body(c, &len);
-    int         ok = csilk_get_status(c) == 400 && body && strstr(body, "\"error\"") &&
+    const char* body = csilk_ctx_get_response_body(c, &len);
+    int         ok = csilk_ctx_get_status(c) == 400 && body && strstr(body, "\"error\"") &&
              strstr(body, "bad input");
     if (ok) {
         PASS();
@@ -154,8 +155,8 @@ test_json_error_empty(void)
     csilk_ctx_t* c = csilk_test_ctx_new();
     csilk_json_error(c, 500, "");
     size_t      len;
-    const char* body = csilk_get_response_body(c, &len);
-    if (csilk_get_status(c) == 500 && body) {
+    const char* body = csilk_ctx_get_response_body(c, &len);
+    if (csilk_ctx_get_status(c) == 500 && body) {
         PASS();
     } else {
         FAIL("json_error empty");
@@ -167,7 +168,7 @@ static void
 test_set_header_single(void)
 {
     csilk_ctx_t* c = csilk_test_ctx_new();
-    csilk_set_header(c, "X-Custom", "value1");
+    csilk_ctx_set_header(c, "X-Custom", "value1");
     int count = csilk_test_ctx_count_response_headers(c, "X-Custom", nullptr);
     if (count == 1) {
         PASS();
@@ -181,8 +182,8 @@ static void
 test_set_header_replaces(void)
 {
     csilk_ctx_t* c = csilk_test_ctx_new();
-    csilk_set_header(c, "X-R", "old");
-    csilk_set_header(c, "X-R", "new");
+    csilk_ctx_set_header(c, "X-R", "old");
+    csilk_ctx_set_header(c, "X-R", "new");
     int count = csilk_test_ctx_count_response_headers(c, "X-R", nullptr);
     if (count == 1) {
         PASS();
@@ -435,7 +436,7 @@ main(void)
     test_json_error_format();
     test_json_error_empty();
 
-    printf("\n--- csilk_set_header / csilk_add_header ---\n");
+    printf("\n--- csilk_ctx_set_header / csilk_add_header ---\n");
     test_set_header_single();
     test_set_header_replaces();
     test_add_header_multiple();

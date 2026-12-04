@@ -82,9 +82,9 @@ static void
 list_items_handler(csilk_ctx_t* c)
 {
     /* Parse query params: page, per_page, active */
-    const char* page_str = csilk_get_query(c, "page");
-    const char* limit_str = csilk_get_query(c, "per_page");
-    const char* active_str = csilk_get_query(c, "active");
+    const char* page_str = csilk_ctx_get_query(c, "page");
+    const char* limit_str = csilk_ctx_get_query(c, "per_page");
+    const char* active_str = csilk_ctx_get_query(c, "active");
 
     int page = page_str ? atoi(page_str) : 1;
     int per_page = limit_str ? atoi(limit_str) : 10;
@@ -127,7 +127,7 @@ list_items_handler(csilk_ctx_t* c)
 static void
 get_item_handler(csilk_ctx_t* c)
 {
-    const char* id_str = csilk_get_param(c, "id");
+    const char* id_str = csilk_ctx_get_param(c, "id");
     if (!id_str) {
         csilk_json_error(c, 400, "id parameter required");
         return;
@@ -192,7 +192,7 @@ create_item_handler(csilk_ctx_t* c)
 static void
 update_item_handler(csilk_ctx_t* c)
 {
-    const char* id_str = csilk_get_param(c, "id");
+    const char* id_str = csilk_ctx_get_param(c, "id");
     if (!id_str) {
         csilk_json_error(c, 400, "id parameter required");
         return;
@@ -235,7 +235,7 @@ update_item_handler(csilk_ctx_t* c)
 static void
 delete_item_handler(csilk_ctx_t* c)
 {
-    const char* id_str = csilk_get_param(c, "id");
+    const char* id_str = csilk_ctx_get_param(c, "id");
     if (!id_str) {
         csilk_json_error(c, 400, "id parameter required");
         return;
@@ -259,7 +259,7 @@ delete_item_handler(csilk_ctx_t* c)
 static void
 toggle_item_handler(csilk_ctx_t* c)
 {
-    const char* id_str = csilk_get_param(c, "id");
+    const char* id_str = csilk_ctx_get_param(c, "id");
     if (!id_str) {
         csilk_json_error(c, 400, "id parameter required");
         return;

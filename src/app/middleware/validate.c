@@ -127,20 +127,20 @@ csilk_validate(csilk_ctx_t* c, const csilk_valid_rule_t* rules)
         const char* value = NULL;
 
         if (r->source && strcmp(r->source, "query") == 0) {
-            value = csilk_get_query(c, r->field);
+            value = csilk_ctx_get_query(c, r->field);
         } else if (r->source && strcmp(r->source, "form") == 0) {
-            value = csilk_get_form_field(c, r->field);
+            value = csilk_ctx_get_form_field(c, r->field);
         } else if (r->source && strcmp(r->source, "header") == 0) {
-            value = csilk_get_header(c, r->field);
+            value = csilk_ctx_get_header(c, r->field);
         } else if (r->source && strcmp(r->source, "cookie") == 0) {
-            value = csilk_get_cookie(c, r->field);
+            value = csilk_ctx_get_cookie(c, r->field);
         } else {
             /* Default source: check query string first, fall back to form body.
          This allows e.g. GET ?name=value and POST form fields to be
          validated with the same rule. */
-            value = csilk_get_query(c, r->field);
+            value = csilk_ctx_get_query(c, r->field);
             if (!value) {
-                value = csilk_get_form_field(c, r->field);
+                value = csilk_ctx_get_form_field(c, r->field);
             }
         }
 

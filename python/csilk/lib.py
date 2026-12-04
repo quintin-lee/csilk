@@ -294,27 +294,27 @@ _CORE_SYMBOL_SPECS = (
     ),
     ("csilk_group_free", None, [ctypes.c_void_p]),
     # Context getters
-    ("csilk_get_method", ctypes.c_char_p, [CsilkCtxPtr]),
-    ("csilk_get_path", ctypes.c_char_p, [CsilkCtxPtr]),
-    ("csilk_get_body", ctypes.c_void_p, [CsilkCtxPtr, ctypes.POINTER(ctypes.c_size_t)]),
-    ("csilk_get_body_len", ctypes.c_size_t, [CsilkCtxPtr]),
-    ("csilk_get_query", ctypes.c_char_p, [CsilkCtxPtr, ctypes.c_char_p]),
-    ("csilk_get_param", ctypes.c_char_p, [CsilkCtxPtr, ctypes.c_char_p]),
+    ("csilk_ctx_get_method", ctypes.c_char_p, [CsilkCtxPtr]),
+    ("csilk_ctx_get_path", ctypes.c_char_p, [CsilkCtxPtr]),
+    ("csilk_ctx_get_body", ctypes.c_void_p, [CsilkCtxPtr, ctypes.POINTER(ctypes.c_size_t)]),
+    ("csilk_ctx_get_body_len", ctypes.c_size_t, [CsilkCtxPtr]),
+    ("csilk_ctx_get_query", ctypes.c_char_p, [CsilkCtxPtr, ctypes.c_char_p]),
+    ("csilk_ctx_get_param", ctypes.c_char_p, [CsilkCtxPtr, ctypes.c_char_p]),
     # Context path parameters iterator
-    ("csilk_get_params_count", ctypes.c_int, [CsilkCtxPtr]),
-    ("csilk_get_param_key", ctypes.c_char_p, [CsilkCtxPtr, ctypes.c_int]),
-    ("csilk_get_param_value", ctypes.c_char_p, [CsilkCtxPtr, ctypes.c_int]),
+    ("csilk_ctx_get_params_count", ctypes.c_int, [CsilkCtxPtr]),
+    ("csilk_ctx_get_param_key", ctypes.c_char_p, [CsilkCtxPtr, ctypes.c_int]),
+    ("csilk_ctx_get_param_value", ctypes.c_char_p, [CsilkCtxPtr, ctypes.c_int]),
     # Context states
     ("csilk_is_websocket", ctypes.c_int, [CsilkCtxPtr]),
     ("csilk_is_sse", ctypes.c_int, [CsilkCtxPtr]),
     ("csilk_is_aborted", ctypes.c_int, [CsilkCtxPtr]),
-    ("csilk_get_header", ctypes.c_char_p, [CsilkCtxPtr, ctypes.c_char_p]),
-    ("csilk_get_response_header", ctypes.c_char_p, [CsilkCtxPtr, ctypes.c_char_p]),
-    ("csilk_get_request_id", ctypes.c_char_p, [CsilkCtxPtr]),
-    ("csilk_set_request_id", None, [CsilkCtxPtr, ctypes.c_char_p]),
-    ("csilk_set_request_header", None, [CsilkCtxPtr, ctypes.c_char_p, ctypes.c_char_p]),
-    ("csilk_get_status", ctypes.c_int, [CsilkCtxPtr]),
-    ("csilk_set_status", None, [CsilkCtxPtr, ctypes.c_int]),
+    ("csilk_ctx_get_header", ctypes.c_char_p, [CsilkCtxPtr, ctypes.c_char_p]),
+    ("csilk_ctx_get_response_header", ctypes.c_char_p, [CsilkCtxPtr, ctypes.c_char_p]),
+    ("csilk_ctx_get_request_id", ctypes.c_char_p, [CsilkCtxPtr]),
+    ("csilk_ctx_set_request_id", None, [CsilkCtxPtr, ctypes.c_char_p]),
+    ("csilk_ctx_set_request_header", None, [CsilkCtxPtr, ctypes.c_char_p, ctypes.c_char_p]),
+    ("csilk_ctx_get_status", ctypes.c_int, [CsilkCtxPtr]),
+    ("csilk_ctx_set_status", None, [CsilkCtxPtr, ctypes.c_int]),
     ("csilk_ctx_set_websocket", None, [CsilkCtxPtr, ctypes.c_int]),
     ("csilk_ctx_set_sse", None, [CsilkCtxPtr, ctypes.c_int]),
     ("csilk_ctx_set_async", None, [CsilkCtxPtr, ctypes.c_int]),
@@ -326,7 +326,7 @@ _CORE_SYMBOL_SPECS = (
     # Response helpers
     ("csilk_status", None, [CsilkCtxPtr, ctypes.c_int]),
     ("csilk_string", None, [CsilkCtxPtr, ctypes.c_int, ctypes.c_char_p]),
-    ("csilk_set_header", None, [CsilkCtxPtr, ctypes.c_char_p, ctypes.c_char_p]),
+    ("csilk_ctx_set_header", None, [CsilkCtxPtr, ctypes.c_char_p, ctypes.c_char_p]),
     ("csilk_file", None, [CsilkCtxPtr, ctypes.c_char_p]),
     ("csilk_redirect", None, [CsilkCtxPtr, ctypes.c_int, ctypes.c_char_p]),
     ("csilk_add_header", None, [CsilkCtxPtr, ctypes.c_char_p, ctypes.c_char_p]),
@@ -353,8 +353,8 @@ _CORE_SYMBOL_SPECS = (
     ("csilk_sse_send", None, [CsilkCtxPtr, ctypes.c_char_p, ctypes.c_char_p]),
     ("csilk_sse_close", None, [CsilkCtxPtr]),
     # WebSocket callbacks
-    ("csilk_set_on_ws_message", None, [CsilkCtxPtr, CsilkWsMessageCallback]),
-    ("csilk_get_on_ws_message", ctypes.c_void_p, [CsilkCtxPtr]),
+    ("csilk_ctx_set_on_ws_message", None, [CsilkCtxPtr, CsilkWsMessageCallback]),
+    ("csilk_ctx_get_on_ws_message", ctypes.c_void_p, [CsilkCtxPtr]),
     # Server hooks
     ("csilk_server_add_hook", None, [CsilkServerPtr, ctypes.c_int, ctypes.c_void_p]),
     ("csilk_server_set_not_found_handler", None, [CsilkServerPtr, CsilkHandler]),
@@ -390,9 +390,9 @@ _CORE_SYMBOL_SPECS = (
     # Utilities
     ("csilk_free", None, [ctypes.c_void_p]),
     # Cookies & Forms
-    ("csilk_get_cookie", ctypes.c_char_p, [CsilkCtxPtr, ctypes.c_char_p]),
+    ("csilk_ctx_get_cookie", ctypes.c_char_p, [CsilkCtxPtr, ctypes.c_char_p]),
     (
-        "csilk_set_cookie",
+        "csilk_ctx_set_cookie",
         None,
         [
             CsilkCtxPtr, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int,
@@ -412,12 +412,12 @@ _CORE_SYMBOL_SPECS = (
     ("csilk_set", None, [CsilkCtxPtr, ctypes.c_char_p, ctypes.c_void_p]),
     ("csilk_get", ctypes.c_void_p, [CsilkCtxPtr, ctypes.c_char_p]),
     # Storage functions
-    ("csilk_set_string", ctypes.c_int, [CsilkCtxPtr, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int]),
-    ("csilk_get_string", ctypes.c_void_p, [CsilkCtxPtr, ctypes.c_char_p]),
+    ("csilk_ctx_set_string", ctypes.c_int, [CsilkCtxPtr, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int]),
+    ("csilk_ctx_get_string", ctypes.c_void_p, [CsilkCtxPtr, ctypes.c_char_p]),
     ("csilk_incr", ctypes.c_longlong, [CsilkCtxPtr, ctypes.c_char_p, ctypes.c_int]),
     # Response body mutation
-    ("csilk_set_response_body", None, [CsilkCtxPtr, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_int]),
-    ("csilk_get_response_body", ctypes.c_char_p, [CsilkCtxPtr, ctypes.POINTER(ctypes.c_size_t)]),
+    ("csilk_ctx_set_response_body", None, [CsilkCtxPtr, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_int]),
+    ("csilk_ctx_get_response_body", ctypes.c_char_p, [CsilkCtxPtr, ctypes.POINTER(ctypes.c_size_t)]),
     # Built-in C Middlewares
     ("csilk_recovery_handler", None, [CsilkCtxPtr]),
     ("csilk_logger_handler", None, [CsilkCtxPtr]),

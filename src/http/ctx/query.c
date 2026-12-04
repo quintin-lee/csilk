@@ -121,13 +121,13 @@ csilk_parse_form_urlencoded(csilk_ctx_t* c)
         return;
     }
     size_t      body_len;
-    const char* body = csilk_get_body(c, &body_len);
+    const char* body = csilk_ctx_get_body(c, &body_len);
     if (!body || body_len == 0) {
         CSILK_LOG_D("Context: csilk_parse_form_urlencoded: empty request body");
         return;
     }
 
-    const char* ct = csilk_get_header(c, "Content-Type");
+    const char* ct = csilk_ctx_get_header(c, "Content-Type");
     if (!ct) {
         CSILK_LOG_D("Context: csilk_parse_form_urlencoded: missing Content-Type");
         return;
@@ -174,7 +174,7 @@ csilk_parse_form_urlencoded(csilk_ctx_t* c)
  * @return The URL-decoded field value, or NULL if not found.
  * @note The returned pointer lives in arena memory. */
 const char*
-csilk_get_form_field(csilk_ctx_t* c, const char* key)
+csilk_ctx_get_form_field(csilk_ctx_t* c, const char* key)
 {
     if (!c || !key) {
         return NULL;

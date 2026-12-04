@@ -195,8 +195,8 @@ test_context_cleanup_recycling(void)
     ctx->request.body_capacity = req_cap;
     ctx->request.body_ownership = CSILK_OWN_POOL;
 
-    /* 2. Allocate response body via csilk_set_response_body_pooled */
-    char* resp_body = csilk_set_response_body_pooled(ctx, 250 * 1024);
+    /* 2. Allocate response body via csilk_ctx_set_response_body_pooled */
+    char* resp_body = csilk_ctx_set_response_body_pooled(ctx, 250 * 1024);
     assert(resp_body != NULL);
     assert(ctx->response.body_capacity == 256 * 1024);
     assert(ctx->response.body_ownership == CSILK_OWN_POOL);

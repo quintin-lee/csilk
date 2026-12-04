@@ -22,7 +22,7 @@ typedef struct {
 void
 auth_required(csilk_ctx_t* c)
 {
-    const char* token = csilk_get_header(c, "Authorization");
+    const char* token = csilk_ctx_get_header(c, "Authorization");
     if (token && strcmp(token, "secret-token") == 0) {
         csilk_next(c);
     } else {
@@ -35,7 +35,7 @@ auth_required(csilk_ctx_t* c)
 void
 get_user_handler(csilk_ctx_t* c)
 {
-    const char* id = csilk_get_param(c, "id");
+    const char* id = csilk_ctx_get_param(c, "id");
 
     csilk_json_t* user = csilk_json_object();
     csilk_json_add_number(user, "id", atoi(id));
@@ -86,7 +86,7 @@ ws_handler(csilk_ctx_t* c)
 {
     csilk_ws_handshake(c);
     if (csilk_is_websocket(c)) {
-        csilk_set_on_ws_message(c, ws_on_message);
+        csilk_ctx_set_on_ws_message(c, ws_on_message);
     }
 }
 

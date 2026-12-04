@@ -31,7 +31,7 @@
  * @param free_fn  Destructor function to free @p value upon overwrite/clearing/cleanup.
  */
 void
-csilk_set_ex(csilk_ctx_t* c, const char* key, void* value, void (*free_fn)(void*))
+csilk_ctx_set_ex(csilk_ctx_t* c, const char* key, void* value, void (*free_fn)(void*))
 {
     if (!c || !key) {
         return;
@@ -82,7 +82,7 @@ csilk_set_ex(csilk_ctx_t* c, const char* key, void* value, void (*free_fn)(void*
 
 /** @brief Store a value in the context's key-value storage.
  *
- * Calls csilk_set_ex() with NULL destructor.
+ * Calls csilk_ctx_set_ex() with NULL destructor.
  *
  * @param c     The request context.
  * @param key   Storage key (null-terminated string).
@@ -91,7 +91,7 @@ csilk_set_ex(csilk_ctx_t* c, const char* key, void* value, void (*free_fn)(void*
 void
 csilk_set(csilk_ctx_t* c, const char* key, void* value)
 {
-    csilk_set_ex(c, key, value, NULL);
+    csilk_ctx_set_ex(c, key, value, NULL);
 }
 
 /** @brief Retrieve a value from the context's key-value storage.
@@ -136,7 +136,7 @@ csilk_get(csilk_ctx_t* c, const char* key)
  * @param ttl_sec  Time-to-live in seconds (0 = no expiry).
  * @return 0 on success, -1 on error. */
 int
-csilk_set_string(csilk_ctx_t* c, const char* key, const char* value, int ttl_sec)
+csilk_ctx_set_string(csilk_ctx_t* c, const char* key, const char* value, int ttl_sec)
 {
     if (!c || !key || !value) {
         return -1;
@@ -163,7 +163,7 @@ csilk_set_string(csilk_ctx_t* c, const char* key, const char* value, int ttl_sec
  * @param key  Storage key.
  * @return Heap-allocated string (caller must free), or NULL if not found. */
 char*
-csilk_get_string(csilk_ctx_t* c, const char* key)
+csilk_ctx_get_string(csilk_ctx_t* c, const char* key)
 {
     if (!c || !key) {
         return NULL;

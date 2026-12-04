@@ -33,8 +33,8 @@ test_respond_ok_with_data(void)
     csilk_respond_ok(c, data);
 
     size_t      len = 0;
-    const char* body = csilk_get_response_body(c, &len);
-    int         status = csilk_get_status(c);
+    const char* body = csilk_ctx_get_response_body(c, &len);
+    int         status = csilk_ctx_get_status(c);
 
     if (status != 200) {
         FAIL("status must be 200");
@@ -55,8 +55,8 @@ test_respond_ok_null(void)
     csilk_respond_ok_null(c);
 
     size_t      len = 0;
-    const char* body = csilk_get_response_body(c, &len);
-    int         status = csilk_get_status(c);
+    const char* body = csilk_ctx_get_response_body(c, &len);
+    int         status = csilk_ctx_get_status(c);
 
     if (status != 200) {
         FAIL("status must be 200");
@@ -76,8 +76,8 @@ test_respond_fail_and_semantics(void)
     csilk_respond_fail(c, 400, 1002, "invalid parameter");
 
     size_t      len = 0;
-    const char* body = csilk_get_response_body(c, &len);
-    int         status = csilk_get_status(c);
+    const char* body = csilk_ctx_get_response_body(c, &len);
+    int         status = csilk_ctx_get_status(c);
 
     if (status != 400) {
         FAIL("status must be 400");
@@ -92,8 +92,8 @@ test_respond_fail_and_semantics(void)
     /* Test semantic helper fallback */
     c = csilk_test_ctx_new();
     csilk_respond_unauthorized(c, 0, NULL);
-    body = csilk_get_response_body(c, &len);
-    status = csilk_get_status(c);
+    body = csilk_ctx_get_response_body(c, &len);
+    status = csilk_ctx_get_status(c);
 
     if (status != 401) {
         FAIL("status must be 401");
@@ -145,7 +145,7 @@ test_respond_page_and_ex(void)
     csilk_respond_page(c, arr, 42, 2, 20);
 
     size_t      len = 0;
-    const char* body = csilk_get_response_body(c, &len);
+    const char* body = csilk_ctx_get_response_body(c, &len);
 
     if (!body || strstr(body, "\"items\":[\"item1\"]") == NULL ||
         strstr(body, "\"total\":42") == NULL || strstr(body, "\"page\":2") == NULL ||
@@ -162,7 +162,7 @@ test_respond_page_and_ex(void)
     csilk_json_array_append(arr, csilk_json_string_new("rowA"));
     csilk_respond_page_ex(c, "list", arr, 10, 1, 10);
 
-    body = csilk_get_response_body(c, &len);
+    body = csilk_ctx_get_response_body(c, &len);
     if (!body || strstr(body, "\"list\":[\"rowA\"]") == NULL ||
         strstr(body, "\"total\":10") == NULL) {
         FAIL("custom key list response must contain list and total");
@@ -179,8 +179,8 @@ test_respond_semantics_and_null(void)
     csilk_ctx_t* c = csilk_test_ctx_new();
     csilk_respond_bad_request(c, 400, "bad input");
     size_t      len = 0;
-    const char* body = csilk_get_response_body(c, &len);
-    if (csilk_get_status(c) != 400 || !body || strstr(body, "bad input") == NULL) {
+    const char* body = csilk_ctx_get_response_body(c, &len);
+    if (csilk_ctx_get_status(c) != 400 || !body || strstr(body, "bad input") == NULL) {
         FAIL("respond_bad_request must set 400 + message");
     } else {
         PASS();
@@ -189,8 +189,8 @@ test_respond_semantics_and_null(void)
 
     c = csilk_test_ctx_new();
     csilk_respond_conflict(c, 409, "version conflict");
-    body = csilk_get_response_body(c, &len);
-    if (csilk_get_status(c) != 409 || !body || strstr(body, "version conflict") == NULL) {
+    body = csilk_ctx_get_response_body(c, &len);
+    if (csilk_ctx_get_status(c) != 409 || !body || strstr(body, "version conflict") == NULL) {
         FAIL("respond_conflict must set 409 + message");
     } else {
         PASS();
@@ -201,8 +201,8 @@ test_respond_semantics_and_null(void)
     csilk_json_t* data = csilk_json_object();
     csilk_json_add_int(data, "v", 7);
     csilk_respond_ok_ex(c, 200, data);
-    body = csilk_get_response_body(c, &len);
-    if (csilk_get_status(c) != 200 || !body || strstr(body, "\"v\":7") == NULL) {
+    body = csilk_ctx_get_response_body(c, &len);
+    if (csilk_ctx_get_status(c) != 200 || !body || strstr(body, "\"v\":7") == NULL) {
         FAIL("respond_ok_ex must embed data");
     } else {
         PASS();
@@ -218,7 +218,7 @@ test_respond_semantics_and_null(void)
     csilk_json_t* id = csilk_json_string_new("req-1");
     csilk_json_add_object(wrapper, "id", id);
     csilk_respond_ok(c, wrapper);
-    body = csilk_get_response_body(c, &len);
+    body = csilk_ctx_get_response_body(c, &len);
     if (!body || strstr(body, "\"result\"") == NULL || strstr(body, "\"id\":\"req-1\"") == NULL) {
         FAIL("jsonrpc-style result must wrap result + id");
     } else {
@@ -236,7 +236,7 @@ test_respond_semantics_and_null(void)
     csilk_json_t* null_id = csilk_json_null();
     csilk_json_add_object(wrapper_err, "id", null_id);
     csilk_respond_ok(c, wrapper_err);
-    body = csilk_get_response_body(c, &len);
+    body = csilk_ctx_get_response_body(c, &len);
     if (!body || strstr(body, "method not found") == NULL || strstr(body, "-32601") == NULL) {
         FAIL("jsonrpc-style error must carry code + message");
     } else {

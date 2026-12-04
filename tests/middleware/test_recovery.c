@@ -53,7 +53,7 @@ test_normal_handler()
     csilk_next(c);
 
     assert(handler_run == 4);
-    assert(csilk_get_status(c) == CSILK_STATUS_OK);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_OK);
 
     csilk_test_ctx_free(c);
     printf("  passed\n");
@@ -72,7 +72,7 @@ test_panic_recovery()
     csilk_next(c);
 
     assert(handler_run == 1); /* panic_handler ran, after_panic_handler skipped */
-    assert(csilk_get_status(c) == CSILK_STATUS_INTERNAL_SERVER_ERROR);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_INTERNAL_SERVER_ERROR);
 
     csilk_test_ctx_free(c);
     printf("  passed\n");
@@ -94,7 +94,7 @@ test_deferred_cleanup_on_panic()
 
     assert(handler_run == 8);
     assert(flag == 42); /* deferred cleanup must have been called */
-    assert(csilk_get_status(c) == CSILK_STATUS_INTERNAL_SERVER_ERROR);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_INTERNAL_SERVER_ERROR);
 
     csilk_test_ctx_free(c);
     printf("  passed\n");
@@ -115,7 +115,7 @@ test_mixed_handler_chain()
     /* normal_handler ran and completed (set status OK), then panic_handler
      * panicked — recovery should still produce 500 */
     assert(handler_run == 5); /* 4 + 1 */
-    assert(csilk_get_status(c) == CSILK_STATUS_INTERNAL_SERVER_ERROR);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_INTERNAL_SERVER_ERROR);
 
     csilk_test_ctx_free(c);
     printf("  passed\n");

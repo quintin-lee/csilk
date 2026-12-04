@@ -72,7 +72,7 @@ csilk_multipart_parse(csilk_ctx_t* c, csilk_multipart_handler_t handler)
     }
 
     size_t      data_len = 0;
-    const char* data = csilk_get_body(c, &data_len);
+    const char* data = csilk_ctx_get_body(c, &data_len);
     if (!data || data_len == 0) {
         CSILK_LOG_W("Multipart: parser skipped - body is missing or empty");
         return;
@@ -80,7 +80,7 @@ csilk_multipart_parse(csilk_ctx_t* c, csilk_multipart_handler_t handler)
 
     CSILK_LOG_T("Multipart: starting parser for request %p", (void*)c);
 
-    const char* content_type = csilk_get_header(c, "Content-Type");
+    const char* content_type = csilk_ctx_get_header(c, "Content-Type");
     if (!content_type) {
         CSILK_LOG_W("Multipart: parser skipped - missing Content-Type header");
         return;

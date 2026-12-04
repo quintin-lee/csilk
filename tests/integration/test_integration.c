@@ -138,7 +138,7 @@ hello_handler(csilk_ctx_t* c)
 static void
 user_handler(csilk_ctx_t* c)
 {
-    const char* id = csilk_get_param(c, "id");
+    const char* id = csilk_ctx_get_param(c, "id");
     if (id) {
         char resp[256];
         snprintf(resp, sizeof(resp), "User ID: %s", id);
@@ -184,7 +184,7 @@ test_validator(const char* token)
 static void
 protected_handler(csilk_ctx_t* c)
 {
-    const char* token = csilk_get_header(c, "Authorization");
+    const char* token = csilk_ctx_get_header(c, "Authorization");
     if (!token || !test_validator(token)) {
         csilk_string(c, CSILK_STATUS_UNAUTHORIZED, "Unauthorized");
         return;
@@ -204,7 +204,7 @@ api_handler(csilk_ctx_t* c)
 static void
 echo_handler(csilk_ctx_t* c)
 {
-    const char* name = csilk_get_query(c, "name");
+    const char* name = csilk_ctx_get_query(c, "name");
     if (name) {
         char resp[256];
         snprintf(resp, sizeof(resp), "Echo: %s", name);

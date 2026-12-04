@@ -39,7 +39,7 @@ test_waf_clean_request()
     waf_test_handler(c);
 
     assert(handler_called == 1);
-    assert(csilk_get_status(c) == 200);
+    assert(csilk_ctx_get_status(c) == 200);
 
     csilk_test_ctx_free(c);
     printf("WAF clean request passed!\n");
@@ -56,8 +56,8 @@ test_waf_sqli_query()
     handler_called = 0;
     waf_test_handler(c);
 
-    assert(handler_called == 0);        // Handler should not be called
-    assert(csilk_get_status(c) == 403); // Forbidden
+    assert(handler_called == 0);            // Handler should not be called
+    assert(csilk_ctx_get_status(c) == 403); // Forbidden
 
     csilk_test_ctx_free(c);
     printf("WAF SQLi query passed!\n");
@@ -75,7 +75,7 @@ test_waf_xss_query()
     waf_test_handler(c);
 
     assert(handler_called == 0);
-    assert(csilk_get_status(c) == 403);
+    assert(csilk_ctx_get_status(c) == 403);
 
     csilk_test_ctx_free(c);
     printf("WAF XSS query passed!\n");
@@ -92,7 +92,7 @@ test_waf_path_traversal()
     waf_test_handler(c);
 
     assert(handler_called == 0);
-    assert(csilk_get_status(c) == 403);
+    assert(csilk_ctx_get_status(c) == 403);
 
     csilk_test_ctx_free(c);
     printf("WAF Path Traversal passed!\n");
@@ -110,7 +110,7 @@ test_waf_sqli_multiple_queries()
     waf_test_handler(c);
 
     assert(handler_called == 0);
-    assert(csilk_get_status(c) == 403);
+    assert(csilk_ctx_get_status(c) == 403);
 
     csilk_test_ctx_free(c);
     printf("WAF SQLi multiple queries passed!\n");
@@ -127,7 +127,7 @@ test_waf_traversal_deep_nesting()
     waf_test_handler(c);
 
     assert(handler_called == 0);
-    assert(csilk_get_status(c) == 403);
+    assert(csilk_ctx_get_status(c) == 403);
 
     csilk_test_ctx_free(c);
     printf("WAF deep traversal passed!\n");
@@ -145,7 +145,7 @@ test_waf_traversal_in_query()
     waf_test_handler(c);
 
     assert(handler_called == 0);
-    assert(csilk_get_status(c) == 403);
+    assert(csilk_ctx_get_status(c) == 403);
 
     csilk_test_ctx_free(c);
     printf("WAF traversal in query passed!\n");
@@ -163,7 +163,7 @@ test_waf_clean_post()
     waf_test_handler(c);
 
     assert(handler_called == 1);
-    assert(csilk_get_status(c) == 200);
+    assert(csilk_ctx_get_status(c) == 200);
 
     csilk_test_ctx_free(c);
     printf("WAF clean POST passed!\n");
@@ -221,7 +221,7 @@ test_waf_long_and_non_nul_body(void)
     handler_called = 0;
     waf_test_handler(c);
     assert(handler_called == 0);
-    assert(csilk_get_status(c) == 403);
+    assert(csilk_ctx_get_status(c) == 403);
 
     csilk_test_ctx_free(c);
     free(mal_buf);
@@ -239,7 +239,7 @@ test_waf_long_and_non_nul_body(void)
     handler_called = 0;
     waf_test_handler(c);
     assert(handler_called == 1);
-    assert(csilk_get_status(c) == 200);
+    assert(csilk_ctx_get_status(c) == 200);
 
     csilk_test_ctx_free(c);
     free(clean_buf);

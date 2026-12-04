@@ -110,7 +110,7 @@ ratelimit_send_429(csilk_ctx_t* c, time_t retry_seconds)
     _csilk_metrics_inc_rate_limit_blocks();
     char retry_after[32];
     snprintf(retry_after, sizeof(retry_after), "%lld", (long long)retry_seconds);
-    csilk_set_header(c, "Retry-After", retry_after);
+    csilk_ctx_set_header(c, "Retry-After", retry_after);
     csilk_json_error(c, CSILK_STATUS_TOO_MANY_REQUESTS, "Too Many Requests");
     csilk_abort(c);
 }
@@ -661,7 +661,7 @@ _csilk_rate_limit_local(csilk_ctx_t* c, const char* ip, int limit)
 void
 csilk_rate_limit_middleware(csilk_ctx_t* c, int limit)
 {
-    const char* ip = csilk_get_client_ip(c);
+    const char* ip = csilk_ctx_get_client_ip(c);
     if (!ip) {
         CSILK_LOG_T("RateLimit: Skipping rate limiting: client IP not available");
         csilk_next(c);
@@ -692,7 +692,7 @@ csilk_rate_limit_middleware(csilk_ctx_t* c, int limit)
                 }
                 char retry_after[32];
                 snprintf(retry_after, sizeof(retry_after), "%lld", retry_sec);
-                csilk_set_header(c, "Retry-After", retry_after);
+                csilk_ctx_set_header(c, "Retry-After", retry_after);
                 csilk_json_error(c, CSILK_STATUS_TOO_MANY_REQUESTS, "Too Many Requests");
                 csilk_abort(c);
             } else {
@@ -773,7 +773,7 @@ csilk_rate_limiter_middleware(csilk_ctx_t* c, const csilk_rate_limiter_config_t*
         limit = 1;
     }
 
-    const char* ip = csilk_get_client_ip(c);
+    const char* ip = csilk_ctx_get_client_ip(c);
     if (!ip) {
         ip = "";
     }
@@ -794,7 +794,7 @@ csilk_rate_limiter_middleware(csilk_ctx_t* c, const csilk_rate_limiter_config_t*
         return;
 
     case CSILK_RATE_KEY_IP_PATH: {
-        const char* path = csilk_get_path(c);
+        const char* path = csilk_ctx_get_path(c);
         if (!path) {
             path = "";
         }
@@ -898,7 +898,7 @@ csilk_sliding_rate_limit_middleware(csilk_ctx_t* c, csilk_sliding_limiter_t* lim
 
     if (estimated_count >= (double)limiter->limit_per_window) {
         csilk_mutex_unlock(&limiter->mutex);
-        csilk_set_header(c, "Retry-After", "1");
+        csilk_ctx_set_header(c, "Retry-After", "1");
         csilk_json_string(
             c, 429, "{\"error\": \"Too Many Requests: Sliding Window Rate Limit Exceeded\"}");
         csilk_abort(c);

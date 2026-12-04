@@ -79,14 +79,14 @@ main()
 
     // 8. csilk_json_reflect unregistered type
     csilk_json_reflect(ctx, 200, "non_existent", &data);
-    // assert(csilk_get_status(ctx) == 0); // Status should not be set if it failed
+    // assert(csilk_ctx_get_status(ctx) == 0); // Status should not be set if it failed
 
     // 9. csilk_json_reflect with registered type
     data.id = 42;
     csilk_json_reflect(ctx, 201, "reflect_test_t", &data);
-    assert(csilk_get_status(ctx) == 201);
+    assert(csilk_ctx_get_status(ctx) == 201);
     size_t      body_len = 0;
-    const char* body = csilk_get_response_body(ctx, &body_len);
+    const char* body = csilk_ctx_get_response_body(ctx, &body_len);
     assert(body != nullptr);
     assert(strstr(body, "42") != nullptr);
 

@@ -224,7 +224,7 @@ contains_path_traversal(const char* path)
 static void
 static_serve(csilk_ctx_t* c)
 {
-    const char* path = csilk_get_path(c);
+    const char* path = csilk_ctx_get_path(c);
 
     if (contains_path_traversal(path)) {
         CSILK_LOG_W("Static: blocked path traversal attempt: %s", path);

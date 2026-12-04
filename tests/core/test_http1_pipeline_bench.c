@@ -229,8 +229,8 @@ run_context_header_benchmark(void)
 
     uint64_t start = now_ns();
     for (size_t i = 0; i < HTTP1_BENCH_ITERS; i++) {
-        csilk_set_request_header(context, "Authorization", "Bearer token");
-        sink += csilk_get_header(context, "Authorization") != NULL;
+        csilk_ctx_set_request_header(context, "Authorization", "Bearer token");
+        sink += csilk_ctx_get_header(context, "Authorization") != NULL;
         csilk_ctx_cleanup(context);
     }
     print_stage("context_header_prepare", now_ns() - start, HTTP1_BENCH_ITERS);
@@ -281,7 +281,7 @@ run_response_serialization_benchmark(void)
     context->response.body = body;
     context->response.body_len = strlen(body);
     context->response.body_ownership = CSILK_OWN_BORROWED;
-    csilk_set_header(context, "Content-Type", "application/json");
+    csilk_ctx_set_header(context, "Content-Type", "application/json");
     size_t capacity = 512;
     char*  output = malloc(capacity);
     if (!output) {

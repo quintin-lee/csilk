@@ -11,7 +11,7 @@
 static bool
 custom_skip(csilk_ctx_t* c)
 {
-    const char* path = csilk_get_path(c);
+    const char* path = csilk_ctx_get_path(c);
     return path && strcmp(path, "/webhook") == 0;
 }
 
@@ -31,28 +31,28 @@ test_csrf_whitelist_paths_and_prefixes(void)
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_test_ctx_set_request(ctx, "POST", "/api/public/submit");
     csilk_csrf_middleware_ext(ctx, &cfg);
-    assert(csilk_get_status(ctx) != CSILK_STATUS_FORBIDDEN);
+    assert(csilk_ctx_get_status(ctx) != CSILK_STATUS_FORBIDDEN);
     csilk_test_ctx_free(ctx);
 
     /* Prefix match: POST to /api/auth/login without token allowed */
     ctx = csilk_test_ctx_new();
     csilk_test_ctx_set_request(ctx, "POST", "/api/auth/login");
     csilk_csrf_middleware_ext(ctx, &cfg);
-    assert(csilk_get_status(ctx) != CSILK_STATUS_FORBIDDEN);
+    assert(csilk_ctx_get_status(ctx) != CSILK_STATUS_FORBIDDEN);
     csilk_test_ctx_free(ctx);
 
     /* Custom skip_fn match: POST to /webhook allowed */
     ctx = csilk_test_ctx_new();
     csilk_test_ctx_set_request(ctx, "POST", "/webhook");
     csilk_csrf_middleware_ext(ctx, &cfg);
-    assert(csilk_get_status(ctx) != CSILK_STATUS_FORBIDDEN);
+    assert(csilk_ctx_get_status(ctx) != CSILK_STATUS_FORBIDDEN);
     csilk_test_ctx_free(ctx);
 
     /* Non-whitelisted path: POST to /api/users without token blocked with 403 */
     ctx = csilk_test_ctx_new();
     csilk_test_ctx_set_request(ctx, "POST", "/api/users");
     csilk_csrf_middleware_ext(ctx, &cfg);
-    assert(csilk_get_status(ctx) == CSILK_STATUS_FORBIDDEN);
+    assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_FORBIDDEN);
     csilk_test_ctx_free(ctx);
 
     printf("test_csrf_whitelist_paths_and_prefixes passed\n");
@@ -72,21 +72,21 @@ test_jwt_whitelist_and_skip(void)
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_test_ctx_set_request(ctx, "POST", "/api/auth/login");
     csilk_jwt_middleware_options(ctx, "test-secret", 11, &opts);
-    assert(csilk_get_status(ctx) != CSILK_STATUS_UNAUTHORIZED);
+    assert(csilk_ctx_get_status(ctx) != CSILK_STATUS_UNAUTHORIZED);
     csilk_test_ctx_free(ctx);
 
     /* Custom skip function without Authorization header passes */
     ctx = csilk_test_ctx_new();
     csilk_test_ctx_set_request(ctx, "POST", "/webhook");
     csilk_jwt_middleware_options(ctx, "test-secret", 11, &opts);
-    assert(csilk_get_status(ctx) != CSILK_STATUS_UNAUTHORIZED);
+    assert(csilk_ctx_get_status(ctx) != CSILK_STATUS_UNAUTHORIZED);
     csilk_test_ctx_free(ctx);
 
     /* Protected path without Authorization header is blocked with 401 */
     ctx = csilk_test_ctx_new();
     csilk_test_ctx_set_request(ctx, "GET", "/api/protected/profile");
     csilk_jwt_middleware_options(ctx, "test-secret", 11, &opts);
-    assert(csilk_get_status(ctx) == CSILK_STATUS_UNAUTHORIZED);
+    assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_UNAUTHORIZED);
     csilk_test_ctx_free(ctx);
 
     printf("test_jwt_whitelist_and_skip passed\n");

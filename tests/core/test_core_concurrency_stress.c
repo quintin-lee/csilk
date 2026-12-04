@@ -224,15 +224,15 @@ test_scenario_ws_and_sse_lifecycle(void)
     csilk_ctx_t* ws_ctx = csilk_test_ctx_new();
     ASSERT_TRUE("WS_SSE", ws_ctx != NULL, "Test context creation failed");
 
-    csilk_set_request_header(ws_ctx, "Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==");
+    csilk_ctx_set_request_header(ws_ctx, "Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==");
     csilk_ws_handshake(ws_ctx);
     ASSERT_TRUE("WS_SSE",
-                csilk_get_status(ws_ctx) == CSILK_STATUS_SWITCHING_PROTOCOLS,
+                csilk_ctx_get_status(ws_ctx) == CSILK_STATUS_SWITCHING_PROTOCOLS,
                 "WebSocket status must be 101");
     ASSERT_TRUE("WS_SSE", csilk_is_websocket(ws_ctx) == 1, "is_websocket must be 1");
 
     /* WebSocket Framing Check */
-    csilk_set_on_ws_message(ws_ctx, on_stress_ws_msg);
+    csilk_ctx_set_on_ws_message(ws_ctx, on_stress_ws_msg);
     uint8_t text_frame[] = {0x81, 0x05, 'h', 'e', 'l', 'l', 'o'};
     csilk_ws_parse_frame(ws_ctx, text_frame, sizeof(text_frame));
     uint8_t ping_frame[] = {0x89, 0x00};
@@ -244,9 +244,9 @@ test_scenario_ws_and_sse_lifecycle(void)
     ASSERT_TRUE("WS_SSE", sse_ctx != NULL, "Test context creation failed");
     csilk_ctx_set_sse(sse_ctx, 1);
     ASSERT_TRUE("WS_SSE", csilk_is_sse(sse_ctx) == 1, "is_sse must be 1");
-    csilk_set_header(sse_ctx, "Content-Type", "text/event-stream");
+    csilk_ctx_set_header(sse_ctx, "Content-Type", "text/event-stream");
     csilk_status(sse_ctx, CSILK_STATUS_OK);
-    ASSERT_TRUE("WS_SSE", csilk_get_status(sse_ctx) == 200, "SSE status must be 200");
+    ASSERT_TRUE("WS_SSE", csilk_ctx_get_status(sse_ctx) == 200, "SSE status must be 200");
     csilk_test_ctx_free(sse_ctx);
 
     g_scenarios_passed += 2;
@@ -294,7 +294,7 @@ test_scenario_fragmented_http_parsing(void)
                 memcmp(client->ctx.request.body, "0123456789abcdef", 16) == 0,
                 "Body content mismatch");
 
-    const char* custom_val = csilk_get_header(&client->ctx, "x-custom-header");
+    const char* custom_val = csilk_ctx_get_header(&client->ctx, "x-custom-header");
     ASSERT_TRUE("FragHTTP", custom_val != NULL, "Header x-custom-header missing");
     ASSERT_TRUE(
         "FragHTTP", strcmp(custom_val, "multi-part-value-payload") == 0, "Header value mismatch");
@@ -335,7 +335,7 @@ test_scenario_h2_concurrent_streams(void)
             "H2Streams", stream_ctx->stream_id == (uint32_t)stream_id, "Stream ID mismatch");
 
         /* Set dummy headers in stream arena */
-        csilk_set_header(stream_ctx, "content-type", "application/json");
+        csilk_ctx_set_header(stream_ctx, "content-type", "application/json");
         csilk_string(stream_ctx, 200, "{\"stream\": true}");
     }
 

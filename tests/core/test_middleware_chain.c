@@ -143,7 +143,7 @@ test_full_chain_order_and_zero_alloc(void)
     for (int i = 0; i < 11; i++) {
         assert(g_trace_events[i] == expected_trace[i]);
     }
-    assert(csilk_get_status(ctx) == CSILK_STATUS_OK);
+    assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_OK);
 
     csilk_test_ctx_free(ctx);
     csilk_group_free(child_grp);
@@ -181,7 +181,7 @@ test_middleware_short_circuit(void)
     assert(g_trace_events[0] == 1);
     assert(g_trace_events[1] == 99);
     assert(g_trace_events[2] == 101);
-    assert(csilk_get_status(ctx) == CSILK_STATUS_FORBIDDEN);
+    assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_FORBIDDEN);
 
     csilk_test_ctx_free(ctx);
     csilk_server_free(s);

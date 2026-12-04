@@ -577,56 +577,6 @@ cleanup_expired(session_store_t* store)
 /**
  * @brief Set the maximum number of active sessions.
  *
- * @deprecated SOVERSION 5 — use csilk_session_opts_t.max_entries with
- *             csilk_session_new() instead.
- */
-void
-csilk_session_set_max(size_t max)
-{
-    (void)max;
-    /* NOOP in SOVERSION 5 — max_entries is per-session via csilk_session_opts_t. */
-}
-
-/**
- * @brief Initialize the session system.
- *
- * Performs an immediate cleanup of any expired sessions from the store.
- * This should be called once during server startup.
- */
-/**
- * @brief Initialize the session system.
- *
- * @deprecated SOVERSION 5 — no longer required; csilk_session_new()
- *             lazily initialises the store on first use.
- */
-void
-csilk_session_init(void)
-{
-    /* NOOP — store is lazily initialised by csilk_session_new(). */
-}
-
-/**
- * @brief Initialize the per-server session store for a specific server.
- *
- * Allocates the session store on the given server so that each server
- * maintains independent session state. The store is freed at server
- * teardown via _csilk_session_store_free().
- *
- * @param server  The server whose session store should be initialized.
- */
-/**
- * @brief Initialize the per-server session store for a specific server.
- *
- * @deprecated SOVERSION 5 — no longer required; csilk_session_new()
- *             lazily initialises the store on first use.
- */
-void
-csilk_session_init_server(csilk_server_t* server)
-{
-    (void)server;
-    /* NOOP — store is lazily initialised by csilk_session_new(). */
-}
-
 /**
  * @brief Start or resume a session for the current request.
  *
@@ -681,7 +631,7 @@ csilk_session_new(csilk_ctx_t* c, const csilk_session_opts_t* opts)
 
     /* Look for an existing session cookie. If found and valid, resume it.
      * Otherwise create a fresh session with a new UUID. */
-    const char*      sid = csilk_get_cookie(c, SESSION_COOKIE);
+    const char*      sid = csilk_ctx_get_cookie(c, SESSION_COOKIE);
     csilk_session_t* session = NULL;
 
     session_store_t* store = session_store_for_ctx(c);
@@ -728,12 +678,12 @@ csilk_session_new(csilk_ctx_t* c, const csilk_session_opts_t* opts)
         add_session_locked(store, session);
 
         CSILK_LOG_D("Session: Created new session '%s' for request %p", session->id, (void*)c);
-        csilk_set_cookie(c, SESSION_COOKIE, session->id, 60 * 60 * 24, "/", NULL, 1, 1);
+        csilk_ctx_set_cookie(c, SESSION_COOKIE, session->id, 60 * 60 * 24, "/", NULL, 1, 1);
     } else {
         CSILK_LOG_D("Session: Resumed existing session '%s' for request %p", session->id, (void*)c);
     }
 
-    csilk_set_ex(c, "_session", session, _session_ctx_release);
+    csilk_ctx_set_ex(c, "_session", session, _session_ctx_release);
     return session;
 }
 
@@ -763,8 +713,8 @@ csilk_session_free(csilk_ctx_t* c, csilk_session_t* s)
 
     if (c) {
         /* Clears "_session" and invokes _session_ctx_release() to drop context ref. */
-        csilk_set_ex(c, "_session", NULL, NULL);
-        csilk_set_cookie(c, SESSION_COOKIE, "", -1, "/", NULL, 0, 1);
+        csilk_ctx_set_ex(c, "_session", NULL, NULL);
+        csilk_ctx_set_cookie(c, SESSION_COOKIE, "", -1, "/", NULL, 0, 1);
     }
 
     session_unref(s);
@@ -883,21 +833,6 @@ csilk_session_get(csilk_ctx_t* c, const char* key)
 }
 
 /**
- * @brief Destroy the session and clear the session cookie.
- *
- * Removes all stored session data and sets a Set-Cookie header with an
- * expired session ID to instruct the client to delete it.
- *
- * @deprecated SOVERSION 5 — use csilk_session_free(c, s) instead.
- */
-void
-csilk_session_destroy(csilk_ctx_t* c)
-{
-    (void)c;
-    /* NOOP — replaced by csilk_session_free(). */
-}
-
-/**
  * @brief Get the session ID string for the current request.
  *
  * Returns the UUID of the session stored in the context under "_session" (set
@@ -920,8 +855,8 @@ csilk_session_get_id(csilk_ctx_t* c)
 static void
 session_compute_client_fp(csilk_ctx_t* c, uint8_t out[32])
 {
-    const char*      ip = csilk_get_client_ip(c);
-    const char*      ua = csilk_get_header(c, "User-Agent");
+    const char*      ip = csilk_ctx_get_client_ip(c);
+    const char*      ua = csilk_ctx_get_header(c, "User-Agent");
     csilk_sha256_ctx sha;
     csilk_sha256_init(&sha);
     if (ip) {

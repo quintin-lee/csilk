@@ -345,7 +345,7 @@ test_jwt_middleware_valid(void)
     char auth_header[512];
     snprintf(auth_header, sizeof(auth_header), "Bearer %s", token);
 
-    csilk_set_request_header(c, "Authorization", auth_header);
+    csilk_ctx_set_request_header(c, "Authorization", auth_header);
     csilk_jwt_middleware(c, secret);
     assert(csilk_is_aborted(c) == 0);
 
@@ -376,7 +376,7 @@ test_jwt_middleware_require_exp(void)
     char auth_header[512];
     snprintf(auth_header, sizeof(auth_header), "Bearer %s", token_no_exp);
 
-    csilk_set_request_header(c, "Authorization", auth_header);
+    csilk_ctx_set_request_header(c, "Authorization", auth_header);
 
     csilk_jwt_options_t opts = {
         .algorithm = CSILK_JWT_HS256,
@@ -387,7 +387,7 @@ test_jwt_middleware_require_exp(void)
 
     /* Must be aborted with 401 Unauthorized because exp is missing */
     assert(csilk_is_aborted(c) == 1);
-    assert(csilk_get_status(c) == CSILK_STATUS_UNAUTHORIZED);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_UNAUTHORIZED);
 
     free(token_no_exp);
     csilk_json_free(payload_no_exp);
@@ -406,7 +406,7 @@ test_jwt_middleware_missing(void)
 
     csilk_jwt_middleware(c, "secret-key-for-testing");
     assert(csilk_is_aborted(c) == 1);
-    assert(csilk_get_status(c) == CSILK_STATUS_UNAUTHORIZED);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_UNAUTHORIZED);
 
     csilk_test_ctx_free(c);
     printf("  passed\n");

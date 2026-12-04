@@ -386,16 +386,16 @@ static_after_work_cb(csilk_io_work_t* req, int status)
     }
 
     if (data->status_code == CSILK_STATUS_OK) {
-        csilk_set_header(c, "Content-Type", data->mime_type);
-        csilk_set_header(c, "Accept-Ranges", "bytes");
+        csilk_ctx_set_header(c, "Content-Type", data->mime_type);
+        csilk_ctx_set_header(c, "Accept-Ranges", "bytes");
         csilk_status(c, CSILK_STATUS_OK);
-        csilk_set_file_response(c, data->fd, 0, data->total_size);
+        csilk_ctx_set_file_response(c, data->fd, 0, data->total_size);
     } else if (data->status_code == CSILK_STATUS_PARTIAL_CONTENT) {
-        csilk_set_header(c, "Content-Range", data->content_range);
-        csilk_set_header(c, "Content-Type", data->mime_type);
-        csilk_set_header(c, "Accept-Ranges", "bytes");
+        csilk_ctx_set_header(c, "Content-Range", data->content_range);
+        csilk_ctx_set_header(c, "Content-Type", data->mime_type);
+        csilk_ctx_set_header(c, "Accept-Ranges", "bytes");
         csilk_status(c, CSILK_STATUS_PARTIAL_CONTENT);
-        csilk_set_file_response(c, data->fd, data->file_offset, data->file_length);
+        csilk_ctx_set_file_response(c, data->fd, data->file_offset, data->file_length);
     } else {
         if (data->fd >= 0) {
             csilk_io_fs_t close_req;
@@ -443,14 +443,14 @@ csilk_static(csilk_ctx_t* c, const char* root_dir)
         _csilk_send_response(c);
         return;
     }
-    const char* path = csilk_get_path(c);
+    const char* path = csilk_ctx_get_path(c);
     if (path && copy_path(data->request_path, sizeof(data->request_path), path) != 0) {
         free(data);
         csilk_string(c, CSILK_STATUS_URI_TOO_LONG, "URI Too Long");
         _csilk_send_response(c);
         return;
     }
-    const char* range = csilk_get_header(c, "Range");
+    const char* range = csilk_ctx_get_header(c, "Range");
     if (range) {
         data->has_range = true;
         if (copy_path(data->range_header, sizeof(data->range_header), range) != 0) {
@@ -500,7 +500,7 @@ csilk_file(csilk_ctx_t* c, const char* file_path)
         return;
     }
 
-    const char* range = csilk_get_header(c, "Range");
+    const char* range = csilk_ctx_get_header(c, "Range");
     if (range) {
         data->has_range = true;
         if (copy_path(data->range_header, sizeof(data->range_header), range) != 0) {

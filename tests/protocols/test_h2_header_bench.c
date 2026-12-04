@@ -156,17 +156,17 @@ test_h2_response_header_count_correctness(void)
     assert(c != NULL);
 
     assert(c->response.headers.count == 0);
-    csilk_set_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_header(c, "Content-Type", "application/json");
     assert(c->response.headers.count == 1);
 
-    csilk_set_header(c, "Server", "CSilk/0.5.2");
+    csilk_ctx_set_header(c, "Server", "CSilk/0.5.2");
     assert(c->response.headers.count == 2);
 
-    csilk_set_header(c, "X-Request-ID", "req-12345");
+    csilk_ctx_set_header(c, "X-Request-ID", "req-12345");
     assert(c->response.headers.count == 3);
 
     /* Overwrite existing header should NOT increment count */
-    csilk_set_header(c, "Content-Type", "text/plain");
+    csilk_ctx_set_header(c, "Content-Type", "text/plain");
     assert(c->response.headers.count == 3);
 
     csilk_test_ctx_free(c);

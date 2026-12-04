@@ -670,7 +670,7 @@ jwt_middleware_impl(csilk_ctx_t*                   c,
             csilk_next(c);
             return;
         }
-        const char* path = csilk_get_path(c);
+        const char* path = csilk_ctx_get_path(c);
         if (path) {
             if (options->exclude_paths) {
                 for (int i = 0; options->exclude_paths[i]; i++) {
@@ -692,7 +692,7 @@ jwt_middleware_impl(csilk_ctx_t*                   c,
         }
     }
 
-    const char* auth_header = csilk_get_header(c, "Authorization");
+    const char* auth_header = csilk_ctx_get_header(c, "Authorization");
     if (!auth_header || strncmp(auth_header, "Bearer ", 7) != 0) {
         CSILK_LOG_W("JWT: Middleware: missing or invalid Authorization header");
         csilk_json_error(c, CSILK_STATUS_UNAUTHORIZED, "Bearer token required");
@@ -712,7 +712,7 @@ jwt_middleware_impl(csilk_ctx_t*                   c,
         return;
     }
 
-    csilk_set_ex(c, "jwt_payload", payload, _csilk_jwt_json_free);
+    csilk_ctx_set_ex(c, "jwt_payload", payload, _csilk_jwt_json_free);
     csilk_next(c);
 }
 

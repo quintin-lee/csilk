@@ -44,7 +44,7 @@ mock_handler(csilk_ctx_t* c)
             body[i] = 'A';
         }
     }
-    csilk_set_response_body(c, body, g_mock_body_len, 1);
+    csilk_ctx_set_response_body(c, body, g_mock_body_len, 1);
     csilk_status(c, CSILK_STATUS_OK);
 }
 
@@ -65,13 +65,13 @@ run_gzip(int         expect_async,
     csilk_test_ctx_set_handlers(c, handlers);
 
     if (accept_encoding) {
-        csilk_set_request_header(c, "Accept-Encoding", accept_encoding);
+        csilk_ctx_set_request_header(c, "Accept-Encoding", accept_encoding);
     }
     if (set_encoding) {
-        csilk_set_request_header(c, "Content-Encoding", set_encoding);
+        csilk_ctx_set_request_header(c, "Content-Encoding", set_encoding);
     }
     if (content_type) {
-        csilk_set_request_header(c, "Content-Type", content_type);
+        csilk_ctx_set_request_header(c, "Content-Type", content_type);
     }
 
     csilk_next(c);
@@ -94,9 +94,9 @@ static void
 assert_valid_gzip(csilk_ctx_t* c, size_t orig_len)
 {
     size_t      body_len = 0;
-    const char* body = csilk_get_response_body(c, &body_len);
+    const char* body = csilk_ctx_get_response_body(c, &body_len);
 
-    const char* content_encoding = csilk_get_response_header(c, "Content-Encoding");
+    const char* content_encoding = csilk_ctx_get_response_header(c, "Content-Encoding");
     assert(content_encoding != nullptr);
     assert(strcmp(content_encoding, "gzip") == 0);
     assert(body_len > 0);
@@ -146,7 +146,7 @@ test_gzip_async_callbacks_direct(void)
     for (int i = 0; i < 50000; i++) {
         body[i] = 'A';
     }
-    csilk_set_response_body(c, body, 50000, 1);
+    csilk_ctx_set_response_body(c, body, 50000, 1);
     csilk_status(c, CSILK_STATUS_OK);
 
     /* Replicate the middleware's async orchestration on the current thread so
@@ -173,9 +173,9 @@ test_gzip_skip_empty_body(void)
     printf("Testing gzip skip empty body...\n");
     csilk_ctx_t* c = run_gzip(0, 0, "gzip", NULL, NULL);
     size_t       body_len;
-    const char*  body = csilk_get_response_body(c, &body_len);
+    const char*  body = csilk_ctx_get_response_body(c, &body_len);
     assert(body_len == 0 || body == NULL);
-    assert(csilk_get_response_header(c, "Content-Encoding") == NULL);
+    assert(csilk_ctx_get_response_header(c, "Content-Encoding") == NULL);
     csilk_test_ctx_free(c);
     printf("skip empty body passed!\n");
 }
@@ -189,10 +189,10 @@ test_gzip_skip_already_encoded(void)
      * the response body is untouched (still the original 2000 A's) and no
      * gzip response encoding is applied. */
     size_t      body_len = 0;
-    const char* body = csilk_get_response_body(c, &body_len);
+    const char* body = csilk_ctx_get_response_body(c, &body_len);
     assert(body_len == 2000);
     assert(body != NULL);
-    assert(csilk_get_response_header(c, "Content-Encoding") == NULL);
+    assert(csilk_ctx_get_response_header(c, "Content-Encoding") == NULL);
     csilk_test_ctx_free(c);
     printf("skip already-encoded passed!\n");
 }
@@ -202,7 +202,7 @@ test_gzip_skip_incompressible(void)
 {
     printf("Testing gzip skip incompressible content-type...\n");
     csilk_ctx_t* c = run_gzip(0, 2000, "gzip", NULL, "image/png");
-    assert(csilk_get_response_header(c, "Content-Encoding") == NULL);
+    assert(csilk_ctx_get_response_header(c, "Content-Encoding") == NULL);
     csilk_test_ctx_free(c);
     printf("skip incompressible passed!\n");
 }
@@ -212,9 +212,9 @@ test_gzip_skip_no_accept_encoding(void)
 {
     printf("Testing gzip skip missing Accept-Encoding gzip...\n");
     csilk_ctx_t* c = run_gzip(0, 2000, "deflate", NULL, NULL);
-    assert(csilk_get_response_header(c, "Content-Encoding") == NULL);
+    assert(csilk_ctx_get_response_header(c, "Content-Encoding") == NULL);
     /* Caches still must key on Accept-Encoding. */
-    const char* vary = csilk_get_response_header(c, "Vary");
+    const char* vary = csilk_ctx_get_response_header(c, "Vary");
     assert(vary != NULL && strstr(vary, "Accept-Encoding") != NULL);
     csilk_test_ctx_free(c);
     printf("skip no accept-encoding passed!\n");
@@ -225,8 +225,8 @@ test_gzip_skip_below_min_length(void)
 {
     printf("Testing gzip skip body below minimum length...\n");
     csilk_ctx_t* c = run_gzip(0, 100, "gzip", NULL, NULL);
-    assert(csilk_get_response_header(c, "Content-Encoding") == NULL);
-    const char* vary = csilk_get_response_header(c, "Vary");
+    assert(csilk_ctx_get_response_header(c, "Content-Encoding") == NULL);
+    const char* vary = csilk_ctx_get_response_header(c, "Vary");
     assert(vary != NULL && strstr(vary, "Accept-Encoding") != NULL);
     csilk_test_ctx_free(c);
     printf("skip below min length passed!\n");
@@ -239,7 +239,7 @@ test_gzip_accept_encoding_negotiation(void)
 
     /* Explicit refusal: gzip;q=0 must not be compressed. */
     csilk_ctx_t* c = run_gzip(0, 2000, "gzip;q=0", NULL, NULL);
-    assert(csilk_get_response_header(c, "Content-Encoding") == NULL);
+    assert(csilk_ctx_get_response_header(c, "Content-Encoding") == NULL);
     csilk_test_ctx_free(c);
 
     /* Wildcard consent allows gzip. */
@@ -254,12 +254,12 @@ test_gzip_accept_encoding_negotiation(void)
 
     /* An explicit gzip;q=0 overrides a wildcard grant. */
     c = run_gzip(0, 2000, "gzip;q=0, *", NULL, NULL);
-    assert(csilk_get_response_header(c, "Content-Encoding") == NULL);
+    assert(csilk_ctx_get_response_header(c, "Content-Encoding") == NULL);
     csilk_test_ctx_free(c);
 
     /* A token that merely contains "gzip" is not gzip. */
     c = run_gzip(0, 2000, "x-gzip", NULL, NULL);
-    assert(csilk_get_response_header(c, "Content-Encoding") == NULL);
+    assert(csilk_ctx_get_response_header(c, "Content-Encoding") == NULL);
     csilk_test_ctx_free(c);
 
     printf("Accept-Encoding qvalue negotiation passed!\n");
@@ -275,10 +275,10 @@ test_gzip_skip_incompressible_payload_sync_and_async(void)
     csilk_ctx_t* c_sync = run_gzip(0, 2048, "gzip", NULL, NULL);
     g_mock_incompressible = 0;
     size_t      sync_len = 0;
-    const char* sync_body = csilk_get_response_body(c_sync, &sync_len);
+    const char* sync_body = csilk_ctx_get_response_body(c_sync, &sync_len);
     assert(sync_len == 2048);
     assert(sync_body != NULL);
-    assert(csilk_get_response_header(c_sync, "Content-Encoding") == NULL);
+    assert(csilk_ctx_get_response_header(c_sync, "Content-Encoding") == NULL);
     csilk_test_ctx_free(c_sync);
 
     /* 2. Async work/after callback path (>= 32768 bytes) */
@@ -286,7 +286,7 @@ test_gzip_skip_incompressible_payload_sync_and_async(void)
     char*        raw = malloc(40000);
     assert(raw != NULL);
     fill_xorshift64(raw, 40000);
-    csilk_set_response_body(c_async, raw, 40000, 1);
+    csilk_ctx_set_response_body(c_async, raw, 40000, 1);
     csilk_status(c_async, CSILK_STATUS_OK);
 
     gzip_async_state_t* st = calloc(1, sizeof(gzip_async_state_t));
@@ -299,10 +299,10 @@ test_gzip_skip_incompressible_payload_sync_and_async(void)
     _csilk_gzip_after_work_cb(req, 0);
 
     size_t      async_len = 0;
-    const char* async_body = csilk_get_response_body(c_async, &async_len);
+    const char* async_body = csilk_ctx_get_response_body(c_async, &async_len);
     assert(async_len == 40000);
     assert(async_body != NULL);
-    assert(csilk_get_response_header(c_async, "Content-Encoding") == NULL);
+    assert(csilk_ctx_get_response_header(c_async, "Content-Encoding") == NULL);
     csilk_test_ctx_free(c_async);
 
     printf("skip incompressible pseudo-random payload passed!\n");

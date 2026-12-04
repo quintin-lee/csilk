@@ -9,7 +9,7 @@
 static const char*
 get_response_header(csilk_ctx_t* ctx, const char* key)
 {
-    return csilk_get_response_header(ctx, key);
+    return csilk_ctx_get_response_header(ctx, key);
 }
 
 void
@@ -37,13 +37,13 @@ test_cors_options_preflight()
     printf("Testing CORS OPTIONS preflight...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_test_ctx_set_request(ctx, "OPTIONS", "/test");
-    csilk_set_request_header(ctx, "Access-Control-Request-Method", "POST");
+    csilk_ctx_set_request_header(ctx, "Access-Control-Request-Method", "POST");
 
     csilk_cors_config_t config = {.allow_origin = "http://example.com", .allow_methods = "POST"};
 
     csilk_cors_middleware(ctx, &config);
 
-    assert(csilk_get_status(ctx) == CSILK_STATUS_NO_CONTENT);
+    assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_NO_CONTENT);
     assert(strcmp(get_response_header(ctx, "Access-Control-Allow-Origin"), "http://example.com") ==
            0);
     assert(csilk_is_aborted(ctx) == 1);

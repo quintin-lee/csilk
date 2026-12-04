@@ -38,7 +38,7 @@ main()
         csilk_test_ctx_set_request(ctx, "GET", "/api/v1/users/123");
         int matched = csilk_router_match_ctx(r, ctx);
         assert(matched == 1);
-        assert(strcmp(csilk_get_param(ctx, "id"), "123") == 0);
+        assert(strcmp(csilk_ctx_get_param(ctx, "id"), "123") == 0);
         csilk_test_ctx_free(ctx);
     }
 
@@ -48,7 +48,7 @@ main()
         csilk_test_ctx_set_request(ctx, "GET", "/api/v1/posts/2023/05/hello");
         int matched = csilk_router_match_ctx(r, ctx);
         assert(matched == 1);
-        assert(strcmp(csilk_get_param(ctx, "path"), "2023/05/hello") == 0);
+        assert(strcmp(csilk_ctx_get_param(ctx, "path"), "2023/05/hello") == 0);
         csilk_test_ctx_free(ctx);
     }
 
@@ -58,7 +58,7 @@ main()
         csilk_test_ctx_set_request(ctx, "PUT", "/api/v1/users");
         int matched = csilk_router_match_ctx(r, ctx);
         assert(matched == 0);
-        assert(csilk_get_params_count(ctx) == 0);
+        assert(csilk_ctx_get_params_count(ctx) == 0);
         csilk_test_ctx_free(ctx);
     }
 
@@ -68,8 +68,8 @@ main()
         csilk_test_ctx_set_request(ctx, "POST", "/api/v1/posts/2023/05/hello");
         int matched = csilk_router_match_ctx(r, ctx);
         assert(matched == 0);
-        assert(csilk_get_params_count(ctx) == 0);
-        assert(csilk_get_param(ctx, "path") == NULL);
+        assert(csilk_ctx_get_params_count(ctx) == 0);
+        assert(csilk_ctx_get_param(ctx, "path") == NULL);
         csilk_test_ctx_free(ctx);
     }
 
@@ -79,7 +79,7 @@ main()
         csilk_test_ctx_set_request(ctx, "GET", "/api/v1/undefined");
         int matched = csilk_router_match_ctx(r, ctx);
         assert(matched == 0);
-        assert(csilk_get_params_count(ctx) == 0);
+        assert(csilk_ctx_get_params_count(ctx) == 0);
         csilk_test_ctx_free(ctx);
     }
 

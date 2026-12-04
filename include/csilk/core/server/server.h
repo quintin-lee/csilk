@@ -155,7 +155,7 @@ int csilk_server_set_max_connections(csilk_server_t* server, int max);
 /**
  * @brief Opt in to trusting reverse-proxy forwarded headers for client IPs.
  *
- * When disabled (the default), csilk_get_client_ip() ignores the
+ * When disabled (the default), csilk_ctx_get_client_ip() ignores the
  * X-Forwarded-For and X-Real-IP request headers because any direct client can
  * forge them; the peer address from the TCP socket is used instead. Enable this
  * only when the server sits behind a trusted reverse proxy that overwrites these
@@ -313,6 +313,6 @@ void csilk_server_wait_grace_period(csilk_server_t* server);
  * @return A NUL-terminated IP string, or NULL if the address cannot be
  *         determined.  Valid until csilk_ctx_cleanup.
  */
-const char* csilk_get_client_ip(csilk_ctx_t* c);
+const char* csilk_ctx_get_client_ip(csilk_ctx_t* c);
 
 /* Arena API moved to csilk/core/primitives/arena.h (included above). */

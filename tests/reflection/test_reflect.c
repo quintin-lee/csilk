@@ -116,8 +116,8 @@ test_context_reflect()
 
     // Test response with macro
     csilk_json_t(c, CSILK_STATUS_OK, TestUser, &user);
-    assert(csilk_get_status(c) == CSILK_STATUS_OK);
-    assert(csilk_get_response_body(c, nullptr) != nullptr);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_OK);
+    assert(csilk_ctx_get_response_body(c, nullptr) != nullptr);
 
     csilk_test_ctx_free(c);
     printf("test_context_reflect passed\n");

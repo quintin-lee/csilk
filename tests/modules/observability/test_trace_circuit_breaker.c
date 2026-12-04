@@ -26,7 +26,7 @@ test_otlp_trace_middleware()
     assert(strlen(trace_id) == 32);
     assert(strlen(span_id) == 16);
 
-    const char* tp_hdr = csilk_get_response_header(ctx, "traceparent");
+    const char* tp_hdr = csilk_ctx_get_response_header(ctx, "traceparent");
     assert(tp_hdr != NULL);
 
     printf("[OTLP Trace] Generated Trace ID: %s, Span ID: %s, Header: %s\n",
@@ -59,7 +59,7 @@ test_circuit_breaker_middleware()
     csilk_test_ctx_set_handlers(ctx, handlers);
 
     csilk_circuit_breaker_middleware(ctx, cb);
-    assert(csilk_get_status(ctx) == 503);
+    assert(csilk_ctx_get_status(ctx) == 503);
     csilk_test_ctx_free(ctx);
 
     csilk_circuit_breaker_record_success(cb);

@@ -152,12 +152,12 @@ test_otlp_apm_spans_json_handler(void)
 
     csilk_otlp_apm_spans_handler(ctx);
 
-    assert(csilk_get_status(ctx) == 200);
-    const char* ct = csilk_get_response_header(ctx, "Content-Type");
+    assert(csilk_ctx_get_status(ctx) == 200);
+    const char* ct = csilk_ctx_get_response_header(ctx, "Content-Type");
     assert(ct != nullptr && strstr(ct, "application/json") != nullptr);
 
     size_t      body_len = 0;
-    const char* body = csilk_get_response_body(ctx, &body_len);
+    const char* body = csilk_ctx_get_response_body(ctx, &body_len);
     assert(body != nullptr && body_len > 0);
     assert(body[0] == '[');
     assert(strstr(body, "traceId") != nullptr);
@@ -205,7 +205,7 @@ test_otlp_cross_module_span_chaining(void)
     csilk_test_ctx_set_request(ctx, "GET", "/admin/apm/spans");
     csilk_otlp_apm_spans_handler(ctx);
     size_t      body_len = 0;
-    const char* body = csilk_get_response_body(ctx, &body_len);
+    const char* body = csilk_ctx_get_response_body(ctx, &body_len);
     assert(body != nullptr && body_len > 0);
     assert(strstr(body, "HTTP:POST /api/v1/predict") != nullptr);
     assert(strstr(body, "DB:SELECT features") != nullptr);
@@ -370,9 +370,9 @@ test_otlp_export_ui_and_sampling(void)
     assert(ui_ctx != nullptr);
     csilk_test_ctx_set_request(ui_ctx, "GET", "/apm");
     csilk_otlp_apm_ui_handler(ui_ctx);
-    assert(csilk_get_status(ui_ctx) == 200);
+    assert(csilk_ctx_get_status(ui_ctx) == 200);
     size_t      body_len = 0;
-    const char* body = csilk_get_response_body(ui_ctx, &body_len);
+    const char* body = csilk_ctx_get_response_body(ui_ctx, &body_len);
     assert(body != nullptr && strstr(body, "csilk APM") != nullptr);
     csilk_test_ctx_free(ui_ctx);
 

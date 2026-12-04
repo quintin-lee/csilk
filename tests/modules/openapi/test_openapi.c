@@ -16,7 +16,7 @@ static int         g_port = 0;
 static void
 test_handler(csilk_ctx_t* c)
 {
-    csilk_set_status(c, 200);
+    csilk_ctx_set_status(c, 200);
     csilk_string(c, 200, "OK");
 }
 

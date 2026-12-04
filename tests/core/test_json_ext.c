@@ -36,10 +36,10 @@ test_json_roundtrip(void)
     csilk_json(c, 200, obj);
 
     size_t      len;
-    const char* body = csilk_get_response_body(c, &len);
+    const char* body = csilk_ctx_get_response_body(c, &len);
     int         ok_body = body && strstr(body, "\"id\"") && strstr(body, "42") &&
                   strstr(body, "\"name\"") && strstr(body, "Alice");
-    int ok_status = csilk_get_status(c) == 200;
+    int ok_status = csilk_ctx_get_status(c) == 200;
     int ok_ct = csilk_test_ctx_count_response_headers(c, "Content-Type", "application/json") >= 1;
 
     if (ok_body && ok_status && ok_ct) {
@@ -65,7 +65,7 @@ test_json_large_payload(void)
     csilk_json(c, 200, arr);
 
     size_t      len;
-    const char* body = csilk_get_response_body(c, &len);
+    const char* body = csilk_ctx_get_response_body(c, &len);
     if (body && len > 500) {
         PASS();
     } else {
@@ -87,7 +87,7 @@ test_json_nested_structure(void)
     csilk_json(c, 200, root);
 
     size_t      len;
-    const char* body = csilk_get_response_body(c, &len);
+    const char* body = csilk_ctx_get_response_body(c, &len);
     if (body && strstr(body, "\"version\"") && strstr(body, "\"data\"")) {
         PASS();
     } else {
@@ -105,8 +105,8 @@ test_json_error_status_preserved(void)
     csilk_json_error(c, 422, "validation failed");
 
     size_t      len;
-    const char* body = csilk_get_response_body(c, &len);
-    int         ok = csilk_get_status(c) == 422 && body && strstr(body, "422") == nullptr;
+    const char* body = csilk_ctx_get_response_body(c, &len);
+    int         ok = csilk_ctx_get_status(c) == 422 && body && strstr(body, "422") == nullptr;
     if (ok) {
         PASS();
     } else {
@@ -123,8 +123,8 @@ test_json_error_copy(void)
     csilk_json_error(c, 503, "another");
 
     size_t      len;
-    const char* body = csilk_get_response_body(c, &len);
-    if (csilk_get_status(c) == 503 && body && strstr(body, "another")) {
+    const char* body = csilk_ctx_get_response_body(c, &len);
+    if (csilk_ctx_get_status(c) == 503 && body && strstr(body, "another")) {
         PASS();
     } else {
         FAIL("json_error replace");
@@ -144,7 +144,7 @@ test_reflect_json_basic(void)
     csilk_json_free(obj);
 
     size_t      len;
-    const char* body = csilk_get_response_body(c, &len);
+    const char* body = csilk_ctx_get_response_body(c, &len);
     if (body && strstr(body, "\"error\"") && strstr(body, "ok test")) {
         PASS();
     } else {

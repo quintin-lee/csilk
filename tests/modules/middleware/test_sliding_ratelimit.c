@@ -21,7 +21,7 @@ test_sliding_ratelimit_basic()
         csilk_test_ctx_set_handlers(ctx, handlers);
 
         csilk_sliding_rate_limit_middleware(ctx, lim);
-        assert(csilk_get_status(ctx) != 429);
+        assert(csilk_ctx_get_status(ctx) != 429);
         csilk_test_ctx_free(ctx);
     }
 
@@ -31,9 +31,9 @@ test_sliding_ratelimit_basic()
     csilk_test_ctx_set_handlers(ctx_exceeded, handlers);
 
     csilk_sliding_rate_limit_middleware(ctx_exceeded, lim);
-    assert(csilk_get_status(ctx_exceeded) == 429);
+    assert(csilk_ctx_get_status(ctx_exceeded) == 429);
 
-    const char* retry_hdr = csilk_get_response_header(ctx_exceeded, "Retry-After");
+    const char* retry_hdr = csilk_ctx_get_response_header(ctx_exceeded, "Retry-After");
     assert(retry_hdr != NULL);
 
     csilk_test_ctx_free(ctx_exceeded);
@@ -59,7 +59,7 @@ test_sliding_ratelimit_high_load_stays_enforced()
         csilk_handler_t handlers[] = {nullptr};
         csilk_test_ctx_set_handlers(ctx, handlers);
         csilk_sliding_rate_limit_middleware(ctx, lim);
-        assert(csilk_get_status(ctx) != 429);
+        assert(csilk_ctx_get_status(ctx) != 429);
         csilk_test_ctx_free(ctx);
     }
 
@@ -68,7 +68,7 @@ test_sliding_ratelimit_high_load_stays_enforced()
     csilk_handler_t handlers[] = {nullptr};
     csilk_test_ctx_set_handlers(ctx_over, handlers);
     csilk_sliding_rate_limit_middleware(ctx_over, lim);
-    assert(csilk_get_status(ctx_over) == 429);
+    assert(csilk_ctx_get_status(ctx_over) == 429);
     csilk_test_ctx_free(ctx_over);
 
     csilk_sliding_limiter_free(lim);

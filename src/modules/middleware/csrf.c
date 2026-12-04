@@ -47,7 +47,7 @@ csilk_csrf_middleware_ext(csilk_ctx_t* c, const csilk_csrf_config_t* config)
             csilk_next(c);
             return;
         }
-        const char* path = csilk_get_path(c);
+        const char* path = csilk_ctx_get_path(c);
         if (path) {
             if (config->exclude_paths) {
                 for (int i = 0; config->exclude_paths[i]; i++) {
@@ -76,20 +76,20 @@ csilk_csrf_middleware_ext(csilk_ctx_t* c, const csilk_csrf_config_t* config)
     /* Safe methods (GET, HEAD, OPTIONS) are considered read-only per HTTP spec
      (RFC 7231 §4.2.1). They set the CSRF cookie so the frontend can obtain
      the token, but do not require validation. */
-    if (csilk_get_method(c) &&
-        (strcmp(csilk_get_method(c), "GET") == 0 || strcmp(csilk_get_method(c), "HEAD") == 0 ||
-         strcmp(csilk_get_method(c), "OPTIONS") == 0)) {
+    if (csilk_ctx_get_method(c) && (strcmp(csilk_ctx_get_method(c), "GET") == 0 ||
+                                    strcmp(csilk_ctx_get_method(c), "HEAD") == 0 ||
+                                    strcmp(csilk_ctx_get_method(c), "OPTIONS") == 0)) {
         CSILK_LOG_T("CSRF: Safe method (%s) bypasses validation for request %p",
-                    csilk_get_method(c),
+                    csilk_ctx_get_method(c),
                     (void*)c);
         // Double-submit cookie: frontend JS must read it, so HttpOnly stays
         // 0; Secure requires HTTPS transport (CWE-1004).
-        const char* existing = csilk_get_cookie(c, cookie_name);
+        const char* existing = csilk_ctx_get_cookie(c, cookie_name);
         if (!existing) {
             char token_buf[33];
             if (csilk_csrf_generate_token(token_buf, sizeof(token_buf)) == 0) {
                 CSILK_LOG_D("CSRF: Generated new CSRF cookie for request %p", (void*)c);
-                csilk_set_cookie_ex(c, cookie_name, token_buf, 86400, "/", NULL, 1, 0, "Lax");
+                csilk_ctx_set_cookie_ex(c, cookie_name, token_buf, 86400, "/", NULL, 1, 0, "Lax");
             }
             OPENSSL_cleanse(token_buf, sizeof(token_buf));
         }
@@ -99,9 +99,9 @@ csilk_csrf_middleware_ext(csilk_ctx_t* c, const csilk_csrf_config_t* config)
 
     CSILK_LOG_T("CSRF: Validating request %p (%s)",
                 (void*)c,
-                csilk_get_method(c) ? csilk_get_method(c) : "none");
+                csilk_ctx_get_method(c) ? csilk_ctx_get_method(c) : "none");
 
-    const char* token = csilk_get_header(c, header_name);
+    const char* token = csilk_ctx_get_header(c, header_name);
     if (!token) {
         CSILK_LOG_W("CSRF: Blocked request %p: missing %s header", (void*)c, header_name);
         _csilk_metrics_inc_csrf_violations();
@@ -111,7 +111,7 @@ csilk_csrf_middleware_ext(csilk_ctx_t* c, const csilk_csrf_config_t* config)
     }
 
     /* Double-submit cookie pattern: constant-time comparison against cookie */
-    const char* cookie_token = csilk_get_cookie(c, cookie_name);
+    const char* cookie_token = csilk_ctx_get_cookie(c, cookie_name);
     size_t      cookie_len = cookie_token ? strlen(cookie_token) : 0;
     size_t      token_len = strlen(token);
     int         match = 0;

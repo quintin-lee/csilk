@@ -150,10 +150,10 @@ test_admin_serve_secure_and_stats_endpoint(void)
     if (matched == 1) {
         csilk_next(c);
     }
-    if (matched == 1 && csilk_get_status(c) == 200 &&
+    if (matched == 1 && csilk_ctx_get_status(c) == 200 &&
         (int)(uintptr_t)csilk_get(c, "admin_authenticated") == 1) {
         size_t        body_len = 0;
-        const char*   body = csilk_get_response_body(c, &body_len);
+        const char*   body = csilk_ctx_get_response_body(c, &body_len);
         csilk_json_t* js = body ? csilk_json_parse_len(body, body_len) : nullptr;
         csilk_json_t* mq_js = js ? csilk_json_get(js, "mq") : nullptr;
         csilk_json_t* ai_js = js ? csilk_json_get(js, "ai") : nullptr;
@@ -199,10 +199,10 @@ test_admin_stats_reflects_optional_subsystems(void)
     int matched = csilk_router_match_ctx(csilk_app_router(app), c);
     assert(matched == 1);
     csilk_next(c);
-    assert(csilk_get_status(c) == 200);
+    assert(csilk_ctx_get_status(c) == 200);
 
     size_t        body_len = 0;
-    const char*   body = csilk_get_response_body(c, &body_len);
+    const char*   body = csilk_ctx_get_response_body(c, &body_len);
     csilk_json_t* js = body ? csilk_json_parse_len(body, body_len) : nullptr;
     assert(js != nullptr);
 
@@ -247,9 +247,9 @@ test_admin_topology_endpoint(void)
     if (ok) {
         csilk_next(c);
     }
-    if (ok && csilk_get_status(c) == 200) {
+    if (ok && csilk_ctx_get_status(c) == 200) {
         size_t        body_len = 0;
-        const char*   body = csilk_get_response_body(c, &body_len);
+        const char*   body = csilk_ctx_get_response_body(c, &body_len);
         csilk_json_t* js = body ? csilk_json_parse_len(body, body_len) : nullptr;
         ok = js && csilk_json_is_array(js) && csilk_json_array_size(js) >= 3;
         /* Both our own app routes and the admin group routes must be present. */

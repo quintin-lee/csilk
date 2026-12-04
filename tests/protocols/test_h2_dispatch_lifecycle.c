@@ -126,9 +126,9 @@ test_h2_headers_end_stream(void)
     assert(c->request_dispatched == 0);
     assert(strcmp(c->request.method, "POST") == 0);
     assert(strcmp(c->request.path, "/api/v1/resource") == 0);
-    assert(strcmp(csilk_get_query(c, "query"), "1") == 0);
-    assert(strcmp(csilk_get_header(c, "Host"), "example.com:8443") == 0);
-    assert(strcmp(csilk_get_header(c, "x-custom-test"), "custom_value_42") == 0);
+    assert(strcmp(csilk_ctx_get_query(c, "query"), "1") == 0);
+    assert(strcmp(csilk_ctx_get_header(c, "Host"), "example.com:8443") == 0);
+    assert(strcmp(csilk_ctx_get_header(c, "x-custom-test"), "custom_value_42") == 0);
 
     /* End stream */
     g_dispatched_count = 0;
@@ -305,7 +305,7 @@ test_h2_headers_data_trailers_end_stream(void)
     csilk_ctx_t* c = csilk_h2_get_or_create_stream(&client, 5);
     assert(c->request_dispatched == 1);
     assert(g_dispatched_count == 1);
-    assert(strcmp(csilk_get_header(c, "x-checksum-sha256"), t_val) == 0);
+    assert(strcmp(csilk_ctx_get_header(c, "x-checksum-sha256"), t_val) == 0);
 
     csilk_h2_free_streams(&client);
     csilk_server_free(server);

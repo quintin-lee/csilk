@@ -25,11 +25,11 @@ test_request_id_generates_id()
 
     csilk_request_id_middleware(ctx);
 
-    const char* rid = csilk_get_request_id(ctx);
+    const char* rid = csilk_ctx_get_request_id(ctx);
     assert(rid != nullptr && rid[0] != '\0');
     assert(strlen(rid) == 36);
 
-    const char* hdr = csilk_get_response_header(ctx, "X-Request-Id");
+    const char* hdr = csilk_ctx_get_response_header(ctx, "X-Request-Id");
     assert(hdr != nullptr);
     assert(strcmp(hdr, rid) == 0);
 
@@ -42,16 +42,16 @@ test_request_id_preserves_existing()
 {
     printf("Testing request_id middleware preserves existing ID...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    csilk_set_request_id(ctx, "abc-123-def");
+    csilk_ctx_set_request_id(ctx, "abc-123-def");
 
     csilk_handler_t handlers[] = {nullptr};
     csilk_test_ctx_set_handlers(ctx, handlers);
 
     csilk_request_id_middleware(ctx);
 
-    assert(strcmp(csilk_get_request_id(ctx), "abc-123-def") == 0);
+    assert(strcmp(csilk_ctx_get_request_id(ctx), "abc-123-def") == 0);
 
-    const char* hdr = csilk_get_response_header(ctx, "X-Request-Id");
+    const char* hdr = csilk_ctx_get_response_header(ctx, "X-Request-Id");
     assert(hdr != nullptr);
     assert(strcmp(hdr, "abc-123-def") == 0);
 
@@ -75,9 +75,9 @@ test_health_check_handler()
 
     csilk_health_check_handler(ctx);
 
-    assert(csilk_get_status(ctx) == CSILK_STATUS_OK);
+    assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_OK);
     size_t      body_len = 0;
-    const char* body = csilk_get_response_body(ctx, &body_len);
+    const char* body = csilk_ctx_get_response_body(ctx, &body_len);
     assert(body != nullptr);
     assert(strstr(body, "status") != nullptr);
     assert(strstr(body, "up") != nullptr);
@@ -104,9 +104,9 @@ test_ready_check_handler()
      * read as 0 -> the probe reports ready. */
     csilk_ready_check_handler(ctx);
 
-    assert(csilk_get_status(ctx) == CSILK_STATUS_OK);
+    assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_OK);
     size_t      body_len = 0;
-    const char* body = csilk_get_response_body(ctx, &body_len);
+    const char* body = csilk_ctx_get_response_body(ctx, &body_len);
     assert(body != nullptr);
     assert(strstr(body, "ready") != nullptr);
     assert(strstr(body, "unavailable") == nullptr);

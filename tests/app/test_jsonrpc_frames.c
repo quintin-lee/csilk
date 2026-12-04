@@ -134,10 +134,10 @@ send_request(int sock, const char* req)
 static void
 rpc_json_handler(csilk_ctx_t* c)
 {
-    const char*   id = csilk_get_query(c, "id");
+    const char*   id = csilk_ctx_get_query(c, "id");
     csilk_json_t* id_json = id ? csilk_json_string_new(id) : NULL;
 
-    const char* method = csilk_get_query(c, "method");
+    const char* method = csilk_ctx_get_query(c, "method");
     if (method && strcmp(method, "echo") == 0) {
         /* Success frame: result = {ok:true}, id echoed. */
         csilk_json_t* result = csilk_json_object();

@@ -276,12 +276,12 @@ compare_uint64(const void* a, const void* b)
 static void
 user_profile_handler(csilk_ctx_t* c)
 {
-    const char* user_id = csilk_get_param(c, "id");
-    const char* auth = csilk_get_header(c, "Authorization");
+    const char* user_id = csilk_ctx_get_param(c, "id");
+    const char* auth = csilk_ctx_get_header(c, "Authorization");
     (void)user_id;
     (void)auth;
 
-    csilk_set_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_header(c, "Content-Type", "application/json");
     csilk_string(c, 200, "{\"status\":\"ok\",\"user\":123}");
 }
 
@@ -448,11 +448,11 @@ profile_hotspot_breakdown(void)
 
     /* Hotspot 2: header_map lookup (Interned ID) */
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    csilk_set_header(ctx, "Authorization", "Bearer jwt.mock.payload");
-    csilk_set_header(ctx, "Content-Type", "application/json");
+    csilk_ctx_set_header(ctx, "Authorization", "Bearer jwt.mock.payload");
+    csilk_ctx_set_header(ctx, "Content-Type", "application/json");
     t0 = rdtsc();
     for (int i = 0; i < ITERS; i++) {
-        const char* h = csilk_get_header(ctx, "Authorization");
+        const char* h = csilk_ctx_get_header(ctx, "Authorization");
         (void)h;
     }
     uint64_t header_lookup_cycles = (rdtsc() - t0) / ITERS;

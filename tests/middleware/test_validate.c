@@ -127,7 +127,7 @@ test_validate_source_form()
     csilk_ctx_t* c = csilk_test_ctx_new();
     const char*  body = "field=fromform";
     csilk_test_ctx_set_body(c, body, strlen(body));
-    csilk_set_request_header(c, "Content-Type", "application/x-www-form-urlencoded");
+    csilk_ctx_set_request_header(c, "Content-Type", "application/x-www-form-urlencoded");
 
     csilk_valid_rule_t rules[] = {
         {"field", CSILK_VALID_REQUIRED, 0, 0, "form" },

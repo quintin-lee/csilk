@@ -743,7 +743,7 @@ openapi_json_handler(csilk_ctx_t* c)
         ops->serve_openapi(
             c, server->router, "csilk API", CSILK_VERSION, "Auto-generated OpenAPI documentation.");
     } else {
-        csilk_set_status(c, 404);
+        csilk_ctx_set_status(c, 404);
     }
 }
 
@@ -759,7 +759,7 @@ swagger_docs_handler(csilk_ctx_t* c)
     if (ops && ops->serve_swagger_ui) {
         ops->serve_swagger_ui(c);
     } else {
-        csilk_set_status(c, 404);
+        csilk_ctx_set_status(c, 404);
     }
 }
 

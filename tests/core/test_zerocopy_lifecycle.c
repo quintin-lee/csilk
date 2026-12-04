@@ -615,7 +615,7 @@ test_chunk_boundary_random_fuzzing(void)
         }
 
         /* Verify headers persisted to arena */
-        const char* h1 = csilk_get_header(&client.ctx, "X-Custom-Header-1");
+        const char* h1 = csilk_ctx_get_header(&client.ctx, "X-Custom-Header-1");
         if (!h1 || strcmp(h1, "AlphaBetaGamma") != 0) {
             FAIL("Fuzzed header 1 mismatch");
             csilk_ctx_cleanup(&client.ctx);

@@ -9,7 +9,7 @@
 static const char*
 get_response_header(csilk_ctx_t* ctx, const char* key)
 {
-    return csilk_get_response_header(ctx, key);
+    return csilk_ctx_get_response_header(ctx, key);
 }
 
 void
@@ -126,7 +126,7 @@ test_cors_origin_list_match_and_echo()
     /* echo_origin: the request's own Origin is echoed back. */
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_test_ctx_set_request(ctx, "GET", "/");
-    csilk_set_request_header(ctx, "Origin", "https://b.com");
+    csilk_ctx_set_request_header(ctx, "Origin", "https://b.com");
 
     csilk_cors_config_t config = {
         .allow_origin_list = list, .echo_origin = 1, .allow_methods = "GET"};
@@ -140,7 +140,7 @@ test_cors_origin_list_match_and_echo()
     /* Non-echo: a fixed list value is used instead of the request origin. */
     ctx = csilk_test_ctx_new();
     csilk_test_ctx_set_request(ctx, "GET", "/");
-    csilk_set_request_header(ctx, "Origin", "https://a.com");
+    csilk_ctx_set_request_header(ctx, "Origin", "https://a.com");
 
     config =
         (csilk_cors_config_t){.allow_origin_list = list, .echo_origin = 0, .allow_methods = "GET"};
@@ -152,7 +152,7 @@ test_cors_origin_list_match_and_echo()
     /* Origin not in the list -> no Allow-Origin header is set. */
     ctx = csilk_test_ctx_new();
     csilk_test_ctx_set_request(ctx, "GET", "/");
-    csilk_set_request_header(ctx, "Origin", "https://evil.com");
+    csilk_ctx_set_request_header(ctx, "Origin", "https://evil.com");
     config =
         (csilk_cors_config_t){.allow_origin_list = list, .echo_origin = 1, .allow_methods = "GET"};
     csilk_cors_middleware(ctx, &config);
@@ -168,8 +168,8 @@ test_cors_preflight_short_circuit()
     printf("Testing CORS OPTIONS preflight returns 204 and short-circuits...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_test_ctx_set_request(ctx, "OPTIONS", "/api");
-    csilk_set_request_header(ctx, "Origin", "http://example.com");
-    csilk_set_request_header(ctx, "Access-Control-Request-Method", "POST");
+    csilk_ctx_set_request_header(ctx, "Origin", "http://example.com");
+    csilk_ctx_set_request_header(ctx, "Access-Control-Request-Method", "POST");
 
     csilk_cors_config_t config = {.allow_origin = "http://example.com",
                                   .allow_methods = "GET, POST"};
@@ -189,7 +189,7 @@ test_cors_origin_list_wildcard_with_credentials_rejected(void)
 
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_test_ctx_set_request(ctx, "GET", "/");
-    csilk_set_request_header(ctx, "Origin", "*");
+    csilk_ctx_set_request_header(ctx, "Origin", "*");
 
     csilk_cors_config_t config = {
         .allow_origin_list = list, .echo_origin = 0, .allow_credentials = 1};

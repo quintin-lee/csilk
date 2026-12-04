@@ -304,7 +304,7 @@ csilk_serve_swagger_ui_ext(csilk_ctx_t* c, const char* spec_url)
     char*  html = malloc(html_cap);
     if (html) {
         snprintf(html, html_cap, swagger_ui_html_template, escaped);
-        csilk_set_header(c, "Content-Type", "text/html; charset=utf-8");
+        csilk_ctx_set_header(c, "Content-Type", "text/html; charset=utf-8");
         csilk_string(c, CSILK_STATUS_OK, html);
         free(html);
     }

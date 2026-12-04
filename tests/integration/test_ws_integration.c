@@ -55,7 +55,7 @@ ws_handler(csilk_ctx_t* c)
 {
     csilk_ws_handshake(c);
     if (csilk_is_websocket(c)) {
-        csilk_set_on_ws_message(c, ws_on_message);
+        csilk_ctx_set_on_ws_message(c, ws_on_message);
     }
 }
 

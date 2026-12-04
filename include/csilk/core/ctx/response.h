@@ -43,12 +43,12 @@ void csilk_string(csilk_ctx_t* c, int status, const char* msg);
  * @param key   The header field name.
  * @param value The header field value.
  */
-void csilk_set_header(csilk_ctx_t* c, const char* key, const char* value);
+void csilk_ctx_set_header(csilk_ctx_t* c, const char* key, const char* value);
 
 /**
  * @brief Append a response header, preserving any existing value(s).
  *
- * Unlike csilk_set_header, this adds another entry rather than replacing
+ * Unlike csilk_ctx_set_header, this adds another entry rather than replacing
  * the existing one.  Useful for headers like Set-Cookie that may appear
  * multiple times.
  *
@@ -75,14 +75,14 @@ void csilk_add_header(csilk_ctx_t* c, const char* key, const char* value);
  * @param secure    Non-zero adds the Secure flag (HTTPS only).
  * @param http_only Non-zero adds the HttpOnly flag (not accessible to JS).
  */
-void csilk_set_cookie(csilk_ctx_t* c,
-                      const char*  name,
-                      const char*  value,
-                      int          max_age,
-                      const char*  path,
-                      const char*  domain,
-                      int          secure,
-                      int          http_only);
+void csilk_ctx_set_cookie(csilk_ctx_t* c,
+                          const char*  name,
+                          const char*  value,
+                          int          max_age,
+                          const char*  path,
+                          const char*  domain,
+                          int          secure,
+                          int          http_only);
 
 /**
  * @brief Set a cookie with full attribute control including SameSite.
@@ -97,15 +97,15 @@ void csilk_set_cookie(csilk_ctx_t* c,
  * @param http_only Non-zero adds the HttpOnly flag.
  * @param same_site SameSite policy ("Strict", "Lax", "None", or NULL to omit).
  */
-void csilk_set_cookie_ex(csilk_ctx_t* c,
-                         const char*  name,
-                         const char*  value,
-                         int          max_age,
-                         const char*  path,
-                         const char*  domain,
-                         int          secure,
-                         int          http_only,
-                         const char*  same_site);
+void csilk_ctx_set_cookie_ex(csilk_ctx_t* c,
+                             const char*  name,
+                             const char*  value,
+                             int          max_age,
+                             const char*  path,
+                             const char*  domain,
+                             int          secure,
+                             int          http_only,
+                             const char*  same_site);
 
 /**
  * @brief Send a JSON response (takes ownership of the cJSON object).

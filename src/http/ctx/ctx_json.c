@@ -82,12 +82,12 @@ csilk_bind_json_err(csilk_ctx_t* c, const char** error)
  * @note The returned value is URL-decoded only as much as the raw header
  *       contains. Cookie attributes (path, domain, etc.) are not supported. */
 const char*
-csilk_get_cookie(csilk_ctx_t* c, const char* name)
+csilk_ctx_get_cookie(csilk_ctx_t* c, const char* name)
 {
     if (!c || !name || !c->arena) {
         return NULL;
     }
-    const char* cookie_header = csilk_get_header(c, "Cookie");
+    const char* cookie_header = csilk_ctx_get_header(c, "Cookie");
     if (!cookie_header) {
         return NULL;
     }

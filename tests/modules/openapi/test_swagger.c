@@ -470,9 +470,9 @@ test_serve_openapi_handler()
     csilk_serve_openapi(ctx, r, "Served", "1.0.0", "Served API");
 
     // Should have populated the response
-    assert(csilk_get_status(ctx) == 200);
+    assert(csilk_ctx_get_status(ctx) == 200);
     size_t      body_len = 0;
-    const char* body = csilk_get_response_body(ctx, &body_len);
+    const char* body = csilk_ctx_get_response_body(ctx, &body_len);
     assert(body != nullptr);
     assert(strstr(body, "\"openapi\"") != nullptr);
     assert(strstr(body, "\"Served\"") != nullptr);
@@ -489,7 +489,7 @@ test_serve_openapi_null_router()
 
     csilk_serve_openapi(ctx, nullptr, "T", "1", nullptr);
     // Should not crash, response should be empty
-    assert(csilk_get_status(ctx) == 200 || csilk_get_status(ctx) == 0);
+    assert(csilk_ctx_get_status(ctx) == 200 || csilk_ctx_get_status(ctx) == 0);
 
     csilk_test_ctx_free(ctx);
     printf("test_serve_openapi_null_router PASSED\n");
@@ -502,9 +502,9 @@ test_serve_swagger_ui()
 
     csilk_serve_swagger_ui(ctx);
 
-    assert(csilk_get_status(ctx) == 200);
+    assert(csilk_ctx_get_status(ctx) == 200);
     size_t      body_len = 0;
-    const char* body = csilk_get_response_body(ctx, &body_len);
+    const char* body = csilk_ctx_get_response_body(ctx, &body_len);
     assert(body != nullptr);
     assert(strstr(body, "swagger-ui") != nullptr);
     assert(strstr(body, "/openapi.json") != nullptr);
@@ -520,9 +520,9 @@ test_serve_swagger_ui_ext()
 
     csilk_serve_swagger_ui_ext(ctx, "/v2/api-docs");
 
-    assert(csilk_get_status(ctx) == 200);
+    assert(csilk_ctx_get_status(ctx) == 200);
     size_t      body_len = 0;
-    const char* body = csilk_get_response_body(ctx, &body_len);
+    const char* body = csilk_ctx_get_response_body(ctx, &body_len);
     assert(body != nullptr);
     assert(strstr(body, "/v2/api-docs") != nullptr);
     /* Assets are local-only; no third-party CDN script may be loaded. */
@@ -539,9 +539,9 @@ test_serve_swagger_ui_escapes_spec_url()
 
     csilk_serve_swagger_ui_ext(ctx, "</script><script>alert(1)</script>");
 
-    assert(csilk_get_status(ctx) == 200);
+    assert(csilk_ctx_get_status(ctx) == 200);
     size_t      body_len = 0;
-    const char* body = csilk_get_response_body(ctx, &body_len);
+    const char* body = csilk_ctx_get_response_body(ctx, &body_len);
     assert(body != nullptr);
     assert(strstr(body, "<script>alert(1)") == nullptr);
     assert(strstr(body, "\\u003c/script\\u003e") != nullptr);
@@ -569,9 +569,9 @@ test_serve_openapi_dynamic_routes()
 
     csilk_ctx_t* ctx1 = csilk_test_ctx_new();
     csilk_serve_openapi(ctx1, r, "Dynamic API", "1.0.0", "Dynamic description");
-    assert(csilk_get_status(ctx1) == 200);
+    assert(csilk_ctx_get_status(ctx1) == 200);
     size_t      len1 = 0;
-    const char* body1 = csilk_get_response_body(ctx1, &len1);
+    const char* body1 = csilk_ctx_get_response_body(ctx1, &len1);
     assert(body1 != nullptr);
     assert(strstr(body1, "/first") != nullptr);
     assert(strstr(body1, "/second") == nullptr);
@@ -582,9 +582,9 @@ test_serve_openapi_dynamic_routes()
 
     csilk_ctx_t* ctx2 = csilk_test_ctx_new();
     csilk_serve_openapi(ctx2, r, "Dynamic API", "1.0.0", "Dynamic description");
-    assert(csilk_get_status(ctx2) == 200);
+    assert(csilk_ctx_get_status(ctx2) == 200);
     size_t      len2 = 0;
-    const char* body2 = csilk_get_response_body(ctx2, &len2);
+    const char* body2 = csilk_ctx_get_response_body(ctx2, &len2);
     assert(body2 != nullptr);
     assert(strstr(body2, "/first") != nullptr);
     assert(strstr(body2, "/second") != nullptr);

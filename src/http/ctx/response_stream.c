@@ -62,7 +62,7 @@ on_stream_write(csilk_io_write_t* req, int status)
 static int
 client_wants_close(csilk_ctx_t* c)
 {
-    const char* connection = csilk_get_header(c, "Connection");
+    const char* connection = csilk_ctx_get_header(c, "Connection");
     return connection && strcasecmp(connection, "close") == 0;
 }
 

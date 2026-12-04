@@ -36,7 +36,7 @@ _csilk_security_headers_apply(csilk_ctx_t* c, const csilk_security_header_t* hea
     }
     for (const csilk_security_header_t* h = headers; h->name != NULL; h++) {
         if (h->value != NULL) {
-            csilk_set_header(c, h->name, h->value);
+            csilk_ctx_set_header(c, h->name, h->value);
         }
         /* A NULL value omits this header. */
     }

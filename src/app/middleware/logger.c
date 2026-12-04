@@ -85,9 +85,9 @@ csilk_logger_handler(csilk_ctx_t* c)
     clock_gettime(CLOCK_MONOTONIC, &end);
     double duration = (end.tv_sec - start.tv_sec) + (end.tv_nsec - start.tv_nsec) / 1e9;
 
-    const char* method = csilk_get_method(c) ? csilk_get_method(c) : "UNKNOWN";
-    const char* path = csilk_get_path(c) ? csilk_get_path(c) : "UNKNOWN";
-    const char* rid = csilk_get_request_id(c);
+    const char* method = csilk_ctx_get_method(c) ? csilk_ctx_get_method(c) : "UNKNOWN";
+    const char* path = csilk_ctx_get_path(c) ? csilk_ctx_get_path(c) : "UNKNOWN";
+    const char* rid = csilk_ctx_get_request_id(c);
 
     if (csilk_log_is_json()) {
         if (rid && rid[0] != '\0') {
@@ -97,9 +97,9 @@ csilk_logger_handler(csilk_ctx_t* c)
         memset(&rl, 0, sizeof(rl));
         snprintf(rl.method, sizeof(rl.method), "%s", method);
         snprintf(rl.path, sizeof(rl.path), "%s", path);
-        rl.status = (int32_t)csilk_get_status(c);
+        rl.status = (int32_t)csilk_ctx_get_status(c);
         rl.duration = duration;
-        const char* ip = csilk_get_client_ip(c);
+        const char* ip = csilk_ctx_get_client_ip(c);
         if (ip) {
             snprintf(rl.remote_addr, sizeof(rl.remote_addr), "%s", ip);
         }
@@ -113,6 +113,6 @@ csilk_logger_handler(csilk_ctx_t* c)
         if (rid && rid[0] != '\0') {
             csilk_log_set_request_id(rid);
         }
-        CSILK_LOG_I("[HTTP] %s %s %d %.6f s", method, path, csilk_get_status(c), duration);
+        CSILK_LOG_I("[HTTP] %s %s %d %.6f s", method, path, csilk_ctx_get_status(c), duration);
     }
 }

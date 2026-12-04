@@ -139,7 +139,7 @@ _csilk_gzip_work_cb(csilk_io_work_t* req)
     }
 
     size_t      src_len = 0;
-    const char* src_body = csilk_get_response_body(c, &src_len);
+    const char* src_body = csilk_ctx_get_response_body(c, &src_len);
     if (!src_body || src_len == 0 || src_len > (size_t)UINT_MAX) {
         CSILK_LOG_D("Gzip: invalid or oversized body (%zu bytes) in work callback", src_len);
         state->ret = Z_DATA_ERROR;
@@ -230,11 +230,11 @@ _csilk_gzip_after_work_cb(csilk_io_work_t* req, int status)
         CSILK_LOG_D("Gzip: applying compressed response body for request %p (len: %zu)",
                     (void*)c,
                     state->compressed_len);
-        csilk_set_response_body(c, (const char*)state->dest, state->compressed_len, 1);
+        csilk_ctx_set_response_body(c, (const char*)state->dest, state->compressed_len, 1);
         state->dest = NULL; // Ownership transferred to context
 
-        csilk_set_header(c, "Content-Encoding", "gzip");
-        csilk_set_header(c, "Vary", "Accept-Encoding");
+        csilk_ctx_set_header(c, "Content-Encoding", "gzip");
+        csilk_ctx_set_header(c, "Vary", "Accept-Encoding");
     } else {
         CSILK_LOG_W("Gzip: compression failed or state missing (ret: %d), sending original "
                     "response",
@@ -288,14 +288,14 @@ csilk_gzip_middleware(csilk_ctx_t* c)
     csilk_next(c);
 
     size_t      body_len = 0;
-    const char* body = csilk_get_response_body(c, &body_len);
+    const char* body = csilk_ctx_get_response_body(c, &body_len);
     if (!body || body_len == 0) {
         CSILK_LOG_D("Gzip: skipping response compression - empty body");
         return;
     }
 
     /* Skip if already encoded */
-    const char* current_encoding = csilk_get_header(c, "Content-Encoding");
+    const char* current_encoding = csilk_ctx_get_header(c, "Content-Encoding");
     if (current_encoding) {
         CSILK_LOG_D("Gzip: skipping response compression - already encoded as '%s'",
                     current_encoding);
@@ -304,7 +304,7 @@ csilk_gzip_middleware(csilk_ctx_t* c)
 
     /* Skip non-compressible content types — binary formats (images, video,
      audio) and already-compressed archives yield negligible gains. */
-    const char* content_type = csilk_get_header(c, "Content-Type");
+    const char* content_type = csilk_ctx_get_header(c, "Content-Type");
     if (content_type) {
         if (strstr(content_type, "image/") || strstr(content_type, "video/") ||
             strstr(content_type, "audio/") || strstr(content_type, "application/pdf") ||
@@ -320,14 +320,14 @@ csilk_gzip_middleware(csilk_ctx_t* c)
      * compression (client did not offer gzip, body below the size floor).
      * Advertise that to shared caches so they never serve a compressed body
      * to a client that cannot decode it, or vice versa. */
-    const char* vary = csilk_get_header(c, "Vary");
+    const char* vary = csilk_ctx_get_header(c, "Vary");
     if (!vary || strstr(vary, "Accept-Encoding") == NULL) {
-        csilk_set_header(c, "Vary", "Accept-Encoding");
+        csilk_ctx_set_header(c, "Vary", "Accept-Encoding");
     }
 
     /* Client capability check: only compress if the client advertises support
      for gzip content-encoding. */
-    const char* accept_encoding = csilk_get_header(c, "Accept-Encoding");
+    const char* accept_encoding = csilk_ctx_get_header(c, "Accept-Encoding");
     if (!_accept_encoding_allows_gzip(accept_encoding)) {
         CSILK_LOG_D("Gzip: skipping response compression - client Accept-Encoding '%s' "
                     "does not allow gzip",
@@ -375,9 +375,9 @@ csilk_gzip_middleware(csilk_ctx_t* c)
                                 (double)compressed_len / (body_len ? body_len : 1) * 100.0,
                                 body_len,
                                 compressed_len);
-                    csilk_set_response_body(c, (const char*)dest, compressed_len, 1);
-                    csilk_set_header(c, "Content-Encoding", "gzip");
-                    csilk_set_header(c, "Vary", "Accept-Encoding");
+                    csilk_ctx_set_response_body(c, (const char*)dest, compressed_len, 1);
+                    csilk_ctx_set_header(c, "Content-Encoding", "gzip");
+                    csilk_ctx_set_header(c, "Vary", "Accept-Encoding");
                     return;
                 } else {
                     free(dest);
@@ -413,7 +413,7 @@ csilk_gzip_middleware(csilk_ctx_t* c)
         if (state) {
             free(state);
         }
-        csilk_set_status(c, CSILK_STATUS_INTERNAL_SERVER_ERROR);
+        csilk_ctx_set_status(c, CSILK_STATUS_INTERNAL_SERVER_ERROR);
         _csilk_send_response(c);
     }
 }

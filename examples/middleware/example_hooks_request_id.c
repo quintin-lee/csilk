@@ -92,16 +92,16 @@ static void
 cache_middleware(csilk_ctx_t* c)
 {
     /* Only cache GET requests without bypass header */
-    const char* bypass = csilk_get_header(c, "X-Cache-Control");
+    const char* bypass = csilk_ctx_get_header(c, "X-Cache-Control");
     if (bypass && strcmp(bypass, "no-cache") == 0) {
         csilk_next(c);
         return;
     }
 
-    const char* path = csilk_get_path(c);
+    const char* path = csilk_ctx_get_path(c);
     const char* cached = cache_lookup(path);
     if (cached) {
-        csilk_set_header(c, "X-Cache", "HIT");
+        csilk_ctx_set_header(c, "X-Cache", "HIT");
         csilk_string(c, 200, cached);
         return;
     }
@@ -109,12 +109,12 @@ cache_middleware(csilk_ctx_t* c)
     /* Cache miss — run normal chain, then store result */
     csilk_next(c);
 
-    if (csilk_get_status(c) == 200) {
+    if (csilk_ctx_get_status(c) == 200) {
         size_t      body_len = 0;
-        const char* body = csilk_get_body(c, &body_len);
+        const char* body = csilk_ctx_get_body(c, &body_len);
         if (body && body_len > 0) {
             cache_store(path, body, 60);
-            csilk_set_header(c, "X-Cache", "MISS");
+            csilk_ctx_set_header(c, "X-Cache", "MISS");
         }
     }
 }
@@ -126,9 +126,9 @@ cache_middleware(csilk_ctx_t* c)
 static void
 on_request_begin_hook(csilk_ctx_t* c)
 {
-    const char* method = csilk_get_method(c);
-    const char* path = csilk_get_path(c);
-    const char* rid = csilk_get_request_id(c);
+    const char* method = csilk_ctx_get_method(c);
+    const char* path = csilk_ctx_get_path(c);
+    const char* rid = csilk_ctx_get_request_id(c);
     printf("[hook:request_begin] %s %s (id=%s)\n",
            method ? method : "?",
            path ? path : "?",
@@ -160,15 +160,15 @@ slow_query_handler(csilk_ctx_t* c)
 static void
 dynamic_handler(csilk_ctx_t* c)
 {
-    const char* name = csilk_get_param(c, "name");
+    const char* name = csilk_ctx_get_param(c, "name");
     if (!name) {
         name = "world";
     }
 
     /* Store request ID in context for downstream use */
-    const char* rid = csilk_get_request_id(c);
+    const char* rid = csilk_ctx_get_request_id(c);
     if (rid) {
-        csilk_set_ex(c, "request_idStored", (void*)rid, NULL);
+        csilk_ctx_set_ex(c, "request_idStored", (void*)rid, NULL);
     }
 
     csilk_json_t* obj = csilk_json_object();

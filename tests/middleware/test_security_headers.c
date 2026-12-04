@@ -32,7 +32,7 @@ test_handler(csilk_ctx_t* c)
 static int
 header_present(csilk_ctx_t* c, const char* name, const char* expected)
 {
-    const char* actual = csilk_get_response_header(c, name);
+    const char* actual = csilk_ctx_get_response_header(c, name);
     if (!actual) {
         return 0;
     }

@@ -41,7 +41,7 @@ test_sse_init_headers()
     /* csilk_sse_init needs _internal_client to send headers;
    * when _internal_client is nullptr it still sets up the context */
     assert(csilk_is_sse(ctx) == 1);
-    assert(csilk_get_status(ctx) == CSILK_STATUS_OK);
+    assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_OK);
 
     csilk_test_ctx_free(ctx);
     printf("SSE init headers test passed!\n");

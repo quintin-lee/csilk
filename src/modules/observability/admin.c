@@ -107,10 +107,10 @@ admin_fg_on_complete(csilk_ctx_t* c, void* result)
     size_t svg_len = s ? s->svg_len : 0;
 
     if (svg) {
-        csilk_set_header(c, "Content-Type", "image/svg+xml");
-        csilk_set_header(c, "Cache-Control", "no-cache");
+        csilk_ctx_set_header(c, "Content-Type", "image/svg+xml");
+        csilk_ctx_set_header(c, "Cache-Control", "no-cache");
         csilk_status(c, 200);
-        csilk_set_response_body(c, svg, svg_len, 1);
+        csilk_ctx_set_response_body(c, svg, svg_len, 1);
     } else {
         csilk_json_error(c, 500, "No samples collected");
     }
@@ -224,7 +224,7 @@ admin_ui_handler(csilk_ctx_t* c)
                 char* buf = calloc(1, (size_t)sz + 1);
                 if (buf) {
                     if (fread(buf, 1, (size_t)sz, f) == (size_t)sz) {
-                        csilk_set_header(c, "Content-Type", "text/html");
+                        csilk_ctx_set_header(c, "Content-Type", "text/html");
                         csilk_string(c, 200, buf);
                     }
                     free(buf);
@@ -244,7 +244,7 @@ admin_ui_handler(csilk_ctx_t* c)
         "<p>Real-Time APM & Administration</p>\n"
         "</body></html>\n";
 
-    csilk_set_header(c, "Content-Type", "text/html");
+    csilk_ctx_set_header(c, "Content-Type", "text/html");
     csilk_string(c, 200, g_embedded_admin_ui_html);
 }
 
@@ -313,7 +313,7 @@ admin_stats_handler(csilk_ctx_t* c)
     csilk_server_get_stats(csilk_ctx_get_server(c), &active_conn, &pooled_conn);
 
     size_t arena_size = 0, arena_used = 0;
-    csilk_arena_get_stats(csilk_get_arena(c), &arena_size, &arena_used);
+    csilk_arena_get_stats(csilk_ctx_get_arena(c), &arena_size, &arena_used);
 
     csilk_json_t* sys = csilk_json_object();
     csilk_json_add_number(sys, "active_connections", (double)active_conn);
@@ -341,7 +341,7 @@ admin_stats_handler(csilk_ctx_t* c)
     csilk_json_add_object(root, "process", proc);
 
     char* json = csilk_json_serialize(root, NULL);
-    csilk_set_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_header(c, "Content-Type", "application/json");
     csilk_string(c, 200, json);
 
     free(json);
@@ -409,13 +409,13 @@ admin_profile_quick_handler(csilk_ctx_t* c)
             return;
         }
 
-        csilk_set_header(c, "Content-Type", "application/json");
-        csilk_set_status(c, 200);
+        csilk_ctx_set_header(c, "Content-Type", "application/json");
+        csilk_ctx_set_status(c, 200);
         size_t         body_len = csilk_bounded_buf_len(&j.buf);
-        csilk_arena_t* arena = csilk_get_arena(c);
+        csilk_arena_t* arena = csilk_ctx_get_arena(c);
         char* arena_body = csilk_arena_strndup(arena, csilk_bounded_json_str(&j), body_len);
         if (arena_body) {
-            csilk_set_response_body(c, arena_body, body_len, 0);
+            csilk_ctx_set_response_body(c, arena_body, body_len, 0);
         }
         return;
     }

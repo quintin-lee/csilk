@@ -37,17 +37,17 @@ csilk_request_id_middleware(csilk_ctx_t* c)
     /* Generate a UUID v4 if the request does not already carry one.
      The UUID is stored in the context's request_id field (36 chars + null)
      and reused across the entire request lifecycle. */
-    const char* rid = csilk_get_request_id(c);
+    const char* rid = csilk_ctx_get_request_id(c);
     if (!rid || rid[0] == '\0') {
         char buf[CSILK_UUID_BUF_SIZE];
         _csilk_generate_uuid(c, buf);
-        csilk_set_request_id(c, buf);
-        rid = csilk_get_request_id(c);
+        csilk_ctx_set_request_id(c, buf);
+        rid = csilk_ctx_get_request_id(c);
     }
 
     /* Propagate as response header for client-side request tracking
      and as a thread-local logger context for log correlation. */
-    csilk_set_header(c, "X-Request-Id", rid);
+    csilk_ctx_set_header(c, "X-Request-Id", rid);
 
     csilk_log_set_request_id(rid);
     CSILK_LOG_T("RequestID: Assigned ID '%s' to request %p", rid, (void*)c);
@@ -73,7 +73,7 @@ csilk_health_check_handler(csilk_ctx_t* c)
 
     CSILK_LOG_T("HealthCheck: Liveness probe triggered");
 
-    csilk_arena_t* arena = csilk_get_arena(c);
+    csilk_arena_t* arena = csilk_ctx_get_arena(c);
     if (!arena) {
         csilk_json_t* root = csilk_json_object();
         csilk_json_add_string(root, "status", "up");
@@ -92,12 +92,12 @@ csilk_health_check_handler(csilk_ctx_t* c)
         return;
     }
 
-    csilk_set_header(c, "Content-Type", "application/json");
-    csilk_set_status(c, CSILK_STATUS_OK);
+    csilk_ctx_set_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_status(c, CSILK_STATUS_OK);
     size_t body_len = csilk_bounded_buf_len(&j.buf);
     char*  arena_body = csilk_arena_strndup(arena, csilk_bounded_json_str(&j), body_len);
     if (arena_body) {
-        csilk_set_response_body(c, arena_body, body_len, 0);
+        csilk_ctx_set_response_body(c, arena_body, body_len, 0);
     }
 }
 
@@ -149,7 +149,7 @@ csilk_ready_check_handler(csilk_ctx_t* c)
             "HealthCheck: Readiness probe failed: %s (active connections: %d)", reason, active);
     }
 
-    csilk_arena_t* arena = csilk_get_arena(c);
+    csilk_arena_t* arena = csilk_ctx_get_arena(c);
     if (!arena) {
         csilk_json_t* root = csilk_json_object();
         if (is_healthy) {
@@ -192,11 +192,11 @@ csilk_ready_check_handler(csilk_ctx_t* c)
         return;
     }
 
-    csilk_set_header(c, "Content-Type", "application/json");
-    csilk_set_status(c, is_healthy ? CSILK_STATUS_OK : CSILK_STATUS_SERVICE_UNAVAILABLE);
+    csilk_ctx_set_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_status(c, is_healthy ? CSILK_STATUS_OK : CSILK_STATUS_SERVICE_UNAVAILABLE);
     size_t body_len = csilk_bounded_buf_len(&j.buf);
     char*  arena_body = csilk_arena_strndup(arena, csilk_bounded_json_str(&j), body_len);
     if (arena_body) {
-        csilk_set_response_body(c, arena_body, body_len, 0);
+        csilk_ctx_set_response_body(c, arena_body, body_len, 0);
     }
 }

@@ -258,7 +258,7 @@ csilk_request_body_release(csilk_ctx_t* c)
 
 /** @brief Allocate a response body buffer from the size-class pool and assign it to the context. */
 char*
-csilk_set_response_body_pooled(csilk_ctx_t* c, size_t size)
+csilk_ctx_set_response_body_pooled(csilk_ctx_t* c, size_t size)
 {
     if (!c) {
         return NULL;
@@ -284,7 +284,7 @@ csilk_set_response_body_pooled(csilk_ctx_t* c, size_t size)
  * @note The returned pointer is heap-allocated and freed in
  * csilk_ctx_cleanup(). */
 const char*
-csilk_get_body(csilk_ctx_t* c, size_t* out_len)
+csilk_ctx_get_body(csilk_ctx_t* c, size_t* out_len)
 {
     if (out_len) {
         *out_len = c ? c->request.body_len : 0;
@@ -293,7 +293,7 @@ csilk_get_body(csilk_ctx_t* c, size_t* out_len)
 }
 
 csilk_view_t
-csilk_get_body_view(csilk_ctx_t* c)
+csilk_ctx_get_body_view(csilk_ctx_t* c)
 {
     if (!c || !c->request.body || c->request.body_len == 0) {
         return csilk_view(NULL, 0);
@@ -302,7 +302,7 @@ csilk_get_body_view(csilk_ctx_t* c)
 }
 
 const char*
-csilk_get_body_str(csilk_ctx_t* c)
+csilk_ctx_get_body_str(csilk_ctx_t* c)
 {
     if (!c || !c->request.body || c->request.body_len == 0) {
         return "";
@@ -319,7 +319,7 @@ csilk_get_body_str(csilk_ctx_t* c)
  * @return Body length in bytes, or 0 if the context is NULL or body is empty.
  */
 size_t
-csilk_get_body_len(csilk_ctx_t* c)
+csilk_ctx_get_body_len(csilk_ctx_t* c)
 {
     return c ? c->request.body_len : 0;
 }
@@ -332,7 +332,7 @@ csilk_get_body_len(csilk_ctx_t* c)
  * @note The body may be managed (arena or heap) depending on how it was set.
  *       The caller must not free the returned pointer. */
 const char*
-csilk_get_response_body(csilk_ctx_t* c, size_t* out_len)
+csilk_ctx_get_response_body(csilk_ctx_t* c, size_t* out_len)
 {
     if (!c) {
         if (out_len) {
@@ -357,10 +357,10 @@ csilk_get_response_body(csilk_ctx_t* c, size_t* out_len)
  * @param ownership Ownership model (CSILK_OWN_BORROWED, CSILK_OWN_ARENA, CSILK_OWN_HEAP, CSILK_OWN_TRANSFER, CSILK_OWN_SHARED).
  */
 void
-csilk_set_response_body_ex(csilk_ctx_t*      c,
-                           const char*       body,
-                           size_t            len,
-                           csilk_ownership_t ownership)
+csilk_ctx_set_response_body_ex(csilk_ctx_t*      c,
+                               const char*       body,
+                               size_t            len,
+                               csilk_ownership_t ownership)
 {
     if (!c) {
         return;
@@ -380,9 +380,9 @@ csilk_set_response_body_ex(csilk_ctx_t*      c,
  * @param managed If non-zero, treated as CSILK_OWN_HEAP, else CSILK_OWN_BORROWED.
  */
 void
-csilk_set_response_body(csilk_ctx_t* c, const char* body, size_t len, int managed)
+csilk_ctx_set_response_body(csilk_ctx_t* c, const char* body, size_t len, int managed)
 {
-    csilk_set_response_body_ex(c, body, len, managed ? CSILK_OWN_HEAP : CSILK_OWN_BORROWED);
+    csilk_ctx_set_response_body_ex(c, body, len, managed ? CSILK_OWN_HEAP : CSILK_OWN_BORROWED);
 }
 
 /** @brief Query current response body ownership.
@@ -391,7 +391,7 @@ csilk_set_response_body(csilk_ctx_t* c, const char* body, size_t len, int manage
  * @return Ownership model for the current response body.
  */
 csilk_ownership_t
-csilk_get_response_body_ownership(csilk_ctx_t* c)
+csilk_ctx_get_response_body_ownership(csilk_ctx_t* c)
 {
     return c ? c->response.body_ownership : CSILK_OWN_NONE;
 }

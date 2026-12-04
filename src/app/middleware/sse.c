@@ -72,10 +72,10 @@ csilk_sse_init(csilk_ctx_t* c)
 
     CSILK_LOG_I("SSE: initializing event-stream connection for request %p", (void*)c);
 
-    csilk_set_header(c, "Content-Type", "text/event-stream");
-    csilk_set_header(c, "Cache-Control", "no-cache");
-    csilk_set_header(c, "Connection", "keep-alive");
-    csilk_set_header(c, "X-Accel-Buffering", "no");
+    csilk_ctx_set_header(c, "Content-Type", "text/event-stream");
+    csilk_ctx_set_header(c, "Cache-Control", "no-cache");
+    csilk_ctx_set_header(c, "Connection", "keep-alive");
+    csilk_ctx_set_header(c, "X-Accel-Buffering", "no");
 
     csilk_status(c, CSILK_STATUS_OK);
     csilk_ctx_set_sse(c, 1);

@@ -80,14 +80,14 @@ csilk_string(csilk_ctx_t* c, int status, const char* msg)
  * @param key   Header name.
  * @param value Header value. */
 void
-csilk_set_header(csilk_ctx_t* c, const char* key, const char* value)
+csilk_ctx_set_header(csilk_ctx_t* c, const char* key, const char* value)
 {
     map_set(c->arena, &c->response.headers, key, value);
 }
 
 /** @brief Add a response header (allows multiple values for the same key).
  *
- * Unlike csilk_set_header() which replaces, this appends to any existing
+ * Unlike csilk_ctx_set_header() which replaces, this appends to any existing
  * value for the key. Used for Set-Cookie and other multi-value headers.
  *
  * @param c     The request context.
@@ -161,7 +161,7 @@ csilk_redirect(csilk_ctx_t* c, int status, const char* location)
         return;
     }
 
-    csilk_set_header(c, "Location", sanitized);
+    csilk_ctx_set_header(c, "Location", sanitized);
     csilk_status(c, status);
     csilk_string(c, status, "");
     csilk_abort(c);
@@ -212,15 +212,15 @@ cookie_attr_safe(const char* s, bool reject_separators)
  * @note The cookie is arena-allocated. The name+value and attribute strings
  *       should not contain characters that break cookie formatting. */
 void
-csilk_set_cookie_ex(csilk_ctx_t* c,
-                    const char*  name,
-                    const char*  value,
-                    int          max_age,
-                    const char*  path,
-                    const char*  domain,
-                    int          secure,
-                    int          http_only,
-                    const char*  same_site)
+csilk_ctx_set_cookie_ex(csilk_ctx_t* c,
+                        const char*  name,
+                        const char*  value,
+                        int          max_age,
+                        const char*  path,
+                        const char*  domain,
+                        int          secure,
+                        int          http_only,
+                        const char*  same_site)
 {
     if (!c || !c->arena || !name || !value) {
         return;
@@ -283,16 +283,16 @@ csilk_set_cookie_ex(csilk_ctx_t* c,
 }
 
 void
-csilk_set_cookie(csilk_ctx_t* c,
-                 const char*  name,
-                 const char*  value,
-                 int          max_age,
-                 const char*  path,
-                 const char*  domain,
-                 int          secure,
-                 int          http_only)
+csilk_ctx_set_cookie(csilk_ctx_t* c,
+                     const char*  name,
+                     const char*  value,
+                     int          max_age,
+                     const char*  path,
+                     const char*  domain,
+                     int          secure,
+                     int          http_only)
 {
-    csilk_set_cookie_ex(c, name, value, max_age, path, domain, secure, http_only, NULL);
+    csilk_ctx_set_cookie_ex(c, name, value, max_age, path, domain, secure, http_only, NULL);
 }
 
 /* --- JSON --- */
@@ -324,7 +324,7 @@ csilk_json(csilk_ctx_t* c, int status, csilk_json_t* json)
     }
 
     c->response.status = status;
-    csilk_set_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_header(c, "Content-Type", "application/json");
 
     size_t out_len = 0;
     char*  body = csilk_json_serialize(json, &out_len);
@@ -359,7 +359,7 @@ csilk_json_string(csilk_ctx_t* c, int status, const char* json_str)
     }
 
     c->response.status = status;
-    csilk_set_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_header(c, "Content-Type", "application/json");
 
     csilk_response_body_release(c);
 
@@ -385,7 +385,7 @@ csilk_json_error(csilk_ctx_t* c, int status, const char* message)
     }
 
     c->response.status = status;
-    csilk_set_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_header(c, "Content-Type", "application/json");
 
     csilk_response_body_release(c);
 
@@ -456,7 +456,7 @@ csilk_json_marshal_response(csilk_ctx_t* c, int status, const char* type_name, c
     char*  json_str = csilk_json_marshal_arena(c->arena, type_name, ptr, &body_len);
     if (json_str) {
         c->response.status = status;
-        csilk_set_header(c, "Content-Type", "application/json");
+        csilk_ctx_set_header(c, "Content-Type", "application/json");
         csilk_response_body_release(c);
         c->response.body = json_str;
         c->response.body_len = body_len;
@@ -596,7 +596,7 @@ csilk_respond_fail(csilk_ctx_t* c, int http_status, int biz_code, const char* me
     const char* msg = (message && message[0]) ? message : _csilk_default_status_text(http_status);
 
     c->response.status = http_status;
-    csilk_set_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_header(c, "Content-Type", "application/json");
     csilk_response_body_release(c);
 
     /* Fast path: small, safe ASCII/UTF-8 strings formatted directly onto stack */
@@ -669,8 +669,8 @@ csilk_parse_pagination(csilk_ctx_t* c,
     int64_t dflt_sz = (default_size > 0) ? default_size : 20;
     int64_t max_sz = (max_size > 0) ? max_size : 500;
 
-    const char* q_page = c ? csilk_get_query(c, "page") : NULL;
-    const char* q_size = c ? csilk_get_query(c, "page_size") : NULL;
+    const char* q_page = c ? csilk_ctx_get_query(c, "page") : NULL;
+    const char* q_size = c ? csilk_ctx_get_query(c, "page_size") : NULL;
 
     int64_t p = _csilk_parse_query_int_strict(q_page, 1);
     int64_t s = _csilk_parse_query_int_strict(q_size, dflt_sz);

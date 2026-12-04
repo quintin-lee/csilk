@@ -65,9 +65,9 @@ main()
         assert(middleware1_called == 1);
         assert(middleware2_called == 1);
         assert(handler_called == 1);
-        assert(csilk_get_status(ctx) == CSILK_STATUS_OK);
+        assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_OK);
         size_t body_len = 0;
-        assert(strcmp(csilk_get_response_body(ctx, &body_len), "pong") == 0);
+        assert(strcmp(csilk_ctx_get_response_body(ctx, &body_len), "pong") == 0);
 
         csilk_test_ctx_free(ctx);
     }

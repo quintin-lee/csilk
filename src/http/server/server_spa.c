@@ -197,14 +197,14 @@ spa_after_work_cb(csilk_io_work_t* req, int status)
 
     if (data->status_code == CSILK_STATUS_OK) {
         if (data->fd >= 0) {
-            csilk_set_header(c, "Content-Type", "text/html");
+            csilk_ctx_set_header(c, "Content-Type", "text/html");
             csilk_status(c, CSILK_STATUS_OK);
-            csilk_set_file_response(c, data->fd, 0, data->total_size);
+            csilk_ctx_set_file_response(c, data->fd, 0, data->total_size);
             data->fd = -1;
         } else if (data->body) {
-            csilk_set_header(c, "Content-Type", "text/html");
+            csilk_ctx_set_header(c, "Content-Type", "text/html");
             csilk_status(c, CSILK_STATUS_OK);
-            csilk_set_response_body_ex(c, data->body, data->body_len, CSILK_OWN_HEAP);
+            csilk_ctx_set_response_body_ex(c, data->body, data->body_len, CSILK_OWN_HEAP);
             data->body = NULL;
         } else {
             csilk_string(c, CSILK_STATUS_NOT_FOUND, "Not Found");
@@ -228,7 +228,7 @@ spa_after_work_cb(csilk_io_work_t* req, int status)
 static void
 spa_fallback_handler(csilk_ctx_t* c)
 {
-    const char* method = csilk_get_method(c);
+    const char* method = csilk_ctx_get_method(c);
     if (!method || strcmp(method, "GET") != 0) {
         csilk_string(c, CSILK_STATUS_NOT_FOUND, "Not Found");
         return;
@@ -260,7 +260,7 @@ spa_fallback_handler(csilk_ctx_t* c)
         c->response.body_len = len;
         c->response.body_capacity = 0;
         c->response.body_ownership = ownership;
-        csilk_set_header(c, "Content-Type", "text/html");
+        csilk_ctx_set_header(c, "Content-Type", "text/html");
         csilk_status(c, CSILK_STATUS_OK);
         return;
     }

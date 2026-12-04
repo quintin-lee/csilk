@@ -42,8 +42,8 @@ test_ws_room_broadcast()
     c2->server = (struct csilk_server_s*)server;
 
     // Use on_ws_send for intercepting outgoing frames
-    csilk_set_on_ws_send(c1, on_ws_send);
-    csilk_set_on_ws_send(c2, on_ws_send);
+    csilk_ctx_set_on_ws_send(c1, on_ws_send);
+    csilk_ctx_set_on_ws_send(c2, on_ws_send);
 
     // 2. Join room
     csilk_ws_join_room(c1, "lobby");
@@ -83,8 +83,8 @@ test_ws_room_broadcast()
     csilk_ctx_t* c4 = csilk_test_ctx_new();
     c3->server = (struct csilk_server_s*)server;
     c4->server = (struct csilk_server_s*)server;
-    csilk_set_on_ws_send(c3, on_ws_send);
-    csilk_set_on_ws_send(c4, on_ws_send);
+    csilk_ctx_set_on_ws_send(c3, on_ws_send);
+    csilk_ctx_set_on_ws_send(c4, on_ws_send);
     csilk_ws_join_room(c3, "lobby_auto_detach");
     csilk_ws_join_room(c4, "lobby_auto_detach");
     csilk_test_ctx_free(c3);

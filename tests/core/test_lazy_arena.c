@@ -80,8 +80,8 @@ test_lazy_arena_lifecycle(void)
     /* Verify lazy: initial arena is NULL */
     assert(client->ctx.arena == nullptr);
 
-    /* 2. On-demand acquisition via csilk_get_arena */
-    csilk_arena_t* arena = csilk_get_arena(&client->ctx);
+    /* 2. On-demand acquisition via csilk_ctx_get_arena */
+    csilk_arena_t* arena = csilk_ctx_get_arena(&client->ctx);
     assert(arena != nullptr);
     assert(client->ctx.arena == arena);
 
@@ -97,7 +97,7 @@ test_lazy_arena_lifecycle(void)
     assert(client->ctx.arena == nullptr);
 
     /* 4. Second request on keep-alive: on-demand allocation works again */
-    csilk_arena_t* arena2 = csilk_get_arena(&client->ctx);
+    csilk_arena_t* arena2 = csilk_ctx_get_arena(&client->ctx);
     assert(arena2 != nullptr);
     assert(client->ctx.arena == arena2);
 

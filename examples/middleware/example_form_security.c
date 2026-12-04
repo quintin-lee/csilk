@@ -49,10 +49,10 @@ form_handler(csilk_ctx_t* c)
     generate_csrf_token(c, token, sizeof(token));
 
     /* Store token in context for validation in the submit handler */
-    csilk_set_ex(c, "csrf_token", strdup(token), free);
+    csilk_ctx_set_ex(c, "csrf_token", strdup(token), free);
 
     /* Also set as a cookie for same-value validation */
-    csilk_set_cookie(c, "csrf_token", token, 3600, "/", NULL, 1, 1);
+    csilk_ctx_set_cookie(c, "csrf_token", token, 3600, "/", NULL, 1, 1);
 
     /* Render HTML form */
     const char* html = "<!DOCTYPE html>"
@@ -71,7 +71,7 @@ form_handler(csilk_ctx_t* c)
     char body[1024];
     snprintf(body, sizeof(body), html, token, token);
 
-    csilk_set_header(c, "Content-Type", "text/html; charset=utf-8");
+    csilk_ctx_set_header(c, "Content-Type", "text/html; charset=utf-8");
     csilk_string(c, 200, body);
 }
 
@@ -80,10 +80,10 @@ submit_handler(csilk_ctx_t* c)
 {
     csilk_parse_form_urlencoded(c);
 
-    const char* form_token = csilk_get_form_field(c, "csrf_token");
+    const char* form_token = csilk_ctx_get_form_field(c, "csrf_token");
     const char* stored_token = csilk_get(c, "csrf_token");
-    const char* name = csilk_get_form_field(c, "name");
-    const char* email = csilk_get_form_field(c, "email");
+    const char* name = csilk_ctx_get_form_field(c, "name");
+    const char* email = csilk_ctx_get_form_field(c, "email");
 
     if (!form_token || !stored_token || strcmp(form_token, stored_token) != 0) {
         csilk_json_error(c, 403, "Invalid or missing CSRF token");
@@ -112,7 +112,7 @@ static void
 api_submit_handler(csilk_ctx_t* c)
 {
     /* JSON API reads CSRF token from header */
-    const char* api_token = csilk_get_header(c, "X-CSRF-Token");
+    const char* api_token = csilk_ctx_get_header(c, "X-CSRF-Token");
     const char* stored = csilk_get(c, "csrf_token");
 
     if (!api_token || !stored || strcmp(api_token, stored) != 0) {
@@ -144,8 +144,8 @@ refresh_token_handler(csilk_ctx_t* c)
 {
     char token[64];
     generate_csrf_token(c, token, sizeof(token));
-    csilk_set_ex(c, "csrf_token", strdup(token), free);
-    csilk_set_cookie(c, "csrf_token", token, 3600, "/", NULL, 1, 1);
+    csilk_ctx_set_ex(c, "csrf_token", strdup(token), free);
+    csilk_ctx_set_cookie(c, "csrf_token", token, 3600, "/", NULL, 1, 1);
 
     csilk_json_t* obj = csilk_json_object();
     csilk_json_add_string(obj, "csrf_token", token);

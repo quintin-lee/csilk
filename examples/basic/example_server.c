@@ -130,7 +130,7 @@ hello_handler(csilk_ctx_t* c)
 void
 user_handler(csilk_ctx_t* c)
 {
-    const char* user_id = csilk_get_param(c, "id");
+    const char* user_id = csilk_ctx_get_param(c, "id");
     if (user_id) {
         char response[256];
         snprintf(response, sizeof(response), "User ID: %s", user_id);
@@ -177,7 +177,7 @@ login_handler(csilk_ctx_t* c)
 void
 protected_handler(csilk_ctx_t* c)
 {
-    const char* token = csilk_get_header(c, "Authorization");
+    const char* token = csilk_ctx_get_header(c, "Authorization");
     if (!token || !mock_auth_validator(token)) {
         csilk_string(c, CSILK_STATUS_UNAUTHORIZED, "Unauthorized");
         return;
@@ -279,15 +279,15 @@ large_handler(csilk_ctx_t* c)
 void
 cookie_handler(csilk_ctx_t* c)
 {
-    const char* action = csilk_get_query(c, "action");
+    const char* action = csilk_ctx_get_query(c, "action");
     if (action && strcmp(action, "set") == 0) {
-        csilk_set_cookie(c, "demo_session", "abc123", 3600, "/", nullptr, 1, 1);
+        csilk_ctx_set_cookie(c, "demo_session", "abc123", 3600, "/", nullptr, 1, 1);
         csilk_string(c, CSILK_STATUS_OK, "Cookie set!");
     } else if (action && strcmp(action, "delete") == 0) {
-        csilk_set_cookie(c, "demo_session", "deleted", -1, "/", nullptr, 0, 0);
+        csilk_ctx_set_cookie(c, "demo_session", "deleted", -1, "/", nullptr, 0, 0);
         csilk_string(c, CSILK_STATUS_OK, "Cookie deleted!");
     } else {
-        const char* val = csilk_get_cookie(c, "demo_session");
+        const char* val = csilk_ctx_get_cookie(c, "demo_session");
         char        buf[256];
         snprintf(buf, sizeof(buf), "demo_session = %s", val ? val : "not set");
         csilk_string(c, CSILK_STATUS_OK, buf);

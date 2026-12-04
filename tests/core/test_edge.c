@@ -26,8 +26,8 @@ echo_handler(csilk_ctx_t* c)
 static void
 param_handler(csilk_ctx_t* c)
 {
-    const char* id = csilk_get_param(c, "id");
-    const char* q = csilk_get_query(c, "q");
+    const char* id = csilk_ctx_get_param(c, "id");
+    const char* q = csilk_ctx_get_query(c, "q");
     char        resp[512];
     snprintf(resp, sizeof(resp), "id=%s q=%s", id ? id : "", q ? q : "");
     csilk_string(c, CSILK_STATUS_OK, resp);

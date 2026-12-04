@@ -189,7 +189,7 @@ test_cb_half_open_failed_probe_reopens(void)
     csilk_test_ctx_set_handlers(ctx, handlers);
     csilk_circuit_breaker_middleware(ctx, cb);
     /* The probe must be admitted (pass through csilk_next), NOT fast-failed. */
-    assert(csilk_get_status(ctx) != 503);
+    assert(csilk_ctx_get_status(ctx) != 503);
     assert(csilk_circuit_breaker_get_state(cb) == 2); /* now HALF_OPEN */
     csilk_test_ctx_free(ctx);
 
@@ -198,7 +198,7 @@ test_cb_half_open_failed_probe_reopens(void)
     csilk_ctx_t* ctx2 = csilk_test_ctx_new();
     csilk_test_ctx_set_handlers(ctx2, handlers);
     csilk_circuit_breaker_middleware(ctx2, cb);
-    assert(csilk_get_status(ctx2) == 503);
+    assert(csilk_ctx_get_status(ctx2) == 503);
     csilk_test_ctx_free(ctx2);
 
     /* Fail the probe: must return to OPEN immediately. */

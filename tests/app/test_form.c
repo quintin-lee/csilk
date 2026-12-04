@@ -12,14 +12,14 @@ test_basic_form()
     csilk_ctx_t* c = csilk_test_ctx_new();
     const char*  body = "name=John&age=30&city=NYC";
     csilk_test_ctx_set_body(c, body, strlen(body));
-    csilk_set_request_header(c, "Content-Type", "application/x-www-form-urlencoded");
+    csilk_ctx_set_request_header(c, "Content-Type", "application/x-www-form-urlencoded");
 
     csilk_parse_form_urlencoded(c);
 
-    assert(strcmp(csilk_get_form_field(c, "name"), "John") == 0);
-    assert(strcmp(csilk_get_form_field(c, "age"), "30") == 0);
-    assert(strcmp(csilk_get_form_field(c, "city"), "NYC") == 0);
-    assert(csilk_get_form_field(c, "missing") == nullptr);
+    assert(strcmp(csilk_ctx_get_form_field(c, "name"), "John") == 0);
+    assert(strcmp(csilk_ctx_get_form_field(c, "age"), "30") == 0);
+    assert(strcmp(csilk_ctx_get_form_field(c, "city"), "NYC") == 0);
+    assert(csilk_ctx_get_form_field(c, "missing") == nullptr);
 
     csilk_test_ctx_free(c);
     printf("test_basic_form passed\n");
@@ -31,13 +31,13 @@ test_urlencoded_form()
     csilk_ctx_t* c = csilk_test_ctx_new();
     const char*  body = "name=%48%65%6C%6C%6F&msg=hello+world&special=a%2Fb";
     csilk_test_ctx_set_body(c, body, strlen(body));
-    csilk_set_request_header(c, "Content-Type", "application/x-www-form-urlencoded");
+    csilk_ctx_set_request_header(c, "Content-Type", "application/x-www-form-urlencoded");
 
     csilk_parse_form_urlencoded(c);
 
-    assert(strcmp(csilk_get_form_field(c, "name"), "Hello") == 0);
-    assert(strcmp(csilk_get_form_field(c, "msg"), "hello world") == 0);
-    assert(strcmp(csilk_get_form_field(c, "special"), "a/b") == 0);
+    assert(strcmp(csilk_ctx_get_form_field(c, "name"), "Hello") == 0);
+    assert(strcmp(csilk_ctx_get_form_field(c, "msg"), "hello world") == 0);
+    assert(strcmp(csilk_ctx_get_form_field(c, "special"), "a/b") == 0);
 
     csilk_test_ctx_free(c);
     printf("test_urlencoded_form passed\n");
@@ -49,7 +49,7 @@ test_empty_form()
     csilk_ctx_t* c = csilk_test_ctx_new();
 
     csilk_parse_form_urlencoded(c);
-    assert(csilk_get_form_field(c, "any") == nullptr);
+    assert(csilk_ctx_get_form_field(c, "any") == nullptr);
 
     csilk_test_ctx_free(c);
     printf("test_empty_form passed\n");
@@ -63,7 +63,7 @@ test_no_content_type()
     csilk_test_ctx_set_body(c, body, strlen(body));
 
     csilk_parse_form_urlencoded(c);
-    assert(csilk_get_form_field(c, "key") == nullptr);
+    assert(csilk_ctx_get_form_field(c, "key") == nullptr);
 
     csilk_test_ctx_free(c);
     printf("test_no_content_type passed\n");
@@ -75,10 +75,10 @@ test_wrong_content_type()
     csilk_ctx_t* c = csilk_test_ctx_new();
     const char*  body = "key=value";
     csilk_test_ctx_set_body(c, body, strlen(body));
-    csilk_set_request_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_request_header(c, "Content-Type", "application/json");
 
     csilk_parse_form_urlencoded(c);
-    assert(csilk_get_form_field(c, "key") == nullptr);
+    assert(csilk_ctx_get_form_field(c, "key") == nullptr);
 
     csilk_test_ctx_free(c);
     printf("test_wrong_content_type passed\n");
@@ -88,7 +88,7 @@ static void
 test_null_context()
 {
     csilk_parse_form_urlencoded(nullptr);
-    assert(csilk_get_form_field(nullptr, "key") == nullptr);
+    assert(csilk_ctx_get_form_field(nullptr, "key") == nullptr);
     printf("test_null_context passed\n");
 }
 
@@ -98,11 +98,11 @@ test_duplicate_keys()
     csilk_ctx_t* c = csilk_test_ctx_new();
     const char*  body = "key=first&key=second";
     csilk_test_ctx_set_body(c, body, strlen(body));
-    csilk_set_request_header(c, "Content-Type", "application/x-www-form-urlencoded");
+    csilk_ctx_set_request_header(c, "Content-Type", "application/x-www-form-urlencoded");
 
     csilk_parse_form_urlencoded(c);
 
-    const char* val = csilk_get_form_field(c, "key");
+    const char* val = csilk_ctx_get_form_field(c, "key");
     assert(val != nullptr);
     assert(strcmp(val, "second") == 0);
 
@@ -116,14 +116,14 @@ test_empty_value()
     csilk_ctx_t* c = csilk_test_ctx_new();
     const char*  body = "key=&other=val";
     csilk_test_ctx_set_body(c, body, strlen(body));
-    csilk_set_request_header(c, "Content-Type", "application/x-www-form-urlencoded");
+    csilk_ctx_set_request_header(c, "Content-Type", "application/x-www-form-urlencoded");
 
     csilk_parse_form_urlencoded(c);
 
-    const char* val = csilk_get_form_field(c, "key");
+    const char* val = csilk_ctx_get_form_field(c, "key");
     assert(val != nullptr);
     assert(strcmp(val, "") == 0);
-    assert(strcmp(csilk_get_form_field(c, "other"), "val") == 0);
+    assert(strcmp(csilk_ctx_get_form_field(c, "other"), "val") == 0);
 
     csilk_test_ctx_free(c);
     printf("test_empty_value passed\n");

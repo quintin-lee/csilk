@@ -121,7 +121,7 @@ test_ratelimit_fail_closed_on_saturated_table()
     _csilk_rate_limit_local(ctx2, "203.0.113.2", 1);
     assert(handler_called == 0);
     assert(csilk_is_aborted(ctx2) == 1);
-    assert(csilk_get_response_header(ctx2, "Retry-After") != NULL);
+    assert(csilk_ctx_get_response_header(ctx2, "Retry-After") != NULL);
 
     csilk_test_ctx_free(ctx2);
     _csilk_ratelimit_reset_tables();
@@ -206,7 +206,7 @@ test_ratelimit_retry_after_precise()
 
     /* Retry-After must be a positive integer <= WINDOW_SIZE (60), reflecting
      * the actual time remaining in the current window, not a hardcoded 60. */
-    const char* retry_hdr = csilk_get_response_header(ctx2, "Retry-After");
+    const char* retry_hdr = csilk_ctx_get_response_header(ctx2, "Retry-After");
     assert(retry_hdr != NULL);
     int retry_after = atoi(retry_hdr);
     assert(retry_after >= 1 && retry_after <= 60);
@@ -233,7 +233,7 @@ test_ratelimit_distributed_storage_exact_ttl(void)
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     assert(ctx != nullptr);
     csilk_test_ctx_set_request(ctx, "GET", "/api/test");
-    csilk_set_request_header(ctx, "X-Forwarded-For", "192.168.100.1");
+    csilk_ctx_set_request_header(ctx, "X-Forwarded-For", "192.168.100.1");
 
     csilk_storage_driver_t driver = {0};
     driver.incr_with_ttl = _mock_storage_incr_with_ttl;
@@ -242,8 +242,8 @@ test_ratelimit_distributed_storage_exact_ttl(void)
     csilk_rate_limit_middleware(ctx, 3);
 
     assert(csilk_is_aborted(ctx) == 1);
-    assert(csilk_get_status(ctx) == CSILK_STATUS_TOO_MANY_REQUESTS);
-    const char* retry_hdr = csilk_get_response_header(ctx, "Retry-After");
+    assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_TOO_MANY_REQUESTS);
+    const char* retry_hdr = csilk_ctx_get_response_header(ctx, "Retry-After");
     assert(retry_hdr != nullptr);
     assert(strcmp(retry_hdr, "15") == 0); /* 14200ms ceil -> 15s */
 

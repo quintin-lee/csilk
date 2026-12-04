@@ -393,7 +393,7 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
  *         if the context is NULL or the address cannot be resolved.
  */
 const char*
-csilk_get_client_ip(csilk_ctx_t* c)
+csilk_ctx_get_client_ip(csilk_ctx_t* c)
 {
     if (!c) {
         return NULL;
@@ -413,7 +413,7 @@ csilk_get_client_ip(csilk_ctx_t* c)
     }
 
     if (trust_forwarded) {
-        const char* xff = csilk_get_header(c, "X-Forwarded-For");
+        const char* xff = csilk_ctx_get_header(c, "X-Forwarded-For");
         if (xff && xff[0] != '\0') {
             const char* comma = strchr(xff, ',');
             if (comma) {
@@ -427,7 +427,7 @@ csilk_get_client_ip(csilk_ctx_t* c)
             }
             return csilk_arena_strdup(c->arena, xff);
         }
-        const char* x_real = csilk_get_header(c, "X-Real-IP");
+        const char* x_real = csilk_ctx_get_header(c, "X-Real-IP");
         if (x_real && x_real[0] != '\0') {
             return csilk_arena_strdup(c->arena, x_real);
         }

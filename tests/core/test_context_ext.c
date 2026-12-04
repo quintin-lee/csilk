@@ -17,7 +17,7 @@ test_csilk_next_aborted()
     csilk_handler_t handlers[] = {nullptr};
     csilk_test_ctx_set_handlers(ctx, handlers);
     csilk_next(ctx);
-    assert(csilk_get_handler_index(ctx) == -1);
+    assert(csilk_ctx_get_handler_index(ctx) == -1);
     csilk_test_ctx_free(ctx);
     printf("csilk_next_aborted passed!\n");
 }
@@ -30,7 +30,7 @@ test_csilk_next_null_handler()
     csilk_handler_t handlers[] = {nullptr};
     csilk_test_ctx_set_handlers(ctx, handlers);
     csilk_next(ctx);
-    assert(csilk_get_handler_index(ctx) == 0);
+    assert(csilk_ctx_get_handler_index(ctx) == 0);
     csilk_test_ctx_free(ctx);
     printf("csilk_next_null_handler passed!\n");
 }
@@ -53,7 +53,7 @@ test_csilk_status()
     printf("Testing csilk_status...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_status(ctx, 404);
-    assert(csilk_get_status(ctx) == 404);
+    assert(csilk_ctx_get_status(ctx) == 404);
     csilk_test_ctx_free(ctx);
     printf("csilk_status passed!\n");
 }
@@ -64,7 +64,7 @@ test_csilk_string_no_arena()
     printf("Testing csilk_string with no arena...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     /* Remove arena for this test */
-    csilk_arena_t* old_arena = csilk_get_arena(ctx);
+    csilk_arena_t* old_arena = csilk_ctx_get_arena(ctx);
     /* We need a way to unset arena without direct member access if it's opaque */
     /* But csilk_test_ctx_new() creates one. Let's see if we can just free it. */
     /* Actually, context_internal.h was removed, so we can't touch ctx->arena. */
@@ -76,9 +76,9 @@ test_csilk_string_no_arena()
     /* Let's check if I can add csilk_test_ctx_set_arena to test.h */
 
     csilk_string(ctx, 200, "hello");
-    assert(csilk_get_status(ctx) == 200);
+    assert(csilk_ctx_get_status(ctx) == 200);
     size_t      len;
-    const char* body = csilk_get_response_body(ctx, &len);
+    const char* body = csilk_ctx_get_response_body(ctx, &len);
     assert(body != nullptr);
     assert(strcmp(body, "hello") == 0);
     /* We can't check body_is_managed directly anymore. */
@@ -94,8 +94,8 @@ test_csilk_string_with_arena()
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     /* csilk_test_ctx_new already creates an arena */
     csilk_string(ctx, 200, "arena hello");
-    assert(csilk_get_status(ctx) == 200);
-    const char* body = csilk_get_response_body(ctx, nullptr);
+    assert(csilk_ctx_get_status(ctx) == 200);
+    const char* body = csilk_ctx_get_response_body(ctx, nullptr);
     assert(body != nullptr);
     assert(strcmp(body, "arena hello") == 0);
     csilk_test_ctx_free(ctx);
@@ -108,9 +108,9 @@ test_csilk_string_null_msg()
     printf("Testing csilk_string with nullptr message...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_string(ctx, 204, nullptr);
-    assert(csilk_get_status(ctx) == 204);
+    assert(csilk_ctx_get_status(ctx) == 204);
     size_t len;
-    assert(csilk_get_response_body(ctx, &len) == nullptr);
+    assert(csilk_ctx_get_response_body(ctx, &len) == nullptr);
     assert(len == 0);
     csilk_test_ctx_free(ctx);
     printf("csilk_string_null_msg passed!\n");
@@ -119,93 +119,93 @@ test_csilk_string_null_msg()
 static void
 test_csilk_get_param()
 {
-    printf("Testing csilk_get_param...\n");
+    printf("Testing csilk_ctx_get_param...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_test_ctx_add_param(ctx, "id", "42");
     csilk_test_ctx_add_param(ctx, "name", "test");
 
-    const char* v = csilk_get_param(ctx, "id");
+    const char* v = csilk_ctx_get_param(ctx, "id");
     assert(v != nullptr && strcmp(v, "42") == 0);
-    v = csilk_get_param(ctx, "name");
+    v = csilk_ctx_get_param(ctx, "name");
     assert(v != nullptr && strcmp(v, "test") == 0);
-    v = csilk_get_param(ctx, "missing");
+    v = csilk_ctx_get_param(ctx, "missing");
     assert(v == nullptr);
 
     csilk_test_ctx_free(ctx);
-    printf("csilk_get_param passed!\n");
+    printf("csilk_ctx_get_param passed!\n");
 }
 
 static void
 test_csilk_get_header()
 {
-    printf("Testing csilk_get_header...\n");
+    printf("Testing csilk_ctx_get_header...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    csilk_set_request_header(ctx, "X-Test", "value1");
-    const char* v = csilk_get_header(ctx, "X-Test");
+    csilk_ctx_set_request_header(ctx, "X-Test", "value1");
+    const char* v = csilk_ctx_get_header(ctx, "X-Test");
     assert(v != nullptr && strcmp(v, "value1") == 0);
-    v = csilk_get_header(ctx, "x-test");
+    v = csilk_ctx_get_header(ctx, "x-test");
     assert(v != nullptr && strcmp(v, "value1") == 0);
-    v = csilk_get_header(ctx, "Missing");
+    v = csilk_ctx_get_header(ctx, "Missing");
     assert(v == nullptr);
     csilk_test_ctx_free(ctx);
-    printf("csilk_get_header passed!\n");
+    printf("csilk_ctx_get_header passed!\n");
 }
 
 static void
 test_csilk_get_response_header()
 {
-    printf("Testing csilk_get_response_header...\n");
+    printf("Testing csilk_ctx_get_response_header...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    csilk_set_header(ctx, "X-Resp", "resp-val");
-    const char* v = csilk_get_response_header(ctx, "X-Resp");
+    csilk_ctx_set_header(ctx, "X-Resp", "resp-val");
+    const char* v = csilk_ctx_get_response_header(ctx, "X-Resp");
     assert(v != nullptr && strcmp(v, "resp-val") == 0);
     csilk_test_ctx_free(ctx);
-    printf("csilk_get_response_header passed!\n");
+    printf("csilk_ctx_get_response_header passed!\n");
 }
 
 static void
 test_csilk_get_query()
 {
-    printf("Testing csilk_get_query...\n");
+    printf("Testing csilk_ctx_get_query...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_parse_query(ctx, "foo=1&bar=baz");
-    const char* v = csilk_get_query(ctx, "foo");
+    const char* v = csilk_ctx_get_query(ctx, "foo");
     assert(v != nullptr && strcmp(v, "1") == 0);
-    v = csilk_get_query(ctx, "bar");
+    v = csilk_ctx_get_query(ctx, "bar");
     assert(v != nullptr && strcmp(v, "baz") == 0);
-    v = csilk_get_query(ctx, "missing");
+    v = csilk_ctx_get_query(ctx, "missing");
     assert(v == nullptr);
     csilk_test_ctx_free(ctx);
-    printf("csilk_get_query passed!\n");
+    printf("csilk_ctx_get_query passed!\n");
 }
 
 static void
 test_csilk_get_method_path_body()
 {
-    printf("Testing csilk_get_method/path/body...\n");
+    printf("Testing csilk_ctx_get_method/path/body...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_test_ctx_set_request(ctx, "GET", "/test");
     csilk_test_ctx_set_body(ctx, "body data", 9);
 
-    const char* m = csilk_get_method(ctx);
+    const char* m = csilk_ctx_get_method(ctx);
     assert(m != nullptr && strcmp(m, "GET") == 0);
-    assert(csilk_get_method(nullptr) == nullptr);
+    assert(csilk_ctx_get_method(nullptr) == nullptr);
 
-    const char* p = csilk_get_path(ctx);
+    const char* p = csilk_ctx_get_path(ctx);
     assert(p != nullptr && strcmp(p, "/test") == 0);
-    assert(csilk_get_path(nullptr) == nullptr);
+    assert(csilk_ctx_get_path(nullptr) == nullptr);
 
     size_t      blen = 0;
-    const char* b = csilk_get_body(ctx, &blen);
+    const char* b = csilk_ctx_get_body(ctx, &blen);
     assert(b != nullptr && blen == 9 && strcmp(b, "body data") == 0);
-    assert(csilk_get_body(nullptr, nullptr) == nullptr);
+    assert(csilk_ctx_get_body(nullptr, nullptr) == nullptr);
 
-    size_t blen2 = csilk_get_body_len(ctx);
+    size_t blen2 = csilk_ctx_get_body_len(ctx);
     assert(blen2 == 9);
-    assert(csilk_get_body_len(nullptr) == 0);
+    assert(csilk_ctx_get_body_len(nullptr) == 0);
 
     csilk_test_ctx_free(ctx);
-    printf("csilk_get_method/path/body passed!\n");
+    printf("csilk_ctx_get_method/path/body passed!\n");
 }
 
 static void
@@ -215,8 +215,8 @@ test_csilk_redirect()
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_redirect(ctx, 301, "/new-location");
     assert(csilk_is_aborted(ctx) == 1);
-    assert(csilk_get_status(ctx) == 301);
-    const char* loc = csilk_get_response_header(ctx, "Location");
+    assert(csilk_ctx_get_status(ctx) == 301);
+    const char* loc = csilk_ctx_get_response_header(ctx, "Location");
     assert(loc != nullptr && strcmp(loc, "/new-location") == 0);
     csilk_test_ctx_free(ctx);
     printf("csilk_redirect passed!\n");
@@ -228,7 +228,7 @@ test_csilk_redirect_invalid_status()
     printf("Testing csilk_redirect with invalid status...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_redirect(ctx, 200, "/fallback");
-    assert(csilk_get_status(ctx) == 302);
+    assert(csilk_ctx_get_status(ctx) == 302);
     csilk_test_ctx_free(ctx);
     printf("csilk_redirect_invalid_status passed!\n");
 }
@@ -251,8 +251,8 @@ test_csilk_redirect_simple()
     printf("Testing csilk_redirect_simple...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_redirect_simple(ctx, "/target");
-    assert(csilk_get_status(ctx) == 302);
-    const char* loc = csilk_get_response_header(ctx, "Location");
+    assert(csilk_ctx_get_status(ctx) == 302);
+    const char* loc = csilk_ctx_get_response_header(ctx, "Location");
     assert(loc != nullptr && strcmp(loc, "/target") == 0);
     csilk_test_ctx_free(ctx);
     printf("csilk_redirect_simple passed!\n");
@@ -309,9 +309,9 @@ test_csilk_bind_json_err()
 static void
 test_csilk_get_cookie_no_header()
 {
-    printf("Testing csilk_get_cookie without Cookie header...\n");
+    printf("Testing csilk_ctx_get_cookie without Cookie header...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    const char*  v = csilk_get_cookie(ctx, "test");
+    const char*  v = csilk_ctx_get_cookie(ctx, "test");
     assert(v == nullptr);
     csilk_test_ctx_free(ctx);
     printf("csilk_get_cookie_no_header passed!\n");
@@ -320,10 +320,10 @@ test_csilk_get_cookie_no_header()
 static void
 test_csilk_get_cookie_null()
 {
-    printf("Testing csilk_get_cookie nullptr args...\n");
-    assert(csilk_get_cookie(nullptr, "key") == nullptr);
+    printf("Testing csilk_ctx_get_cookie nullptr args...\n");
+    assert(csilk_ctx_get_cookie(nullptr, "key") == nullptr);
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    assert(csilk_get_cookie(ctx, nullptr) == nullptr);
+    assert(csilk_ctx_get_cookie(ctx, nullptr) == nullptr);
     csilk_test_ctx_free(ctx);
     printf("csilk_get_cookie_null passed!\n");
 }
@@ -331,14 +331,14 @@ test_csilk_get_cookie_null()
 static void
 test_csilk_get_cookie_with_header()
 {
-    printf("Testing csilk_get_cookie with header...\n");
+    printf("Testing csilk_ctx_get_cookie with header...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    csilk_set_request_header(ctx, "Cookie", "session=abc123; user=john");
-    const char* v = csilk_get_cookie(ctx, "session");
+    csilk_ctx_set_request_header(ctx, "Cookie", "session=abc123; user=john");
+    const char* v = csilk_ctx_get_cookie(ctx, "session");
     assert(v != nullptr && strcmp(v, "abc123") == 0);
-    v = csilk_get_cookie(ctx, "user");
+    v = csilk_ctx_get_cookie(ctx, "user");
     assert(v != nullptr && strcmp(v, "john") == 0);
-    v = csilk_get_cookie(ctx, "missing");
+    v = csilk_ctx_get_cookie(ctx, "missing");
     assert(v == nullptr);
     csilk_test_ctx_free(ctx);
     printf("csilk_get_cookie_with_header passed!\n");
@@ -352,7 +352,7 @@ test_csilk_add_header()
     csilk_add_header(ctx, "Set-Cookie", "a=1");
     csilk_add_header(ctx, "Set-Cookie", "b=2");
     csilk_add_header(ctx, "Set-Cookie", "a=3");
-    const char* v = csilk_get_response_header(ctx, "Set-Cookie");
+    const char* v = csilk_ctx_get_response_header(ctx, "Set-Cookie");
     assert(v != nullptr);
     csilk_test_ctx_free(ctx);
     printf("csilk_add_header passed!\n");
@@ -361,10 +361,10 @@ test_csilk_add_header()
 static void
 test_csilk_set_cookie()
 {
-    printf("Testing csilk_set_cookie...\n");
+    printf("Testing csilk_ctx_set_cookie...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    csilk_set_cookie(ctx, "test", "value", 3600, "/app", "example.com", 1, 1);
-    const char* cookie = csilk_get_response_header(ctx, "Set-Cookie");
+    csilk_ctx_set_cookie(ctx, "test", "value", 3600, "/app", "example.com", 1, 1);
+    const char* cookie = csilk_ctx_get_response_header(ctx, "Set-Cookie");
     assert(cookie != nullptr);
     assert(strstr(cookie, "test=value") != nullptr);
     assert(strstr(cookie, "Max-Age=3600") != nullptr);
@@ -373,16 +373,16 @@ test_csilk_set_cookie()
     assert(strstr(cookie, "Secure") != nullptr);
     assert(strstr(cookie, "HttpOnly") != nullptr);
     csilk_test_ctx_free(ctx);
-    printf("csilk_set_cookie passed!\n");
+    printf("csilk_ctx_set_cookie passed!\n");
 }
 
 static void
 test_csilk_set_cookie_negative_maxage()
 {
-    printf("Testing csilk_set_cookie negative max_age...\n");
+    printf("Testing csilk_ctx_set_cookie negative max_age...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    csilk_set_cookie(ctx, "del", "", -1, nullptr, nullptr, 0, 0);
-    const char* cookie = csilk_get_response_header(ctx, "Set-Cookie");
+    csilk_ctx_set_cookie(ctx, "del", "", -1, nullptr, nullptr, 0, 0);
+    const char* cookie = csilk_ctx_get_response_header(ctx, "Set-Cookie");
     assert(cookie != nullptr);
     assert(strstr(cookie, "Max-Age=0") != nullptr);
     assert(strstr(cookie, "Path=/") != nullptr);
@@ -393,10 +393,10 @@ test_csilk_set_cookie_negative_maxage()
 static void
 test_csilk_set_cookie_zero_maxage()
 {
-    printf("Testing csilk_set_cookie zero max_age...\n");
+    printf("Testing csilk_ctx_set_cookie zero max_age...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    csilk_set_cookie(ctx, "sess", "val", 0, nullptr, nullptr, 0, 0);
-    const char* cookie = csilk_get_response_header(ctx, "Set-Cookie");
+    csilk_ctx_set_cookie(ctx, "sess", "val", 0, nullptr, nullptr, 0, 0);
+    const char* cookie = csilk_ctx_get_response_header(ctx, "Set-Cookie");
     assert(cookie != nullptr);
     assert(strstr(cookie, "Max-Age") == nullptr);
     csilk_test_ctx_free(ctx);
@@ -417,7 +417,7 @@ test_csilk_json_null()
     csilk_json(nullptr, 200, nullptr);
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_json(ctx, 200, nullptr);
-    assert(csilk_get_response_body(ctx, nullptr) == nullptr);
+    assert(csilk_ctx_get_response_body(ctx, nullptr) == nullptr);
     csilk_test_ctx_free(ctx);
     printf("csilk_json_null passed!\n");
 }
@@ -430,11 +430,11 @@ test_csilk_json_valid()
     csilk_json_t* j = csilk_json_object();
     csilk_json_add_string(j, "status", "ok");
     csilk_json(ctx, 200, j);
-    assert(csilk_get_status(ctx) == 200);
-    const char* body = csilk_get_response_body(ctx, nullptr);
+    assert(csilk_ctx_get_status(ctx) == 200);
+    const char* body = csilk_ctx_get_response_body(ctx, nullptr);
     assert(body != nullptr);
     assert(strstr(body, "status") != nullptr);
-    const char* ct = csilk_get_response_header(ctx, "Content-Type");
+    const char* ct = csilk_ctx_get_response_header(ctx, "Content-Type");
     assert(ct != nullptr && strcmp(ct, "application/json") == 0);
     csilk_test_ctx_free(ctx);
     printf("csilk_json_valid passed!\n");
@@ -445,11 +445,11 @@ test_csilk_json_replaces_managed_body()
 {
     printf("Testing csilk_json replaces existing managed body...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    csilk_set_response_body(ctx, strdup("old"), 3, 1);
+    csilk_ctx_set_response_body(ctx, strdup("old"), 3, 1);
     csilk_json_t* j = csilk_json_object();
     csilk_json_add_string(j, "x", "y");
     csilk_json(ctx, 200, j);
-    const char* body = csilk_get_response_body(ctx, nullptr);
+    const char* body = csilk_ctx_get_response_body(ctx, nullptr);
     assert(body != nullptr);
     assert(strcmp(body, "old") != 0);
     csilk_test_ctx_free(ctx);
@@ -463,8 +463,8 @@ test_csilk_json_error()
     csilk_json_error(nullptr, 500, "err");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_json_error(ctx, 400, "bad request");
-    assert(csilk_get_status(ctx) == 400);
-    const char* body = csilk_get_response_body(ctx, nullptr);
+    assert(csilk_ctx_get_status(ctx) == 400);
+    const char* body = csilk_ctx_get_response_body(ctx, nullptr);
     assert(body != nullptr);
     assert(strstr(body, "bad request") != nullptr);
     csilk_test_ctx_free(ctx);
@@ -477,7 +477,7 @@ test_csilk_json_error_null_msg()
     printf("Testing csilk_json_error with nullptr message...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     csilk_json_error(ctx, 500, nullptr);
-    const char* body = csilk_get_response_body(ctx, nullptr);
+    const char* body = csilk_ctx_get_response_body(ctx, nullptr);
     assert(body != nullptr);
     assert(strstr(body, "Unknown error") != nullptr);
     csilk_test_ctx_free(ctx);
@@ -487,12 +487,12 @@ test_csilk_json_error_null_msg()
 static void
 test_csilk_get_status_is_websocket_is_sse_is_async()
 {
-    printf("Testing csilk_get_status/is_websocket/is_sse/is_async...\n");
+    printf("Testing csilk_ctx_get_status/is_websocket/is_sse/is_async...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    assert(csilk_get_status(ctx) == 0);
-    assert(csilk_get_status(nullptr) == 0);
+    assert(csilk_ctx_get_status(ctx) == 0);
+    assert(csilk_ctx_get_status(nullptr) == 0);
     csilk_status(ctx, 200);
-    assert(csilk_get_status(ctx) == 200);
+    assert(csilk_ctx_get_status(ctx) == 200);
 
     assert(csilk_is_websocket(ctx) == 0);
     csilk_ctx_set_websocket(ctx, 1);
@@ -510,50 +510,50 @@ test_csilk_get_status_is_websocket_is_sse_is_async()
     csilk_ctx_set_async(nullptr, 1);
     assert(csilk_is_async(nullptr) == 0);
     csilk_test_ctx_free(ctx);
-    printf("csilk_get_status/is_websocket/is_sse/is_async passed!\n");
+    printf("csilk_ctx_get_status/is_websocket/is_sse/is_async passed!\n");
 }
 
 static void
 test_csilk_get_response_body()
 {
-    printf("Testing csilk_get_response_body...\n");
-    assert(csilk_get_response_body(nullptr, nullptr) == nullptr);
+    printf("Testing csilk_ctx_get_response_body...\n");
+    assert(csilk_ctx_get_response_body(nullptr, nullptr) == nullptr);
     size_t len = 99;
-    assert(csilk_get_response_body(nullptr, &len) == nullptr);
+    assert(csilk_ctx_get_response_body(nullptr, &len) == nullptr);
     assert(len == 0);
 
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    csilk_set_response_body(ctx, "resp", 4, 0);
+    csilk_ctx_set_response_body(ctx, "resp", 4, 0);
     len = 0;
-    const char* b = csilk_get_response_body(ctx, &len);
+    const char* b = csilk_ctx_get_response_body(ctx, &len);
     assert(b != nullptr && len == 4 && strcmp(b, "resp") == 0);
     csilk_test_ctx_free(ctx);
-    printf("csilk_get_response_body passed!\n");
+    printf("csilk_ctx_get_response_body passed!\n");
 }
 
 static void
 test_csilk_set_response_body()
 {
-    printf("Testing csilk_set_response_body...\n");
-    csilk_set_response_body(nullptr, nullptr, 0, 0);
+    printf("Testing csilk_ctx_set_response_body...\n");
+    csilk_ctx_set_response_body(nullptr, nullptr, 0, 0);
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    csilk_set_response_body(ctx, "external", 8, 0);
+    csilk_ctx_set_response_body(ctx, "external", 8, 0);
     size_t      len;
-    const char* body = csilk_get_response_body(ctx, &len);
+    const char* body = csilk_ctx_get_response_body(ctx, &len);
     assert(body != nullptr);
     assert(len == 8);
     csilk_test_ctx_free(ctx);
-    printf("csilk_set_response_body passed!\n");
+    printf("csilk_ctx_set_response_body passed!\n");
 }
 
 static void
 test_csilk_set_response_body_replaces_managed()
 {
-    printf("Testing csilk_set_response_body replaces managed...\n");
+    printf("Testing csilk_ctx_set_response_body replaces managed...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    csilk_set_response_body(ctx, strdup("old_managed"), 11, 1);
-    csilk_set_response_body(ctx, "new", 3, 0);
-    assert(strcmp(csilk_get_response_body(ctx, nullptr), "new") == 0);
+    csilk_ctx_set_response_body(ctx, strdup("old_managed"), 11, 1);
+    csilk_ctx_set_response_body(ctx, "new", 3, 0);
+    assert(strcmp(csilk_ctx_get_response_body(ctx, nullptr), "new") == 0);
     csilk_test_ctx_free(ctx);
     printf("csilk_set_response_body_replaces_managed passed!\n");
 }
@@ -574,29 +574,29 @@ test_csilk_is_aborted()
 static void
 test_csilk_get_request_id()
 {
-    printf("Testing csilk_get_request_id...\n");
-    assert(csilk_get_request_id(nullptr) == nullptr);
+    printf("Testing csilk_ctx_get_request_id...\n");
+    assert(csilk_ctx_get_request_id(nullptr) == nullptr);
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    const char*  id = csilk_get_request_id(ctx);
+    const char*  id = csilk_ctx_get_request_id(ctx);
     assert(id != nullptr);
     assert(id[0] == '\0');
-    csilk_set_request_id(ctx, "abc-123");
-    id = csilk_get_request_id(ctx);
+    csilk_ctx_set_request_id(ctx, "abc-123");
+    id = csilk_ctx_get_request_id(ctx);
     assert(id != nullptr && strcmp(id, "abc-123") == 0);
     csilk_test_ctx_free(ctx);
-    printf("csilk_get_request_id passed!\n");
+    printf("csilk_ctx_get_request_id passed!\n");
 }
 
 static void
 test_csilk_set_on_ws_message()
 {
-    printf("Testing csilk_set_on_ws_message...\n");
+    printf("Testing csilk_ctx_set_on_ws_message...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    csilk_set_on_ws_message(nullptr, nullptr);
-    csilk_set_on_ws_message(ctx, (void (*)(csilk_ctx_t*, const uint8_t*, size_t, int))0x1);
-    csilk_set_on_ws_message(ctx, nullptr);
+    csilk_ctx_set_on_ws_message(nullptr, nullptr);
+    csilk_ctx_set_on_ws_message(ctx, (void (*)(csilk_ctx_t*, const uint8_t*, size_t, int))0x1);
+    csilk_ctx_set_on_ws_message(ctx, nullptr);
     csilk_test_ctx_free(ctx);
-    printf("csilk_set_on_ws_message passed!\n");
+    printf("csilk_ctx_set_on_ws_message passed!\n");
 }
 
 static void
@@ -608,15 +608,15 @@ test_csilk_parse_query()
     csilk_parse_query(ctx, "");
 
     csilk_parse_query(ctx, "a=1&b=&c&d=%48%65%6C%6C%6F");
-    const char* v = csilk_get_query(ctx, "a");
+    const char* v = csilk_ctx_get_query(ctx, "a");
     assert(v != nullptr && strcmp(v, "1") == 0);
-    v = csilk_get_query(ctx, "b");
+    v = csilk_ctx_get_query(ctx, "b");
     assert(v != nullptr && strcmp(v, "") == 0);
-    v = csilk_get_query(ctx, "c");
+    v = csilk_ctx_get_query(ctx, "c");
     assert(v != nullptr && strcmp(v, "") == 0);
-    v = csilk_get_query(ctx, "d");
+    v = csilk_ctx_get_query(ctx, "d");
     assert(v != nullptr && strcmp(v, "Hello") == 0);
-    v = csilk_get_query(ctx, "missing");
+    v = csilk_ctx_get_query(ctx, "missing");
     assert(v == nullptr);
     csilk_test_ctx_free(ctx);
     printf("csilk_parse_query passed!\n");
@@ -638,13 +638,13 @@ test_csilk_ctx_cleanup_basic()
     csilk_test_ctx_set_body(ctx, "body", 4);
     csilk_test_ctx_set_request(ctx, "GET", "/path");
     csilk_test_ctx_add_param(ctx, "k", "v");
-    csilk_set_request_header(ctx, "X-Req", "h");
+    csilk_ctx_set_request_header(ctx, "X-Req", "h");
     csilk_parse_query(ctx, "q=1");
 
     csilk_ctx_cleanup(ctx);
-    assert(csilk_get_body(ctx, nullptr) == nullptr);
-    assert(csilk_get_path(ctx) == nullptr);
-    assert(csilk_get_param(ctx, "k") == nullptr);
+    assert(csilk_ctx_get_body(ctx, nullptr) == nullptr);
+    assert(csilk_ctx_get_path(ctx) == nullptr);
+    assert(csilk_ctx_get_param(ctx, "k") == nullptr);
     assert(csilk_is_aborted(ctx) == 0);
     assert(csilk_is_websocket(ctx) == 0);
     assert(csilk_is_sse(ctx) == 0);
@@ -766,8 +766,8 @@ test_csilk_json_reflect()
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     int          dummy = 42;
     csilk_json_reflect(ctx, 200, nullptr, &dummy);
-    assert(csilk_get_response_body(ctx, nullptr) == nullptr);
-    assert(csilk_get_status(ctx) == 0);
+    assert(csilk_ctx_get_response_body(ctx, nullptr) == nullptr);
+    assert(csilk_ctx_get_status(ctx) == 0);
     csilk_json_reflect(ctx, 200, "nonexistent", &dummy);
     csilk_test_ctx_free(ctx);
     printf("csilk_json_reflect passed!\n");
@@ -796,10 +796,10 @@ test_csilk_parse_form_urlencoded_null()
 static void
 test_csilk_get_form_field_null()
 {
-    printf("Testing csilk_get_form_field nullptr...\n");
-    assert(csilk_get_form_field(nullptr, "k") == nullptr);
+    printf("Testing csilk_ctx_get_form_field nullptr...\n");
+    assert(csilk_ctx_get_form_field(nullptr, "k") == nullptr);
     csilk_ctx_t* ctx = csilk_test_ctx_new();
-    assert(csilk_get_form_field(ctx, nullptr) == nullptr);
+    assert(csilk_ctx_get_form_field(ctx, nullptr) == nullptr);
     csilk_test_ctx_free(ctx);
     printf("csilk_get_form_field_null passed!\n");
 }
@@ -872,34 +872,34 @@ test_csilk_view_accessors()
     csilk_ctx_t* ctx = csilk_test_ctx_new();
 
     /* Set up test headers and params */
-    csilk_set_request_header(ctx, "Content-Type", "application/json");
-    csilk_set_request_header(ctx, "X-Custom-Header", "custom-value");
+    csilk_ctx_set_request_header(ctx, "Content-Type", "application/json");
+    csilk_ctx_set_request_header(ctx, "X-Custom-Header", "custom-value");
 
     /* Header view */
-    csilk_view_t hv = csilk_get_header_view(ctx, "Content-Type");
+    csilk_view_t hv = csilk_ctx_get_header_view(ctx, "Content-Type");
     assert(!csilk_view_is_empty(hv));
     assert(csilk_view_cmp(hv, "application/json") == 0);
     assert(csilk_view_casecmp(hv, "APPLICATION/JSON") == 0);
 
-    csilk_view_t hv_none = csilk_get_header_view(ctx, "Non-Existent");
+    csilk_view_t hv_none = csilk_ctx_get_header_view(ctx, "Non-Existent");
     assert(csilk_view_is_empty(hv_none));
 
     /* Body view and safe body string */
     ctx->request.body = "{\"key\":\"value\"}";
     ctx->request.body_len = 15;
 
-    csilk_view_t bv = csilk_get_body_view(ctx);
+    csilk_view_t bv = csilk_ctx_get_body_view(ctx);
     assert(!csilk_view_is_empty(bv));
     assert(bv.len == 15);
     assert(csilk_view_cmp(bv, "{\"key\":\"value\"}") == 0);
 
-    const char* body_str = csilk_get_body_str(ctx);
+    const char* body_str = csilk_ctx_get_body_str(ctx);
     assert(body_str != NULL);
     assert(strcmp(body_str, "{\"key\":\"value\"}") == 0);
 
     /* Query view */
     csilk_parse_query(ctx, "filter=active&sort=desc");
-    csilk_view_t qv = csilk_get_query_view(ctx, "filter");
+    csilk_view_t qv = csilk_ctx_get_query_view(ctx, "filter");
     assert(!csilk_view_is_empty(qv));
     assert(csilk_view_cmp(qv, "active") == 0);
 
@@ -921,26 +921,26 @@ custom_destructor(void* ptr)
 static void
 test_csilk_set_ex_destructor()
 {
-    printf("Testing csilk_set_ex with custom destructor...\n");
+    printf("Testing csilk_ctx_set_ex with custom destructor...\n");
     csilk_ctx_t* ctx = csilk_test_ctx_new();
 
     g_destructor_call_count = 0;
     g_last_destroyed_ptr = NULL;
 
     char* val1 = strdup("val1");
-    csilk_set_ex(ctx, "resource", val1, custom_destructor);
+    csilk_ctx_set_ex(ctx, "resource", val1, custom_destructor);
     assert(csilk_get(ctx, "resource") == val1);
     assert(g_destructor_call_count == 0);
 
     // Overwrite triggers destructor on old value
     char* val2 = strdup("val2");
-    csilk_set_ex(ctx, "resource", val2, custom_destructor);
+    csilk_ctx_set_ex(ctx, "resource", val2, custom_destructor);
     assert(g_destructor_call_count == 1);
     assert(g_last_destroyed_ptr == val1);
     assert(csilk_get(ctx, "resource") == val2);
 
     // Setting same pointer doesn't trigger destructor
-    csilk_set_ex(ctx, "resource", val2, custom_destructor);
+    csilk_ctx_set_ex(ctx, "resource", val2, custom_destructor);
     assert(g_destructor_call_count == 1);
 
     // Setting NULL / clearing triggers destructor
@@ -951,7 +951,7 @@ test_csilk_set_ex_destructor()
 
     // Automatic cleanup on context reset / free
     char* val3 = strdup("val3");
-    csilk_set_ex(ctx, "resource3", val3, custom_destructor);
+    csilk_ctx_set_ex(ctx, "resource3", val3, custom_destructor);
     assert(g_destructor_call_count == 2);
 
     csilk_test_ctx_free(ctx);
@@ -1025,28 +1025,28 @@ test_csilk_ownership_model()
     /* 2. Borrowed ownership */
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     const char*  borrowed_str = "static borrowed literal";
-    csilk_set_response_body_ex(ctx, borrowed_str, strlen(borrowed_str), CSILK_OWN_BORROWED);
-    assert(csilk_get_response_body_ownership(ctx) == CSILK_OWN_BORROWED);
-    assert(strcmp(csilk_get_response_body(ctx, NULL), borrowed_str) == 0);
+    csilk_ctx_set_response_body_ex(ctx, borrowed_str, strlen(borrowed_str), CSILK_OWN_BORROWED);
+    assert(csilk_ctx_get_response_body_ownership(ctx) == CSILK_OWN_BORROWED);
+    assert(strcmp(csilk_ctx_get_response_body(ctx, NULL), borrowed_str) == 0);
 
     /* 3. Heap ownership overwrite & cleanup */
     char* heap_str1 = strdup("heap allocated 1");
-    csilk_set_response_body_ex(ctx, heap_str1, strlen(heap_str1), CSILK_OWN_HEAP);
-    assert(csilk_get_response_body_ownership(ctx) == CSILK_OWN_HEAP);
+    csilk_ctx_set_response_body_ex(ctx, heap_str1, strlen(heap_str1), CSILK_OWN_HEAP);
+    assert(csilk_ctx_get_response_body_ownership(ctx) == CSILK_OWN_HEAP);
 
     char* heap_str2 = strdup("heap allocated 2");
-    csilk_set_response_body_ex(ctx, heap_str2, strlen(heap_str2), CSILK_OWN_TRANSFER);
-    assert(csilk_get_response_body_ownership(ctx) == CSILK_OWN_TRANSFER);
-    assert(strcmp(csilk_get_response_body(ctx, NULL), "heap allocated 2") == 0);
+    csilk_ctx_set_response_body_ex(ctx, heap_str2, strlen(heap_str2), CSILK_OWN_TRANSFER);
+    assert(csilk_ctx_get_response_body_ownership(ctx) == CSILK_OWN_TRANSFER);
+    assert(strcmp(csilk_ctx_get_response_body(ctx, NULL), "heap allocated 2") == 0);
 
     /* 4. Arena ownership */
     char* arena_str = csilk_arena_strdup(ctx->arena, "arena string");
-    csilk_set_response_body_ex(ctx, arena_str, strlen(arena_str), CSILK_OWN_ARENA);
-    assert(csilk_get_response_body_ownership(ctx) == CSILK_OWN_ARENA);
+    csilk_ctx_set_response_body_ex(ctx, arena_str, strlen(arena_str), CSILK_OWN_ARENA);
+    assert(csilk_ctx_get_response_body_ownership(ctx) == CSILK_OWN_ARENA);
 
     /* 5. NULL context safety */
-    assert(csilk_get_response_body_ownership(NULL) == CSILK_OWN_NONE);
-    csilk_set_response_body_ex(NULL, "test", 4, CSILK_OWN_HEAP);
+    assert(csilk_ctx_get_response_body_ownership(NULL) == CSILK_OWN_NONE);
+    csilk_ctx_set_response_body_ex(NULL, "test", 4, CSILK_OWN_HEAP);
 
     csilk_test_ctx_free(ctx);
     printf("csilk_ownership_model passed!\n");

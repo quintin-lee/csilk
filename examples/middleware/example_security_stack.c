@@ -89,7 +89,7 @@ login_handler(csilk_ctx_t* c)
     snprintf(token, sizeof(token), "jwt_token_for_%s", username);
 
     /* Set a session cookie — 8-arg form */
-    csilk_set_cookie(c, "session", token, 3600, "/", NULL, 1, 1);
+    csilk_ctx_set_cookie(c, "session", token, 3600, "/", NULL, 1, 1);
 
     csilk_json_t* obj = csilk_json_object();
     csilk_json_add_string(obj, "token", token);
@@ -102,7 +102,7 @@ static void
 protected_resource_handler(csilk_ctx_t* c)
 {
     const char* jwt_payload = csilk_get(c, "jwt_payload");
-    const char* request_id = csilk_get_header(c, "X-Request-Id");
+    const char* request_id = csilk_ctx_get_header(c, "X-Request-Id");
     (void)jwt_payload;
 
     csilk_json_t* obj = csilk_json_object();
@@ -137,7 +137,7 @@ create_item_handler(csilk_ctx_t* c)
 static void
 delete_item_handler(csilk_ctx_t* c)
 {
-    const char* id_str = csilk_get_param(c, "id");
+    const char* id_str = csilk_ctx_get_param(c, "id");
     if (!id_str) {
         csilk_json_error(c, 400, "id param required");
         return;

@@ -38,11 +38,11 @@ test_json_response()
 
     csilk_json(ctx, CSILK_STATUS_OK, json);
 
-    assert(csilk_get_status(ctx) == CSILK_STATUS_OK);
+    assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_OK);
     size_t      len;
-    const char* body = csilk_get_response_body(ctx, &len);
+    const char* body = csilk_ctx_get_response_body(ctx, &len);
     assert(body != nullptr);
-    // Note: csilk_set_header is not implemented for checking, but we rely on
+    // Note: csilk_ctx_set_header is not implemented for checking, but we rely on
     // csilk_json implementation The body should be "{"status":"ok"}"
     assert(strstr(body, "\"status\":\"ok\"") != nullptr);
 
@@ -92,9 +92,9 @@ test_json_error()
     csilk_ctx_t* ctx = csilk_test_ctx_new();
 
     csilk_json_error(ctx, CSILK_STATUS_NOT_FOUND, "Not found");
-    assert(csilk_get_status(ctx) == CSILK_STATUS_NOT_FOUND);
+    assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_NOT_FOUND);
     size_t      len;
-    const char* body = csilk_get_response_body(ctx, &len);
+    const char* body = csilk_ctx_get_response_body(ctx, &len);
     assert(body != nullptr);
     assert(strstr(body, "\"error\"") != nullptr);
     assert(strstr(body, "Not found") != nullptr);
@@ -102,8 +102,8 @@ test_json_error()
 
     ctx = csilk_test_ctx_new();
     csilk_json_error(ctx, CSILK_STATUS_INTERNAL_SERVER_ERROR, nullptr);
-    assert(csilk_get_status(ctx) == CSILK_STATUS_INTERNAL_SERVER_ERROR);
-    body = csilk_get_response_body(ctx, &len);
+    assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_INTERNAL_SERVER_ERROR);
+    body = csilk_ctx_get_response_body(ctx, &len);
     assert(strstr(body, "Unknown error") != nullptr);
     csilk_test_ctx_free(ctx);
 

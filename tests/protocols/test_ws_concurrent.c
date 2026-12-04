@@ -45,7 +45,7 @@ test_ws_multi_room_broadcast(void)
     for (int i = 0; i < NUM_CLIENTS; i++) {
         g_clients[i] = csilk_test_ctx_new();
         g_clients[i]->server = (struct csilk_server_s*)server;
-        csilk_set_on_ws_send(g_clients[i], collector);
+        csilk_ctx_set_on_ws_send(g_clients[i], collector);
         g_recv_counts[i] = 0;
     }
 
@@ -100,12 +100,12 @@ test_ws_rapid_join_leave(void)
 
     csilk_ctx_t* c1 = csilk_test_ctx_new();
     c1->server = (struct csilk_server_s*)server;
-    csilk_set_on_ws_send(c1, collector);
+    csilk_ctx_set_on_ws_send(c1, collector);
     g_recv_counts[0] = 0;
 
     csilk_ctx_t* c2 = csilk_test_ctx_new();
     c2->server = (struct csilk_server_s*)server;
-    csilk_set_on_ws_send(c2, collector);
+    csilk_ctx_set_on_ws_send(c2, collector);
     g_recv_counts[1] = 0;
 
     const char* rooms[] = {"alpha", "beta", "gamma", "delta"};
@@ -148,7 +148,7 @@ test_ws_concurrent_rooms(void)
     for (int i = 0; i < NUM_CLIENTS; i++) {
         g_clients[i] = csilk_test_ctx_new();
         g_clients[i]->server = (struct csilk_server_s*)server;
-        csilk_set_on_ws_send(g_clients[i], collector);
+        csilk_ctx_set_on_ws_send(g_clients[i], collector);
         g_recv_counts[i] = 0;
     }
 

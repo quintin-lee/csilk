@@ -22,7 +22,7 @@
  * @return A NUL-terminated string such as "GET", "POST", etc.
  *         The pointer is valid until csilk_ctx_cleanup.
  */
-const char* csilk_get_method(csilk_ctx_t* c);
+const char* csilk_ctx_get_method(csilk_ctx_t* c);
 
 /**
  * @brief Get the decoded URL path of the current request.
@@ -32,7 +32,7 @@ const char* csilk_get_method(csilk_ctx_t* c);
  * @param c  The request context.
  * @return The path string (e.g., "/users/42"). Valid until csilk_ctx_cleanup.
  */
-const char* csilk_get_path(csilk_ctx_t* c);
+const char* csilk_ctx_get_path(csilk_ctx_t* c);
 
 /**
  * @brief Get the request path as a zero-copy slice view.
@@ -40,7 +40,7 @@ const char* csilk_get_path(csilk_ctx_t* c);
  * @param c The request context.
  * @return A csilk_view_t slice of the path.
  */
-csilk_view_t csilk_get_path_view(csilk_ctx_t* c);
+csilk_view_t csilk_ctx_get_path_view(csilk_ctx_t* c);
 
 /**
  * @brief Get the raw request body and its length.
@@ -54,7 +54,7 @@ csilk_view_t csilk_get_path_view(csilk_ctx_t* c);
  * @return Pointer to the raw body data (not NUL-terminated), or NULL if no
  *         body is present.
  */
-const char* csilk_get_body(csilk_ctx_t* c, size_t* out_len);
+const char* csilk_ctx_get_body(csilk_ctx_t* c, size_t* out_len);
 
 /**
  * @brief Get the request body as a zero-copy slice view.
@@ -65,7 +65,7 @@ const char* csilk_get_body(csilk_ctx_t* c, size_t* out_len);
  * @param c The request context.
  * @return A csilk_view_t slice (empty view if body is absent).
  */
-csilk_view_t csilk_get_body_view(csilk_ctx_t* c);
+csilk_view_t csilk_ctx_get_body_view(csilk_ctx_t* c);
 
 /**
  * @brief Get the request body as a guaranteed NUL-terminated arena string.
@@ -77,18 +77,18 @@ csilk_view_t csilk_get_body_view(csilk_ctx_t* c);
  * @param c The request context.
  * @return NUL-terminated body string, or "" if no body is present.
  */
-const char* csilk_get_body_str(csilk_ctx_t* c);
+const char* csilk_ctx_get_body_str(csilk_ctx_t* c);
 
 /**
  * @brief Get the length of the raw request body.
  *
- * Convenience shortcut for csilk_get_body(c, &len) when only the length
+ * Convenience shortcut for csilk_ctx_get_body(c, &len) when only the length
  * is needed.
  *
  * @param c  The request context.
  * @return Body length in bytes, or 0 if no body is present.
  */
-size_t csilk_get_body_len(csilk_ctx_t* c);
+size_t csilk_ctx_get_body_len(csilk_ctx_t* c);
 
 /**
  * @brief Check whether the connection has been upgraded to WebSocket.
@@ -146,7 +146,7 @@ int csilk_is_aborted(csilk_ctx_t* c);
  * @param c  The request context.
  * @return Pointer to the opaque header map.
  */
-csilk_header_map_t* csilk_get_headers(csilk_ctx_t* c);
+csilk_header_map_t* csilk_ctx_get_headers(csilk_ctx_t* c);
 
 /**
  * @brief Get a request header value by name (case-insensitive).
@@ -156,7 +156,7 @@ csilk_header_map_t* csilk_get_headers(csilk_ctx_t* c);
  * @return The header value string, or NULL if the header is not present.
  *         Valid until csilk_ctx_cleanup.
  */
-const char* csilk_get_header(csilk_ctx_t* c, const char* key);
+const char* csilk_ctx_get_header(csilk_ctx_t* c, const char* key);
 
 /**
  * @brief Get a request header value as a zero-copy slice view (case-insensitive).
@@ -168,7 +168,7 @@ const char* csilk_get_header(csilk_ctx_t* c, const char* key);
  * @param key The header field name (e.g., "Content-Type").
  * @return A csilk_view_t slice (empty view if not found).
  */
-csilk_view_t csilk_get_header_view(csilk_ctx_t* c, const char* key);
+csilk_view_t csilk_ctx_get_header_view(csilk_ctx_t* c, const char* key);
 
 /**
  * @brief Look up a request header value by its interned ID (O(1) direct slot access).
@@ -177,7 +177,7 @@ csilk_view_t csilk_get_header_view(csilk_ctx_t* c, const char* key);
  * @param id Interned header ID (e.g. CSILK_HDR_HOST, CSILK_HDR_CONTENT_TYPE).
  * @return Header value string, or NULL if absent. Valid until csilk_ctx_cleanup.
  */
-const char* csilk_get_header_id(csilk_ctx_t* c, csilk_header_id_t id);
+const char* csilk_ctx_get_header_id(csilk_ctx_t* c, csilk_header_id_t id);
 
 /**
  * @brief Look up a request header value by its interned ID as a zero-copy slice view.
@@ -186,7 +186,7 @@ const char* csilk_get_header_id(csilk_ctx_t* c, csilk_header_id_t id);
  * @param id Interned header ID.
  * @return A csilk_view_t slice (empty view if absent).
  */
-csilk_view_t csilk_get_header_id_view(csilk_ctx_t* c, csilk_header_id_t id);
+csilk_view_t csilk_ctx_get_header_id_view(csilk_ctx_t* c, csilk_header_id_t id);
 
 /**
  * @brief Look up a response header value by its interned ID.
@@ -195,7 +195,7 @@ csilk_view_t csilk_get_header_id_view(csilk_ctx_t* c, csilk_header_id_t id);
  * @param id Interned header ID.
  * @return Header value string, or NULL if absent. Valid until csilk_ctx_cleanup.
  */
-const char* csilk_get_response_header_id(csilk_ctx_t* c, csilk_header_id_t id);
+const char* csilk_ctx_get_response_header_id(csilk_ctx_t* c, csilk_header_id_t id);
 
 /**
  * @brief Look up a response header value by its interned ID as a zero-copy slice view.
@@ -204,7 +204,7 @@ const char* csilk_get_response_header_id(csilk_ctx_t* c, csilk_header_id_t id);
  * @param id Interned header ID.
  * @return A csilk_view_t slice (empty view if absent).
  */
-csilk_view_t csilk_get_response_header_id_view(csilk_ctx_t* c, csilk_header_id_t id);
+csilk_view_t csilk_ctx_get_response_header_id_view(csilk_ctx_t* c, csilk_header_id_t id);
 
 /**
  * @brief Convert a header name string to its interned ID (case-insensitive).
@@ -231,7 +231,7 @@ const char* csilk_header_id_name(csilk_header_id_t id);
  * @return The header value string, or NULL if the header has not been set.
  *         Valid until csilk_ctx_cleanup.
  */
-const char* csilk_get_response_header(csilk_ctx_t* c, const char* key);
+const char* csilk_ctx_get_response_header(csilk_ctx_t* c, const char* key);
 
 /**
  * @brief Get a response header value as a zero-copy slice view (case-insensitive).
@@ -240,7 +240,7 @@ const char* csilk_get_response_header(csilk_ctx_t* c, const char* key);
  * @param key The header field name.
  * @return A csilk_view_t slice (empty view if not found).
  */
-csilk_view_t csilk_get_response_header_view(csilk_ctx_t* c, const char* key);
+csilk_view_t csilk_ctx_get_response_header_view(csilk_ctx_t* c, const char* key);
 
 /**
  * @brief Get a query-string parameter by key.
@@ -253,7 +253,7 @@ csilk_view_t csilk_get_response_header_view(csilk_ctx_t* c, const char* key);
  * @return The parameter value, or NULL if not present.
  *         Valid until csilk_ctx_cleanup.
  */
-const char* csilk_get_query(csilk_ctx_t* c, const char* key);
+const char* csilk_ctx_get_query(csilk_ctx_t* c, const char* key);
 
 /**
  * @brief Get a query-string parameter as a zero-copy slice view.
@@ -262,20 +262,20 @@ const char* csilk_get_query(csilk_ctx_t* c, const char* key);
  * @param key The query parameter name.
  * @return A csilk_view_t slice (empty view if not found).
  */
-csilk_view_t csilk_get_query_view(csilk_ctx_t* c, const char* key);
+csilk_view_t csilk_ctx_get_query_view(csilk_ctx_t* c, const char* key);
 
 /**
  * @brief Get a URL path parameter by key.
  *
  * Parameters are extracted from the route pattern by the router.  For a route
- * `/users/:id`, csilk_get_param(c, "id") returns the actual value.
+ * `/users/:id`, csilk_ctx_get_param(c, "id") returns the actual value.
  *
  * @param c   The request context.
  * @param key The parameter name as defined in the route pattern (e.g., "id").
  * @return The decoded parameter value, or NULL if @p key is not a known
  *         parameter.  Valid until csilk_ctx_cleanup.
  */
-const char* csilk_get_param(csilk_ctx_t* c, const char* key);
+const char* csilk_ctx_get_param(csilk_ctx_t* c, const char* key);
 
 /**
  * @brief Get a URL path parameter as a zero-copy slice view.
@@ -284,7 +284,7 @@ const char* csilk_get_param(csilk_ctx_t* c, const char* key);
  * @param key The parameter name as defined in the route pattern (e.g., "id").
  * @return A csilk_view_t slice (empty view if not found).
  */
-csilk_view_t csilk_get_param_view(csilk_ctx_t* c, const char* key);
+csilk_view_t csilk_ctx_get_param_view(csilk_ctx_t* c, const char* key);
 
 /**
  * @brief Get the number of path parameters extracted from the URL.
@@ -292,7 +292,7 @@ csilk_view_t csilk_get_param_view(csilk_ctx_t* c, const char* key);
  * @param c  The request context.
  * @return Count of parameters (0..CSILK_MAX_PARAMS).
  */
-int csilk_get_params_count(csilk_ctx_t* c);
+int csilk_ctx_get_params_count(csilk_ctx_t* c);
 
 /**
  * @brief Get the name of a path parameter by its index.
@@ -301,7 +301,7 @@ int csilk_get_params_count(csilk_ctx_t* c);
  * @param index  Index of the parameter (0..count-1).
  * @return The parameter name string, or NULL if index is out of bounds.
  */
-const char* csilk_get_param_key(csilk_ctx_t* c, int index);
+const char* csilk_ctx_get_param_key(csilk_ctx_t* c, int index);
 
 /**
  * @brief Get the value of a path parameter by its index.
@@ -310,7 +310,7 @@ const char* csilk_get_param_key(csilk_ctx_t* c, int index);
  * @param index  Index of the parameter (0..count-1).
  * @return The parameter value string, or NULL if index is out of bounds.
  */
-const char* csilk_get_param_value(csilk_ctx_t* c, int index);
+const char* csilk_ctx_get_param_value(csilk_ctx_t* c, int index);
 
 /**
  * @brief Set (or overwrite) a request header.
@@ -321,7 +321,7 @@ const char* csilk_get_param_value(csilk_ctx_t* c, int index);
  * @param key   The header field name.
  * @param value The header field value.
  */
-void csilk_set_request_header(csilk_ctx_t* c, const char* key, const char* value);
+void csilk_ctx_set_request_header(csilk_ctx_t* c, const char* key, const char* value);
 
 /**
  * @brief Get the unique identifier for the current request.
@@ -333,7 +333,7 @@ void csilk_set_request_header(csilk_ctx_t* c, const char* key, const char* value
  * @return A NUL-terminated UUID string (e.g.,
  * "f81d4fae-7dec-11d0-a765-00a0c91e6bf6"). Valid until csilk_ctx_cleanup.
  */
-const char* csilk_get_request_id(csilk_ctx_t* c);
+const char* csilk_ctx_get_request_id(csilk_ctx_t* c);
 
 /**
  * @brief Set the request unique identifier.
@@ -341,7 +341,7 @@ const char* csilk_get_request_id(csilk_ctx_t* c);
  * @param c   The request context.
  * @param id  The new request ID string. It is copied into the context.
  */
-void csilk_set_request_id(csilk_ctx_t* c, const char* id);
+void csilk_ctx_set_request_id(csilk_ctx_t* c, const char* id);
 
 /**
  * @brief Get the arena allocator associated with the request context.
@@ -353,7 +353,7 @@ void csilk_set_request_id(csilk_ctx_t* c, const char* id);
  * @param c  The request context.
  * @return Pointer to the arena allocator.
  */
-csilk_arena_t* csilk_get_arena(csilk_ctx_t* c);
+csilk_arena_t* csilk_ctx_get_arena(csilk_ctx_t* c);
 
 /**
  * @brief Get the current response status code.
@@ -361,7 +361,7 @@ csilk_arena_t* csilk_get_arena(csilk_ctx_t* c);
  * @param c  The request context.
  * @return The HTTP status code (e.g., 200, 404).  Default is 200 if not set.
  */
-int csilk_get_status(csilk_ctx_t* c);
+int csilk_ctx_get_status(csilk_ctx_t* c);
 
 /**
  * @brief Set the current response status code.
@@ -369,7 +369,7 @@ int csilk_get_status(csilk_ctx_t* c);
  * @param c  The request context.
  * @param status The HTTP status code to set.
  */
-void csilk_set_status(csilk_ctx_t* c, int status);
+void csilk_ctx_set_status(csilk_ctx_t* c, int status);
 
 /**
  * @brief Enable or disable asynchronous response mode.
@@ -524,7 +524,7 @@ csilk_io_loop_t* csilk_ctx_get_loop(const csilk_ctx_t* ctx);
  * @param c  The request context.
  * @return Index (0-based) or -1 if the chain hasn't started.
  */
-int csilk_get_handler_index(csilk_ctx_t* c);
+int csilk_ctx_get_handler_index(csilk_ctx_t* c);
 
 /**
  * @brief Get the total number of handlers in the context's execution chain.
@@ -532,7 +532,7 @@ int csilk_get_handler_index(csilk_ctx_t* c);
  * @param c  The request context.
  * @return Total number of handlers (0 if no chain or context is NULL).
  */
-size_t csilk_get_handler_count(csilk_ctx_t* c);
+size_t csilk_ctx_get_handler_count(csilk_ctx_t* c);
 
 /**
  * @brief Set the zero-copy file response parameters.
@@ -546,7 +546,7 @@ size_t csilk_get_handler_count(csilk_ctx_t* c);
  * @param offset  Starting byte offset in the file.
  * @param size    Number of bytes to send.
  */
-void csilk_set_file_response(csilk_ctx_t* c, int fd, size_t offset, size_t size);
+void csilk_ctx_set_file_response(csilk_ctx_t* c, int fd, size_t offset, size_t size);
 
 /**
  * @brief Get the current zero-copy file descriptor.
@@ -554,7 +554,7 @@ void csilk_set_file_response(csilk_ctx_t* c, int fd, size_t offset, size_t size)
  * @param c  The request context.
  * @return The file descriptor, or -1 if no file response is configured.
  */
-int csilk_get_file_fd(csilk_ctx_t* c);
+int csilk_ctx_get_file_fd(csilk_ctx_t* c);
 
 /**
  * @brief Get the route pattern for the matched handler (e.g., "/users/:id").
@@ -592,10 +592,10 @@ const char* csilk_ctx_get_handler_perm_resource(csilk_ctx_t* c);
  * @param len       Byte length of @p body.
  * @param ownership Ownership model (CSILK_OWN_BORROWED, CSILK_OWN_ARENA, CSILK_OWN_HEAP, etc.).
  */
-void csilk_set_response_body_ex(csilk_ctx_t*      c,
-                                const char*       body,
-                                size_t            len,
-                                csilk_ownership_t ownership);
+void csilk_ctx_set_response_body_ex(csilk_ctx_t*      c,
+                                    const char*       body,
+                                    size_t            len,
+                                    csilk_ownership_t ownership);
 
 /**
  * @brief Release the response body memory according to its unified ownership state.
@@ -624,7 +624,7 @@ void csilk_request_body_release(csilk_ctx_t* c);
  * @param len     Byte length of @p body.
  * @param managed Ownership flag: 1 = CSILK_OWN_HEAP, 0 = CSILK_OWN_BORROWED.
  */
-void csilk_set_response_body(csilk_ctx_t* c, const char* body, size_t len, int managed);
+void csilk_ctx_set_response_body(csilk_ctx_t* c, const char* body, size_t len, int managed);
 
 /**
  * @brief Query current response body ownership.
@@ -632,7 +632,7 @@ void csilk_set_response_body(csilk_ctx_t* c, const char* body, size_t len, int m
  * @param c The request context.
  * @return Ownership model for the current response body.
  */
-csilk_ownership_t csilk_get_response_body_ownership(csilk_ctx_t* c);
+csilk_ownership_t csilk_ctx_get_response_body_ownership(csilk_ctx_t* c);
 /**
  * @brief Retrieve the current response body buffer and length.
  *
@@ -643,7 +643,7 @@ csilk_ownership_t csilk_get_response_body_ownership(csilk_ctx_t* c);
  * @note The returned pointer is owned by the context and valid until the request cycle finishes.
  * @warning Worker-Local: Only access from the owning worker thread.
  */
-const char* csilk_get_response_body(csilk_ctx_t* c, size_t* out_len);
+const char* csilk_ctx_get_response_body(csilk_ctx_t* c, size_t* out_len);
 
 /**
  * @brief Allocate a buffer from the worker/TLS-local HTTP body size-class pool.
@@ -689,7 +689,7 @@ void csilk_body_pool_cleanup(void);
  * @param size Requested body size in bytes.
  * @return Pointer to the allocated buffer, or NULL on failure.
  */
-char* csilk_set_response_body_pooled(csilk_ctx_t* c, size_t size);
+char* csilk_ctx_set_response_body_pooled(csilk_ctx_t* c, size_t size);
 
 /**
  * @brief Get the server instance associated with the current context.
@@ -730,7 +730,7 @@ void csilk_set(csilk_ctx_t* c, const char* key, void* value);
  * @param value    Opaque pointer to store.
  * @param free_fn  Destructor callback function (e.g., free, csilk_json_free) or NULL.
  */
-void csilk_set_ex(csilk_ctx_t* c, const char* key, void* value, void (*free_fn)(void*));
+void csilk_ctx_set_ex(csilk_ctx_t* c, const char* key, void* value, void (*free_fn)(void*));
 
 /**
  * @brief Retrieve an opaque value from the request context.
@@ -751,7 +751,7 @@ void* csilk_get(csilk_ctx_t* c, const char* key);
  * @param ttl_sec  Time-to-live in seconds (0 = no expiry).
  * @return 0 on success, non-zero on failure.
  */
-int csilk_set_string(csilk_ctx_t* c, const char* key, const char* value, int ttl_sec);
+int csilk_ctx_set_string(csilk_ctx_t* c, const char* key, const char* value, int ttl_sec);
 
 /**
  * @brief Retrieve a string value by key (requires a compatible storage driver).
@@ -759,7 +759,7 @@ int csilk_set_string(csilk_ctx_t* c, const char* key, const char* value, int ttl
  * @param key  Storage key.
  * @return Heap-allocated string value (caller must free), or NULL if not found.
  */
-char* csilk_get_string(csilk_ctx_t* c, const char* key);
+char* csilk_ctx_get_string(csilk_ctx_t* c, const char* key);
 
 /**
  * @brief Increment a numeric value by 1 with an optional TTL (requires a compatible storage driver).
@@ -815,7 +815,7 @@ csilk_json_t* csilk_bind_json_err(csilk_ctx_t* c, const char** error);
  * @return The cookie value, or NULL if no cookie with that name exists.
  *         Valid until csilk_ctx_cleanup.
  */
-const char* csilk_get_cookie(csilk_ctx_t* c, const char* name);
+const char* csilk_ctx_get_cookie(csilk_ctx_t* c, const char* name);
 
 /**
  * @brief Parse the JSON request body into a struct registered via reflection.
@@ -843,7 +843,7 @@ int csilk_bind_reflect(csilk_ctx_t* c, const char* type_name, void* ptr);
  * @brief Parse the request body as application/x-www-form-urlencoded.
  *
  * Populates the form_params hash map in the request.  After calling this,
- * form fields can be retrieved with csilk_get_form_field.  Safe to call
+ * form fields can be retrieved with csilk_ctx_get_form_field.  Safe to call
  * multiple times — subsequent calls are no-ops.
  *
  * @param c  The request context.
@@ -861,7 +861,7 @@ void csilk_parse_form_urlencoded(csilk_ctx_t* c);
  * @return The field value, or NULL if not found.
  *         Valid until csilk_ctx_cleanup.
  */
-const char* csilk_get_form_field(csilk_ctx_t* c, const char* key);
+const char* csilk_ctx_get_form_field(csilk_ctx_t* c, const char* key);
 
 /**
  * @brief Parse a raw query string and populate the query_params map.
@@ -915,12 +915,12 @@ void csilk_for_each_form_field(csilk_ctx_t* c, csilk_header_cb cb, void* arg);
  * @param cb  Callback function invoked for each received message.
  *            The callback must not block; it runs on the event-loop thread.
  */
-void csilk_set_on_ws_message(
+void csilk_ctx_set_on_ws_message(
     csilk_ctx_t* c,
     void (*callback)(csilk_ctx_t* c, const uint8_t* payload, size_t len, int opcode));
 
 /** @brief Set a callback for outgoing WebSocket frames (for testing). */
-void csilk_set_on_ws_send(
+void csilk_ctx_set_on_ws_send(
     csilk_ctx_t* c,
     void (*callback)(csilk_ctx_t* c, const uint8_t* payload, size_t len, int opcode));
 
@@ -930,10 +930,10 @@ void csilk_set_on_ws_send(
  * @param c  The request context.
  * @return The callback function pointer, or NULL if none is set.
  */
-void (*csilk_get_on_ws_message(csilk_ctx_t* c))(csilk_ctx_t*   c,
-                                                const uint8_t* payload,
-                                                size_t         len,
-                                                int            opcode);
+void (*csilk_ctx_get_on_ws_message(csilk_ctx_t* c))(csilk_ctx_t*   c,
+                                                    const uint8_t* payload,
+                                                    size_t         len,
+                                                    int            opcode);
 
 /**
  * @brief Release all memory and resources associated with a request context.

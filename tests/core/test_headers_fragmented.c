@@ -110,7 +110,7 @@ test_fuzz_case_content_type_split(void)
     llhttp_execute(_csilk_client_parser(&client), c4, strlen(c4));
 
     /* Verify Content-Type in header map */
-    const char* ct = csilk_get_header(&client.ctx, "Content-Type");
+    const char* ct = csilk_ctx_get_header(&client.ctx, "Content-Type");
     if (!ct) {
         FAIL("Content-Type header not found in header_map");
         csilk_ctx_cleanup(&client.ctx);
@@ -129,7 +129,7 @@ test_fuzz_case_content_type_split(void)
     }
 
     /* Case-insensitive lookup check */
-    const char* ct_lower = csilk_get_header(&client.ctx, "content-type");
+    const char* ct_lower = csilk_ctx_get_header(&client.ctx, "content-type");
     if (!ct_lower || strcmp(ct_lower, "application/json") != 0) {
         FAIL("Case-insensitive lookup for content-type failed");
         csilk_ctx_cleanup(&client.ctx);
@@ -191,7 +191,7 @@ test_contiguous_chunk_zero_copy(void)
     /* Slice 3: Part-Long-Value-String\r\n\r\n */
     llhttp_execute(_csilk_client_parser(&client), full_msg + 46, strlen(full_msg + 46));
 
-    const char* val = csilk_get_header(&client.ctx, "X-Long-Header-Name");
+    const char* val = csilk_ctx_get_header(&client.ctx, "X-Long-Header-Name");
     if (!val || strcmp(val, "Multi-Part-Long-Value-String") != 0) {
         FAIL("Contiguous header value mismatch");
         csilk_ctx_cleanup(&client.ctx);
@@ -257,7 +257,7 @@ test_non_contiguous_and_empty_headers(void)
         llhttp_execute(_csilk_client_parser(&client), buf, strlen(buf));
     }
 
-    const char* empty_h = csilk_get_header(&client.ctx, "X-Empty-Header");
+    const char* empty_h = csilk_ctx_get_header(&client.ctx, "X-Empty-Header");
     if (!empty_h || strcmp(empty_h, "") != 0) {
         FAIL("Empty header value mismatch");
         csilk_ctx_cleanup(&client.ctx);
@@ -266,7 +266,7 @@ test_non_contiguous_and_empty_headers(void)
         return;
     }
 
-    const char* frag_h = csilk_get_header(&client.ctx, "X-Frag-Key");
+    const char* frag_h = csilk_ctx_get_header(&client.ctx, "X-Frag-Key");
     if (!frag_h || strcmp(frag_h, "Frag-Value-12345") != 0) {
         FAIL("Fragmented header value mismatch");
         csilk_ctx_cleanup(&client.ctx);
@@ -275,7 +275,7 @@ test_non_contiguous_and_empty_headers(void)
         return;
     }
 
-    const char* auth_h = csilk_get_header(&client.ctx, "Authorization");
+    const char* auth_h = csilk_ctx_get_header(&client.ctx, "Authorization");
     if (!auth_h || strcmp(auth_h, "Bearer token_abcdef_123456") != 0) {
         FAIL("Auth header mismatch");
         csilk_ctx_cleanup(&client.ctx);
@@ -362,7 +362,7 @@ test_header_fragment_fuzzing(void)
             offset += chunk;
         }
 
-        const char* ct = csilk_get_header(&client.ctx, "Content-Type");
+        const char* ct = csilk_ctx_get_header(&client.ctx, "Content-Type");
         if (!ct || strcmp(ct, "application/json; charset=utf-8") != 0) {
             FAIL("Fuzzed Content-Type mismatch");
             csilk_ctx_cleanup(&client.ctx);
@@ -371,7 +371,7 @@ test_header_fragment_fuzzing(void)
             return;
         }
 
-        const char* beta = csilk_get_header(&client.ctx, "X-Custom-Field-Beta");
+        const char* beta = csilk_ctx_get_header(&client.ctx, "X-Custom-Field-Beta");
         if (!beta || strcmp(beta, "Some-Long-String-Value-With-Special-Characters") != 0) {
             FAIL("Fuzzed Beta header mismatch");
             csilk_ctx_cleanup(&client.ctx);

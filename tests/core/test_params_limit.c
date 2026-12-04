@@ -44,7 +44,7 @@ main()
     int matched = csilk_router_match_ctx(router, ctx);
 
     assert(matched == 1);
-    assert(csilk_get_params_count(ctx) == CSILK_MAX_PARAMS);
+    assert(csilk_ctx_get_params_count(ctx) == CSILK_MAX_PARAMS);
 
     // Verify first 20 params
     for (int i = 0; i < CSILK_MAX_PARAMS; i++) {
@@ -53,8 +53,8 @@ main()
         snprintf(expected_key, sizeof(expected_key), "p%d", i + 1);
         snprintf(expected_val, sizeof(expected_val), "v%d", i + 1);
 
-        assert(strcmp(csilk_get_param_key(ctx, i), expected_key) == 0);
-        assert(strcmp(csilk_get_param_value(ctx, i), expected_val) == 0);
+        assert(strcmp(csilk_ctx_get_param_key(ctx, i), expected_key) == 0);
+        assert(strcmp(csilk_ctx_get_param_value(ctx, i), expected_val) == 0);
     }
 
     csilk_test_ctx_free(ctx);

@@ -87,8 +87,8 @@ test_metrics()
     csilk_metrics_handler(c);
 
     /* Verify output */
-    assert(csilk_get_status(c) == CSILK_STATUS_OK);
-    const char* body = csilk_get_response_body(c, nullptr);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_OK);
+    const char* body = csilk_ctx_get_response_body(c, nullptr);
     assert(body != nullptr);
     assert(strstr(body, "http_requests_total_agg 1") != nullptr);
     assert(strstr(body, "http_request_duration_microseconds_agg") != nullptr);
@@ -106,7 +106,7 @@ test_metrics()
     csilk_test_ctx_set_handlers(c, handlers);
     csilk_metrics_middleware(c, NULL);
     csilk_metrics_handler(c);
-    body = csilk_get_response_body(c, nullptr);
+    body = csilk_ctx_get_response_body(c, nullptr);
     assert(strstr(body, "http_requests_total_agg 2") != nullptr);
 
     csilk_test_ctx_free(c);
@@ -155,8 +155,8 @@ test_metrics_optional_collectors(void)
 
     csilk_ctx_t* c = csilk_test_ctx_new();
     csilk_metrics_handler(c);
-    assert(csilk_get_status(c) == CSILK_STATUS_OK);
-    const char* body = csilk_get_response_body(c, nullptr);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_OK);
+    const char* body = csilk_ctx_get_response_body(c, nullptr);
     assert(body != nullptr);
     assert(strstr(body, "csilk_test_custom_metric 1") != nullptr);
 #ifdef CSILK_HAS_DB

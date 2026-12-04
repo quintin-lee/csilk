@@ -59,7 +59,7 @@ ws_handler(csilk_ctx_t* c)
         csilk_ws_join_room(c, "chat-room");
 
         /* Set callback for incoming messages */
-        csilk_set_on_ws_message(c, on_ws_message);
+        csilk_ctx_set_on_ws_message(c, on_ws_message);
 
         /* Send a welcome message */
         const char* welcome = "Connected to csilk WebSocket! Use '/broadcast <msg>' to chat.";

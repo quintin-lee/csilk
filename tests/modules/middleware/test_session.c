@@ -224,7 +224,7 @@ test_session_resume_existing_cookie(void)
 
     /* Second request carrying the same session cookie */
     csilk_ctx_t* c2 = csilk_test_ctx_new();
-    csilk_set_request_header(c2, "Cookie", cookie_hdr);
+    csilk_ctx_set_request_header(c2, "Cookie", cookie_hdr);
 
     csilk_session_t* s2 = csilk_session_new(c2, nullptr);
     const char*      sid2 = csilk_session_get_id(c2);
@@ -250,7 +250,7 @@ test_session_opts_bind_client(void)
     csilk_session_opts_t opts = {.bind_client = 1};
 
     csilk_ctx_t* c1 = csilk_test_ctx_new();
-    csilk_set_request_header(c1, "User-Agent", "ClientA/1.0");
+    csilk_ctx_set_request_header(c1, "User-Agent", "ClientA/1.0");
     csilk_session_t* s1 = csilk_session_new(c1, &opts);
     const char*      sid = csilk_session_get_id(c1);
     assert(sid != nullptr);
@@ -259,14 +259,14 @@ test_session_opts_bind_client(void)
     snprintf(cookie_hdr, sizeof(cookie_hdr), "csilk_session=%s", sid);
 
     csilk_ctx_t* c_same = csilk_test_ctx_new();
-    csilk_set_request_header(c_same, "Cookie", cookie_hdr);
-    csilk_set_request_header(c_same, "User-Agent", "ClientA/1.0");
+    csilk_ctx_set_request_header(c_same, "Cookie", cookie_hdr);
+    csilk_ctx_set_request_header(c_same, "User-Agent", "ClientA/1.0");
     csilk_session_t* s_same = csilk_session_new(c_same, &opts);
     assert(strcmp(sid, csilk_session_get_id(c_same)) == 0);
 
     csilk_ctx_t* c_diff = csilk_test_ctx_new();
-    csilk_set_request_header(c_diff, "Cookie", cookie_hdr);
-    csilk_set_request_header(c_diff, "User-Agent", "Hijacker/2.0");
+    csilk_ctx_set_request_header(c_diff, "Cookie", cookie_hdr);
+    csilk_ctx_set_request_header(c_diff, "User-Agent", "Hijacker/2.0");
     csilk_session_t* s_diff = csilk_session_new(c_diff, &opts);
     assert(strcmp(sid, csilk_session_get_id(c_diff)) != 0);
 

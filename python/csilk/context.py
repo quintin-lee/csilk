@@ -232,20 +232,20 @@ class Context:
     @property
     def method(self) -> str:
         """HTTP method of the current request (GET, POST, …)."""
-        res = self._lib.csilk_get_method(self._ctx)
+        res = self._lib.csilk_ctx_get_method(self._ctx)
         return res.decode('utf-8') if res else ""
 
     @property
     def path(self) -> str:
         """Raw URL path of the current request."""
-        res = self._lib.csilk_get_path(self._ctx)
+        res = self._lib.csilk_ctx_get_path(self._ctx)
         return res.decode('utf-8') if res else ""
 
     @property
     def body(self) -> bytes:
         """Raw request body as ``bytes``."""
         length = ctypes.c_size_t()
-        ptr = self._lib.csilk_get_body(self._ctx, ctypes.byref(length))
+        ptr = self._lib.csilk_ctx_get_body(self._ctx, ctypes.byref(length))
         if ptr and length.value > 0:
             return ctypes.string_at(ptr, length.value)
         return b""
@@ -254,7 +254,7 @@ class Context:
     def body_view(self):
         """Zero-copy ``memoryview`` of the request body."""
         length = ctypes.c_size_t()
-        ptr = self._lib.csilk_get_body(self._ctx, ctypes.byref(length))
+        ptr = self._lib.csilk_ctx_get_body(self._ctx, ctypes.byref(length))
         if ptr and length.value > 0:
             ArrayType = ctypes.c_char * length.value
             array = ArrayType.from_address(ptr)
@@ -264,7 +264,7 @@ class Context:
     @property
     def body_len(self) -> int:
         """Length of the request body in bytes."""
-        return self._lib.csilk_get_body_len(self._ctx)
+        return self._lib.csilk_ctx_get_body_len(self._ctx)
 
     @property
     def is_websocket(self) -> bool:
@@ -295,57 +295,57 @@ class Context:
     @property
     def request_id(self) -> str:
         """The ``X-Request-Id`` header value, or empty string."""
-        res = self._lib.csilk_get_request_id(self._ctx)
+        res = self._lib.csilk_ctx_get_request_id(self._ctx)
         return res.decode('utf-8') if res else ""
 
     @request_id.setter
     def request_id(self, val: str):
-        self._lib.csilk_set_request_id(self._ctx, val.encode('utf-8') if val else None)
+        self._lib.csilk_ctx_set_request_id(self._ctx, val.encode('utf-8') if val else None)
 
     @property
     def status_code(self) -> int:
         """The HTTP response status code."""
-        return self._lib.csilk_get_status(self._ctx)
+        return self._lib.csilk_ctx_get_status(self._ctx)
 
     @status_code.setter
     def status_code(self, val: int):
-        self._lib.csilk_set_status(self._ctx, int(val))
+        self._lib.csilk_ctx_set_status(self._ctx, int(val))
 
     def query(self, key: str) -> str:
         """Return a single query-string parameter value, or ``None``."""
-        res = self._lib.csilk_get_query(self._ctx, key.encode('utf-8'))
+        res = self._lib.csilk_ctx_get_query(self._ctx, key.encode('utf-8'))
         return res.decode('utf-8') if res else None
 
     def param(self, key: str) -> str:
         """Return a single route path parameter value, or ``None``."""
-        res = self._lib.csilk_get_param(self._ctx, key.encode('utf-8'))
+        res = self._lib.csilk_ctx_get_param(self._ctx, key.encode('utf-8'))
         return res.decode('utf-8') if res else None
 
     @property
     def params(self) -> dict:
         """All route path parameters as a ``{name: value}`` dict."""
-        count = self._lib.csilk_get_params_count(self._ctx)
+        count = self._lib.csilk_ctx_get_params_count(self._ctx)
         p_dict = {}
         for i in range(count):
-            key = self._lib.csilk_get_param_key(self._ctx, i)
-            val = self._lib.csilk_get_param_value(self._ctx, i)
+            key = self._lib.csilk_ctx_get_param_key(self._ctx, i)
+            val = self._lib.csilk_ctx_get_param_value(self._ctx, i)
             if key and val:
                 p_dict[key.decode('utf-8')] = val.decode('utf-8')
         return p_dict
 
     def get_header(self, key: str) -> str:
         """Return a request header value, or ``None``."""
-        res = self._lib.csilk_get_header(self._ctx, key.encode('utf-8'))
+        res = self._lib.csilk_ctx_get_header(self._ctx, key.encode('utf-8'))
         return res.decode('utf-8') if res else None
 
     def get_response_header(self, key: str) -> str:
         """Return a response header value, or ``None``."""
-        res = self._lib.csilk_get_response_header(self._ctx, key.encode('utf-8'))
+        res = self._lib.csilk_ctx_get_response_header(self._ctx, key.encode('utf-8'))
         return res.decode('utf-8') if res else None
 
     def set_request_header(self, key: str, value: str):
         """Set or override a request header before it reaches downstream handlers."""
-        self._lib.csilk_set_request_header(
+        self._lib.csilk_ctx_set_request_header(
             self._ctx,
             key.encode('utf-8'),
             value.encode('utf-8') if value else None,
@@ -395,7 +395,7 @@ class Context:
 
     def set_header(self, key: str, value: str):
         """Set a response header (overwriting any existing value)."""
-        self._lib.csilk_set_header(
+        self._lib.csilk_ctx_set_header(
             self._ctx,
             key.encode('utf-8'),
             value.encode('utf-8') if value else None,
@@ -452,7 +452,7 @@ class Context:
             callback(self, payload, opcode)
 
         self._ws_msg_callback = wrapper
-        self._lib.csilk_set_on_ws_message(self._ctx, wrapper)
+        self._lib.csilk_ctx_set_on_ws_message(self._ctx, wrapper)
 
     def ws_send(self, payload, opcode: int = 0x1):
         """Send a WebSocket frame.
@@ -623,14 +623,14 @@ class Context:
 
     def get_cookie(self, name: str) -> str:
         """Return a cookie value, or ``None``."""
-        res = self._lib.csilk_get_cookie(self._ctx, name.encode('utf-8'))
+        res = self._lib.csilk_ctx_get_cookie(self._ctx, name.encode('utf-8'))
         return res.decode('utf-8') if res else None
 
     def set_cookie(self, name: str, value: str, max_age: int = 0,
                    path: str = None, domain: str = None,
                    secure: bool = False, http_only: bool = False):
         """Set a response cookie."""
-        self._lib.csilk_set_cookie(
+        self._lib.csilk_ctx_set_cookie(
             self._ctx,
             name.encode('utf-8'),
             value.encode('utf-8'),
@@ -722,12 +722,12 @@ class Context:
         Returns:
             ``0`` on success, nonzero on failure.
         """
-        return self._lib.csilk_set_string(self._ctx, key.encode('utf-8'),
+        return self._lib.csilk_ctx_set_string(self._ctx, key.encode('utf-8'),
                                            value.encode('utf-8'), ttl_sec)
 
     def get_string(self, key: str) -> str:
         """Retrieve a string from the request-scoped key-value store."""
-        res = self._lib.csilk_get_string(self._ctx, key.encode('utf-8'))
+        res = self._lib.csilk_ctx_get_string(self._ctx, key.encode('utf-8'))
         if res:
             val = ctypes.string_at(res).decode('utf-8')
             self._lib.csilk_free(res)
@@ -744,7 +744,7 @@ class Context:
     def response_body(self) -> bytes:
         """The current response body as ``bytes``."""
         out_len = ctypes.c_size_t(0)
-        res = self._lib.csilk_get_response_body(self._ctx, ctypes.byref(out_len))
+        res = self._lib.csilk_ctx_get_response_body(self._ctx, ctypes.byref(out_len))
         if res and out_len.value > 0:
             return ctypes.string_at(res, out_len.value)
         return b""
@@ -767,7 +767,7 @@ class Context:
             self._response_body_ref = bytes(body)
             c_ptr, size = self._response_body_ref, len(self._response_body_ref)
 
-        self._lib.csilk_set_response_body(self._ctx, c_ptr, size, 0)
+        self._lib.csilk_ctx_set_response_body(self._ctx, c_ptr, size, 0)
 
     # ── Session management ──────────────────────────────────────────
 

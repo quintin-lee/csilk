@@ -92,12 +92,17 @@ exp_body(const char* r, const char* b)
 static void
 read_h(csilk_ctx_t* c)
 {
-    csilk_session_start(c);
-    const char* s = csilk_session_get_id(c);
+    csilk_session_t* s = csilk_session_new(c, nullptr);
     if (s) {
-        char b[128];
-        snprintf(b, 128, "SID:%s", s);
-        csilk_string(c, 200, b);
+        const char* sid = csilk_session_get_id(c);
+        if (sid) {
+            char b[128];
+            snprintf(b, 128, "SID:%s", sid);
+            csilk_string(c, 200, b);
+        } else {
+            csilk_string(c, 200, "No session");
+        }
+        csilk_session_free(c, s);
     } else {
         csilk_string(c, 200, "No session");
     }
@@ -105,9 +110,14 @@ read_h(csilk_ctx_t* c)
 static void
 write_h(csilk_ctx_t* c)
 {
-    csilk_session_start(c);
-    csilk_session_set(c, "user", "alice");
-    csilk_string(c, 200, "Session set");
+    csilk_session_t* s = csilk_session_new(c, nullptr);
+    if (s) {
+        csilk_session_set(c, "user", "alice");
+        csilk_string(c, 200, "Session set");
+        csilk_session_free(c, s);
+    } else {
+        csilk_string(c, 200, "Session failed");
+    }
 }
 static _Atomic int ready = 0;
 static void*
@@ -115,7 +125,6 @@ run_srv(void* a)
 {
     (void)a;
     csilk_app_t* app = csilk_app_new(NULL);
-    csilk_session_init();
     csilk_app_get(app, "/session/read", read_h);
     csilk_app_get(app, "/session/write", write_h);
     ready = 1;

@@ -44,7 +44,7 @@ static void
 echo_handler(csilk_ctx_t* c)
 {
     size_t      len;
-    const char* body = csilk_get_body(c, &len);
+    const char* body = csilk_ctx_get_body(c, &len);
     csilk_string(c, CSILK_STATUS_OK, body ? body : "");
 }
 
@@ -58,7 +58,7 @@ push_handler(csilk_ctx_t* c)
 static void
 pushed_handler(csilk_ctx_t* c)
 {
-    csilk_set_header(c, "Content-Type", "text/css");
+    csilk_ctx_set_header(c, "Content-Type", "text/css");
     csilk_string(c, CSILK_STATUS_OK, "body { color: red; }");
 }
 

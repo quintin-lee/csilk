@@ -56,7 +56,7 @@ main()
 
     printf("Testing middleware logging...\n");
     csilk_next(c);
-    assert(csilk_get_status(c) == CSILK_STATUS_OK);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_OK);
     csilk_test_ctx_free(c);
 
     // 2. Test multi-threaded logging

@@ -165,7 +165,7 @@ csilk_ctx_cleanup(csilk_ctx_t* c)
     csilk_ctx_defer_free(c);
 
     /* 2. Storage destructors + driver clear — run BEFORE the arena reset:
-     *    csilk_set_ex() values can be heap-owned (RAII free_fn) while the
+     *    csilk_ctx_set_ex() values can be heap-owned (RAII free_fn) while the
      *    storage nodes themselves are arena-allocated. */
     if (c->storage_head) {
         csilk_storage_item_t* storage_item = c->storage_head;
@@ -289,7 +289,7 @@ csilk_ctx_cleanup(csilk_ctx_t* c)
  * @param[in] status HTTP status code to store in the response.
  */
 void
-csilk_set_status(csilk_ctx_t* c, int status)
+csilk_ctx_set_status(csilk_ctx_t* c, int status)
 {
     if (c) {
         c->response.status = status;
@@ -303,7 +303,7 @@ csilk_set_status(csilk_ctx_t* c, int status)
  * @param offset Byte offset to start sending.
  * @param size   Number of bytes to send. */
 void
-csilk_set_file_response(csilk_ctx_t* c, int fd, size_t offset, size_t size)
+csilk_ctx_set_file_response(csilk_ctx_t* c, int fd, size_t offset, size_t size)
 {
     if (c) {
         csilk_response_body_release(c);
@@ -318,7 +318,7 @@ csilk_set_file_response(csilk_ctx_t* c, int fd, size_t offset, size_t size)
  * @param c The request context.
  * @return File descriptor or -1. */
 int
-csilk_get_file_fd(csilk_ctx_t* c)
+csilk_ctx_get_file_fd(csilk_ctx_t* c)
 {
     return c ? c->file_fd : -1;
 }

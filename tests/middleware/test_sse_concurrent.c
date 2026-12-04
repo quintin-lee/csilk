@@ -20,7 +20,7 @@ test_sse_multiple_streams(void)
         streams[i] = csilk_test_ctx_new();
         csilk_sse_init(streams[i]);
         assert(csilk_is_sse(streams[i]) == 1);
-        assert(csilk_get_status(streams[i]) == CSILK_STATUS_OK);
+        assert(csilk_ctx_get_status(streams[i]) == CSILK_STATUS_OK);
     }
 
     for (int i = 0; i < NUM_SSE_CLIENTS; i++) {

@@ -84,7 +84,7 @@ csilk_handler_t* csilk_router_match(const csilk_router_t* r, const char* method,
  * @brief Match the current request against the router and update the context.
  *
  * On success the matched handlers are stored in the context and path
- * parameters (csilk_get_param) become available.
+ * parameters (csilk_ctx_get_param) become available.
  *
  * @param r  Router instance.
  * @param c  Request context containing the parsed request.

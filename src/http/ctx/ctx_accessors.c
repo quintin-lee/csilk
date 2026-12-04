@@ -30,7 +30,7 @@
  * @return The parameter value, or NULL if not found or args are invalid.
  */
 const char*
-csilk_get_param(csilk_ctx_t* c, const char* key)
+csilk_ctx_get_param(csilk_ctx_t* c, const char* key)
 {
     if (!c || !key) {
         return NULL;
@@ -44,9 +44,9 @@ csilk_get_param(csilk_ctx_t* c, const char* key)
 }
 
 csilk_view_t
-csilk_get_param_view(csilk_ctx_t* c, const char* key)
+csilk_ctx_get_param_view(csilk_ctx_t* c, const char* key)
 {
-    const char* val = csilk_get_param(c, key);
+    const char* val = csilk_ctx_get_param(c, key);
     return csilk_view_from_str(val);
 }
 
@@ -56,7 +56,7 @@ csilk_get_param_view(csilk_ctx_t* c, const char* key)
  * @return The parameter count, or 0 if c is NULL.
  */
 int
-csilk_get_params_count(csilk_ctx_t* c)
+csilk_ctx_get_params_count(csilk_ctx_t* c)
 {
     return c ? c->params_count : 0;
 }
@@ -68,7 +68,7 @@ csilk_get_params_count(csilk_ctx_t* c)
  * @return The parameter key, or NULL if out of range or args invalid.
  */
 const char*
-csilk_get_param_key(csilk_ctx_t* c, int index)
+csilk_ctx_get_param_key(csilk_ctx_t* c, int index)
 {
     if (c && index >= 0 && index < c->params_count) {
         return c->params[index].key;
@@ -83,7 +83,7 @@ csilk_get_param_key(csilk_ctx_t* c, int index)
  * @return The parameter value, or NULL if out of range or args invalid.
  */
 const char*
-csilk_get_param_value(csilk_ctx_t* c, int index)
+csilk_ctx_get_param_value(csilk_ctx_t* c, int index)
 {
     if (c && index >= 0 && index < c->params_count) {
         return c->params[index].value;
@@ -98,7 +98,7 @@ csilk_get_param_value(csilk_ctx_t* c, int index)
  * @return The header value, or NULL if absent.
  */
 const char*
-csilk_get_header(csilk_ctx_t* c, const char* key)
+csilk_ctx_get_header(csilk_ctx_t* c, const char* key)
 {
     if (!c || !key) {
         return NULL;
@@ -107,7 +107,7 @@ csilk_get_header(csilk_ctx_t* c, const char* key)
 }
 
 const char*
-csilk_get_header_id(csilk_ctx_t* c, csilk_header_id_t id)
+csilk_ctx_get_header_id(csilk_ctx_t* c, csilk_header_id_t id)
 {
     if (!c) {
         return NULL;
@@ -116,7 +116,7 @@ csilk_get_header_id(csilk_ctx_t* c, csilk_header_id_t id)
 }
 
 csilk_view_t
-csilk_get_header_view(csilk_ctx_t* c, const char* key)
+csilk_ctx_get_header_view(csilk_ctx_t* c, const char* key)
 {
     if (!c || !key) {
         return csilk_view(NULL, 0);
@@ -125,7 +125,7 @@ csilk_get_header_view(csilk_ctx_t* c, const char* key)
 }
 
 csilk_view_t
-csilk_get_header_id_view(csilk_ctx_t* c, csilk_header_id_t id)
+csilk_ctx_get_header_id_view(csilk_ctx_t* c, csilk_header_id_t id)
 {
     if (!c) {
         return csilk_view(NULL, 0);
@@ -140,7 +140,7 @@ csilk_get_header_id_view(csilk_ctx_t* c, csilk_header_id_t id)
  * @return The response header value, or NULL if absent.
  */
 const char*
-csilk_get_response_header(csilk_ctx_t* c, const char* key)
+csilk_ctx_get_response_header(csilk_ctx_t* c, const char* key)
 {
     if (!c || !key) {
         return NULL;
@@ -149,7 +149,7 @@ csilk_get_response_header(csilk_ctx_t* c, const char* key)
 }
 
 const char*
-csilk_get_response_header_id(csilk_ctx_t* c, csilk_header_id_t id)
+csilk_ctx_get_response_header_id(csilk_ctx_t* c, csilk_header_id_t id)
 {
     if (!c) {
         return NULL;
@@ -158,7 +158,7 @@ csilk_get_response_header_id(csilk_ctx_t* c, csilk_header_id_t id)
 }
 
 csilk_view_t
-csilk_get_response_header_view(csilk_ctx_t* c, const char* key)
+csilk_ctx_get_response_header_view(csilk_ctx_t* c, const char* key)
 {
     if (!c || !key) {
         return csilk_view(NULL, 0);
@@ -167,7 +167,7 @@ csilk_get_response_header_view(csilk_ctx_t* c, const char* key)
 }
 
 csilk_view_t
-csilk_get_response_header_id_view(csilk_ctx_t* c, csilk_header_id_t id)
+csilk_ctx_get_response_header_id_view(csilk_ctx_t* c, csilk_header_id_t id)
 {
     if (!c) {
         return csilk_view(NULL, 0);
@@ -182,13 +182,13 @@ csilk_get_response_header_id_view(csilk_ctx_t* c, csilk_header_id_t id)
  * @return The query parameter value, or NULL if absent.
  */
 const char*
-csilk_get_query(csilk_ctx_t* c, const char* key)
+csilk_ctx_get_query(csilk_ctx_t* c, const char* key)
 {
     return map_kv_get(&c->request.query_params, key);
 }
 
 csilk_view_t
-csilk_get_query_view(csilk_ctx_t* c, const char* key)
+csilk_ctx_get_query_view(csilk_ctx_t* c, const char* key)
 {
     if (!c || !key) {
         return csilk_view(NULL, 0);
@@ -203,7 +203,7 @@ csilk_get_query_view(csilk_ctx_t* c, const char* key)
  * @param[in] value Header value (validated non-NULL).
  */
 void
-csilk_set_request_header(csilk_ctx_t* c, const char* key, const char* value)
+csilk_ctx_set_request_header(csilk_ctx_t* c, const char* key, const char* value)
 {
     map_set(c->arena, &c->request.headers, key, value);
 }
@@ -214,7 +214,7 @@ csilk_set_request_header(csilk_ctx_t* c, const char* key, const char* value)
  * @return The method string, or NULL if c is NULL.
  */
 const char*
-csilk_get_method(csilk_ctx_t* c)
+csilk_ctx_get_method(csilk_ctx_t* c)
 {
     return c ? c->request.method : NULL;
 }
@@ -225,13 +225,13 @@ csilk_get_method(csilk_ctx_t* c)
  * @return The path string, or NULL if c is NULL.
  */
 const char*
-csilk_get_path(csilk_ctx_t* c)
+csilk_ctx_get_path(csilk_ctx_t* c)
 {
     return c ? c->request.path : NULL;
 }
 
 csilk_view_t
-csilk_get_path_view(csilk_ctx_t* c)
+csilk_ctx_get_path_view(csilk_ctx_t* c)
 {
     if (!c || !c->request.path) {
         return csilk_view(NULL, 0);
@@ -317,7 +317,7 @@ _csilk_set_internal_client(csilk_ctx_t* c, void* client)
  * @return The request ID, or NULL if c is NULL.
  */
 const char*
-csilk_get_request_id(csilk_ctx_t* c)
+csilk_ctx_get_request_id(csilk_ctx_t* c)
 {
     return c ? c->request_id : NULL;
 }
@@ -328,7 +328,7 @@ csilk_get_request_id(csilk_ctx_t* c)
  * @return The arena, or NULL if c is NULL.
  */
 csilk_arena_t*
-csilk_get_arena(csilk_ctx_t* c)
+csilk_ctx_get_arena(csilk_ctx_t* c)
 {
     if (!c) {
         return NULL;
@@ -349,7 +349,7 @@ csilk_get_arena(csilk_ctx_t* c)
  * @return The status code, or 0 if c is NULL.
  */
 int
-csilk_get_status(csilk_ctx_t* c)
+csilk_ctx_get_status(csilk_ctx_t* c)
 {
     return c ? c->response.status : 0;
 }
@@ -360,7 +360,7 @@ csilk_get_status(csilk_ctx_t* c)
  * @return Pointer to the request header map, or NULL if c is NULL.
  */
 csilk_header_map_t*
-csilk_get_headers(csilk_ctx_t* c)
+csilk_ctx_get_headers(csilk_ctx_t* c)
 {
     return c ? &c->request.headers : NULL;
 }
@@ -514,13 +514,13 @@ csilk_ctx_unref(csilk_ctx_t* c)
  * @return The handler index, or -1 if c is NULL.
  */
 int
-csilk_get_handler_index(csilk_ctx_t* c)
+csilk_ctx_get_handler_index(csilk_ctx_t* c)
 {
     return c ? c->handler_index : -1;
 }
 
 size_t
-csilk_get_handler_count(csilk_ctx_t* c)
+csilk_ctx_get_handler_count(csilk_ctx_t* c)
 {
     return c ? c->handler_count : 0;
 }
@@ -531,7 +531,7 @@ csilk_get_handler_count(csilk_ctx_t* c)
  * @param[in] id Request ID (validated non-NULL); copied into c->request_id.
  */
 void
-csilk_set_request_id(csilk_ctx_t* c, const char* id)
+csilk_ctx_set_request_id(csilk_ctx_t* c, const char* id)
 {
     if (c && id) {
         snprintf(c->request_id, sizeof(c->request_id), "%s", id);
@@ -683,7 +683,7 @@ csilk_for_each_form_field(csilk_ctx_t* c, csilk_header_cb cb, void* arg)
  * @note Stores the callback in c->on_ws_message.
  */
 void
-csilk_set_on_ws_message(
+csilk_ctx_set_on_ws_message(
     csilk_ctx_t* c,
     void (*callback)(csilk_ctx_t* c, const uint8_t* payload, size_t len, int opcode))
 {
@@ -699,7 +699,7 @@ csilk_set_on_ws_message(
  * @note Stores the callback in c->on_ws_send.
  */
 void
-csilk_set_on_ws_send(
+csilk_ctx_set_on_ws_send(
     csilk_ctx_t* c,
     void (*callback)(csilk_ctx_t* c, const uint8_t* payload, size_t len, int opcode))
 {
@@ -713,10 +713,10 @@ csilk_set_on_ws_send(
  * @param[in] c Request context (may be NULL).
  * @return The on_ws_message callback, or NULL if c is NULL.
  */
-void (*csilk_get_on_ws_message(csilk_ctx_t* c))(csilk_ctx_t*   c,
-                                                const uint8_t* payload,
-                                                size_t         len,
-                                                int            opcode)
+void (*csilk_ctx_get_on_ws_message(csilk_ctx_t* c))(csilk_ctx_t*   c,
+                                                    const uint8_t* payload,
+                                                    size_t         len,
+                                                    int            opcode)
 {
     return c ? c->on_ws_message : NULL;
 }

@@ -55,7 +55,7 @@ main()
         test_handler_called = 0;
         csilk_next(ctx);
         assert(test_handler_called == 1);
-        assert(csilk_get_status(ctx) == CSILK_STATUS_OK);
+        assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_OK);
 
         csilk_test_ctx_free(ctx);
         csilk_group_free(g);

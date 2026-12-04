@@ -81,7 +81,7 @@ test_jwt_middleware()
     sprintf(auth_header, "Bearer %s", token);
 
     // 1. Success case
-    csilk_set_request_header(c, "Authorization", auth_header);
+    csilk_ctx_set_request_header(c, "Authorization", auth_header);
     csilk_jwt_middleware(c, secret);
     assert(csilk_is_aborted(c) == 0);
 
@@ -95,16 +95,16 @@ test_jwt_middleware()
     csilk_test_ctx_set_handlers(c, handlers);
     csilk_jwt_middleware(c, secret);
     assert(csilk_is_aborted(c) == 1);
-    assert(csilk_get_status(c) == CSILK_STATUS_UNAUTHORIZED);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_UNAUTHORIZED);
 
     // 3. Failure case: invalid token
     csilk_test_ctx_free(c);
     c = csilk_test_ctx_new();
     csilk_test_ctx_set_handlers(c, handlers);
-    csilk_set_request_header(c, "Authorization", "Bearer invalid.token.here");
+    csilk_ctx_set_request_header(c, "Authorization", "Bearer invalid.token.here");
     csilk_jwt_middleware(c, secret);
     assert(csilk_is_aborted(c) == 1);
-    assert(csilk_get_status(c) == CSILK_STATUS_UNAUTHORIZED);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_UNAUTHORIZED);
 
     free(token);
     csilk_json_free(payload);
@@ -129,11 +129,11 @@ test_jwt_expiration()
     char  auth_header[512];
     sprintf(auth_header, "Bearer %s", token);
 
-    csilk_set_request_header(c, "Authorization", auth_header);
+    csilk_ctx_set_request_header(c, "Authorization", auth_header);
     csilk_jwt_middleware(c, secret);
 
     assert(csilk_is_aborted(c) == 1);
-    assert(csilk_get_status(c) == CSILK_STATUS_UNAUTHORIZED);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_UNAUTHORIZED);
 
     free(token);
     csilk_json_free(payload);
@@ -274,7 +274,7 @@ test_jwt_options()
     char  auth_header[512];
     snprintf(auth_header, sizeof(auth_header), "Bearer %s", token);
 
-    csilk_set_request_header(c, "Authorization", auth_header);
+    csilk_ctx_set_request_header(c, "Authorization", auth_header);
     csilk_jwt_middleware(c, secret);
     assert(csilk_is_aborted(c) == 0);
 
@@ -282,7 +282,7 @@ test_jwt_options()
     csilk_test_ctx_free(c);
     c = csilk_test_ctx_new();
     csilk_test_ctx_set_handlers(c, handlers);
-    csilk_set_request_header(c, "Authorization", auth_header);
+    csilk_ctx_set_request_header(c, "Authorization", auth_header);
 
     csilk_jwt_options_t opts = {
         .algorithm = CSILK_JWT_HS256,
@@ -291,7 +291,7 @@ test_jwt_options()
     };
     csilk_jwt_middleware_options(c, secret, strlen(secret), &opts);
     assert(csilk_is_aborted(c) == 1);
-    assert(csilk_get_status(c) == CSILK_STATUS_UNAUTHORIZED);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_UNAUTHORIZED);
 
     /* 3. Token with valid future exp - options middleware accepts */
     csilk_test_ctx_free(c);
@@ -302,7 +302,7 @@ test_jwt_options()
     free(token);
     token = csilk_jwt_generate(c, payload, secret);
     snprintf(auth_header, sizeof(auth_header), "Bearer %s", token);
-    csilk_set_request_header(c, "Authorization", auth_header);
+    csilk_ctx_set_request_header(c, "Authorization", auth_header);
 
     csilk_jwt_middleware_options(c, secret, strlen(secret), &opts);
     assert(csilk_is_aborted(c) == 0);
@@ -380,17 +380,17 @@ test_jwt_iss_aud(void)
 
     csilk_ctx_t* mc = csilk_test_ctx_new();
     csilk_test_ctx_set_handlers(mc, handlers);
-    csilk_set_request_header(mc, "Authorization", auth_header);
+    csilk_ctx_set_request_header(mc, "Authorization", auth_header);
     csilk_jwt_middleware_options_ext(mc, secret, strlen(secret), &opts);
     assert(csilk_is_aborted(mc) == 0);
     csilk_test_ctx_free(mc);
 
     mc = csilk_test_ctx_new();
     csilk_test_ctx_set_handlers(mc, handlers);
-    csilk_set_request_header(mc, "Authorization", auth_header);
+    csilk_ctx_set_request_header(mc, "Authorization", auth_header);
     csilk_jwt_middleware_options_ext(mc, secret, strlen(secret), &bad_aud);
     assert(csilk_is_aborted(mc) == 1);
-    assert(csilk_get_status(mc) == CSILK_STATUS_UNAUTHORIZED);
+    assert(csilk_ctx_get_status(mc) == CSILK_STATUS_UNAUTHORIZED);
     csilk_test_ctx_free(mc);
 
     free(bare_token);
@@ -409,7 +409,7 @@ test_jwt_middleware_null_key(void)
     csilk_test_ctx_set_handlers(c, handlers);
     csilk_jwt_middleware(c, NULL);
     assert(csilk_is_aborted(c) == 1);
-    assert(csilk_get_status(c) == CSILK_STATUS_INTERNAL_SERVER_ERROR);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_INTERNAL_SERVER_ERROR);
     csilk_test_ctx_free(c);
     printf("  passed\n");
 }

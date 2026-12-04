@@ -31,25 +31,25 @@ main()
     // Test 1: No header
     c = csilk_test_ctx_new();
     handler(c);
-    assert(csilk_get_status(c) == CSILK_STATUS_UNAUTHORIZED);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_UNAUTHORIZED);
     assert(csilk_is_aborted(c) == 1);
     csilk_test_ctx_free(c);
     printf("Test 1 Passed: No header results in 401\n");
 
     // Test 2: Wrong header
     c = csilk_test_ctx_new();
-    csilk_set_request_header(c, "Authorization", "wrong");
+    csilk_ctx_set_request_header(c, "Authorization", "wrong");
     handler(c);
-    assert(csilk_get_status(c) == CSILK_STATUS_UNAUTHORIZED);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_UNAUTHORIZED);
     assert(csilk_is_aborted(c) == 1);
     csilk_test_ctx_free(c);
     printf("Test 2 Passed: Wrong token results in 401\n");
 
     // Test 3: Correct header
     c = csilk_test_ctx_new();
-    csilk_set_request_header(c, "Authorization", "secret");
+    csilk_ctx_set_request_header(c, "Authorization", "secret");
     handler(c);
-    assert(csilk_get_status(c) == CSILK_STATUS_OK);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_OK);
     assert(csilk_is_aborted(c) == 0);
     csilk_test_ctx_free(c);
     printf("Test 3 Passed: Correct token results in 200\n");

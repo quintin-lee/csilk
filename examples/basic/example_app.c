@@ -174,7 +174,7 @@ hello(csilk_ctx_t* c)
 static void
 user(csilk_ctx_t* c)
 {
-    const char* id = csilk_get_param(c, "id");
+    const char* id = csilk_ctx_get_param(c, "id");
     char        buf[64];
     snprintf(buf, sizeof(buf), "user id: %s", id ? id : "?");
     csilk_string(c, CSILK_STATUS_OK, buf);
@@ -214,7 +214,7 @@ login(csilk_ctx_t* c)
 static void
 echo(csilk_ctx_t* c)
 {
-    const char* q = csilk_get_query(c, "msg");
+    const char* q = csilk_ctx_get_query(c, "msg");
     char        buf[256];
     snprintf(buf, sizeof(buf), "echo: %s", q ? q : "(nothing)");
     csilk_string(c, CSILK_STATUS_OK, buf);
@@ -237,7 +237,7 @@ create_user(csilk_ctx_t* c)
     }
 
     u.id = (int64_t)(time(nullptr) % 100000);
-    csilk_set_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_header(c, "Content-Type", "application/json");
 
     if (u.bio) {
         char buf[320];
@@ -282,7 +282,7 @@ get_user(csilk_ctx_t* c)
     reflect_user_t u;
     memset(&u, 0, sizeof(u));
 
-    const char* id_str = csilk_get_param(c, "id");
+    const char* id_str = csilk_ctx_get_param(c, "id");
     u.id = id_str ? atol(id_str) : 0;
     snprintf(u.name, sizeof(u.name), "User_%lld", (long long)u.id);
     snprintf(u.email, sizeof(u.email), "user%lld@example.com", (long long)u.id);
@@ -329,7 +329,7 @@ get_order(csilk_ctx_t* c)
 {
     reflect_order_t o;
     memset(&o, 0, sizeof(o));
-    const char* id_str = csilk_get_param(c, "id");
+    const char* id_str = csilk_ctx_get_param(c, "id");
     o.order_id = id_str ? atol(id_str) : 0;
     snprintf(o.customer_email,
              sizeof(o.customer_email),
@@ -375,9 +375,9 @@ timer_mw(csilk_ctx_t* c)
     clock_t t0 = clock();
     csilk_next(c);
     printf("  req %s %s → %d  (%.2f ms)\n",
-           csilk_get_method(c),
-           csilk_get_path(c),
-           csilk_get_status(c),
+           csilk_ctx_get_method(c),
+           csilk_ctx_get_path(c),
+           csilk_ctx_get_status(c),
            1000.0 * (clock() - t0) / CLOCKS_PER_SEC);
 }
 

@@ -62,7 +62,7 @@
 void
 csilk_ws_handshake(csilk_ctx_t* c)
 {
-    const char* key = csilk_get_header(c, "Sec-WebSocket-Key");
+    const char* key = csilk_ctx_get_header(c, "Sec-WebSocket-Key");
     if (!key) {
         csilk_json_error(
             c, CSILK_STATUS_BAD_REQUEST, "Upgrade Required: Sec-WebSocket-Key missing");
@@ -97,9 +97,9 @@ csilk_ws_handshake(csilk_ctx_t* c)
     csilk_base64_encode(digest, 20, accept_key);
     explicit_bzero(digest, sizeof(digest));
 
-    csilk_set_header(c, "Upgrade", "websocket");
-    csilk_set_header(c, "Connection", "Upgrade");
-    csilk_set_header(c, "Sec-WebSocket-Accept", accept_key);
+    csilk_ctx_set_header(c, "Upgrade", "websocket");
+    csilk_ctx_set_header(c, "Connection", "Upgrade");
+    csilk_ctx_set_header(c, "Sec-WebSocket-Accept", accept_key);
     explicit_bzero(accept_key, sizeof(accept_key));
 
     csilk_status(c, CSILK_STATUS_SWITCHING_PROTOCOLS);
@@ -447,7 +447,7 @@ csilk_ws_parse_frame(csilk_ctx_t* c, const uint8_t* buf, size_t nread)
             /* Pong frame - do nothing */
         } else {
             void (*on_ws_msg)(csilk_ctx_t*, const uint8_t*, size_t, int) =
-                csilk_get_on_ws_message(c);
+                csilk_ctx_get_on_ws_message(c);
             if (on_ws_msg) {
                 on_ws_msg(c, payload, (size_t)payload_len, opcode);
             }

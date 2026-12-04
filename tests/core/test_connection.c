@@ -156,7 +156,7 @@ test_active_connections_initial(void)
 static void
 test_client_ip_null_ctx(void)
 {
-    const char* ip = csilk_get_client_ip(NULL);
+    const char* ip = csilk_ctx_get_client_ip(NULL);
     if (ip == NULL) {
         PASS();
     } else {
@@ -172,7 +172,7 @@ test_client_ip_mock_returns_null(void)
     memset(&client, 0, sizeof(client));
     _csilk_set_internal_client(c, &client);
 
-    const char* ip = csilk_get_client_ip(c);
+    const char* ip = csilk_ctx_get_client_ip(c);
     if (ip == NULL) {
         PASS();
     } else {
