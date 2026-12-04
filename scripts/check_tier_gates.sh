@@ -22,7 +22,7 @@
 #   --max-sys-io-inline N      Max static inline definitions in sys_io.h (default: 20)
 #   --max-db-c-lines N         Max lines in src/modules/db/db.c (default: 400)
 #   --max-core-c-lines N       Max lines for any single T1 Core .c file (default: 960)
-#   --max-t2-c-lines N         Max lines for any single T2 supported .c file (default: 1100)
+#   --max-t2-c-lines N         Max lines for any single T2 supported .c file (default: 1094)
 #   --max-abi-symbols N        Max frozen ABI baseline exported symbols (default: 615)
 #   --max-core-abi-symbols N   Max T1 Web Core exported symbols (default: 461)
 #   --t2-frozen-check          Run the T2 frozen-symbol gate: every csilk_* symbol a T2
@@ -56,7 +56,7 @@ MAX_SYS_IO_LINES=750
 MAX_SYS_IO_INLINE=20
 MAX_DB_C_LINES=400
 MAX_CORE_C_LINES=960
-MAX_T2_C_LINES=1100
+MAX_T2_C_LINES=1094
 MAX_ABI_SYMBOLS=615
 MAX_CORE_ABI_SYMBOLS=461
 BUILD_DIR=""
