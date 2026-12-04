@@ -1,6 +1,6 @@
 # io_uring 后端深度解析
 
-> **Version**: 1.5.0 | **Last updated**: 2026-12-02
+> **Version**: 1.6.0 | **Last updated**: 2026-12-04
 
 csilk 的 io_uring 后端是 Linux 原生异步 I/O 的高性能实现，提供超越 libuv 的极低延迟和更高吞吐量。
 

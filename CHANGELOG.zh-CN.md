@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-04
+
 ### 变更 — Web Core 收敛与模块治理
 
 - **下线 `contrib/csv` 并强制 `contrib/` 生命周期元数据**：移除已退役的 `csv` 子包，在 `scripts/check_tier_gates.sh` 新增 `csilk-contrib-meta`（`Owner` / `Tier` / `Review-By`）门禁，并在 `cmake/modules.manifest` 棘轮式收紧 T2 模块的 `test_ratio_floor`。

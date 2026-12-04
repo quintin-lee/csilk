@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-04
+
 ### Changed — Web Core convergence & module governance
 
 - **Retired `contrib/csv` & enforced `contrib/` metadata**: removed the retired `csv` package and added a mandatory `csilk-contrib-meta` (`Owner` / `Tier` / `Review-By`) gate in `scripts/check_tier_gates.sh` alongside ratcheted T2 `test_ratio_floor` thresholds in `cmake/modules.manifest`.

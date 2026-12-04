@@ -1,6 +1,6 @@
 # Error Handling & Debugging Guide
 
-> **Version**: 1.5.0 | **Last updated**: 2026-12-02
+> **Version**: 1.6.0 | **Last updated**: 2026-12-04
 
 This guide details csilk's unified error return codes, structured asynchronous logging subsystem, deferred RAII cleanup, and diagnostics tooling.
 

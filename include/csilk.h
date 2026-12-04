@@ -8,7 +8,7 @@
  * directly; the root shim is removed at the next major release
  * (see docs/dev/gates.md, SOVERSION 5 removal list).
  *
- * @version 1.5.0
+ * @version 1.6.0
  * @copyright MIT License
  */
 
