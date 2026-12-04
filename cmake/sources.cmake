@@ -52,6 +52,7 @@ set(CSILK_SERVER_SOURCES
     src/http/ctx/ctx_async.c
     src/http/ctx/ctx_crypto.c
     src/http/ctx/ctx_json.c
+    src/http/ctx/ctx_body.c
     src/http/ctx/recovery.c
     src/http/ctx/query.c
     src/http/ctx/response.c
