@@ -14,11 +14,12 @@
 #include "csilk/test/test.h"
 
 /*
- * P3 regression test for csilk#9d: JSON-RPC 2.0 response frames.
+ * Regression test for JSON-RPC 2.0 response frames.
  *
- * csilk_respond_jsonrpc_result / csilk_respond_jsonrpc_error emit
- * well-formed JSON-RPC frames so a JSON-RPC endpoint does not have to
- * hand-roll the {result, id} / {error: {code, message, data}, id} shape.
+ * The /rpc.json handler builds {result, id} / {error: {...}, id} frames
+ * with csilk_json_* and sends them via csilk_respond_ok, exercising the
+ * replacement path for the deprecated csilk_respond_jsonrpc_* API
+ * (removed at SOVERSION 5).
  *
  * The test spins up a minimal app server with a /rpc.json route that
  * returns a success frame and an error frame, then asserts the body
@@ -129,6 +130,7 @@ send_request(int sock, const char* req)
 }
 
 /* ---- Handler: emit JSON-RPC success / error frames ---- */
+/* ---- Handler: emit JSON-RPC success / error frames (via csilk_json_* + csilk_respond_ok) ---- */
 static void
 rpc_json_handler(csilk_ctx_t* c)
 {
@@ -140,16 +142,28 @@ rpc_json_handler(csilk_ctx_t* c)
         /* Success frame: result = {ok:true}, id echoed. */
         csilk_json_t* result = csilk_json_object();
         csilk_json_add_int(result, "ok", 1);
-        csilk_respond_jsonrpc_result(c, result, id_json);
+        csilk_json_t* wrapper = csilk_json_object();
+        csilk_json_add_object(wrapper, "result", result);
+        csilk_json_add_object(wrapper, "id", id_json);
+        csilk_respond_ok(c, wrapper);
         return;
     }
     if (method && strcmp(method, "unknown") == 0) {
         /* Error frame: code -32601 (Method not found), HTTP 200. */
-        csilk_respond_jsonrpc_error(c, -32601, "Method not found", NULL, id_json, 200);
+        csilk_json_t* error = csilk_json_object();
+        csilk_json_add_int(error, "code", -32601);
+        csilk_json_add_string(error, "message", "Method not found");
+        csilk_json_t* wrapper = csilk_json_object();
+        csilk_json_add_object(wrapper, "error", error);
+        csilk_json_add_object(wrapper, "id", id_json);
+        csilk_respond_ok(c, wrapper);
         return;
     }
     /* Default: success with null result and no id. */
-    csilk_respond_jsonrpc_result(c, NULL, NULL);
+    csilk_json_t* wrapper = csilk_json_object();
+    csilk_json_add_object(wrapper, "result", csilk_json_null());
+    csilk_json_add_object(wrapper, "id", csilk_json_null());
+    csilk_respond_ok(c, wrapper);
 }
 
 /* ---- Server thread ---- */

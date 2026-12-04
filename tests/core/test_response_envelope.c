@@ -209,26 +209,36 @@ test_respond_semantics_and_null(void)
     }
     csilk_test_ctx_free(c);
 
-    /* JSON-RPC result with id */
+    /* JSON-RPC result with id (via csilk_json_* + csilk_respond_ok) */
     c = csilk_test_ctx_new();
+    csilk_json_t* wrapper = csilk_json_object();
     csilk_json_t* result = csilk_json_object();
     csilk_json_add_string(result, "k", "val");
+    csilk_json_add_object(wrapper, "result", result);
     csilk_json_t* id = csilk_json_string_new("req-1");
-    csilk_respond_jsonrpc_result(c, result, id);
+    csilk_json_add_object(wrapper, "id", id);
+    csilk_respond_ok(c, wrapper);
     body = csilk_get_response_body(c, &len);
     if (!body || strstr(body, "\"result\"") == NULL || strstr(body, "\"id\":\"req-1\"") == NULL) {
-        FAIL("respond_jsonrpc_result must wrap result + id");
+        FAIL("jsonrpc-style result must wrap result + id");
     } else {
         PASS();
     }
     csilk_test_ctx_free(c);
 
-    /* JSON-RPC error */
+    /* JSON-RPC error (via csilk_json_* + csilk_respond_ok) */
     c = csilk_test_ctx_new();
-    csilk_respond_jsonrpc_error(c, -32601, "method not found", NULL, NULL, 404);
+    csilk_json_t* error = csilk_json_object();
+    csilk_json_add_int(error, "code", -32601);
+    csilk_json_add_string(error, "message", "method not found");
+    csilk_json_t* wrapper_err = csilk_json_object();
+    csilk_json_add_object(wrapper_err, "error", error);
+    csilk_json_t* null_id = csilk_json_null();
+    csilk_json_add_object(wrapper_err, "id", null_id);
+    csilk_respond_ok(c, wrapper_err);
     body = csilk_get_response_body(c, &len);
     if (!body || strstr(body, "method not found") == NULL || strstr(body, "-32601") == NULL) {
-        FAIL("respond_jsonrpc_error must carry code + message");
+        FAIL("jsonrpc-style error must carry code + message");
     } else {
         PASS();
     }
@@ -237,11 +247,25 @@ test_respond_semantics_and_null(void)
     /* NULL-context boundary paths (must be safe no-ops / free their args) */
     csilk_respond_ok(NULL, csilk_json_object());
     csilk_respond_ok_ex(NULL, 200, csilk_json_object());
-    csilk_respond_jsonrpc_result(NULL, csilk_json_object(), csilk_json_string_new("x"));
-    csilk_respond_jsonrpc_error(
-        NULL, -1, "m", csilk_json_object(), csilk_json_string_new("y"), 500);
+    csilk_respond_ok(NULL, csilk_json_object());
+    csilk_respond_ok_ex(NULL, 200, csilk_json_object());
+    /* NULL-context boundary via replacement path (csilk_respond_ok) */
+    {
+        csilk_json_t* w = csilk_json_object();
+        csilk_json_add_object(w, "result", csilk_json_object());
+        csilk_json_add_object(w, "id", csilk_json_string_new("x"));
+        csilk_respond_ok(NULL, w);
+    }
+    {
+        csilk_json_t* err = csilk_json_object();
+        csilk_json_add_int(err, "code", -1);
+        csilk_json_add_string(err, "message", "m");
+        csilk_json_t* w = csilk_json_object();
+        csilk_json_add_object(w, "error", err);
+        csilk_json_add_object(w, "id", csilk_json_string_new("y"));
+        csilk_respond_ok(NULL, w);
+    }
     csilk_respond_page_ex(NULL, NULL, csilk_json_array(), 0, 1, 10);
-    PASS(); /* reached here without crash/leak = pass */
 }
 
 int
