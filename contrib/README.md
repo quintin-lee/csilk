@@ -44,7 +44,7 @@ All extracted packages stay in-repo under `contrib/` and are governed by four ex
 | **Web & Protocol Extensions (Active)** | `http3`, `grpc`, `permission`, `db-drivers` | Core-adjacent HTTP/gateway/DB extensions; actively evolved alongside Web Core & `csilk_db` SPIs. |
 | **AI, Agent & Consensus Ecosystem (Maintenance)** | `ai`, `workflow`, `mcp`, `vector`, `raft` | Feature-complete in-repo extensions; bugfix and SPI-compatibility maintenance only. |
 | **Experimental** | `wasm` | Requires WAMR (`WAMR-2.4.4`); opt-in build (`--with-wasm`). |
-| **Retired / Deprecated** | `python` | Frozen legacy Python wrappers for the AI/agent packages; no new features planned. (`csv` was removed from the repository.) |
+| **Removed** | — | `python` (legacy ctypes wrappers for the AI/agent packages) and `csv` have both been removed from the repository; use the top-level `python/` bindings instead. |
 
 ## Package Metadata (enforced)
 
@@ -74,7 +74,10 @@ The gate fails when the block is missing, the tier is unknown, or `Review-By` is
 | [`wasm/`](wasm/README.md) | `csilk_wasm::wasm` | `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base` | Optional: `csilk_workflow` (tests only) | WAMR (`WAMR-2.4.4`), `Threads` | Experimental |
 | [`workflow/`](workflow/README.md) | `csilk_workflow::workflow` | `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base`, `csilk::mq` | `csilk_ai`, `csilk_vector`, `csilk_raft` | `libyaml`, `Threads`, `libm` | Contrib |
 | [`mcp/`](mcp/README.md) | `csilk_mcp::mcp` | `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base` | `csilk_ai`, `csilk_workflow` | `CURL::libcurl`, `Threads` | Contrib |
-| [`python/`](python/README.md) | — | Python `ctypes` bindings | Extracted `csilk_{perm,ai,vector,workflow,mcp}` | Python 3 | Deprecated |
+
+Removed packages (no longer present in this repository): `python` (legacy ctypes
+wrappers for the AI/agent packages — use the top-level [`python/`](../python/)
+bindings instead) and `csv`.
 
 ## Build Order
 

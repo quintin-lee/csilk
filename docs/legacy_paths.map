@@ -98,5 +98,5 @@ tests/modules/http3/test_http3_skeleton.c | contrib/http3/tests/test_http3_skele
 tests/modules/permission/test_perm.c | contrib/permission/tests/test_perm.c
 tests/modules/permission/test_perm_ext.c | contrib/permission/tests/test_perm_ext.c
 fuzz/fuzz_h3.c | contrib/http3/fuzz/fuzz_h3.c
-python/csilk/perm.py | contrib/python/csilk_contrib/perm.py
-python/csilk/perm.pyi | contrib/python/csilk_contrib/perm.pyi
+# contrib/python was removed from the repository; these historical references
+# are no longer resolvable (legacy_paths.map cannot point at a nonexistent target).
