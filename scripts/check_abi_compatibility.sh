@@ -7,6 +7,10 @@
 #   3. No *unregistered* new symbols were added (bidirectional baseline check).
 #      Build-variant-only symbols (cmake/abi_variant_symbols.txt) are exempt.
 #   4. If libabigail (abidw/abidiff) is installed, runs deep AST/DWARF-level ABI verification.
+#   5. Every T2 module frozen baseline (cmake/abi_t2/<module>_frozen_symbols.txt)
+#      must be exactly satisfied by that module's shared library (libcsilk-<module>.so):
+#      no frozen symbol may be missing, and no exported symbol outside the baseline
+#      may appear (bidirectional, per-module).
 #
 # Usage:
 #   scripts/check_abi_compatibility.sh [path/to/libcsilk.so]
@@ -203,6 +207,59 @@ for s in baseline:
         exit 1
     fi
     echo "  ✔ Public header declaration check passed (100% of baseline symbols declared in include/)."
+fi
+
+# 2e. Per-module T2 frozen baselines (cmake/abi_t2/): each must be exactly
+#     satisfied by its module's shared library — a frozen symbol that vanished
+#     from the .so, or an exported symbol outside the frozen set, both fail.
+#     This is the baseline-file-integrity complement to check_tier_gates.sh
+#     --t2-frozen-check (which measures the built archive directly).
+T2_DIR="cmake/abi_t2"
+if [[ -d "$T2_DIR" ]]; then
+    for frozen_file in "$T2_DIR"/*_frozen_symbols.txt; do
+        [[ -e "$frozen_file" ]] || continue
+        module="$(basename "$frozen_file" _frozen_symbols.txt)"
+        mod_so="$LIB_DIR/libcsilk-${module}.so"
+        if [[ ! -e "$mod_so" ]]; then
+            # Absent only in a Core-Only build (no T2 shared libs at all);
+            # fail-closed if the build directory is a Stable one (missing lib = regression).
+            if ls "$LIB_DIR"/libcsilk-mq.so >/dev/null 2>&1; then
+                echo "❌ ABI Gate Failure: $mod_so not found in a build that contains other T2 module libraries." >&2
+                exit 1
+            fi
+            echo "  ℹ Skipping $module: $mod_so not present (Core-Only build)."
+            continue
+        fi
+        MOD_FROZEN_TMP=$(mktemp)
+        MOD_ACTUAL_TMP=$(mktemp)
+        grep -v '^#' "$frozen_file" | grep -v '^[[:space:]]*$' | sort -u > "$MOD_FROZEN_TMP"
+        if [[ "$OSTYPE" == "darwin"* ]]; then
+            nm -gU "$mod_so" | grep -E "^0.* [TtDd] " | awk '{print $NF}' | sed 's/^_//' | sort -u > "$MOD_ACTUAL_TMP"
+        else
+            # Include data symbols (D/d), not just code (T): T2 frozen baselines
+            # generated from static archives legitimately include non-function
+            # global symbols (e.g. driver vtable instances exported for driver
+            # registration).
+            nm -D --defined-only "$mod_so" | grep -E "^0.* [TtDd] " | awk '{print $3}' | sort -u > "$MOD_ACTUAL_TMP"
+        fi
+        MOD_MISSING=$(comm -23 "$MOD_FROZEN_TMP" "$MOD_ACTUAL_TMP" || true)
+        if [[ -n "$MOD_MISSING" ]]; then
+            echo "❌ ABI Gate Failure: T2 module '$module' frozen baseline symbol(s) missing from $(basename "$mod_so"):" >&2
+            echo "$MOD_MISSING" >&2
+            rm -f "$MOD_FROZEN_TMP" "$MOD_ACTUAL_TMP"
+            exit 1
+        fi
+        MOD_DRIFT=$(comm -13 "$MOD_FROZEN_TMP" "$MOD_ACTUAL_TMP" | grep "^csilk_" || true)
+        if [[ -n "$MOD_DRIFT" ]]; then
+            echo "❌ ABI Gate Failure: T2 module '$module' exports symbol(s) not in its frozen baseline ($(basename "$frozen_file")):" >&2
+            echo "$MOD_DRIFT" >&2
+            echo "   Regenerate with: $SCRIPT_DIR/check_tier_gates.sh --update-t2-baseline --build-dir <stable-build> and commit the diff." >&2
+            rm -f "$MOD_FROZEN_TMP" "$MOD_ACTUAL_TMP"
+            exit 1
+        fi
+        rm -f "$MOD_FROZEN_TMP" "$MOD_ACTUAL_TMP"
+        echo "  ✔ T2 frozen baseline check passed: $module ($(wc -l < "$frozen_file" | tr -d ' ') symbols)"
+    done
 fi
 
 # 3. Optional deep AST-level diff if libabigail is installed
