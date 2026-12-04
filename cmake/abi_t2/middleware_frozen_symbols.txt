@@ -1,0 +1,49 @@
+# Frozen exported-symbol baseline for the middleware T2 module (SOVERSION 4 convergence).
+# Source: nm -g on build/libcsilk-middleware.a (CMake target csilk_middleware).
+# Any NEW csilk_* exported symbol not in this list fails check_tier_gates.sh --t2-frozen-check.
+# To regenerate after an intentional API addition, run the gate with --update-t2-baseline and commit the diff.
+#
+csilk_auth_middleware
+csilk_circuit_breaker_free
+csilk_circuit_breaker_get_state
+csilk_circuit_breaker_middleware
+csilk_circuit_breaker_new
+csilk_circuit_breaker_record_failure
+csilk_circuit_breaker_record_success
+csilk_csrf_generate_token
+csilk_csrf_middleware
+csilk_csrf_middleware_ext
+csilk_rate_limiter_middleware
+csilk_rate_limit_get_saturation_policy
+csilk_rate_limit_keyed
+csilk_rate_limit_middleware
+csilk_rate_limit_set_saturation_policy
+csilk_session_destroy
+csilk_session_get
+csilk_session_get_ex
+csilk_session_get_id
+csilk_session_init
+csilk_session_init_server
+csilk_session_set
+csilk_session_set_bind_client
+csilk_session_set_ex
+csilk_session_set_len
+csilk_session_set_max
+csilk_session_start
+csilk_session_store_del
+csilk_session_store_destroy
+csilk_session_store_get
+csilk_session_store_new_local
+csilk_session_store_new_mq
+csilk_session_store_new_redis
+csilk_session_store_set
+csilk_sliding_limiter_free
+csilk_sliding_limiter_new
+csilk_sliding_rate_limit_middleware
+csilk_waf_filter_add_ip_rule
+csilk_waf_filter_block_ip
+csilk_waf_filter_block_pattern
+csilk_waf_filter_free
+csilk_waf_filter_inspect
+csilk_waf_filter_new
+csilk_waf_middleware

@@ -1,0 +1,32 @@
+# Frozen exported-symbol baseline for the observability T2 module (SOVERSION 4 convergence).
+# Source: nm -g on build/libcsilk-observability.a (CMake target csilk_observability).
+# Any NEW csilk_* exported symbol not in this list fails check_tier_gates.sh --t2-frozen-check.
+# To regenerate after an intentional API addition, run the gate with --update-t2-baseline and commit the diff.
+#
+csilk_admin_serve
+csilk_admin_serve_secure
+csilk_ctx_get_span_id
+csilk_ctx_get_trace_id
+csilk_flamegraph_is_running
+csilk_flamegraph_start
+csilk_flamegraph_start_async
+csilk_flamegraph_stop
+csilk_otlp_apm_spans_handler
+csilk_otlp_apm_ui_handler
+csilk_otlp_exporter_export_grpc
+csilk_otlp_exporter_free
+csilk_otlp_exporter_new
+csilk_otlp_exporter_record_span
+csilk_otlp_exporter_set_flush_cb
+csilk_otlp_exporter_start
+csilk_otlp_exporter_stop
+csilk_otlp_get_current_trace_context
+csilk_otlp_pop_trace_context
+csilk_otlp_push_trace_context
+csilk_otlp_serve_apm_ui
+csilk_otlp_tracer_end_span
+csilk_otlp_tracer_set_buffer_size
+csilk_otlp_tracer_set_sample_rate
+csilk_otlp_tracer_start_span
+csilk_otlp_tracer_start_span_ctx
+csilk_trace_middleware
