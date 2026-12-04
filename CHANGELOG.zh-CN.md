@@ -10,12 +10,15 @@
 ### 变更 — Web Core 收敛与模块治理
 
 - **下线 `contrib/csv` 并强制 `contrib/` 生命周期元数据**：移除已退役的 `csv` 子包，在 `scripts/check_tier_gates.sh` 新增 `csilk-contrib-meta`（`Owner` / `Tier` / `Review-By`）门禁，并在 `cmake/modules.manifest` 棘轮式收紧 T2 模块的 `test_ratio_floor`。
+- **T2 模块 API 冻结（SOVERSION 4 收敛）**：在 `cmake/abi_t2/{db,mq,observability,middleware,openapi}_frozen_symbols.txt` 中为每个 T2 模块记录逐符号冻结基线，并在 `scripts/check_tier_gates.sh` 新增 `--t2-frozen-check` / `--update-t2-baseline` 门禁（已接入 CI lint 任务），使 T2 模块的 `csilk_*` 符号集在现有 `api_budget` 上限之外再受逐符号冻结约束，任何新增导出符号必须显式重新生成基线并随 PR 评审。
+- **contrib 分层生命周期政策定稿**：在 `CONTRIBUTING.md` 新增 "Contrib Package Lifecycle" 章节，明确各 tier（Active/Maintenance/Experimental/Deprecated）的 API 演进政策；已移除废弃的 `contrib/python` 包（顶层 `python/` ctypes 绑定仍为推荐路径）。
 - **拆出 `csilk_middleware` T2 模块（`CSILK_ENABLE_MIDDLEWARE`）**：将 `session`、`session_store`、`ratelimit`、`waf`、`csrf`、`auth`、`circuit_breaker` 移出 Web Core 至 `src/modules/middleware/` 与 `include/csilk/middleware/{middleware,session_store}.h`，T1 Core 导出符号数由 **505** 降至 **457**。
 - **拆出 `csilk_openapi` T2 模块（`CSILK_ENABLE_OPENAPI`）**：将 OpenAPI 3.0 文档生成与 Swagger UI 服务移出 Web Core 至 `src/modules/openapi/` 与 `include/csilk/openapi/openapi.h`，并通过 `include/csilk/core/plugin_spi.h` 中的 `CSILK_CAP_OPENAPI_OPS` 能力 SPI 解除与 `router_internal.h` 的耦合。
 - **OTLP 头文件与 API 收敛**：将 OTLP 追踪声明从 `include/csilk/core/middleware.h` 移至 `include/csilk/observability/otlp_trace.h`，并将 `csilk_otlp_exporter_export_json` / `csilk_otlp_export_span_json` 转为内部符号（`observability` 导出符号 **29** -> **27**）。
 - **数据库驱动收敛（`contrib/db-drivers`）**：`csilk_db` 仅保留 SQLite3 与 PostgreSQL 内置驱动，将 MySQL、Redis、MongoDB 迁出至独立扩展包 `contrib/db-drivers/`（`csilk/drivers/db_extra.h`），并新增不透明预编译语句 SPI（`csilk_stmt_alloc`、`csilk_stmt_get_handle`、`csilk_stmt_free`）。
 - **异步分组提交 WAL 公开 SPI**：通过 `include/csilk/messaging/wal.h` 中的 `CSILK_CAP_WAL_ASYNC_OPS` 能力 SPI 正式暴露异步 WAL 与 FNV-1a 校验辅助接口。
 - **SOVERSION 4 ABI 基线与上限收紧**：刷新 `cmake/abi_baseline_symbols.txt`（**613** -> **611** 个符号），并将 `MAX_CORE_ABI_SYMBOLS` 由 **510** 收紧至 **460**、`MAX_ABI_SYMBOLS` 由 **620** 收紧至 **613**。
+- **请求上下文编译单元拆分**：将 TLS body 分级池与请求/响应 body 所有权辅助函数从 `src/http/ctx/context.c`（949 -> 569 行）拆出至新增的 `src/http/ctx/ctx_body.c`，为 T1 960 行结构预算留出余量，无公开符号变化。
 
 ## [1.5.0] - 2026-12-02
 
