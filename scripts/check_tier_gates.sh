@@ -31,6 +31,15 @@
 #                              --build-dir pointing at a Stable build (libcsilk-<short>.a).
 #   --update-t2-baseline       Regenerate cmake/abi_t2/<short>_frozen_symbols.txt from
 #                              the current build output and exit (commit the diff after).
+#
+# Fail-closed semantics for the T2 frozen gate: --t2-frozen-check and
+# --update-t2-baseline both REQUIRE --build-dir to point at a CSILK_BUILD_STABLE=ON
+# build whose csilk_link_graph.txt lists the T2 module archives (libcsilk-<short>.a).
+# If the given build directory is a Core-Only build (no T2 archives) or the
+# archives are missing, the gate FAILS rather than skipping the check — this is
+# intentional, consistent with the project's fail-closed policy for optional
+# runtimes: a gate that silently passes because it cannot measure anything would
+# give false confidence. Use a full Stable build directory for both flags.
 #   -h, --help                 Show this help
 
 set -euo pipefail
