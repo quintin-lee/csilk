@@ -109,11 +109,11 @@ Evidence: `csilk_cipher_driver_t` VFT + `csilk_server_set_cipher_driver` /
   `csilk_ctx_set_cipher_driver` (−3 exports). Embedding users lose BearSSL/HSM
   pluggability — this is a product decision, owner to confirm at sv5 planning.
 
-### C5 — remove `CSILK_BUILD_FULL` alias handling
+### C5 — remove `CSILK_BUILD_FULL` alias handling (DONE at SOVERSION 4)
 
-CMake already emits `DEPRECATION`; after the 1.5.x changelog documents the
-migration, delete the `if(DEFINED CSILK_BUILD_FULL)` block in
-`cmake/options.cmake`.
+Deleted the `if(DEFINED CSILK_BUILD_FULL)` block from `cmake/options.cmake`.
+This is a build-system-only change: no ABI impact, no exported-symbol change.
+Use `CSILK_BUILD_STABLE=ON` directly instead.
 
 ## 4. Budget targets (manifest, tightened in step 4)
 

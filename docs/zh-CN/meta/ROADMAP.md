@@ -18,7 +18,7 @@
 | 构建布局 | 4 层 Web Core（`base`、`runtime`、`http`、`app`）+ 3 个主仓可选模块（另有 10 个独立包位于 `contrib/`） |
 | 模块单源清单 | `cmake/modules.manifest`（由 `cmake/manifest.cmake` 解析） |
 | 默认构建 | `CSILK_BUILD_STABLE=OFF` — 仅 T1 Web Core，对 `sqlite3` / `libcurl` 零依赖 |
-| Stable 分级 | `CSILK_BUILD_STABLE=ON` 启用全部 3 个 T2 `supported` 模块（`db`、`mq`、`observability`）（保留 `CSILK_BUILD_FULL` 弃用别名） |
+| Stable 分级 | `CSILK_BUILD_STABLE=ON` 启用全部 3 个 T2 `supported` 模块（`db`、`mq`、`observability`）（`CSILK_BUILD_FULL` 别名已在 SOVERSION 4 收敛期移除） |
 | 测试 | Core-Only + Stable + `contrib/` 9 包 CI 矩阵（`ctest` 100% 通过；由 `scripts/check_tier_gates.sh` 分层校验） |
 | ABI | SOVERSION 4，613 个稳定导出符号 + 1 个 `TEST_OOM` 变体钩子（见 [公开符号审查](ABI_SYMBOL_REVIEW.md)） |
 | 实现纪律 | 运行时缺失时 fail-closed（`ENOTSUP`）；无模拟 stub |
@@ -70,7 +70,7 @@ MQ/Raft 6k）数倍于 HTTP/1.1 核心（2.9k），且部分模块测试覆盖�
 ### 阶段 1 — 定义模块分级契约（核心决策）✅ 已完成
 
 - [x] 将模块划分为三级：**T1 Core**（`core`，始终构建、ABI 锁定）、**T2 Supported**（`supported`，进入 Stable、需真实测试）、**T3 Experimental**（`experimental`，HTTP/3、WASM — 显式启用，不纳入 Stable 与 ABI 承诺）。
-- [x] 解决 `CSILK_BUILD_FULL` 语义不一致：重命名为 `CSILK_BUILD_STABLE`（保留弃用兼容别名）并新增 `CSILK_BUILD_EXPERIMENTAL`，CI 扩为三变体（`core-minimal`、`stable`、`experimental`）。
+- [x] 解决 `CSILK_BUILD_FULL` 语义不一致：重命名为 `CSILK_BUILD_STABLE`；弃用兼容别名已移除（SOVERSION 4 收敛期）。CI 运行 `core-minimal` + `stable` 两变体。
 - [x] 在 `cmake/modules.manifest` 中记录每个模块的 tier，并由 `check_module_manifest.sh` 强制校验。
 - [x] 为 manifest 增加四个策略阈值列——`ext_runtime`、`api_budget`、`coupling_max`、`test_ratio_floor`——并由 `check_tier_gates.sh` 强制校验（实测值与预算比对，含漂移检测）。这使模块治理从人工审查转为量化门禁，并确认 AI/observability 的 include 循环已消除（`ai` 与 `observability` 的耦合度均为 0）。
 

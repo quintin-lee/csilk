@@ -145,7 +145,7 @@ change. Add/remove a module by editing the manifest first, then run
 
 Optional-module options in `cmake/options.cmake`: `CSILK_ENABLE_DB`, `CSILK_ENABLE_MQ`,
 `CSILK_ENABLE_OBSERVABILITY`, `CSILK_ENABLE_MIDDLEWARE`, `CSILK_ENABLE_OPENAPI`.
-`CSILK_BUILD_FULL` is a deprecated alias for `CSILK_BUILD_STABLE`.
+`CSILK_BUILD_FULL` was removed at SOVERSION 4 convergence; use `CSILK_BUILD_STABLE=ON` directly.
 
 ### Key directories
 

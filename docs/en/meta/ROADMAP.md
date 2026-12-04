@@ -18,7 +18,7 @@ by `scripts/check_version_sync.sh` and `scripts/check_module_manifest.sh`.
 | Build layout | 4 layered Web Core libraries (`base`, `runtime`, `http`, `app`) + 3 in-repo optional modules (+ 10 standalone packages under `contrib/`) |
 | Module single source of truth | `cmake/modules.manifest` (parsed by `cmake/manifest.cmake`) |
 | Default build | `CSILK_BUILD_STABLE=OFF` — T1 Web Core only, zero `sqlite3` / `libcurl` linkage |
-| Stable tier | `CSILK_BUILD_STABLE=ON` enables all 3 T2 `supported` modules (`db`, `mq`, `observability`) (`CSILK_BUILD_FULL` retained as deprecated alias) |
+| Stable tier | `CSILK_BUILD_STABLE=ON` enables all 3 T2 `supported` modules (`db`, `mq`, `observability`) (`CSILK_BUILD_FULL` alias removed at SOVERSION 4 convergence) |
 | Tests | Core-Only + Stable + `contrib/` 9-package CI matrix (`ctest`, 100% pass; enforced per tier via `scripts/check_tier_gates.sh`) |
 | ABI | SOVERSION 4, 613 stable exported symbols + 1 `TEST_OOM` variant hook (see [Public Symbol Review](ABI_SYMBOL_REVIEW.md)) |
 | Implementation policy | fail-closed (`ENOTSUP`) on missing runtimes; no simulated stubs |
@@ -71,7 +71,7 @@ than the HTTP/1.1 core (2.9k), and several modules have very thin test coverage.
 ### Phase 1 — Define a tiered module contract (core decision) ✅ Done
 
 - [x] Split the modules into three declared tiers: **T1 Core** (`core`, always built, ABI-locked), **T2 Supported** (`supported`, in Stable, real tests required), **T3 Experimental** (`experimental`, HTTP/3 & WASM — opt-in, excluded from Stable and ABI promise).
-- [x] Resolve the `CSILK_BUILD_FULL` semantic mismatch: renamed to `CSILK_BUILD_STABLE` (with deprecated compat alias) + added `CSILK_BUILD_EXPERIMENTAL`, expanding CI to 3 variants (`core-minimal`, `stable`, `experimental`).
+- [x] Resolve the `CSILK_BUILD_FULL` semantic mismatch: renamed to `CSILK_BUILD_STABLE`; deprecated alias removed (SOVERSION 4 convergence). CI runs `core-minimal` + `stable` variants.
 - [x] Record the tier for each module in `cmake/modules.manifest` and enforce it in `check_module_manifest.sh`.
 - [x] Extend the manifest with four policy-threshold columns — `ext_runtime`, `api_budget`, `coupling_max`, `test_ratio_floor` — and enforce them in `check_tier_gates.sh` (actual vs. budget, with drift detection). This turns module governance from manual review into quantified gates and confirms the AI/observability include cycle is closed (`ai` and `observability` both measure 0 coupling).
 

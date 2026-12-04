@@ -57,13 +57,6 @@ option(CSILK_DEPRECATE_CTX_TYPES "Enable compiler deprecation warnings for direc
 # for all T2 supported modules.
 option(CSILK_BUILD_STABLE "Enable all T2 supported optional domain modules (DB, MQ, Observability)" OFF)
 
-if(DEFINED CSILK_BUILD_FULL)
-    message(DEPRECATION "CSILK_BUILD_FULL is deprecated; use CSILK_BUILD_STABLE instead.")
-    if(CSILK_BUILD_FULL AND NOT CSILK_BUILD_STABLE)
-        set(CSILK_BUILD_STABLE ON CACHE BOOL "Enable all T2 supported optional domain modules (deprecated CSILK_BUILD_FULL alias)" FORCE)
-    endif()
-endif()
-
 option(CSILK_ENABLE_DB            "Build database drivers, migrations, and connection pools (requires SQLite3)" ${CSILK_BUILD_STABLE})
 option(CSILK_ENABLE_MQ            "Build message queue, PubSub, and WAL" ${CSILK_BUILD_STABLE})
 option(CSILK_ENABLE_OBSERVABILITY "Build OTLP tracing, CPU flamegraph profiler, and Admin/APM dashboard" ${CSILK_BUILD_STABLE})

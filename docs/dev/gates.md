@@ -197,9 +197,8 @@ in a major release cycle, then regenerate `cmake/abi_baseline_symbols.txt` +
 - **`csilk_sha1_*` (3 exports):** already documented as weak/legacy in
   `include/csilk/core/primitives/hash.h`; retained for RFC 6455 WebSocket key and
   TOTP-SHA1. Do not mark `@deprecated` — note it in the SOVERSION 5 changelog only.
-- **`CSILK_BUILD_FULL`:** already emits a CMake `DEPRECATION` message forwarding to
-  `CSILK_BUILD_STABLE`; remove the alias handling after the last release documenting
-  the migration.
+- **`CSILK_BUILD_FULL`:** removed at SOVERSION 4 convergence; use
+  `CSILK_BUILD_STABLE=ON` directly. No compatibility shim remains.
 
 ### Major-only consolidation candidates (design before removing)
 
