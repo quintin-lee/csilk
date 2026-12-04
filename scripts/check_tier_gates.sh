@@ -686,7 +686,11 @@ if t2_frozen_check:
             fail(f"T2 module '{short}' exports {len(new_syms)} symbol(s) not in "
                  f"{frozen_path.name}: {', '.join(new_syms)} "
                  f"(intentional? regenerate with --update-t2-baseline and commit the diff)")
-        mark = "✔" if not new_syms else "✖"
+        if removed_syms:
+            fail(f"T2 module '{short}' has {len(removed_syms)} frozen symbol(s) no longer "
+                 f"exported: {', '.join(removed_syms)} "
+                 f"(intentional removal? regenerate with --update-t2-baseline and commit the diff)")
+        mark = "✔" if not (new_syms or removed_syms) else "✖"
         detail = ", ".join(removed_syms) if removed_syms else "none"
         print(f"  {mark} T2 {short:14s} frozen symbols: {len(frozen)} (actual {len(actual)}; removed-but-still-listed: {detail})")
 
