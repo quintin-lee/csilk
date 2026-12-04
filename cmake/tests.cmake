@@ -302,6 +302,7 @@ if(CSILK_ENABLE_MQ)
       test_mq_wal
       test_mq_wal_write
       test_mq_concurrent
+      test_mq_async
   )
 endif()
 
