@@ -25,6 +25,12 @@
 #   --max-t2-c-lines N         Max lines for any single T2 supported .c file (default: 1100)
 #   --max-abi-symbols N        Max frozen ABI baseline exported symbols (default: 615)
 #   --max-core-abi-symbols N   Max T1 Web Core exported symbols (default: 461)
+#   --t2-frozen-check          Run the T2 frozen-symbol gate: every csilk_* symbol a T2
+#                              module archive exports must already appear in
+#                              cmake/abi_t2/<short>_frozen_symbols.txt. Requires
+#                              --build-dir pointing at a Stable build (libcsilk-<short>.a).
+#   --update-t2-baseline       Regenerate cmake/abi_t2/<short>_frozen_symbols.txt from
+#                              the current build output and exit (commit the diff after).
 #   -h, --help                 Show this help
 
 set -euo pipefail
@@ -47,9 +53,11 @@ MAX_CORE_ABI_SYMBOLS=461
 BUILD_DIR=""
 COVERAGE_XML=""
 EXCLUDE_LIVE_DB=0
+T2_FROZEN_CHECK=0
+UPDATE_T2_BASELINE=0
 
 usage() {
-    sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while (( $# > 0 )); do
@@ -67,6 +75,8 @@ while (( $# > 0 )); do
         --max-t2-c-lines) MAX_T2_C_LINES="${2:?}"; shift 2 ;;
         --max-abi-symbols) MAX_ABI_SYMBOLS="${2:?}"; shift 2 ;;
         --max-core-abi-symbols) MAX_CORE_ABI_SYMBOLS="${2:?}"; shift 2 ;;
+        --t2-frozen-check) T2_FROZEN_CHECK=1; shift ;;
+        --update-t2-baseline) UPDATE_T2_BASELINE=1; shift ;;
         --exclude-live-db-drivers) EXCLUDE_LIVE_DB=1; shift ;;
         -h|--help)      usage; exit 0 ;;
         *)
@@ -77,7 +87,12 @@ while (( $# > 0 )); do
     esac
 done
 
-exec python3 - "$ROOT" "$MIN_T2_TESTS" "$MIN_GLOBAL" "$MIN_CORE" "$MIN_T2_COV" "$COVERAGE_XML" "$EXCLUDE_LIVE_DB" "$MAX_SYS_IO_LINES" "$MAX_SYS_IO_INLINE" "$MAX_DB_C_LINES" "$BUILD_DIR" "$MAX_CORE_C_LINES" "$MAX_T2_C_LINES" "$MAX_ABI_SYMBOLS" "$MAX_CORE_ABI_SYMBOLS" <<'PYEOF'
+if [ "$UPDATE_T2_BASELINE" -eq 1 ] && [ -z "$BUILD_DIR" ]; then
+    echo "❌ --update-t2-baseline requires --build-dir (a Stable build with libcsilk-<module>.a)" >&2
+    exit 2
+fi
+
+exec python3 - "$ROOT" "$MIN_T2_TESTS" "$MIN_GLOBAL" "$MIN_CORE" "$MIN_T2_COV" "$COVERAGE_XML" "$EXCLUDE_LIVE_DB" "$MAX_SYS_IO_LINES" "$MAX_SYS_IO_INLINE" "$MAX_DB_C_LINES" "$BUILD_DIR" "$MAX_CORE_C_LINES" "$MAX_T2_C_LINES" "$MAX_ABI_SYMBOLS" "$MAX_CORE_ABI_SYMBOLS" "$T2_FROZEN_CHECK" "$UPDATE_T2_BASELINE" <<'PYEOF'
 import glob
 import os
 import pathlib
@@ -102,6 +117,8 @@ max_core_c_lines = int(sys.argv[12])
 max_t2_c_lines = int(sys.argv[13])
 max_abi_symbols = int(sys.argv[14])
 max_core_abi_symbols = int(sys.argv[15])
+t2_frozen_check = int(sys.argv[16]) != 0
+update_t2_baseline = int(sys.argv[17]) != 0
 
 manifest_path = root / "cmake/modules.manifest"
 tests_cmake = (root / "cmake/tests.cmake").read_text()
@@ -225,6 +242,7 @@ for sym in baseline_symbols:
 core_prefix_count = len(baseline_symbols) - sum(prefix_counts.values())
 
 nm_counts = {}
+nm_defined = {}
 core_nm_defined = set()
 core_layer_nm_counts = {}
 if build_dir:
@@ -247,13 +265,16 @@ if build_dir:
                     if len(parts) < 2:
                         continue
                     kind, sym = parts[-2], parts[-1]
-                    if kind not in ("U", "w", "v") and sym in baseline_symbols:
+                    if kind not in ("U", "w", "v"):
                         defined.add(sym)
+                # defined = all defined global symbols; nm_counts only counts baseline ones
+                baseline_defined = defined & baseline_symbols
                 if tier == "core":
-                    core_nm_defined.update(defined)
-                    core_layer_nm_counts[short_name] = len(defined)
+                    core_nm_defined.update(baseline_defined)
+                    core_layer_nm_counts[short_name] = len(baseline_defined)
                 else:
-                    nm_counts[short_name] = len(defined)
+                    nm_counts[short_name] = len(baseline_defined)
+                    nm_defined[short_name] = defined
 
 if core_layer_nm_counts:
     core_api = len(core_nm_defined)
@@ -604,6 +625,61 @@ if contrib_root.is_dir():
         print(f"  {mark} contrib/{name:12s} tier={tier or '?':13s} owner={owner or '?'} review-by={review or '?'}")
         for prob in problems:
             fail(f"contrib/{name}: {prob}")
+
+# T2 frozen-symbol gate (SOVERSION 4 convergence ratchet).
+# Every csilk_* symbol a T2 module archive defines must already appear in
+# cmake/abi_t2/<short>_frozen_symbols.txt. New symbols fail unless the baseline
+# is deliberately regenerated via --update-t2-baseline and committed.
+t2_frozen_root = root / "cmake" / "abi_t2"
+if update_t2_baseline:
+    print("\n🔍 Regenerating T2 frozen-symbol baselines from build output ...")
+    if not nm_defined:
+        fail("--update-t2-baseline needs a usable --build-dir (no module archives found via csilk_link_graph.txt)")
+    for m in modules:
+        if m["tier"] != "supported":
+            continue
+        short = m["short"]
+        out_path = t2_frozen_root / f"{short}_frozen_symbols.txt"
+        symbols = sorted(s for s in nm_defined.get(short, set()) if s.startswith("csilk_"))
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with out_path.open("w") as fh:
+            fh.write(f"# Frozen exported-symbol baseline for the {short} T2 module (SOVERSION 4 convergence).\n")
+            fh.write(f"# Source: nm -g on build/libcsilk-{short}.a (CMake target csilk_{short}).\n")
+            fh.write("# Any NEW csilk_* exported symbol not in this list fails check_tier_gates.sh --t2-frozen-check.\n")
+            fh.write("# To regenerate after an intentional API addition, run the gate with --update-t2-baseline and commit the diff.\n")
+            fh.write("#\n")
+            for sym in symbols:
+                fh.write(f"{sym}\n")
+        print(f"  ✔ Wrote {out_path.relative_to(root)} ({len(symbols)} symbols)")
+    sys.exit(1 if failures else 0)
+
+if t2_frozen_check:
+    print("\n🔍 Checking T2 frozen-symbol baselines (cmake/abi_t2/) ...")
+    if not nm_defined:
+        fail("--t2-frozen-check needs a usable --build-dir (no module archives found via csilk_link_graph.txt)")
+    for m in modules:
+        if m["tier"] != "supported":
+            continue
+        short = m["short"]
+        frozen_path = t2_frozen_root / f"{short}_frozen_symbols.txt"
+        if not frozen_path.is_file():
+            fail(f"T2 module '{short}': missing frozen baseline {frozen_path.relative_to(root)}")
+            continue
+        frozen = set()
+        for raw in frozen_path.read_text(errors="ignore").splitlines():
+            sym = raw.strip()
+            if sym and not sym.startswith("#"):
+                frozen.add(sym)
+        actual = {s for s in nm_defined.get(short, set()) if s.startswith("csilk_")}
+        new_syms = sorted(actual - frozen)
+        removed_syms = sorted(frozen - actual)
+        if new_syms:
+            fail(f"T2 module '{short}' exports {len(new_syms)} symbol(s) not in "
+                 f"{frozen_path.name}: {', '.join(new_syms)} "
+                 f"(intentional? regenerate with --update-t2-baseline and commit the diff)")
+        mark = "✔" if not new_syms else "✖"
+        detail = ", ".join(removed_syms) if removed_syms else "none"
+        print(f"  {mark} T2 {short:14s} frozen symbols: {len(frozen)} (actual {len(actual)}; removed-but-still-listed: {detail})")
 
 # 4. Optional Cobertura XML coverage gate
 if coverage_xml:
