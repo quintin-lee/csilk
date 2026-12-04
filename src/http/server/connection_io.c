@@ -103,8 +103,7 @@ on_new_connection(csilk_io_stream_t* server_stream, int status)
         return;
     }
 
-    extern csilk_client_t* pool_get(worker_pool_t * wp);
-    csilk_client_t*        client = pool_get(wp);
+    csilk_client_t* client = pool_get(wp);
     if (!client) {
         _csilk_server_release_connection(server);
         reject_connection(server_stream);
@@ -117,7 +116,6 @@ on_new_connection(csilk_io_stream_t* server_stream, int status)
     if (r < 0) {
         CSILK_LOG_E("Connection: csilk_io_tcp_init error: %s", csilk_io_strerror(r));
         _csilk_server_release_connection(server);
-        extern void pool_put(worker_pool_t * wp, csilk_client_t * client);
         pool_put(wp, client);
         return;
     }
@@ -126,7 +124,6 @@ on_new_connection(csilk_io_stream_t* server_stream, int status)
     _csilk_ctx_init(&client->ctx, server, client);
     client->ctx.arena = NULL; /* Lazy arena: deferred until request bytes arrive */
 
-    extern void client_list_add(csilk_server_t * server, csilk_client_t * client);
     client_list_add(server, client);
 
     if (csilk_io_accept(server_stream, (csilk_io_stream_t*)&client->handle) == 0) {
@@ -156,9 +153,7 @@ on_new_connection(csilk_io_stream_t* server_stream, int status)
         if (server->ssl_ctx) {
             CSILK_LOG_D("Connection: setting up TLS for connection: %p", (void*)client);
             _csilk_conn_set_state(client, CSILK_CONN_TLS);
-            extern int setup_client_tls(csilk_client_t * client);
             if (setup_client_tls(client) < 0) {
-                extern void on_close(csilk_io_handle_t * handle);
                 csilk_io_close((csilk_io_handle_t*)&client->handle, on_close);
                 return;
             }
@@ -182,7 +177,6 @@ on_new_connection(csilk_io_stream_t* server_stream, int status)
         if (r < 0) {
             CSILK_LOG_E("Connection: csilk_io_read_start error: %s", csilk_io_strerror(r));
             if (!csilk_io_is_closing((csilk_io_handle_t*)&client->handle)) {
-                extern void on_close(csilk_io_handle_t * handle);
                 csilk_io_close((csilk_io_handle_t*)&client->handle, on_close);
             }
         }
@@ -190,11 +184,9 @@ on_new_connection(csilk_io_stream_t* server_stream, int status)
         client_list_remove(server, client);
         _csilk_server_release_connection(server);
         if (client->ctx.arena) {
-            extern void pool_put_arena(worker_pool_t * wp, csilk_arena_t * arena);
             pool_put_arena(wp, client->ctx.arena);
             client->ctx.arena = NULL;
         }
-        extern void pool_put(worker_pool_t * wp, csilk_client_t * client);
         pool_put(wp, client);
     }
 }
@@ -245,7 +237,6 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
     if (!client || _csilk_conn_get_state(client) == CSILK_CONN_CLOSING ||
         _csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
         if (base) {
-            extern void pool_put_read_buf(worker_pool_t * wp, char* base, size_t size);
             pool_put_read_buf(NULL, base, buflen);
         }
         return;
@@ -261,12 +252,10 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
     }
     if (nread > 0) {
         if (!client->ctx.arena && wp) {
-            extern csilk_arena_t* pool_get_arena(worker_pool_t * wp);
             client->ctx.arena = pool_get_arena(wp);
         }
         if (client->ssl) {
             BIO_write(client->read_bio, base, (int)nread);
-            extern void process_tls_read(csilk_client_t * client);
             process_tls_read(client);
         } else if (client->ctx.is_websocket) {
             _csilk_conn_set_state(client, CSILK_CONN_STREAMING);
@@ -282,12 +271,10 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
             if (_csilk_ctx_register_pooled_read_buffer(&client->ctx, base, buflen) != 0) {
                 CSILK_LOG_E("Connection: failed to register read buffer, out of memory");
                 if (base) {
-                    extern void pool_put_read_buf(worker_pool_t * wp, char* base, size_t size);
                     pool_put_read_buf(wp, base, buflen);
                     base = NULL;
                 }
                 if (!csilk_io_is_closing((csilk_io_handle_t*)stream)) {
-                    extern void on_close(csilk_io_handle_t * handle);
                     csilk_io_close((csilk_io_handle_t*)stream, on_close);
                 }
                 _csilk_client_unref(client);
@@ -352,7 +339,6 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
                                 : "unknown reason");
 
                 if (!csilk_io_is_closing((csilk_io_handle_t*)stream)) {
-                    extern void on_close(csilk_io_handle_t * handle);
                     csilk_io_close((csilk_io_handle_t*)stream, on_close);
                 }
             }
@@ -363,7 +349,6 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
             CSILK_LOG_E("Connection: read error: %s", csilk_io_err_name((int)nread));
         }
         if (!csilk_io_is_closing((csilk_io_handle_t*)stream)) {
-            extern void on_close(csilk_io_handle_t * handle);
             csilk_io_close((csilk_io_handle_t*)stream, on_close);
         }
     }
@@ -373,7 +358,6 @@ on_read(csilk_io_stream_t* stream, ssize_t nread, const csilk_io_buf_t* buf)
     }
 
     if (base && !is_registered) {
-        extern void pool_put_read_buf(worker_pool_t * wp, char* base, size_t size);
         pool_put_read_buf(wp, base, buflen);
     }
 
