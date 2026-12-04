@@ -500,6 +500,12 @@ csilk_arena_strndup(csilk_arena_t* arena, const char* s, size_t n)
     if (!s) {
         return NULL;
     }
+    if (n == SIZE_MAX) {
+        /* n + 1 would wrap to 0; csilk_arena_alloc(0) returns a
+         * non-dereferenceable sentinel, which the copy below could not
+         * safely address. */
+        return NULL;
+    }
     char* news = csilk_arena_alloc(arena, n + 1);
     if (news) {
         memcpy(news, s, n);
