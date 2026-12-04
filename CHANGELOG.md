@@ -48,7 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Compatibility notes
 
 - Shared-library **`SOVERSION` remains `3`**; no baseline symbols were removed or modified (834 → **845** exported symbols via additive Plugin SPI entrypoints).
-- Modules marked with `CSILK_DEPRECATED` / `DeprecationWarning` (`ai`, `vector`, `mcp`, `workflow`, `raft`, `csv`, and `csilk_otlp_*_ai_trace`) remain supported in `v1.5.0` and are scheduled for out-of-tree extraction or removal in `v2.0` (`SOVERSION 4`).
+- Modules marked with `CSILK_DEPRECATED` / `DeprecationWarning` (`ai`, `vector`, `mcp`, `workflow`, `raft`, and `csilk_otlp_*_ai_trace`) remain supported in `v1.5.0`; `csv` and `contrib/python` were already removed in the subsequent SOVERSION 4 convergence cycle (see [Unreleased]), and the remaining maintenance-tier packages are scheduled for out-of-tree extraction or removal in `v2.0` (`SOVERSION 4`).
 
 ## [1.4.0] - 2026-11-29
 

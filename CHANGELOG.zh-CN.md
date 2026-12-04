@@ -48,7 +48,7 @@
 ### 兼容性说明
 
 - 共享库 **`SOVERSION` 保持 `3`**，未移除或破坏任何既有基线符号（仅新增 11 个公开插件 SPI 符号，基线由 834 增至 **845**）。
-- 已标注 `CSILK_DEPRECATED` / `DeprecationWarning` 的域（`ai`、`vector`、`mcp`、`workflow`、`raft`、`csv` 与 `csilk_otlp_*_ai_trace`）在 `v1.5.0` 中继续完整受支持，计划于 `v2.0`（`SOVERSION 4`）迁出至独立插件仓或退场。
+- 已标注 `CSILK_DEPRECATED` / `DeprecationWarning` 的域（`ai`、`vector`、`mcp`、`workflow`、`raft` 与 `csilk_otlp_*_ai_trace`）在 `v1.5.0` 中继续完整受支持；`csv` 与 `contrib/python` 已在此后的 SOVERSION 4 收敛周期中移除（见 [Unreleased]），其余 maintenance 层包计划于 `v2.0`（`SOVERSION 4`）迁出至独立插件仓或退场。
 
 ## [1.4.0] - 2026-11-29
 
