@@ -283,6 +283,13 @@ csilk_server_router_acquire(csilk_server_t* server, csilk_rcu_token_t* token)
     }
 
     if (token) {
+#ifndef NDEBUG
+        if (token->active) {
+            CSILK_LOG_E(
+                "RCU: csilk_server_router_acquire() called on a token already marked "
+                "active — possible missing csilk_server_router_release() before re-acquire");
+        }
+#endif
         token->slot = slot;
         token->epoch = epoch;
         token->active = 1;
@@ -294,7 +301,17 @@ csilk_server_router_acquire(csilk_server_t* server, csilk_rcu_token_t* token)
 void
 csilk_server_router_release(csilk_server_t* server, csilk_rcu_token_t* token)
 {
-    if (!token || !token->active || !token->slot) {
+    if (!token || !token->slot) {
+        return;
+    }
+    if (!token->active) {
+#ifndef NDEBUG
+        CSILK_LOG_E("RCU: csilk_server_router_release() called on a token that is not active "
+                    "— possible release without a matching acquire()");
+#endif
+        /* Still clear the slot to avoid leaving it stuck. */
+        token->slot = NULL;
+        token->epoch = 0;
         return;
     }
     (void)server;
