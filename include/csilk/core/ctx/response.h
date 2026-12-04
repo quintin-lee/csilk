@@ -351,7 +351,11 @@ void csilk_respond_conflict(csilk_ctx_t* c, int biz_code, const char* msg);     
  * and free them after serialization (or on the null-context path).  Passing
  * NULL for @p id emits the JSON-RPC "id omitted" form. */
 
-/** @brief Send a JSON-RPC 2.0 success frame: {"result": <result>, "id": <id>}. */
+/** @brief Send a JSON-RPC 2.0 success frame: {"result": <result>, "id": <id>}.
+ * @deprecated SOVERSION 5 — JSON-RPC is a protocol-domain concern, not generic
+ * HTTP. Prefer the `csilk_mcp_jsonrpc_*` helpers in contrib/mcp (or build the
+ * frame with `csilk_json_*` + `csilk_respond_ok`). Removed at the next major
+ * release; see the SOVERSION 5 removal list in docs/dev/gates.md. */
 void csilk_respond_jsonrpc_result(csilk_ctx_t* c, csilk_json_t* result, csilk_json_t* id);
 
 /** @brief Send a JSON-RPC 2.0 error frame: {"error": {"code", "message", "data"?}, "id"?}.
@@ -362,7 +366,8 @@ void csilk_respond_jsonrpc_result(csilk_ctx_t* c, csilk_json_t* result, csilk_js
  * @param error_data  Optional JSON data associated with the error (may be NULL).
  * @param id          The request id to echo back (may be NULL for notifications).
  * @param http_status HTTP status to send (0 → default 500).
- */
+ * @deprecated SOVERSION 5 — see csilk_respond_jsonrpc_result for the
+ * replacement path. */
 void csilk_respond_jsonrpc_error(csilk_ctx_t*  c,
                                  int           error_code,
                                  const char*   error_message,
