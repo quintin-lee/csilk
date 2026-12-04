@@ -442,6 +442,14 @@ if(CSILK_BUILD_SHARED)
   add_library(csilk_shared SHARED ${CSILK_MODULE_OBJECTS})
   set_target_properties(csilk_shared PROPERTIES OUTPUT_NAME "csilk")
   csilk_target_setup(csilk_shared PUBLIC SHARED)
+  # The monolithic csilk_shared target reuses module object libraries but is
+  # not itself part of the declared link graph, so its per-module static
+  # archives are not guaranteed to be built by `cmake --build build
+  # --target csilk_shared`. Depend csilk_shared on csilk_libs so gates that
+  # measure per-module archives (check_tier_gates.sh --t2-frozen-check /
+  # --update-t2-baseline) can run against a build that only produced the
+  # shared umbrella.
+  add_dependencies(csilk_shared csilk_libs)
   target_link_libraries(csilk_shared PRIVATE
       OpenSSL::SSL
       OpenSSL::Crypto
