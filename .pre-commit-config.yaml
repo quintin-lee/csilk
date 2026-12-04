@@ -1,0 +1,95 @@
+# .pre-commit-config.yaml — csilk pre-commit hooks.
+#
+# Install:  pre-commit install
+# Run all :  pre-commit run --all-files
+# Run one :  pre-commit run <hook-id>
+#
+# Notes:
+#   - "fast" hooks run on every commit (no build tree required).
+#   - "full" hooks require build_full/ and are best run in CI or before a push.
+#   - To skip slow hooks locally:  SKIP=check-tidy,check-abi,check-t2-frozen,check-layer-deps,check-web-core-zero-sqlite-curl git commit ...
+
+repos:
+  - repo: local
+    hooks:
+      # ---- Fast hooks (no build tree) ----
+      - id: check-docs-paths
+        name: docs path check (no stale src/ references)
+        entry: python3 scripts/check_docs_paths.py
+        language: system
+        pass_filenames: false
+        stages: [commit]
+
+      - id: check-mermaid
+        name: mermaid diagram validation (182 diagrams)
+        entry: python3 scripts/check_mermaid.py .
+        language: system
+        pass_filenames: false
+        stages: [commit]
+
+      - id: check-version-sync
+        name: version sync across 18 locations
+        entry: ./scripts/check_version_sync.sh
+        language: system
+        pass_filenames: false
+        stages: [commit]
+
+      - id: check-sync-primitives
+        name: no raw pthread_* / uv_* in src/
+        entry: bash ./scripts/check_sync_primitives.sh
+        language: system
+        pass_filenames: false
+        stages: [commit]
+
+      - id: check-module-manifest
+        name: cmake/modules.manifest single source of truth
+        entry: bash ./scripts/check_module_manifest.sh
+        language: system
+        pass_filenames: false
+        stages: [commit]
+
+      - id: check-format
+        name: clang-format check (dry-run)
+        entry: cmake --build build_full --target check-format
+        language: system
+        pass_filenames: false
+        stages: [commit]
+        require_serial: true
+
+      # ---- Full hooks (require build_full/, slower) ----
+      - id: check-tidy
+        name: clang-tidy (WarningsAsErrors)
+        entry: cmake --build build_full --target tidy
+        language: system
+        pass_filenames: false
+        stages: [commit]
+        require_serial: true
+
+      - id: check-layer-deps
+        name: module layer dependency graph (acyclic & declared)
+        entry: cmake --build build_full --target check-layer-deps
+        language: system
+        pass_filenames: false
+        stages: [commit]
+        require_serial: true
+
+      - id: check-abi-compatibility
+        name: SOVERSION 4 export baseline
+        entry: bash ./scripts/check_abi_compatibility.sh build_full/libcsilk.so
+        language: system
+        pass_filenames: false
+        stages: [commit]
+
+      - id: check-t2-frozen
+        name: T2 per-module frozen symbol baseline (bidirectional)
+        entry: bash ./scripts/check_tier_gates.sh --build-dir build_full --t2-frozen-check
+        language: system
+        pass_filenames: false
+        stages: [commit]
+
+      - id: check-web-core-zero-sqlite-curl
+        name: Web Core has zero SQLite3/libcurl linkage
+        entry: bash -c '! ldd build_core/libcsilk.so 2>/dev/null | grep -qiE "sqlite|curl"'
+        language: system
+        pass_filenames: false
+        stages: [commit]

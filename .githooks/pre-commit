@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# .githooks/pre-commit — csilk pre-commit hook.
+#
+# Runs the fast compliance checks before every commit.
+# To run the full suite (incl. build-dependent checks) manually:
+#   ./scripts/pre_commit_checks.sh --full
+#
+# Install (one-time):
+#   git config core.hooksPath .githooks
+#
+# Skip (one-off):
+#   SKIP=check-docs-paths,check-mermaid git commit -m "..."
+
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+# Respect SKIP env var (same convention as pre-commit framework)
+SKIP_LIST="${SKIP:-}"
+
+should_skip() {
+  local hook="$1"
+  [[ -z "$SKIP_LIST" ]] && return 1
+  # Check comma-separated or space-separated list
+  echo ",${SKIP_LIST}," | grep -qi ",${hook},"
+}
+
+run() {
+  local name="$1"; shift
+  if should_skip "$name"; then
+    echo "[pre-commit] ⏭️  $name (skipped via SKIP)"
+    return 0
+  fi
+  printf '[pre-commit] %s … ' "$name"
+  if "$@" >/tmp/precommit_${name// /_}.log 2>&1; then
+    echo "✅"
+    return 0
+  else
+    echo "❌"
+    echo "   → log tail:"
+    tail -5 "/tmp/precommit_${name// /_}.log" 2>/dev/null | sed 's/^/      /'
+    return 1
+  fi
+}
+
+cd "${REPO_DIR}" || exit 3
+
+FAIL=0
+
+run "docs path check"       python3 scripts/check_docs_paths.py                || FAIL=1
+run "mermaid diagrams"      python3 scripts/check_mermaid.py .                 || FAIL=1
+run "version sync"          ./scripts/check_version_sync.sh                    || FAIL=1
+run "sync primitives"       bash ./scripts/check_sync_primitives.sh            || FAIL=1
+run "module manifest"       bash ./scripts/check_module_manifest.sh            || FAIL=1
+run "clang-format"          cmake --build build_full --target check-format     || FAIL=1
+
+echo
+if [[ "$FAIL" -ne 0 ]]; then
+  echo "❌ Pre-commit hook FAILED. Fix the errors above before committing."
+  echo "    To run the full suite (incl. ABI/T2/layer-deps):"
+  echo "      ./scripts/pre_commit_checks.sh --full"
+  echo "    To skip a check one-off: SKIP=check-mermaid git commit -m '...'"
+  exit 1
+fi
+
+echo "✅ Pre-commit hook passed. You may commit."
+exit 0
