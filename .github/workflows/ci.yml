@@ -91,11 +91,26 @@ jobs:
 
     - name: Run unit tests
       run: |
-        if ! ctest --test-dir build -E test_integration --timeout 120 --output-on-failure; then
+        if ! ctest --test-dir build -E test_integration -LE performance --timeout 120 --output-on-failure; then
           if [ -f build/Testing/Temporary/LastTestsFailed.log ]; then
             while IFS=: read -r num name; do
               err_msg=$(grep -A 25 "Test: $name" build/Testing/Temporary/LastTest.log 2>/dev/null | grep -E "Assertion|assert|error|fail|SIG|fault" | head -n 3 | tr '\n' ' ')
               echo "::error title=Failed Test $num: $name::$name failed: ${err_msg:-check LastTest.log}"
+            done < build/Testing/Temporary/LastTestsFailed.log
+          fi
+          exit 1
+        fi
+      env:
+        ASAN_OPTIONS: detect_leaks=${{ runner.os == 'Linux' && '1' || '0' }}:symbolize=1:abort_on_error=1
+        LSAN_OPTIONS: suppressions=${{ github.workspace }}/cmake/.lsan-suppressions
+
+    - name: Run performance benchmarks
+      run: |
+        if ! ctest --test-dir build -L performance --timeout 300 --output-on-failure; then
+          if [ -f build/Testing/Temporary/LastTestsFailed.log ]; then
+            while IFS=: read -r num name; do
+              err_msg=$(grep -A 25 "Test: $name" build/Testing/Temporary/LastTest.log 2>/dev/null | grep -E "Assertion|assert|error|fail|SIG|fault" | head -n 3 | tr '\n' ' ')
+              echo "::error title=Failed Perf Test $num: $name::$name failed: ${err_msg:-check LastTest.log}"
             done < build/Testing/Temporary/LastTestsFailed.log
           fi
           exit 1
@@ -375,7 +390,13 @@ jobs:
       run: cmake --build build -j$(nproc)
 
     - name: Run unit tests
-      run: ctest --test-dir build -E test_integration --output-on-failure
+      run: ctest --test-dir build -E test_integration -LE performance --output-on-failure
+      env:
+        TSAN_OPTIONS: halt_on_error=1:print_suppressions=0:suppressions=${{ github.workspace }}/cmake/.tsan-suppressions
+        LSAN_OPTIONS: suppressions=${{ github.workspace }}/cmake/.lsan-suppressions
+
+    - name: Run performance benchmarks (TSAN)
+      run: ctest --test-dir build -L performance --timeout 300 --output-on-failure
       env:
         TSAN_OPTIONS: halt_on_error=1:print_suppressions=0:suppressions=${{ github.workspace }}/cmake/.tsan-suppressions
         LSAN_OPTIONS: suppressions=${{ github.workspace }}/cmake/.lsan-suppressions
@@ -614,7 +635,7 @@ jobs:
         fi
 
     - name: Run Core unit tests
-      run: ctest --test-dir build_core -E "test_integration|test_performance_model|test_logger_async_bench" --timeout 60 --output-on-failure
+      run: ctest --test-dir build_core -E "test_integration|test_performance_model|test_logger_async_bench" -LE performance --timeout 60 --output-on-failure
 
   contrib:
     name: Contrib Standalone Packages
