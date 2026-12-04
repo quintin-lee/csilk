@@ -96,7 +96,6 @@ function(csilk_target_setup TARGET VISIBILITY TYPE)
   endif()
 
   set_target_properties(${TARGET} PROPERTIES
-      PUBLIC_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/include/csilk.h"
       VERSION "${CSILK_VERSION}"
       SOVERSION "4"
       INTERFACE_COMPILE_FEATURES c_std_23

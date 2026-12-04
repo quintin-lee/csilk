@@ -152,7 +152,6 @@ csilk_db_pool_on_open
 csilk_db_pool_put
 csilk_db_pool_put_async
 csilk_db_pool_set_connection
-csilk_db_postgres_init
 csilk_db_query_async
 csilk_db_query_json
 csilk_db_query_json_async
@@ -428,8 +427,6 @@ csilk_respond_bad_request
 csilk_respond_conflict
 csilk_respond_fail
 csilk_respond_forbidden
-csilk_respond_jsonrpc_error
-csilk_respond_jsonrpc_result
 csilk_respond_not_found
 csilk_respond_ok
 csilk_respond_ok_ex

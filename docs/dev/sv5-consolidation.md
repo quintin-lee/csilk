@@ -45,7 +45,7 @@ The frozen T2 gate is bidirectional, so the order is mandatory:
   `tests/app/test_jsonrpc_frames.c` to the mcp helper (or a local JSON-RPC
   fixture in the test) so the behavior is still covered by tests even after
   removal.
-- Root shim `include/csilk.h` (one-line forward to `csilk/csilk.h`). Grep
+- Root shim `include/csilk/csilk.h` (one-line forward to `csilk/csilk.h`). Grep
   callers across `examples/` and `python/` first; the shim itself is kept
   available as an *internal* header only if the install package test still
   references it — verify `tests/cmake/test_package.cmake`.

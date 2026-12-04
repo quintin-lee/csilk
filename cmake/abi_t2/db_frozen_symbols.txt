@@ -10,8 +10,8 @@ csilk_db_exec_param_async
 csilk_db_exec_param_typed
 csilk_db_get_driver
 csilk_db_get_stats
-csilk_db_init
 csilk_db_in_transaction
+csilk_db_init
 csilk_db_is_nonblocking
 csilk_db_last_error
 csilk_db_pool_acquire

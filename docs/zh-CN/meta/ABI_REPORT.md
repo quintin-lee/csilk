@@ -80,7 +80,7 @@ src/modules/db/db_internal.h          — csilk_db_pool_s 驱动句柄与连接�
 
 ## SOVERSION 3 架构收敛更新
 
-- 将 Web Core 收敛为 4 个物理分层库（`csilk_base`、`csilk_runtime`、`csilk_http`、`csilk_app`），移除历史兼容目标别名与各模块的遗留转发头。仅保留根级伞头文件 `include/csilk.h`（转发至 `csilk/csilk.h`），供 `#include <csilk.h>` 用户与安装时的 `PUBLIC_HEADER` 使用。
+- 将 Web Core 收敛为 4 个物理分层库（`csilk_base`、`csilk_runtime`、`csilk_http`、`csilk_app`），移除历史兼容目标别名与各模块的遗留转发头。仅保留根级伞头文件 `include/csilk/csilk.h`（转发至 `csilk/csilk.h`），供 `#include <csilk.h>` 用户与安装时的 `PUBLIC_HEADER` 使用。
 - 将 CSV 解析与序列化拆分为独立可选模块 `csilk_csv`（`CSILK_ENABLE_CSV`）。
 - 通过 `obs_registry` 路由注册表（`_csilk_obs_register_route`）解除 `csilk_workflow` 对 `csilk_app` 的直接耦合。
 - 将服务端实例级子系统指针统一收敛为 `csilk_server_s` 键控扩展槽（`_csilk_server_get_ext` / `_set_ext` / `_ensure_ext`）。

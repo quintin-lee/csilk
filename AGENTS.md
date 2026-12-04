@@ -84,7 +84,7 @@ Types: feat ✨ · fix 🐛 · docs 📝 · style 🎨 · refactor ♻️ · tes
 | request lifecycle, worker/arena model, router RCU, middleware ordering, backpressure, module graph, key dirs | `docs/dev/architecture.md` |
 | ABI baseline, T2 freeze/ratchet, tier policies, security & hot-path rules, test categories, coverage thresholds | `docs/dev/gates.md` |
 | build variants, sanitizer runtime flags, io_uring, fuzz, Python bindings, versioning, CI jobs, pre-commit gates | `CONTRIBUTING.md` |
-| public API | `include/csilk/` (opaque handles) + umbrella `include/csilk.h` |
+| public API | `include/csilk/` (opaque handles) + umbrella `include/csilk/csilk.h` |
 | module list / budgets | `cmake/modules.manifest` |
 
 ## Maintaining this file

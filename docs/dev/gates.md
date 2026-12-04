@@ -85,7 +85,7 @@ intentional, reviewed change.
   `contrib/ai/src/common/curl_common.h`; unified extension registry →
   `src/internal/ext_registry.{h,c}` (backing `obs_registry`, `service_locator`,
   `tool_registry`); fixed+sliding rate limiters → `ratelimit.c`; one umbrella header
-  `include/csilk/csilk.h` (+ root shim `include/csilk.h`); WAF rules →
+  `include/csilk/csilk.h` (+ root shim `include/csilk/csilk.h`); WAF rules →
   `src/modules/middleware/waf.c`.
 
 ## Per-server isolation, security & hot path
@@ -184,7 +184,7 @@ in a major release cycle, then regenerate `cmake/abi_baseline_symbols.txt` +
 | Symbol | Replacement | Status |
 |---|---|---|
 | `csilk_respond_jsonrpc_result` / `csilk_respond_jsonrpc_error` (in `libcsilk-http`) | `csilk_mcp_jsonrpc_*` helpers (contrib/mcp), or `csilk_json_*` + `csilk_respond_ok` | `@deprecated` marker in `include/csilk/core/ctx/response.h`; zero in-tree callers in `src/` |
-| Root shim `include/csilk.h` | include the umbrella `include/csilk/csilk.h` directly | `@deprecated` marker in the shim |
+| Root shim `include/csilk/csilk.h` | include the umbrella `include/csilk/csilk.h` directly | `@deprecated` marker in the shim |
 
 ### Audited — no action (evidence recorded so the next cycle doesn't re-litigate)
 

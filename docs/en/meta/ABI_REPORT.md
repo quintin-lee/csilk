@@ -80,7 +80,7 @@ src/modules/db/db_internal.h          — csilk_db_pool_s backend connections
 
 ## SOVERSION 3 Consolidation
 
-- Consolidated Web Core into 4 physical layer libraries (`csilk_base`, `csilk_runtime`, `csilk_http`, `csilk_app`) and removed legacy compatibility target aliases plus all per-module forwarding headers. The single root umbrella shim `include/csilk.h` (forwarding to `csilk/csilk.h`) is intentionally retained for `#include <csilk.h>` consumers and the installed `PUBLIC_HEADER`.
+- Consolidated Web Core into 4 physical layer libraries (`csilk_base`, `csilk_runtime`, `csilk_http`, `csilk_app`) and removed legacy compatibility target aliases plus all per-module forwarding headers. The single root umbrella shim `include/csilk/csilk.h` (forwarding to `csilk/csilk.h`) is intentionally retained for `#include <csilk.h>` consumers and the installed `PUBLIC_HEADER`.
 - Extracted CSV utilities into the standalone optional `csilk_csv` module (`CSILK_ENABLE_CSV`).
 - Decoupled `csilk_workflow` HTTP route binding from `csilk_app` via `obs_registry` route registration (`_csilk_obs_register_route`).
 - Consolidated per-server subsystem pointers into the keyed extension table on `csilk_server_s` (`_csilk_server_get_ext` / `_set_ext` / `_ensure_ext`).

@@ -177,7 +177,7 @@ count-neutral per-symbol, but collapse 4 prefix families into 2; the
 Nothing below executes while SOVERSION is 4. Order is mandatory because
 the T2 frozen gate is bidirectional:
 
-1. **C1** — Remove `@deprecated` symbols (`respond_jsonrpc_*`, root shim `include/csilk.h`)
+1. **C1** — Remove `@deprecated` symbols (`respond_jsonrpc_*`, root shim `include/csilk/csilk.h`)
 2. **C2** — Session family consolidation (B1 mapping)
 3. **C3** — ctx accessor prefix unification (B2 mapping)
 4. **C4** — Crypto surface decision (B3, owner confirms A or B)

@@ -24,7 +24,7 @@ Current: **615 symbols**
 - `csilk_respond_jsonrpc_result`
 
 ### Removed by C1 (root shim)
-- No symbol — `include/csilk.h` is a header-only forwarder, no exports.
+- No symbol — `include/csilk/csilk.h` is a header-only forwarder, no exports.
 
 ### Removed/Renamed by C2 (session consolidation)
 

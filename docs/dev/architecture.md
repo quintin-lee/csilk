@@ -159,5 +159,5 @@ Optional-module options in `cmake/options.cmake`: `CSILK_ENABLE_DB`, `CSILK_ENAB
 | `src/modules/{db,mq,observability,middleware,openapi}/` | Optional `CSILK_ENABLE_*` domain modules |
 | `src/testing/` | Test-only helpers, excluded from production libraries |
 | `contrib/` | Standalone packages (see [contrib/README.md](../../contrib/README.md)) |
-| `include/csilk/` | Public opaque API mirroring the layer layout; root `include/csilk.h` is the only legacy forwarding shim |
+| `include/csilk/` | Public opaque API mirroring the layer layout; root `include/csilk/csilk.h` is the only legacy forwarding shim |
 | `tests/`, `fuzz/`, `examples/`, `python/`, `share/`, `docs/` | Tests, fuzzers, examples, bindings, runtime assets, docs |
