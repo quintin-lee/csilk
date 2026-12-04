@@ -212,14 +212,15 @@ run_warmup(int port)
         pthread_join(clients[i], NULL);
         warmup_completed += args[i].completed;
     }
-    double warmup_ratio = (double)warmup_completed /
-                          (double)(E2E_CLIENTS * E2E_WARMUP_REQUESTS);
+    double warmup_ratio = (double)warmup_completed / (double)(E2E_CLIENTS * E2E_WARMUP_REQUESTS);
     if (warmup_ratio < E2E_MIN_COMPLETION_RATIO) {
         fprintf(stderr,
                 "HTTP1_E2E warmup FAILED: completion ratio %.2f < minimum %.2f "
                 "(%zu/%zu samples)\n",
-                warmup_ratio, E2E_MIN_COMPLETION_RATIO,
-                warmup_completed, (size_t)E2E_CLIENTS * E2E_WARMUP_REQUESTS);
+                warmup_ratio,
+                E2E_MIN_COMPLETION_RATIO,
+                warmup_completed,
+                (size_t)E2E_CLIENTS * E2E_WARMUP_REQUESTS);
         return -1;
     }
     return 0;
@@ -286,8 +287,11 @@ run_worker_benchmark(int workers, int port)
         fprintf(stderr,
                 "HTTP1_E2E workers=%d FAILED: completion ratio %.2f < minimum %.2f "
                 "(%zu/%zu samples)\n",
-                workers, completion_ratio, E2E_MIN_COMPLETION_RATIO,
-                completed, E2E_TOTAL_SAMPLES);
+                workers,
+                completion_ratio,
+                E2E_MIN_COMPLETION_RATIO,
+                completed,
+                E2E_TOTAL_SAMPLES);
         free(samples);
         return 1;
     }
@@ -295,8 +299,10 @@ run_worker_benchmark(int workers, int port)
         fprintf(stderr,
                 "HTTP1_E2E workers=%d WARN: %.1f%% samples lost (%zu/%zu) "
                 "under load; continuing with partial data\n",
-                workers, 100.0 * (1.0 - completion_ratio),
-                E2E_TOTAL_SAMPLES - completed, E2E_TOTAL_SAMPLES);
+                workers,
+                100.0 * (1.0 - completion_ratio),
+                E2E_TOTAL_SAMPLES - completed,
+                E2E_TOTAL_SAMPLES);
     }
     uint64_t p50 = percentile_u64(samples, completed, 50, 100);
     uint64_t p95 = percentile_u64(samples, completed, 95, 100);
@@ -343,7 +349,7 @@ main(void)
 
     alarm(120);
     const int worker_counts[] = {1, 2, 4, 8};
-    int any_failed = 0;
+    int       any_failed = 0;
     for (size_t i = 0; i < sizeof(worker_counts) / sizeof(worker_counts[0]); i++) {
         if (run_worker_benchmark(worker_counts[i], p[i]) != 0) {
             any_failed = 1;
