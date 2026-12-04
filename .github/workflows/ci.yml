@@ -187,6 +187,9 @@ jobs:
     - name: Build shared library for ABI gate
       run: cmake --build build --target csilk_shared -j$(nproc)
 
+    - name: Check T2 frozen-symbol gate
+      run: bash ./scripts/check_tier_gates.sh --build-dir build --t2-frozen-check
+
     - name: Check ABI compatibility gate (SOVERSION 4)
       run: bash ./scripts/check_abi_compatibility.sh build/libcsilk.so
 

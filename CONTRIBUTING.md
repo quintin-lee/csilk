@@ -13,6 +13,7 @@ Thank you for your interest in contributing to csilk! We welcome all contributio
 - [Build, Test & Release Cookbook](#build-test--release-cookbook)
 - [CI/CD Pipeline](#cicd-pipeline)
 - [Pull Request Process](#pull-request-process)
+- [Contrib Package Lifecycle](#contrib-package-lifecycle)
 - [Bug Reports](#bug-reports)
 - [License](#license)
 
@@ -382,6 +383,8 @@ bash ./scripts/check_abi_compatibility.sh build_full/libcsilk.so
 ./scripts/check_version_sync.sh
 bash ./scripts/check_module_manifest.sh
 bash ./scripts/check_tier_gates.sh
+# After `cmake --build build --target csilk_shared` (Stable build):
+bash ./scripts/check_tier_gates.sh --build-dir build --t2-frozen-check
 python3 scripts/check_docs_paths.py
 python3 scripts/check_mermaid.py .
 ldd build_core/libcsilk.so | grep -qiE "sqlite|curl" && echo "FAIL: core links sqlite/curl"
@@ -463,6 +466,34 @@ graph LR
 - `perf:` — Performance improvements
 - `refactor:` — Code restructuring
 - `ci:` — CI/CD changes
+
+## Contrib Package Lifecycle
+
+Standalone extension packages under `contrib/` are governed by four maintenance
+tiers (see `contrib/README.md` for the current tier table). Each package's
+`README.md` carries a machine-readable `csilk-contrib-meta` block
+(Owner / Tier / Review-By) validated by `scripts/check_tier_gates.sh`.
+
+API evolution policy per tier:
+
+- **Active** (`grpc`, `permission`, `db-drivers`, `http3`): evolve in lockstep
+  with Web Core on the same SOVERSION cadence. Public `csilk_*` symbols added
+  here must also pass `scripts/check_abi_compatibility.sh` against the frozen
+  baseline.
+- **Maintenance** (`ai`, `workflow`, `mcp`, `vector`, `raft`): feature-complete.
+  Only bug fixes and SPI-compatibility patches are accepted. New features require
+  a review, an explicit tier upgrade in the package's `csilk-contrib-meta` block,
+  and a renewed `Review-By` date.
+- **Experimental** (`wasm`): opt-in build (`--with-wasm`), excluded from the ABI
+  baseline; no API stability guarantees.
+- **Deprecated** (`python`): frozen legacy wrappers; removed at the next
+  SOVERSION major bump.
+
+In-repo T2 module APIs (`db`, `mq`, `observability`, `middleware`, `openapi`)
+are additionally frozen at the symbol level: any new exported `csilk_*` symbol
+fails `scripts/check_tier_gates.sh --t2-frozen-check` unless the baseline in
+`cmake/abi_t2/<module>_frozen_symbols.txt` is deliberately regenerated via
+`--update-t2-baseline` and the diff is committed and reviewed.
 
 ## Bug Reports
 
