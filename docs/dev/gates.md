@@ -171,6 +171,9 @@ Built with `-DCSILK_BUILD_STABLE=ON -DUSE_COVERAGE=ON -DENABLE_OOM_TEST=OFF` und
 
 ## SOVERSION 5 convergence plan (removal list)
 
+Detailed execution design (per-candidate API shapes, budget targets, gate-safe
+ordering, exit checklist): [sv5-consolidation.md](sv5-consolidation.md).
+
 Nothing on this list may be executed while SOVERSION is 4 — removals only happen
 in a major release cycle, then regenerate `cmake/abi_baseline_symbols.txt` +
 `cmake/abi_t2/*_frozen_symbols.txt` (via `--update-baseline` /
