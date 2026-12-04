@@ -208,156 +208,94 @@ void csilk_csrf_middleware(csilk_ctx_t* c);
 void csilk_auth_middleware(csilk_ctx_t* c, csilk_auth_validator_t validator);
 
 /**
- * @brief Initialise the session subsystem (call once at startup).
+ * @brief Session creation options.
  *
- * Must be called before any request handling.  Sets up the session ID
- * generator and storage backend.
+ * Passed to csilk_session_new() to configure session behaviour without a
+ * proliferating set of setter functions.  All fields have sensible defaults;
+ * pass NULL to csilk_session_new() to use them.
  */
-void csilk_session_init(void);
+typedef struct {
+    int     bind_client; /* Non-zero: bind session to client IP+User-Agent
+                               fingerprint.  Mismatched clients get a new
+                               session. */
+    size_t  max_entries; /* Maximum active sessions before LRU eviction
+                               (0 = unlimited). */
+    int32_t ttl_sec;     /* Session TTL in seconds (0 = use default
+                               CSILK_SESSION_TTL_DEFAULT). */
+} csilk_session_opts_t;
 
 /**
- * @brief Initialise the per-server session store for a specific server.
+ * @brief Opaque session handle.
  *
- * Allocates the session store on the given server so that each server
- * maintains independent session state.  Safe to call multiple times; the
- * store is allocated lazily on first use and freed at server teardown.
- * Server-less contexts (tests) automatically fall back to a process-level
- * store.
- *
- * @param server  The server whose session store should be initialized.
+ * Created by csilk_session_new() and released by csilk_session_free().
+ * The handle owns its key/value data and is reference-counted internally.
  */
-void csilk_session_init_server(csilk_server_t* server);
+typedef struct csilk_session_s csilk_session_t;
 
 /**
  * @brief Start or resume a session for the current request.
  *
- * If the client sent a session cookie, the existing session is loaded.
- * Otherwise a new session is created and a Set-Cookie header is added.
+ * If the client sent a session cookie, the existing session is loaded and its
+ * expiry extended.  Otherwise a new session is created with a fresh UUID and
+ * a Set-Cookie header is added.  The session handle is stored in the context
+ * and can be retrieved with csilk_session_get_id() / used with
+ * csilk_session_set() / csilk_session_get().
  *
- * @param c  The request context.
+ * @param c    The request context.
+ * @param opts Session options (NULL → defaults).
+ * @return Opaque session handle, or NULL on failure/OOM.
  */
-/**
- * @brief Enable or disable binding sessions to client IP and User-Agent.
- *
- * When enabled, each new session records a SHA-256 fingerprint of the client's
- * IP and User-Agent; resumed requests with a mismatched fingerprint invalidate
- * the old session and rotate to a new one.
- *
- * @param enable Non-zero to enable client fingerprint binding, 0 to disable.
- */
-void csilk_session_set_bind_client(int enable);
+csilk_session_t* csilk_session_new(csilk_ctx_t* c, const csilk_session_opts_t* opts);
 
-void csilk_session_start(csilk_ctx_t* c);
+/**
+ * @brief Release a session handle and clear the session cookie.
+ *
+ * Removes all stored session data, drops the store reference, sets a
+ * Set-Cookie header with an expired session ID to instruct the client to
+ * delete it, and clears the "_session" context entry.
+ *
+ * @param c    The request context (used to clear the context entry and
+ *             clear the cookie).  May be NULL if only resource cleanup is
+ *             needed.
+ * @param s    Session handle returned by csilk_session_new().  NULL is safe.
+ */
+void csilk_session_free(csilk_ctx_t* c, csilk_session_t* s);
 
 /**
  * @brief Store a value in the session.
  *
- * @param c     The request context.
- * @param key   Key name (copied internally).
- * @param value Opaque value pointer (ownership remains with caller).
+ * If the key already exists in the current session, its value is replaced
+ * (running the old value's cleanup callback if one was registered).
+ * Otherwise a new key-value pair is prepended to the session's data list.
  *
- * @note For values that must be released when the session ends, use
- *       csilk_session_set_ex() with a cleanup callback instead — see below.
+ * @param c     The request context (used to look up the session).
+ * @param key   Null-terminated key string.  Must not be NULL.
+ * @param value Opaque pointer to the value to store.  May be NULL.
+ *
+ * @note The key is duplicated via strdup().  The value pointer is stored
+ *       as-is — the caller is responsible for managing its lifetime unless
+ *       the value was stored with a cleanup callback.
  */
 void csilk_session_set(csilk_ctx_t* c, const char* key, void* value);
-
-/** @brief Cleanup callback for a session value.
- *
- * Invoked once when the owning session is destroyed (csilk_session_destroy),
- * evicted by LRU/expiry, or when the key is re-set with a new value.  The
- * callback receives the value pointer and may free the value (e.g. by calling
- * free()).  Passing NULL as @p cleanup disables automatic cleanup for that
- * entry and preserves the legacy "caller owns the value" contract.
- */
-typedef void (*csilk_session_value_cleanup_fn)(void* value);
-
-/**
- * @brief Store a value in the session with an optional cleanup callback.
- *
- * Unlike csilk_session_set(), the @p cleanup function (if non-NULL) is
- * invoked automatically when the session entry is released — eliminating the
- * use-after-free / dangling-pointer hazard of M3 (security audit).  The
- * cleanup is registered per key, so replacing a key with a new value first
- * runs the OLD value's cleanup before installing the new one.
- *
- * @param c       The request context.
- * @param key     Key name (copied internally).
- * @param value   Opaque value pointer.
- * @param cleanup Cleanup callback invoked on session teardown, or NULL.
- */
-void csilk_session_set_ex(csilk_ctx_t*                   c,
-                          const char*                    key,
-                          void*                          value,
-                          csilk_session_value_cleanup_fn cleanup);
-
-/**
- * @brief Store a value in the session with an explicit byte length and
- *        optional cleanup callback.
- *
- * Records the byte size of the value so that csilk_session_get_ex() can
- * return it to the caller without a side-channel.  Replaces the existing
- * value for @p key (running the old value's cleanup if one was registered)
- * or appends a new entry.
- *
- * @param c       The request context.
- * @param key     Key name (copied internally).
- * @param value   Opaque value pointer.
- * @param len     Byte length of @p value (0 = caller-managed size).
- * @param cleanup Cleanup callback invoked on session teardown, or NULL.
- */
-void csilk_session_set_len(csilk_ctx_t*                   c,
-                           const char*                    key,
-                           void*                          value,
-                           size_t                         len,
-                           csilk_session_value_cleanup_fn cleanup);
 
 /**
  * @brief Retrieve a value from the session.
  *
- * @param c   The request context.
- * @param key Key name.
- * @return The value previously stored with csilk_session_set, or NULL if
- *         not found.
+ * @param c   The request context (used to look up the session).
+ * @param key Null-terminated key string.  Must not be NULL.
+ * @return The value previously stored with csilk_session_set(), or NULL if
+ *         not found or no session is active.
  */
 void* csilk_session_get(csilk_ctx_t* c, const char* key);
 
 /**
- * @brief Retrieve a value from the session with an optional size out-parameter.
+ * @brief Get the session ID string for the current request.
  *
- * Symmetric to csilk_session_set_ex(): when the value was stored with a
- * known byte size (e.g. a binary blob), the caller can retrieve both the
- * pointer and its length in one call without needing a side-channel.
- *
- * @param c       The request context.
- * @param key     Key name.
- * @param out_len Optional; receives the stored value's byte size.  Pass NULL
- *                to ignore.  Set to 0 when the key is not found.
- * @return The value previously stored, or NULL if not found / no session.
- */
-void* csilk_session_get_ex(csilk_ctx_t* c, const char* key, size_t* out_len);
-
-/**
- * @brief Destroy the session and clear the session cookie.
- *
- * Removes all stored session data and sets a Set-Cookie header with an
- * expired session ID to instruct the client to delete it.
- *
- * @param c  The request context.
- */
-void csilk_session_destroy(csilk_ctx_t* c);
-
-/**
- * @brief Get the session ID for the current request.
- *
- * @param c  The request context.
- * @return The session ID string, or NULL if no session is active.
+ * @param c  The request context.  Must not be NULL.
+ * @return The null-terminated session ID string, or NULL if no session is
+ *         active for this request.
  */
 const char* csilk_session_get_id(csilk_ctx_t* c);
-
-/** @brief Set the maximum number of active sessions.
- *  Sessions beyond this limit are evicted using an LRU policy.
- *  @param max Maximum session count (0 = unlimited). */
-void csilk_session_set_max(size_t max);
 
 /**
  * @brief Generate a cryptographically random CSRF token.

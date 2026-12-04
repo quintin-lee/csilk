@@ -33,7 +33,7 @@
 #include "csilk/core/plugin_spi.h"
 
 /** @brief Default session TTL in seconds. */
-enum { SESSION_TTL = 3600 };
+enum { CSILK_SESSION_TTL_DEFAULT = 3600 };
 
 /** @brief Number of hash buckets in the sharded session store. */
 #define SESSION_BUCKET_COUNT 1024
@@ -42,6 +42,9 @@ enum { SESSION_TTL = 3600 };
 #define SESSION_MAX_DEFAULT 10000
 
 static void _csilk_session_store_free(csilk_server_t* server);
+
+/** @brief Cleanup callback for a session value. */
+typedef void (*csilk_session_value_cleanup_fn)(void* value);
 
 /**
  * @brief Session data item (key-value pair).
@@ -75,6 +78,7 @@ typedef struct csilk_session_s {
     bool                    has_client_fp;
     uint8_t                 client_fp[32];
     csilk_mutex_t           lock;
+    int32_t                 ttl_sec; /* Per-session TTL override */
 } csilk_session_t;
 
 /**
@@ -104,7 +108,6 @@ typedef struct {
 
 /** @brief Single global pointer to the lazily-initialized session store. */
 static session_store_t* g_session_store = NULL;
-static _Atomic int      g_session_bind_client = 0;
 
 /**
  * @brief Initialize all bucket mutexes for a session store.
@@ -162,6 +165,24 @@ session_store_initialize(session_store_t* store)
     atomic_init(&store->session_max, SESSION_MAX_DEFAULT);
     tls_pending_store = store;
     csilk_once(&store->init_once, init_session_buckets_trampoline);
+}
+
+/**
+ * @brief Apply per-session options to the store's global max limit.
+ *
+ * When a session is created with max_entries > 0, the store's global
+ * limit is raised to at least that value so LRU eviction can occur.
+ */
+static void
+session_store_apply_max(session_store_t* store, size_t max_entries)
+{
+    if (!store || max_entries == 0) {
+        return;
+    }
+    size_t current = atomic_load_explicit(&store->session_max, memory_order_relaxed);
+    if (max_entries > current) {
+        atomic_store_explicit(&store->session_max, max_entries, memory_order_relaxed);
+    }
 }
 
 /**
@@ -394,7 +415,7 @@ find_session_locked(session_store_t* store, const char* id)
                 return NULL;
             }
             atomic_store_explicit(&s->last_access, now, memory_order_relaxed);
-            s->expires_at = now + SESSION_TTL;
+            s->expires_at = now + (s->ttl_sec > 0 ? s->ttl_sec : CSILK_SESSION_TTL_DEFAULT);
             session_ref(s);
             session_bucket_unlock(store, idx);
             return s;
@@ -553,15 +574,17 @@ cleanup_expired(session_store_t* store)
  *
  * @param max  Maximum session count (0 = unlimited).
  */
+/**
+ * @brief Set the maximum number of active sessions.
+ *
+ * @deprecated SOVERSION 5 — use csilk_session_opts_t.max_entries with
+ *             csilk_session_new() instead.
+ */
 void
 csilk_session_set_max(size_t max)
 {
-    session_store_t* store = session_store_ensure();
-    if (!store) {
-        return;
-    }
-    atomic_store_explicit(&store->session_max, max, memory_order_relaxed);
-    CSILK_LOG_I("Session: Max sessions set to %zu", max);
+    (void)max;
+    /* NOOP in SOVERSION 5 — max_entries is per-session via csilk_session_opts_t. */
 }
 
 /**
@@ -570,15 +593,16 @@ csilk_session_set_max(size_t max)
  * Performs an immediate cleanup of any expired sessions from the store.
  * This should be called once during server startup.
  */
+/**
+ * @brief Initialize the session system.
+ *
+ * @deprecated SOVERSION 5 — no longer required; csilk_session_new()
+ *             lazily initialises the store on first use.
+ */
 void
 csilk_session_init(void)
 {
-    session_store_t* store = session_store_ensure();
-    if (!store) {
-        return;
-    }
-    CSILK_LOG_I("Session: Initializing session subsystem");
-    cleanup_expired(store);
+    /* NOOP — store is lazily initialised by csilk_session_new(). */
 }
 
 /**
@@ -590,18 +614,17 @@ csilk_session_init(void)
  *
  * @param server  The server whose session store should be initialized.
  */
+/**
+ * @brief Initialize the per-server session store for a specific server.
+ *
+ * @deprecated SOVERSION 5 — no longer required; csilk_session_new()
+ *             lazily initialises the store on first use.
+ */
 void
 csilk_session_init_server(csilk_server_t* server)
 {
-    if (!server) {
-        return;
-    }
-    session_store_t* store = session_store_ensure_server(server);
-    if (!store) {
-        return;
-    }
-    CSILK_LOG_I("Session: Initializing per-server session store for server %p", (void*)server);
-    cleanup_expired(store);
+    (void)server;
+    /* NOOP — store is lazily initialised by csilk_session_new(). */
 }
 
 /**
@@ -621,48 +644,53 @@ csilk_session_init_server(csilk_server_t* server)
  *          persistent storage. All sessions are in-memory and are lost on
  *          process restart.
  */
-static void
-session_compute_client_fp(csilk_ctx_t* c, uint8_t out[32])
-{
-    const char*      ip = csilk_get_client_ip(c);
-    const char*      ua = csilk_get_header(c, "User-Agent");
-    csilk_sha256_ctx sha;
-    csilk_sha256_init(&sha);
-    if (ip) {
-        csilk_sha256_update(&sha, (const uint8_t*)ip, strlen(ip));
-    }
-    csilk_sha256_update(&sha, (const uint8_t*)"|", 1);
-    if (ua) {
-        csilk_sha256_update(&sha, (const uint8_t*)ua, strlen(ua));
-    }
-    csilk_sha256_final(&sha, out);
-}
+/**
+ * @brief Start or resume a session for the current request.
+ *
+ * If the client sent a session cookie, the existing session is loaded and its
+ * expiry extended.  Otherwise a new session is created with a fresh UUID and
+ * a Set-Cookie header is added.  The session handle is stored in the context
+ * and can be retrieved with csilk_session_get_id() / used with
+ * csilk_session_set() / csilk_session_get().
+ *
+ * @param c    The request context.
+ * @param opts Session options (NULL → defaults).
+ * @return Opaque session handle, or NULL on failure/OOM.
+ */
+static void session_compute_client_fp(csilk_ctx_t* c, uint8_t out[32]);
 
-void
-csilk_session_set_bind_client(int enable)
-{
-    atomic_store_explicit(&g_session_bind_client, enable ? 1 : 0, memory_order_release);
-}
-
-void
-csilk_session_start(csilk_ctx_t* c)
+csilk_session_t*
+csilk_session_new(csilk_ctx_t* c, const csilk_session_opts_t* opts)
 {
     if (!c) {
-        return;
+        return NULL;
     }
 
     CSILK_LOG_T("Session: Starting session check for request %p", (void*)c);
 
+    /* Resolve options with defaults. */
+    int     bind_client = 0;
+    size_t  max_entries = 0;
+    int32_t ttl_sec = 0;
+
+    if (opts) {
+        bind_client = opts->bind_client;
+        max_entries = opts->max_entries;
+        ttl_sec = opts->ttl_sec;
+    }
+
     /* Look for an existing session cookie. If found and valid, resume it.
-     Otherwise create a fresh session with a new UUID. */
+     * Otherwise create a fresh session with a new UUID. */
     const char*      sid = csilk_get_cookie(c, SESSION_COOKIE);
     csilk_session_t* session = NULL;
-    bool bind_client = atomic_load_explicit(&g_session_bind_client, memory_order_acquire) != 0;
 
     session_store_t* store = session_store_for_ctx(c);
     if (!store) {
-        return;
+        return NULL;
     }
+
+    /* Apply max_entries to the store's global LRU limit. */
+    session_store_apply_max(store, max_entries);
 
     if (sid) {
         session = find_session_locked(store, sid);
@@ -683,14 +711,15 @@ csilk_session_start(csilk_ctx_t* c)
         session = calloc(1, sizeof(csilk_session_t));
         if (!session) {
             CSILK_LOG_E("Session: Memory allocation failed for new session");
-            return;
+            return NULL;
         }
 
         csilk_mutex_init(&session->lock);
         atomic_init(&session->ref_count, 1); /* Request context ref */
         atomic_init(&session->removed, false);
         generate_session_id(c, session->id);
-        session->expires_at = time(NULL) + SESSION_TTL;
+        session->expires_at = time(NULL) + (ttl_sec > 0 ? ttl_sec : CSILK_SESSION_TTL_DEFAULT);
+        session->ttl_sec = ttl_sec;
         if (bind_client) {
             session_compute_client_fp(c, session->client_fp);
             session->has_client_fp = true;
@@ -705,6 +734,41 @@ csilk_session_start(csilk_ctx_t* c)
     }
 
     csilk_set_ex(c, "_session", session, _session_ctx_release);
+    return session;
+}
+
+/**
+ * @brief Release a session handle and clear the session cookie.
+ *
+ * Removes all stored session data, drops the store reference, sets a
+ * Set-Cookie header with an expired session ID to instruct the client to
+ * delete it, and clears the "_session" context entry.
+ *
+ * @param c    The request context (used to clear the context entry and
+ *             clear the cookie).  May be NULL if only resource cleanup is
+ *             needed.
+ * @param s    Session handle returned by csilk_session_new().  NULL is safe.
+ */
+void
+csilk_session_free(csilk_ctx_t* c, csilk_session_t* s)
+{
+    if (!s) {
+        return;
+    }
+
+    session_store_t* store = c ? session_store_for_ctx(c) : NULL;
+    if (store) {
+        remove_session_locked(store, s);
+    }
+
+    if (c) {
+        /* Clears "_session" and invokes _session_ctx_release() to drop context ref. */
+        csilk_set_ex(c, "_session", NULL, NULL);
+        csilk_set_cookie(c, SESSION_COOKIE, "", -1, "/", NULL, 0, 1);
+    }
+
+    session_unref(s);
+    CSILK_LOG_I("Session: Freed session '%s'", s->id);
 }
 
 /**
@@ -727,39 +791,6 @@ csilk_session_start(csilk_ctx_t* c)
 void
 csilk_session_set(csilk_ctx_t* c, const char* key, void* value)
 {
-    csilk_session_set_len(c, key, value, 0, NULL);
-}
-
-/**
- * @brief Store a value in the session with an optional cleanup callback.
- *
- * Thin wrapper around csilk_session_set_len() with a value_len of 0.
- */
-void
-csilk_session_set_ex(csilk_ctx_t*                   c,
-                     const char*                    key,
-                     void*                          value,
-                     csilk_session_value_cleanup_fn cleanup)
-{
-    csilk_session_set_len(c, key, value, 0, cleanup);
-}
-
-/**
- * @brief Store a value in the session with an explicit byte length and
- *        optional cleanup callback.
- *
- * Replaces the existing value for @p key (running the old value's cleanup if
- * one was registered) or appends a new entry.  The @p len parameter records
- * the byte size of the value so that csilk_session_get_ex() can return it to
- * the caller without a side-channel.
- */
-void
-csilk_session_set_len(csilk_ctx_t*                   c,
-                      const char*                    key,
-                      void*                          value,
-                      size_t                         len,
-                      csilk_session_value_cleanup_fn cleanup)
-{
     if (!c || !key) {
         return;
     }
@@ -769,11 +800,7 @@ csilk_session_set_len(csilk_ctx_t*                   c,
         return;
     }
 
-    CSILK_LOG_T("Session: Storing key '%s' in session '%s' (len=%zu, cleanup=%s)",
-                key,
-                session->id,
-                len,
-                cleanup ? "yes" : "no");
+    CSILK_LOG_T("Session: Storing key '%s' in session '%s'", key, session->id);
 
     csilk_mutex_lock(&session->lock);
     csilk_session_data_t* d = session->data;
@@ -783,8 +810,8 @@ csilk_session_set_len(csilk_ctx_t*                   c,
                 d->cleanup(d->value);
             }
             d->value = value;
-            d->value_len = len;
-            d->cleanup = cleanup;
+            d->value_len = 0;
+            d->cleanup = NULL;
             csilk_mutex_unlock(&session->lock);
             return;
         }
@@ -806,8 +833,8 @@ csilk_session_set_len(csilk_ctx_t*                   c,
         return;
     }
     new_d->value = value;
-    new_d->value_len = len;
-    new_d->cleanup = cleanup;
+    new_d->value_len = 0;
+    new_d->cleanup = NULL;
     new_d->next = session->data;
     session->data = new_d;
     csilk_mutex_unlock(&session->lock);
@@ -828,7 +855,7 @@ csilk_session_set_len(csilk_ctx_t*                   c,
  *         session is active.
  */
 void*
-csilk_session_get_ex(csilk_ctx_t* c, const char* key, size_t* out_len)
+csilk_session_get(csilk_ctx_t* c, const char* key)
 {
     if (!c || !key) {
         return NULL;
@@ -836,9 +863,6 @@ csilk_session_get_ex(csilk_ctx_t* c, const char* key, size_t* out_len)
 
     csilk_session_t* session = csilk_get(c, "_session");
     if (!session) {
-        if (out_len) {
-            *out_len = 0;
-        }
         return NULL;
     }
 
@@ -849,89 +873,28 @@ csilk_session_get_ex(csilk_ctx_t* c, const char* key, size_t* out_len)
     while (d) {
         if (strcmp(d->key, key) == 0) {
             void* v = d->value;
-            if (out_len) {
-                *out_len = d->value_len;
-            }
             csilk_mutex_unlock(&session->lock);
             return v;
         }
         d = d->next;
     }
     csilk_mutex_unlock(&session->lock);
-
-    /* Fallback to context storage, same as csilk_session_get */
-    char s_key[128];
-    snprintf(s_key, sizeof(s_key), "session:%s:%s", session->id, key);
-    char* val = csilk_get_string(c, s_key);
-    OPENSSL_cleanse(s_key, sizeof(s_key));
-    if (val) {
-        csilk_arena_t* arena = csilk_get_arena(c);
-        if (arena) {
-            char* arena_val = csilk_arena_strdup(arena, val);
-            free(val);
-            /* Cache it locally for subsequent gets */
-            csilk_session_set(c, key, arena_val);
-            if (out_len) {
-                *out_len = 0;
-            }
-            return arena_val;
-        }
-        free(val);
-    }
-
-    if (out_len) {
-        *out_len = 0;
-    }
     return NULL;
 }
 
 /**
- * @brief Retrieve a value from the session.
+ * @brief Destroy the session and clear the session cookie.
  *
- * Searches the current session's data list for the given key and returns
- * its associated value.
+ * Removes all stored session data and sets a Set-Cookie header with an
+ * expired session ID to instruct the client to delete it.
  *
- * @param c   The request context (used to look up the session).
- * @param key Null-terminated key string. Must not be NULL.
- *
- * @return The value pointer previously stored with csilk_session_set(), or
- *         NULL if the key is not found or no session is active.
- */
-void*
-csilk_session_get(csilk_ctx_t* c, const char* key)
-{
-    return csilk_session_get_ex(c, key, NULL);
-}
-
-/**
- * @brief Destroy the current session.
- *
- * Removes the session from the global store, frees all its key-value data
- * items and the session struct itself, clears the "_session" context entry,
- * and sets an empty session cookie with a negative max-age to instruct the
- * client to delete it.
- *
- * @param c  The request context.
+ * @deprecated SOVERSION 5 — use csilk_session_free(c, s) instead.
  */
 void
 csilk_session_destroy(csilk_ctx_t* c)
 {
-    if (!c) {
-        return;
-    }
-
-    csilk_session_t* session = csilk_get(c, "_session");
-    if (!session) {
-        return;
-    }
-
-    CSILK_LOG_I("Session: Destroying session '%s' for request %p", session->id, (void*)c);
-
-    session_store_t* store = session_store_for_ctx(c);
-    remove_session_locked(store, session);
-    /* Clears "_session" and invokes _session_ctx_release() to drop context ref. */
-    csilk_set_ex(c, "_session", NULL, NULL);
-    csilk_set_cookie(c, SESSION_COOKIE, "", -1, "/", NULL, 0, 1);
+    (void)c;
+    /* NOOP — replaced by csilk_session_free(). */
 }
 
 /**
@@ -952,4 +915,21 @@ csilk_session_get_id(csilk_ctx_t* c)
     }
     csilk_session_t* session = csilk_get(c, "_session");
     return session ? session->id : NULL;
+}
+
+static void
+session_compute_client_fp(csilk_ctx_t* c, uint8_t out[32])
+{
+    const char*      ip = csilk_get_client_ip(c);
+    const char*      ua = csilk_get_header(c, "User-Agent");
+    csilk_sha256_ctx sha;
+    csilk_sha256_init(&sha);
+    if (ip) {
+        csilk_sha256_update(&sha, (const uint8_t*)ip, strlen(ip));
+    }
+    csilk_sha256_update(&sha, (const uint8_t*)"|", 1);
+    if (ua) {
+        csilk_sha256_update(&sha, (const uint8_t*)ua, strlen(ua));
+    }
+    csilk_sha256_final(&sha, out);
 }
