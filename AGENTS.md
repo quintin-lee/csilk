@@ -86,3 +86,9 @@ Types: feat ✨ · fix 🐛 · docs 📝 · style 🎨 · refactor ♻️ · tes
 | build variants, sanitizer runtime flags, io_uring, fuzz, Python bindings, versioning, CI jobs, pre-commit gates | `CONTRIBUTING.md` |
 | public API | `include/csilk/` (opaque handles) + umbrella `include/csilk.h` |
 | module list / budgets | `cmake/modules.manifest` |
+
+## Maintaining this file
+
+- This file is the slim operational core; deep-dive content lives in `docs/dev/*.md` (loaded on demand, not gitignored — only `docs/html|latex|assets|analysis` are ignored).
+- If content from a reference doc proves needed in most tasks, promote it back into the matching section here; if a section here is rarely relevant, sink it to the matching `docs/dev/` doc (or `CONTRIBUTING.md` for human workflow recipes), leaving a pointer line.
+- After moving content, re-run `python3 scripts/check_docs_paths.py` and commit with the `docs(governance)` convention.
