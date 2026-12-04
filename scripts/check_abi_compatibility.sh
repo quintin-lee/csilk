@@ -249,7 +249,7 @@ if [[ -d "$T2_DIR" ]]; then
             rm -f "$MOD_FROZEN_TMP" "$MOD_ACTUAL_TMP"
             exit 1
         fi
-        MOD_DRIFT=$(comm -13 "$MOD_FROZEN_TMP" "$MOD_ACTUAL_TMP" | grep "^csilk_" || true)
+        MOD_DRIFT=$(comm -13 "$MOD_FROZEN_TMP" "$MOD_ACTUAL_TMP" | grep "^csilk_" | grep -v -F -f "$VARIANT_SYMBOLS" || true)
         if [[ -n "$MOD_DRIFT" ]]; then
             echo "❌ ABI Gate Failure: T2 module '$module' exports symbol(s) not in its frozen baseline ($(basename "$frozen_file")):" >&2
             echo "$MOD_DRIFT" >&2

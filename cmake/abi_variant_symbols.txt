@@ -11,3 +11,12 @@
 #
 # Added by a612b9e6: TEST_OOM-only test hook is not part of the frozen ABI.
 csilk_arena_get_tls_chunk_count
+
+# Conditionally-compiled driver exports: postgres.c is only built when libpq
+# is found at configure time (CMakeLists.txt sets CSILK_HAS_POSTGRES). CI's
+# ubuntu job installs libpq-dev, most developer machines do not, so these
+# two symbols legitimately appear in some builds and not others. They are
+# environment-conditional, like the variant hooks above, and are exempt from
+# every bidirectional baseline check (umbrella, T2 frozen, per-module).
+csilk_db_postgres_driver
+csilk_db_postgres_init

@@ -640,6 +640,18 @@ if contrib_root.is_dir():
 # cmake/abi_t2/<short>_frozen_symbols.txt. New symbols fail unless the baseline
 # is deliberately regenerated via --update-t2-baseline and committed.
 t2_frozen_root = root / "cmake" / "abi_t2"
+# Environment-conditional exports listed in cmake/abi_variant_symbols.txt are
+# exempt from BOTH directions of the T2 frozen check: e.g. the PostgreSQL
+# driver symbols exist only when libpq is found at configure time (CI
+# installs libpq-dev, most dev machines do not), so their absence/presence
+# must not count as new or removed exports.
+variant_file = root / "cmake" / "abi_variant_symbols.txt"
+variant_exempt = set()
+if variant_file.is_file():
+    for _raw in variant_file.read_text(errors="ignore").splitlines():
+        _sym = _raw.strip()
+        if _sym and not _sym.startswith("#"):
+            variant_exempt.add(_sym)
 if update_t2_baseline:
     print("\n🔍 Regenerating T2 frozen-symbol baselines from build output ...")
     if not nm_defined:
@@ -649,7 +661,7 @@ if update_t2_baseline:
             continue
         short = m["short"]
         out_path = t2_frozen_root / f"{short}_frozen_symbols.txt"
-        symbols = sorted(s for s in nm_defined.get(short, set()) if s.startswith("csilk_"))
+        symbols = sorted(s for s in nm_defined.get(short, set()) if s.startswith("csilk_") and s not in variant_exempt)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         with out_path.open("w") as fh:
             fh.write(f"# Frozen exported-symbol baseline for the {short} T2 module (SOVERSION 4 convergence).\n")
@@ -680,8 +692,8 @@ if t2_frozen_check:
             if sym and not sym.startswith("#"):
                 frozen.add(sym)
         actual = {s for s in nm_defined.get(short, set()) if s.startswith("csilk_")}
-        new_syms = sorted(actual - frozen)
-        removed_syms = sorted(frozen - actual)
+        new_syms = sorted((actual - frozen) - variant_exempt)
+        removed_syms = sorted((frozen - actual) - variant_exempt)
         if new_syms:
             fail(f"T2 module '{short}' exports {len(new_syms)} symbol(s) not in "
                  f"{frozen_path.name}: {', '.join(new_syms)} "

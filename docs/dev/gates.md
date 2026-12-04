@@ -131,7 +131,7 @@ intentional, reviewed change.
 | `cmake/libcsilk.map` | Export whitelist — only `csilk_*` may be exported |
 | `cmake/abi_baseline_symbols.txt` | Frozen SOVERSION 4 export baseline |
 | `cmake/abi_t2/<module>_frozen_symbols.txt` | Per-module T2 frozen export baseline (enforced by `check_tier_gates.sh --t2-frozen-check`) |
-| `cmake/abi_variant_symbols.txt` | Build-variant-only exports (e.g. `TEST_OOM` hooks) exempt from the baseline |
+| `cmake/abi_variant_symbols.txt` | Environment-conditional exports exempt from every bidirectional baseline check: build-variant hooks (e.g. `TEST_OOM`) and conditionally-compiled driver symbols (e.g. the PostgreSQL driver exports present only when libpq is available) |
 | `cmake/.lsan-suppressions`, `cmake/.tsan-suppressions` | Sanitizer suppressions used by CI |
 | `docs/legacy_paths.map` | Legacy→current path overrides for the docs-path gate |
 
