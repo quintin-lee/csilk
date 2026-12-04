@@ -166,9 +166,20 @@ count-neutral per-symbol, but collapse 4 prefix families into 2; the
 | Driver setters | `libcsilk-runtime` | `csilk_server_set_cipher_driver` (1) | 0 |
 | Default impl | `src/base/crypto/cipher_openssl.c` | `csilk_default_cipher_driver` | internal only |
 
-**Decision required:**
-- **Option A (recommended):** Keep VFT as sole dispatch path; standalone `crypto/cipher.h` functions route through VFT internally (fall back to default OpenSSL driver). **0 export changes.**
-- **Option B:** Drop VFT, keep standalone OpenSSL-only API. Delete `csilk_ctx_set_cipher_driver`, `csilk_server_set_cipher_driver`, `cipher_dispatch.c`. **−3 exports.** Embedding users lose BearSSL/HSM pluggability — owner decision required.
+**Decision: Option A (selected)** — Verified as current state.
+
+All standalone functions in `include/csilk/crypto/cipher.h`
+(`csilk_symmetric_encrypt`, `csilk_symmetric_decrypt`,
+`csilk_rsa_generate_keypair`, `csilk_rsa_encrypt`, `csilk_rsa_decrypt`,
+`csilk_rsa_sign`, `csilk_rsa_verify`) already route through
+`_csilk_*_with(NULL, ...)` in `src/base/crypto/cipher_dispatch.c`, which
+resolves to `csilk_default_cipher_driver` (OpenSSL) or a user-installed
+driver via `csilk_ctx_set_cipher_driver` / `csilk_server_set_cipher_driver`.
+
+**Result: 0 export changes.** VFT remains as the sole dispatch path;
+standalone API and pluggable drivers share the same code path. Option B
+(drop VFT, −3 exports) was rejected — embedding users need BearSSL/HSM
+pluggability.
 
 ---
 
@@ -189,11 +200,10 @@ the T2 frozen gate is bidirectional:
 
 ## Baseline Preview (theoretical, pre-build)
 
-| Baseline file | Current | B1 removed | B2 renamed | B3 Option A | B3 Option B | Estimated SOV5 |
-|---------------|---------|------------|------------|-------------|-------------|----------------|
-| `abi_baseline_symbols.txt` | 615 | −14 | 0 (renames are count-neutral) | 0 | −3 | ~601 / ~598 |
-| `abi_t2/middleware_frozen_symbols.txt` | 49 | −~10 (session subset) | 0 | 0 | 0 | ~39 |
-| `abi_t2/http_frozen_symbols.txt` | n/a | 0 | 0 | 0 | 0 | n/a (http not T2 frozen) |
+| Baseline file | Current | B1 removed | B2 renamed | B3 Option A (selected) | Estimated SOV5 |
+|---------------|---------|------------|------------|------------------------|----------------|
+| `abi_baseline_symbols.txt` | 615 | −14 | 0 (renames are count-neutral) | 0 | ~601 |
+| `abi_t2/middleware_frozen_symbols.txt` | 49 | −~10 (session subset) | 0 | 0 | ~39 |
 
 *Note: B2 renames do not change export count; they change symbol names. The
 baseline must list the NEW `csilk_ctx_*` names and drop the bare names.*
