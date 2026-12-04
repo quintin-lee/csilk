@@ -339,6 +339,12 @@ Types with emojis: `feat ✨`, `fix 🐛`, `docs 📝`, `style 🎨`, `refactor 
 - **ABI baseline gate**: `bash ./scripts/check_abi_compatibility.sh build_full/libcsilk.so` checks exports against `cmake/abi_baseline_symbols.txt` (SOVERSION 4). Never remove or break existing baseline symbols within a major SOVERSION; intentionally adding/removing exported API in Stable mode requires regenerating `cmake/abi_baseline_symbols.txt` (commit the diff with the API change).
 - **Python struct layout parity**: any edit to public structs mirrored by `ctypes` in `python/csilk/` must also update `tests/core/test_python_abi.c` and pass `test_abi_layout.py` with `CSILK_REQUIRE_ABI_PROBE=1`.
 
+### API convergence ratchet (SOVERSION 4)
+
+- **T2 module symbol freeze**: in-repo optional modules (`db`, `mq`, `observability`, `middleware`, `openapi`) are API-frozen at the symbol level. Every `csilk_*` symbol a module archive exports must already appear in `cmake/abi_t2/<module>_frozen_symbols.txt`; a new export fails `scripts/check_tier_gates.sh --t2-frozen-check` (wired into the CI lint job) until the baseline is deliberately regenerated with `--update-t2-baseline` and the diff committed and reviewed. This complements — does not replace — the numeric `api_budget` ceiling in `cmake/modules.manifest`.
+- **Manifest ratchet**: `test_ratio_floor` only moves up and `api_budget` only moves down for existing T2 modules; `scripts/check_module_manifest.sh` enforces this against the last-committed manifest. New T2 modules must start with `test_ratio_floor >= 0.50`.
+- **Contrib tier policy**: `contrib/` packages follow the tier rules defined in `CONTRIBUTING.md` ("Contrib Package Lifecycle"): Active tier evolves in lockstep with Web Core and must pass the shared-ABI compatibility gate; Maintenance tier accepts bug fixes and SPI-compatibility patches only (new features require a tier-upgrade review); Experimental tier is opt-in and excluded from the ABI baseline; the previously Deprecated `contrib/python` package has been removed — top-level `python/` ctypes bindings are the supported path.
+
 ### Honest implementation & fail-closed
 
 - **No stubs or fake drivers**: every public entrypoint must do real work (e.g. `session_store` = real TTL hash table; `io_uring` fs events = `inotify`) or explicitly report capability absence.
@@ -370,6 +376,7 @@ Types with emojis: `feat ✨`, `fix 🐛`, `docs 📝`, `style 🎨`, `refactor 
 | `cmake/modules.manifest` | Module-set SSOT (parsed by `cmake/manifest.cmake`) |
 | `cmake/libcsilk.map` | Export whitelist — only `csilk_*` may be exported |
 | `cmake/abi_baseline_symbols.txt` | Frozen SOVERSION 4 export baseline |
+| `cmake/abi_t2/<module>_frozen_symbols.txt` | Per-module T2 frozen export baseline (enforced by `check_tier_gates.sh --t2-frozen-check`) |
 | `cmake/abi_variant_symbols.txt` | Build-variant-only exports (e.g. `TEST_OOM` hooks) exempt from the baseline |
 | `cmake/.lsan-suppressions`, `cmake/.tsan-suppressions` | Sanitizer suppressions used by CI |
 | `docs/legacy_paths.map` | Legacy→current path overrides for the docs-path gate |
