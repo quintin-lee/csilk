@@ -27,6 +27,7 @@ csilk_app_use
 csilk_app_use_group
 csilk_app_use_group_exact
 csilk_app_use_mw
+csilk_app_use_mw_ex
 csilk_arena_alloc
 csilk_arena_calloc
 csilk_arena_contains
