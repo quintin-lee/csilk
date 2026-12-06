@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include "csilk/csilk.h"
+#include "csilk/reflection/reflect.h"
 #include "csilk/test/test.h"
 
 // Mock handler
@@ -96,6 +97,43 @@ main()
 
     remove(log_file);
     remove("test.log.1");
+
+    // 4. Test JSON structured middleware logging (decoupled from reflection)
+    printf("Testing JSON middleware logging...\n");
+    assert(csilk_reflect_find("csilk_req_log_t") == nullptr);
+
+    const char*        json_log_file = "test_json.log";
+    csilk_log_config_t json_cfg = {
+        .level = CSILK_LOG_INFO,
+        .file_path = json_log_file,
+        .max_file_size = 0,
+        .use_colors = 0,
+        .json_format = 1,
+    };
+    assert(csilk_log_init(json_cfg) == 0);
+
+    csilk_ctx_t* jc = csilk_test_ctx_new();
+    csilk_test_ctx_set_request(jc, "GET", "/test-json");
+    csilk_handler_t jhandlers[] = {csilk_logger_handler, dummy_handler, nullptr};
+    csilk_test_ctx_set_handlers(jc, jhandlers);
+    csilk_next(jc);
+    assert(csilk_get_status(jc) == CSILK_STATUS_OK);
+    csilk_test_ctx_free(jc);
+
+    csilk_log_close();
+
+    FILE* jf = fopen(json_log_file, "r");
+    assert(jf != nullptr);
+    char   jbuf[4096];
+    size_t nread = fread(jbuf, 1, sizeof(jbuf) - 1, jf);
+    fclose(jf);
+    jbuf[nread] = '\0';
+    assert(strstr(jbuf, "\"method\":\"GET\"") != nullptr);
+    assert(strstr(jbuf, "\"path\":\"/test-json\"") != nullptr);
+    assert(strstr(jbuf, "\"status\":200") != nullptr);
+    assert(strstr(jbuf, "\"duration\"") != nullptr);
+    assert(strstr(jbuf, "\"remote_addr\"") != nullptr);
+    remove(json_log_file);
 
     printf("test_logger: PASS\n");
     return 0;
