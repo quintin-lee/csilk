@@ -207,6 +207,13 @@ function(csilk_add_module NAME SOURCE_VAR OUTPUT_NAME)
   if(CSILK_BUILD_SHARED)
     add_library(${NAME}_shared SHARED $<TARGET_OBJECTS:${_objects}>)
     set_target_properties(${NAME}_shared PROPERTIES OUTPUT_NAME "${OUTPUT_NAME}")
+    if(MSVC)
+      # On MSVC ABI, static archives and DLL import libraries both default to
+      # `<name>.lib`, causing duplicate Ninja rules when building both `${NAME}`
+      # and `${NAME}_shared` with the same OUTPUT_NAME. Use `.dll.lib` for the
+      # shared import library (mirroring MinGW's `.dll.a`).
+      set_target_properties(${NAME}_shared PROPERTIES IMPORT_SUFFIX ".dll.lib")
+    endif()
     csilk_target_setup(${NAME}_shared PUBLIC SHARED)
     add_library(csilk::${_short_name}_shared ALIAS ${NAME}_shared)
   endif()
