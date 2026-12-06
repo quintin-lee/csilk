@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 
 #include "csilk/core/platform.h"
 
@@ -245,6 +246,10 @@ csilk_test_mkdir(const char* path)
     return mkdir(path, 0777);
 #endif
 }
+
+#if defined(_WIN32) && defined(CLOCK_MONOTONIC) && !defined(CLOCK_MONOTONIC_RAW)
+#define CLOCK_MONOTONIC_RAW CLOCK_MONOTONIC
+#endif
 
 #if defined(_MSC_VER) && !defined(__MINGW32__)
 
