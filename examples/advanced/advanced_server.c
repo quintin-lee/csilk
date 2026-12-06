@@ -11,6 +11,7 @@
 #include <time.h>
 
 #include "csilk/csilk.h"
+#include "csilk/core/platform.h"
 
 /** @brief Example user model struct. */
 typedef struct {
@@ -57,8 +58,7 @@ post_data_handler(csilk_ctx_t* c)
     }
 
     /* simulate processing delay */
-    struct timespec ts = {0, 50 * 1000000}; // 50ms
-    nanosleep(&ts, nullptr);
+    csilk_sleep_ms(50);
 
     csilk_json_t* resp = csilk_json_object();
     csilk_json_add_string(resp, "status", "received");

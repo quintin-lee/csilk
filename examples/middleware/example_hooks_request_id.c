@@ -12,11 +12,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <unistd.h>
 
 #include "csilk/csilk.h"
 #include "csilk/core/config/hooks.h"
 #include "csilk/core/middleware.h"
+#include "csilk/core/platform.h"
 
 /* ====================================================================
  *  Simple in-memory cache for demonstration
@@ -150,7 +150,7 @@ static void
 slow_query_handler(csilk_ctx_t* c)
 {
     (void)c;
-    usleep(50000); /* 50ms delay */
+    csilk_sleep_ms(50); /* 50ms delay */
     csilk_json_t* obj = csilk_json_object();
     csilk_json_add_int(obj, "result", 42);
     csilk_json_add_int(obj, "timestamp", (int64_t)time(NULL));

@@ -10,14 +10,20 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef _WIN32
+#include <process.h>
+#else
 #include <pthread.h>
-#include <unistd.h>
+#endif
 
 #include "csilk/csilk.h"
+#include "csilk/core/platform.h"
 
 /* Structure to track state for each SSE stream */
 typedef struct {
-    pthread_t    thread;
+#ifndef _WIN32
+    pthread_t thread;
+#endif
     csilk_ctx_t* ctx;
     int          count;
 } sse_stream_t;
@@ -31,7 +37,7 @@ sse_worker_thread(void* arg)
     sse_stream_t* stream = (sse_stream_t*)arg;
 
     while (stream->count < 10) {
-        sleep(1);
+        csilk_sleep_ms(1000);
         stream->count++;
 
         /* Format the event payload */
@@ -56,6 +62,14 @@ sse_worker_thread(void* arg)
     return NULL;
 }
 
+#ifdef _WIN32
+static unsigned __stdcall sse_worker_win32(void* arg)
+{
+    (void)sse_worker_thread(arg);
+    return 0;
+}
+#endif
+
 /**
  * @brief Handler for GET /events stream.
  */
@@ -79,8 +93,19 @@ events_handler(csilk_ctx_t* c)
     stream->count = 0;
 
     /* Start thread */
+#ifdef _WIN32
+    uintptr_t th = _beginthreadex(NULL, 0, sse_worker_win32, stream, 0, NULL);
+    if (th != 0) {
+        CloseHandle((HANDLE)th);
+    } else {
+        csilk_sse_close(c);
+        free(stream);
+        return;
+    }
+#else
     pthread_create(&stream->thread, NULL, sse_worker_thread, stream);
     pthread_detach(stream->thread);
+#endif
 
     printf("[SSE System] Stream connection initialized.\n");
 }
