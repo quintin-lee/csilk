@@ -23,7 +23,12 @@ function(add_csilk_test name source)
   # precedes external shared libraries (libuv, OpenSSL, etc.) under --as-needed.
   # CMake releases before 4.x drop transitive INTERFACE libraries referenced only
   # through a $<LINK_GROUP> genex, so link the I/O backend explicitly after csilk.
-  if(TARGET csilk::libuv)
+  if(WIN32 AND name STREQUAL "test_plugin" AND TARGET csilk_shared)
+    target_link_libraries(${name} csilk_shared Threads::Threads)
+    if(TARGET csilk::libuv)
+      target_link_libraries(${name} csilk::libuv)
+    endif()
+  elseif(TARGET csilk::libuv)
     target_link_libraries(${name} csilk_test_support csilk Threads::Threads csilk::libuv)
   elseif(TARGET uring)
     target_link_libraries(${name} csilk_test_support csilk Threads::Threads uring)

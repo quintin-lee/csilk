@@ -91,6 +91,12 @@ function(csilk_target_setup TARGET VISIBILITY TYPE)
       set_target_properties(${TARGET} PROPERTIES
           WINDOWS_EXPORT_ALL_SYMBOLS ON
       )
+      if(MINGW)
+        # MinGW ld disables implicit auto-export as soon as any linked static
+        # object (e.g. llhttp/yyjson) carries __declspec(dllexport); explicitly
+        # enable --export-all-symbols so all csilk_* symbols are exported.
+        target_link_options(${TARGET} PRIVATE "-Wl,--export-all-symbols")
+      endif()
     else()
       set_target_properties(${TARGET} PROPERTIES
           BUILD_RPATH_USE_ORIGIN   TRUE
