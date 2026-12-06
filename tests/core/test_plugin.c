@@ -10,7 +10,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+
+#include "../test_compat.h"
 
 #include "csilk/csilk.h"
 #include "csilk/core/plugin.h"
@@ -121,7 +122,7 @@ static void
 test_app_env_autoload(void)
 {
     /* Valid plugin path auto-loaded during csilk_app_new() */
-    setenv("CSILK_PLUGIN_PATHS", CSILK_TEST_PLUGIN_PATH, 1);
+    csilk_test_setenv("CSILK_PLUGIN_PATHS", CSILK_TEST_PLUGIN_PATH);
     csilk_app_t* app = csilk_app_new(NULL);
     assert(app != NULL);
     /* Auto-load inside csilk_app_new succeeded; trying again returns error */
@@ -129,15 +130,16 @@ test_app_env_autoload(void)
     csilk_app_free(app);
 
     /* Mixed invalid + valid env tokens returns -1 from csilk_app_load_plugins_from_env */
-    unsetenv("CSILK_PLUGIN_PATHS");
+    csilk_test_unsetenv("CSILK_PLUGIN_PATHS");
     csilk_app_t* app2 = csilk_app_new(NULL);
     assert(app2 != NULL);
-    setenv("CSILK_PLUGIN_PATHS", "../../../evil.so:" CSILK_TEST_PLUGIN_PATH, 1);
+    csilk_test_setenv("CSILK_PLUGIN_PATHS",
+                      "../../../evil.so" CSILK_TEST_PATH_LIST_SEP CSILK_TEST_PLUGIN_PATH);
     assert(csilk_app_load_plugins_from_env(app2) == -1);
     /* Still loaded the valid entry despite the rejected traversal entry */
     assert(csilk_app_load_plugin(app2, CSILK_TEST_PLUGIN_PATH) == -1);
     csilk_app_free(app2);
-    unsetenv("CSILK_PLUGIN_PATHS");
+    csilk_test_unsetenv("CSILK_PLUGIN_PATHS");
 }
 
 typedef struct {

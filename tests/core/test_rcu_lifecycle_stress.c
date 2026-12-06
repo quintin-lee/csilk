@@ -22,7 +22,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+
+#include "../test_compat.h"
 
 #define CONCURRENT_512_THREADS 512
 #define SHORT_LIVED_THREADS_COUNT 10000
@@ -241,15 +242,19 @@ active_req_writer_worker(void* raw_arg)
         csilk_router_t* new_r = csilk_router_new();
         csilk_router_add(new_r, "GET", "/api/v1/data", &h, 1);
 
-        char tmp_name[] = "/tmp/csilk_rcu_active_XXXXXX";
-        int  fd = mkstemp(tmp_name);
+        char tmp_name[CSILK_PATH_MAX];
+        int  fd = csilk_test_mkstemp(tmp_name, sizeof(tmp_name), "csilk_rcu_active");
         if (fd >= 0) {
-            close(fd);
+            csilk_close_fd(fd);
         }
 
         csilk_server_set_router_full(ctx->server, new_r, NULL, tmp_name);
         atomic_fetch_add_explicit(&ctx->reloads_done, 1, memory_order_relaxed);
+#ifdef _WIN32
+        csilk_sleep_ms(1);
+#else
         usleep(200);
+#endif
     }
     return NULL;
 }
@@ -321,7 +326,11 @@ shutdown_reloader_thread(void* raw_arg)
         csilk_router_t* new_r = csilk_router_new();
         csilk_router_add(new_r, "GET", "/shutdown_race", &h, 1);
         csilk_server_set_router(ctx->server, new_r);
+#ifdef _WIN32
+        csilk_sleep_ms(1);
+#else
         usleep(50);
+#endif
     }
     return NULL;
 }
@@ -344,7 +353,7 @@ test_reload_and_shutdown(void)
     pthread_t reloader;
     pthread_create(&reloader, NULL, shutdown_reloader_thread, &ctx);
 
-    usleep(5000); /* 5 ms of active reloads */
+    csilk_sleep_ms(5); /* 5 ms of active reloads */
     atomic_store_explicit(&ctx.shutdown_started, true, memory_order_release);
 
     pthread_join(reloader, NULL);
