@@ -183,7 +183,7 @@ _csilk_udp_recv_bridge(uv_udp_t*              handle,
         return;
     }
     if (nread < 0) {
-        csilk_io_buf_t empty = {buf->base, 0};
+        csilk_io_buf_t empty = {NULL, 0};
         ctx->user_cb((csilk_io_udp_t*)handle, 0, &empty, NULL);
         return;
     }
