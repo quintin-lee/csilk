@@ -95,19 +95,27 @@ read/write). Rename the bare families to the ctx-prefixed form:
 
 ### C4 — crypto surface decision
 
-Evidence: `csilk_cipher_driver_t` VFT + `csilk_server_set_cipher_driver` /
-`csilk_ctx_set_cipher_driver` have **zero in-tree consumers outside
-`src/base/crypto`** (the default driver is `csilk_default_cipher_driver` in
-`cipher_openssl.c`, dispatch in `cipher_dispatch.c`). Two options:
+Evidence (2026-12 quantitative audit): **both** `csilk_cipher_driver_t`
+(`include/csilk/drivers/cipher.h`) and `csilk_crypto_driver_t`
+(`include/csilk/crypto/crypto.h`) + their 4 setters
+(`csilk_server_set_cipher_driver`, `csilk_ctx_set_cipher_driver`,
+`csilk_server_set_crypto_driver`, `csilk_ctx_set_crypto_driver`) have **zero
+in-tree consumers outside `src/base/crypto` and `src/http/ctx/ctx_crypto.c`**.
+Furthermore, `cipher_dispatch.c` (613 LOC) exports 7 `csilk_rsa_*` /
+`csilk_symmetric_*` symbols with zero in-tree business callers; `src/app/middleware/jwt.c`
+is the sole internal production consumer of `cipher_dispatch.c` (`_csilk_jwt_sign_with` /
+`_csilk_jwt_verify_with`). Two options:
 
-- **Option A (recommended):** keep the VFT as the single dispatch path; make
-  the standalone `include/csilk/crypto/cipher.h` functions route through it
-  (they already fall back to the default driver, so this is internal-only
+- **Option A:** keep the VFT as the single dispatch path; make the standalone
+  `include/csilk/crypto/cipher.h` functions route through it (internal-only
   refactoring + doc unification). No export changes.
-- **Option B:** drop the VFT, keep the standalone OpenSSL-only API; delete
-  `cipher_dispatch.c`, `csilk_server_set_cipher_driver`,
-  `csilk_ctx_set_cipher_driver` (−3 exports). Embedding users lose BearSSL/HSM
-  pluggability — this is a product decision, owner to confirm at sv5 planning.
+- **Option B (recommended):** drop both unused VFTs (`csilk_cipher_driver_t` and
+  `csilk_crypto_driver_t`) and their 4 setter exports (`csilk_server_set_*_driver`,
+  `csilk_ctx_set_*_driver`, −4 exports), delete `ctx_crypto.c` dispatch wrappers,
+  and consolidate on direct OpenSSL in `cipher_openssl.c` / `crypto.c`. (If
+  pluggable hardware/HSM offload is needed later, expose it via `ext_registry`
+  rather than maintaining parallel VFTs; `jwt` moving to T2 under C7 also
+  allows moving `csilk_rsa_*` / `csilk_symmetric_*` out of T1 `base`.)
 
 ### C5 — remove `CSILK_BUILD_FULL` alias handling (DONE at SOVERSION 4)
 
@@ -115,14 +123,79 @@ Deleted the `if(DEFINED CSILK_BUILD_FULL)` block from `cmake/options.cmake`.
 This is a build-system-only change: no ABI impact, no exported-symbol change.
 Use `CSILK_BUILD_STABLE=ON` directly instead.
 
+### C6 — T1 zero-caller & non-core extraction (~2,306 LOC, −28 exports)
+
+Quantitative audit of T1 Web Core identified four self-contained surfaces with
+minimal or zero core Web usage (all marked `@deprecated SOVERSION 5` in headers):
+
+- **`totp` (`src/base/crypto/totp.c`, 306 LOC, −6 exports):** zero non-test
+  callers anywhere in-tree (`src/`, `contrib/`, `python/`, `examples/`). Move
+  to T2/contrib or drop.
+- **`secret` (`src/runtime/config/secret.c`, 545 LOC, −9 exports):** 8
+  `csilk_secret_*` + `csilk_env_get`. The sole non-test caller (`contrib/mcp/src/mcp_stdio_pool.c`)
+  was decoupled onto `getenv()` in SOVERSION 4; zero non-test callers remain.
+- **`bcrypt` (`src/base/crypto/bcrypt.c`, 441 LOC, −2 exports):** zero business
+  callers in-tree (only wrapped by `crypto.c`/`ctx_crypto.c`). Move to T2
+  `middleware` or `contrib/`.
+- **`reflection` (`src/base/reflection/*.c`, 1,014 LOC, −11 exports incl. `csilk_bind_reflect` / `csilk_json_reflect`):**
+  `src/app/middleware/logger.c` (the sole T1 non-wrapper caller) was decoupled
+  onto `csilk_json_object()` in SOVERSION 4. The sole remaining heavy consumer
+  is T2 `openapi` (`src/modules/openapi/openapi_gen.c`); move `reflection` out
+  of T1 Web Core into T2 alongside `openapi`.
+
+### C7 — T1 middleware boundary unification (~1,493 LOC, −19 T1 exports)
+
+Two domain middlewares currently live in `src/app/middleware/` (T1) instead of
+their matching T2 domain modules:
+
+- **`jwt.c` (860 LOC, 13 exports):** move from T1 `app` to T2 `middleware`
+  (zero T1/T2 callers; consumed only by tests, examples, and Python bindings).
+- **`metrics.c` (633 LOC, 6 exports):** move from T1 `app` to T2
+  `observability` (already decoupled via `obs_registry` / `csilk_obs_register_metrics`).
+
+### C8 — T2 heavy module & `contrib/` scope decisions
+
+- **T2 `db` (5,708 LOC, 64 `api_budget` / 69 frozen) & `mq` (2,120 LOC, 15 `api_budget` / 20 frozen):**
+  evaluate merging `db` with `contrib/db-drivers` into `contrib/db` (eliminating
+  `sqlite3`/`libpq` from the main repo entirely) and moving `mq` (already
+  decoupled via `CSILK_CAP_MQ_RUNTIME_OPS`, primary callers in `contrib/workflow`)
+  to `contrib/mq`. Main-repo T2 would retain only HTTP-adjacent `middleware`,
+  `observability`, and `openapi`.
+- **`uring` backend (`src/runtime/uring/`, 10 files, 3,527 LOC, 0 exports):**
+  accounts for 38% of `src/runtime/` (`uring_fs` only serves `hot_reload.c`;
+  `uring_udp` only serves `h3_transport_spi.c`). Measured 2026-12-06 on Intel
+  i7-8550U (8-core), Linux `6.12.117`, `libuv 1.53.0`, `liburing 2.15`
+  (`Release + -DCSILK_ENABLE_NATIVE_ARCH=ON`, 3-run median):
+  - Built-in `test_http1_e2e_bench` (4 keep-alive clients × 5,000 reqs):
+    - 1 worker: `libuv` 38.2k QPS / P99 390 us vs `UV_USE_IO_URING=1` 24.8k / 1,365 us vs native `io_uring` 22.0k / 980 us.
+    - 4 workers: `libuv` 38.5k QPS / P99 636 us vs `UV_USE_IO_URING=1` 35.8k / 662 us vs native `io_uring` 28.9k / 923 us.
+    - 8 workers: `libuv` 43.3k QPS / P99 329 us vs `UV_USE_IO_URING=1` 37.0k / 627 us vs native `io_uring` 39.7k / 402 us.
+  - High-concurrency `wrk -t4 -c128 -d6s --latency`:
+    - 4 workers: `libuv` 73.0k RPS / P99 8.68 ms vs `UV_USE_IO_URING=1` 70.3k / 8.69 ms vs native `io_uring` 46.7k (−36%) / 11.98 ms (+38%).
+    - 8 workers: `libuv` 58.2k RPS / P99 11.67 ms vs `UV_USE_IO_URING=1` 52.0k / 11.57 ms vs native `io_uring` 56.7k / 14.74 ms (+26%).
+  - **Recommendation:** drop custom `src/runtime/uring/` at SOVERSION 5 and
+    converge on single-backend `libuv` (which wins across both throughput and
+    P99 while eliminating dual-backend maintenance, `uring_fs`, and `uring_udp`
+    emulation).
+- **`contrib/` Maintenance split (~42,014 LOC):** move the 5 Maintenance packages
+  (`workflow` 16,123 + `ai` 8,016 + `raft` 7,773 + `vector` 5,134 + `mcp` 4,968)
+  to a separate repository, leaving only Active Web extensions (`http3`, `grpc`,
+  `permission`, `db-drivers`) in-repo.
+
 ## 4. Budget targets (manifest, tightened in step 4)
 
-| Module | Current | sv5 target | Driver |
-|---|---|---|---|
-| `libcsilk-middleware` | 44 | ~30 | C2 |
-| `libcsilk-http` | 181 | ~179 (C1 removes 2) | C1 (+ C3 is count-neutral) |
-| `libcsilk-db` | 64 | unchanged (no candidate) | — |
-| T1 json family | 64 decls | 64 (frozen, canonical 4 families) | gates.md rule |
+| Scope | Current | C1–C4 conservative | C1–C8 expanded | Driver |
+|---|---|---|---|---|
+| `libcsilk-middleware` | 44 budget (49 frozen) | ~30 | ~43 (with `jwt` +13, `bcrypt` +2, `session` −7..−14) | C2, C6, C7 |
+| `libcsilk-observability` | 27 budget (32 frozen) | 27 | ~33 (with `metrics` +6) | C7 |
+| `libcsilk-openapi` | 4 budget (9 frozen) | 4 | ~15 (with `reflection` +11, or separate T2) | C6 |
+| `libcsilk-db` | 64 budget (69 frozen) | 64 | extracted to `contrib/db` (−64) | C8 |
+| `libcsilk-mq` | 15 budget (20 frozen) | 15 | extracted to `contrib/mq` (−15) | C8 |
+| T1 Web Core (`libcsilk`) | ~457 exports | ~451 (C1 −2, C4B −4) | ~405 (C1 −2, C4B −4, C6 −28, C7 −19) | C1, C4B, C6, C7 |
+| Main baseline total | 616 lines | ~606–610 | ~450–480 | C1–C8 combined |
+| T1 json family | 64 decls | 64 (frozen, canonical 4 families) | 64 | gates.md rule |
+
+> Note: [sv5-baseline-preview.md](sv5-baseline-preview.md) currently models C1–C4 only and will be updated once C6–C8 scope is finalized.
 
 New test floors: re-measure after removals, pin one step *below* measured
 ratios (same rule that produced `mq` 0.47).

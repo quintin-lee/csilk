@@ -185,6 +185,11 @@ in a major release cycle, then regenerate `cmake/abi_baseline_symbols.txt` +
 |---|---|---|
 | `csilk_respond_jsonrpc_result` / `csilk_respond_jsonrpc_error` (in `libcsilk-http`) | `csilk_mcp_jsonrpc_*` helpers (contrib/mcp), or `csilk_json_*` + `csilk_respond_ok` | `@deprecated` marker in `include/csilk/core/ctx/response.h`; zero in-tree callers in `src/` |
 | Root shim `include/csilk.h` | include the umbrella `include/csilk/csilk.h` directly | `@deprecated` marker in the shim |
+| `csilk_totp_*` (6 exports, `src/base/crypto/totp.c`, 306 LOC) | move out of T1 Web Core to T2/contrib or drop | `@deprecated` marker in `include/csilk/core/totp.h`; zero non-test callers |
+| `csilk_secret_*` + `csilk_env_get` (9 exports, `src/runtime/config/secret.c`, 545 LOC) | `getenv()` or external config provider | `@deprecated` marker in `include/csilk/core/secret.h`; zero non-test callers after `contrib/mcp` decoupling |
+| `csilk_bcrypt_*` (2 exports, `src/base/crypto/bcrypt.c`, 441 LOC) | move to T2 `middleware` or `contrib/` | `@deprecated` marker in `include/csilk/crypto/bcrypt.h`; zero business callers (only `crypto.c`/`ctx_crypto.c` dispatch wrappers) |
+| `csilk_cipher_driver_t` + `csilk_crypto_driver_t` VFTs & 4 setters (`csilk_{server,ctx}_set_{cipher,crypto}_driver`) | direct OpenSSL path (C4 Option B) | `@deprecated` markers in `drivers/cipher.h`, `crypto/crypto.h`, `server.h`, `context.h`; zero external driver consumers |
+| `reflection` (11 exports: `csilk_reflect_*`, `csilk_json_{marshal,unmarshal}*`, `csilk_struct_free_reflect`, `csilk_{bind,json}_reflect`, 1,014 LOC) | move out of T1 Web Core into T2 alongside `openapi` | `@deprecated` markers in `reflection/reflect.h`, `context.h`, `response.h`; `logger.c` decoupled in SOVERSION 4 |
 
 ### Audited — no action (evidence recorded so the next cycle doesn't re-litigate)
 
@@ -206,7 +211,11 @@ in a major release cycle, then regenerate `cmake/abi_baseline_symbols.txt` +
 |---|---|---|
 | Unify `session` family in `libcsilk-middleware` | ~22 of 44 exports are session/store-related (`session_store_new`, `session_*`, `session_set_*`, `session_get_*`) | one `csilk_session_t` handle + middleware entry → budget 44 → ~30 |
 | Unify ctx accessor prefixes in `libcsilk-http` | ~63 accessor exports mixing `ctx_get/set_*`, `get_*`, `set_*`, `server_*` | single `csilk_ctx_*` prefix (server-lifecycle accessors stay `server_*`) → 181 → ~120 |
-| Pick one crypto surface | standalone `crypto/cipher.h` (always OpenSSL) coexists with pluggable VFT `drivers/cipher.h` (`csilk_server_set_cipher_driver`) | route everything through the VFT (or drop the VFT if unused in-tree — verify callers first) |
+| Pick one crypto surface | both `csilk_cipher_driver_t` and `csilk_crypto_driver_t` VFTs (4 setter exports; `cipher_dispatch.c` 613 LOC) have **zero** external driver consumers; `csilk_rsa_*`/`csilk_symmetric_*` (7 exports) have zero in-tree business callers; `jwt.c` is the sole internal consumer | recommend **Option B**: drop both unused VFTs + 4 setters (−4 exports) and consolidate on direct OpenSSL |
+| Split T1 middleware boundaries (`src/app/middleware/`) | `jwt.c` (860 LOC, 13 exports) and `metrics.c` (633 LOC, 6 exports) sit in T1 `app` rather than T2 `middleware` / `observability`; `metrics.c` is already decoupled via `obs_registry` | move `jwt.c` → T2 `middleware` and `metrics.c` → T2 `observability` (T1 −19 exports, −1,493 LOC) |
+| Extract heavy T2 modules (`db`, `mq`) | `db` (5,708 LOC, 64 budget / 69 frozen) and `mq` (2,120 LOC, 15 budget / 20 frozen; decoupled via `CSILK_CAP_MQ_RUNTIME_OPS`, primary callers in `contrib/workflow`) | merge `db` + `contrib/db-drivers` → `contrib/db`; extract `mq` → `contrib/mq`; main repo T2 keeps `middleware`, `observability`, `openapi` |
+| Drop `uring` dual-backend (`src/runtime/uring/`) | 10 files, 3,527 LOC (38% of `src/runtime/`), 0 exports; measured 2026-12-06: default `libuv` beats native `CSILK_USE_URING=ON` across 1/2/4/8-worker E2E and `wrk -c128` (4w: 73.0k vs 46.7k RPS, P99 8.68 ms vs 11.98 ms; 8w: 58.2k vs 56.7k RPS, P99 11.67 ms vs 14.74 ms) | drop `src/runtime/uring/` (3,527 LOC, 0 exports) at SOVERSION 5 and converge on single-backend `libuv` |
+| Split `contrib/` Maintenance packages out of repo | `workflow` (16.1k), `ai` (8.0k), `raft` (7.8k), `vector` (5.1k), `mcp` (5.0k) = ~42.0k LOC (~42k vs ~37.9k T1 core) | move 5 Maintenance packages to an external ecosystem repo; keep Active Web extensions (`http3`, `grpc`, `permission`, `db-drivers`) |
 | `csilk_json_s`-style struct-tag typedef exposure | `include/csilk/core/json/json.h` exports the opaque tag | keep — required for opaque-pointer users |
 
 ### New-API rule (ratchet input)
