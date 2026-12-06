@@ -188,15 +188,20 @@ jobs:
           mingw-w64-ucrt-x86_64-nghttp2
           mingw-w64-ucrt-x86_64-ccache
           mingw-w64-ucrt-x86_64-python
+          mingw-w64-ucrt-x86_64-curl
 
     - name: Configure & Build Core-Only
       run: |
         cmake -B build_core -S . -G Ninja \
           -DCMAKE_C_COMPILER=clang \
           -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
-          -DCSILK_BUILD_SHARED=ON \
-          -DCSILK_BUILD_TESTS=OFF
+          -DCSILK_BUILD_SHARED=ON
         cmake --build build_core -j$(nproc)
+
+    - name: Run Core-Only unit tests (ctest)
+      run: |
+        PATH="$PWD/build_core:$PATH" \
+        ctest --test-dir build_core -E 'test_integration|test_cmake_package_target_split' --timeout 60 -j4 --output-on-failure
 
     - name: Configure & Build Stable (T1 + all 5 T2)
       run: |
@@ -205,13 +210,27 @@ jobs:
           -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
           -DCSILK_BUILD_STABLE=ON \
           -DCSILK_BUILD_SHARED=ON
-        cmake --build build_full --target csilk_shared csilk_libs csilk_test_support_shared -j$(nproc)
+        cmake --build build_full -j$(nproc)
 
-    - name: Verify Python bindings load DLL
+    - name: Run Stable unit & integration tests (ctest)
       run: |
-        LIBCSILK_PATH="$(cygpath -w "$PWD/build_full/libcsilk.dll")" \
-        LIBCSILK_TEST_SUPPORT_PATH="$(cygpath -w "$PWD/build_full")" \
+        PATH="$PWD/build_full:$PATH" \
+        ctest --test-dir build_full -E 'test_integration|test_cmake_package_target_split' --timeout 60 -j4 --output-on-failure
+        PATH="$PWD/build_full:$PATH" \
+        ctest --test-dir build_full -R '^test_integration' --timeout 60 --output-on-failure
+
+    - name: Verify Python bindings & run Python test suite
+      run: |
+        export LIBCSILK_PATH="$(cygpath -w "$PWD/build_full/libcsilk.dll")"
+        export LIBCSILK_TEST_SUPPORT_PATH="$(cygpath -w "$PWD/build_full")"
+        export CSILK_ABI_PROBE_BIN="$(cygpath -w "$PWD/build_full/test_python_abi.exe")"
+        export CSILK_REQUIRE_ABI_PROBE=1
         python3 -c "from csilk.lib import get_bindings; b = get_bindings(); print('Loaded:', b)"
+        python3 python/tests/test_csilk.py
+        python3 python/tests/test_abi_layout.py
+        python3 python/tests/test_middleware_bindings.py
+        python3 python/tests/test_test_context_compat.py
+        python3 python/tests/test_asyncio_support.py
       env:
         PYTHONPATH: python
 
