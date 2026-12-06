@@ -1,12 +1,9 @@
-#include <arpa/inet.h>
-#include <signal.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <time.h>
-#include <unistd.h>
+
+#include "../test_compat.h"
 #include "csilk/app/app.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
@@ -24,24 +21,24 @@ static csilk_server_t* srv = NULL;
             fail++;                                                                                \
         }                                                                                          \
     } while (0)
-static int
+static csilk_socket_t
 conn(void)
 {
-    int s = socket(AF_INET, SOCK_STREAM, 0);
-    if (s < 0) {
-        return -1;
+    csilk_socket_t s = socket(AF_INET, SOCK_STREAM, 0);
+    if (s == CSILK_INVALID_SOCKET) {
+        return CSILK_INVALID_SOCKET;
     }
     struct sockaddr_in a = {.sin_family = AF_INET,
                             .sin_addr.s_addr = inet_addr("127.0.0.1"),
                             .sin_port = htons(g_port)};
     if (connect(s, (struct sockaddr*)&a, sizeof(a)) < 0) {
-        close(s);
-        return -1;
+        csilk_close_socket(s);
+        return CSILK_INVALID_SOCKET;
     }
     return s;
 }
 static int
-recv_resp(int s, char* b, size_t sz)
+recv_resp(csilk_socket_t s, char* b, size_t sz)
 {
     fd_set f;
     int    t = 0;
@@ -49,10 +46,14 @@ recv_resp(int s, char* b, size_t sz)
         struct timeval tv = {2, 0};
         FD_ZERO(&f);
         FD_SET(s, &f);
+#ifdef _WIN32
+        if (select(0, &f, NULL, NULL, &tv) <= 0) {
+#else
         if (select(s + 1, &f, NULL, NULL, &tv) <= 0) {
+#endif
             break;
         }
-        int n = recv(s, b + t, (int)sz - 1 - t, 0);
+        int n = (int)csilk_test_recv(s, b + t, (int)sz - 1 - t, 0);
         if (n <= 0) {
             break;
         }
@@ -117,16 +118,16 @@ run_srv(void* a)
 static void
 t_stats(void)
 {
-    int s = conn();
-    if (s < 0) {
+    csilk_socket_t s = conn();
+    if (s == CSILK_INVALID_SOCKET) {
         TR("stats connect", 0);
         return;
     }
     const char* r = "GET /admin/stats HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
-    send(s, r, strlen(r), 0);
+    csilk_test_send(s, r, strlen(r), 0);
     char b[BUF] = {0};
     int  n = recv_resp(s, b, sizeof(b));
-    close(s);
+    csilk_close_socket(s);
     TR("stats resp", n > 0);
     TR("stats 200", exp_status(b, 200));
     TR("stats JSON", exp_body(b, "total_requests"));
@@ -136,48 +137,48 @@ t_stats(void)
 static void
 t_root(void)
 {
-    int s = conn();
-    if (s < 0) {
+    csilk_socket_t s = conn();
+    if (s == CSILK_INVALID_SOCKET) {
         TR("root connect", 0);
         return;
     }
     const char* r = "GET /admin/ HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
-    send(s, r, strlen(r), 0);
+    csilk_test_send(s, r, strlen(r), 0);
     char b[BUF] = {0};
     int  n = recv_resp(s, b, sizeof(b));
-    close(s);
+    csilk_close_socket(s);
     TR("root resp", n > 0);
     TR("root 200/404", exp_status(b, 200) || exp_status(b, 404));
 }
 static void
 t_topology(void)
 {
-    int s = conn();
-    if (s < 0) {
+    csilk_socket_t s = conn();
+    if (s == CSILK_INVALID_SOCKET) {
         TR("topo connect", 0);
         return;
     }
     const char* r = "GET /admin/topology HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
-    send(s, r, strlen(r), 0);
+    csilk_test_send(s, r, strlen(r), 0);
     char b[BUF] = {0};
     int  n = recv_resp(s, b, sizeof(b));
-    close(s);
+    csilk_close_socket(s);
     TR("topo resp", n > 0);
     TR("topo 200", exp_status(b, 200));
 }
 static void
 t_404(void)
 {
-    int s = conn();
-    if (s < 0) {
+    csilk_socket_t s = conn();
+    if (s == CSILK_INVALID_SOCKET) {
         TR("404 connect", 0);
         return;
     }
     const char* r = "GET /admin/nope HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
-    send(s, r, strlen(r), 0);
+    csilk_test_send(s, r, strlen(r), 0);
     char b[BUF] = {0};
     int  n = recv_resp(s, b, sizeof(b));
-    close(s);
+    csilk_close_socket(s);
     TR("404 resp", n > 0);
     TR("404 status", exp_status(b, 404));
 }
@@ -185,18 +186,21 @@ int
 main(void)
 {
     printf("=== Admin Integration ===\n\n");
+    if (csilk_winsock_init() != 0) {
+        return 1;
+    }
     g_port = csilk_test_pick_localhost_port();
     if (g_port < 0) {
         fprintf(stderr, "Error: failed to allocate a free loopback port\n");
         return 1;
     }
-    signal(SIGPIPE, SIG_IGN);
+    csilk_test_ignore_sigpipe();
     pthread_t th;
     pthread_create(&th, NULL, run_srv, NULL);
     while (!ready) {
-        nanosleep(&(struct timespec){0, 10000000}, NULL);
+        csilk_sleep_ms(10);
     }
-    nanosleep(&(struct timespec){0, 50000000}, NULL);
+    csilk_sleep_ms(50);
     t_stats();
     t_root();
     t_topology();

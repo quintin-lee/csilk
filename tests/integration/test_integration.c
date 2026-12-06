@@ -1,13 +1,9 @@
-#include <arpa/inet.h>
-#include <netinet/in.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <time.h>
-#include <unistd.h>
 
+#include "../test_compat.h"
 #include "internal/internal.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
@@ -31,7 +27,7 @@ test_result(const char* name, int ok)
 }
 
 static int
-recv_response(int sock, char* buf, size_t size)
+recv_response(csilk_socket_t sock, char* buf, size_t size)
 {
     fd_set         fds;
     struct timeval tv = {3, 0};
@@ -39,11 +35,15 @@ recv_response(int sock, char* buf, size_t size)
     while (total < (int)size - 1) {
         FD_ZERO(&fds);
         FD_SET(sock, &fds);
+#ifdef _WIN32
+        int ret = select(0, &fds, nullptr, nullptr, &tv);
+#else
         int ret = select(sock + 1, &fds, nullptr, nullptr, &tv);
+#endif
         if (ret <= 0) {
             break;
         }
-        int n = (int)recv(sock, buf + total, (int)size - 1 - total, 0);
+        int n = (int)csilk_test_recv(sock, buf + total, (int)size - 1 - total, 0);
         if (n <= 0) {
             break;
         }
@@ -86,14 +86,14 @@ expect_body(const char* resp, const char* body)
     return strstr(body_start, body) != nullptr;
 }
 
-static int
+static csilk_socket_t
 connect_server()
 {
-    int sock;
+    csilk_socket_t sock;
     for (int retry = 0; retry < 50; retry++) {
         sock = socket(AF_INET, SOCK_STREAM, 0);
-        if (sock < 0) {
-            return -1;
+        if (sock == CSILK_INVALID_SOCKET) {
+            return CSILK_INVALID_SOCKET;
         }
         struct sockaddr_in addr;
         addr.sin_family = AF_INET;
@@ -102,16 +102,16 @@ connect_server()
         if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) >= 0) {
             return sock;
         }
-        close(sock);
-        usleep(20000); /* 20 ms */
+        csilk_close_socket(sock);
+        csilk_sleep_ms(20); /* 20 ms */
     }
-    return -1;
+    return CSILK_INVALID_SOCKET;
 }
 
 static int
-send_request(int sock, const char* req)
+send_request(csilk_socket_t sock, const char* req)
 {
-    return send(sock, req, strlen(req), 0);
+    return (int)csilk_test_send(sock, req, strlen(req), 0);
 }
 
 /* ---- Handlers ---- */
@@ -275,8 +275,8 @@ run_server(void* arg)
 static void
 test_get_root()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET / (connect)", 0);
         return;
     }
@@ -284,7 +284,7 @@ test_get_root()
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = recv_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("GET / (response received)", n > 0);
     test_result("GET / (status 200)", expect_status(buf, CSILK_STATUS_OK));
     test_result("GET / (body 'Hello, World!')", expect_body(buf, "Hello, World!"));
@@ -293,8 +293,8 @@ test_get_root()
 static void
 test_get_user_param()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET /user/42 (connect)", 0);
         return;
     }
@@ -303,7 +303,7 @@ test_get_user_param()
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = recv_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("GET /user/42 (response)", n > 0);
     test_result("GET /user/42 (status 200)", expect_status(buf, CSILK_STATUS_OK));
     test_result("GET /user/42 (body)", expect_body(buf, "User ID: 42"));
@@ -312,8 +312,8 @@ test_get_user_param()
 static void
 test_get_api_data()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET /api/data (connect)", 0);
         return;
     }
@@ -322,7 +322,7 @@ test_get_api_data()
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = recv_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("GET /api/data (response)", n > 0);
     test_result("GET /api/data (status 200)", expect_status(buf, CSILK_STATUS_OK));
     test_result("GET /api/data (JSON body)", expect_body(buf, "\"key\":\"value\""));
@@ -332,8 +332,8 @@ test_get_api_data()
 static void
 test_post_login_ok()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("POST /login ok (connect)", 0);
         return;
     }
@@ -344,7 +344,7 @@ test_post_login_ok()
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = recv_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("POST /login ok (response)", n > 0);
     test_result("POST /login ok (status 200)", expect_status(buf, CSILK_STATUS_OK));
     test_result("POST /login ok (token)", expect_body(buf, "\"token\":\"test123\""));
@@ -353,8 +353,8 @@ test_post_login_ok()
 static void
 test_post_login_bad()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("POST /login bad (connect)", 0);
         return;
     }
@@ -365,7 +365,7 @@ test_post_login_bad()
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = recv_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("POST /login bad (response)", n > 0);
     test_result("POST /login bad (status 401)", expect_status(buf, CSILK_STATUS_UNAUTHORIZED));
     int body_ok = expect_body(buf, "Invalid credentials");
@@ -378,8 +378,8 @@ test_post_login_bad()
 static void
 test_get_protected_ok()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET /protected ok (connect)", 0);
         return;
     }
@@ -388,7 +388,7 @@ test_get_protected_ok()
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = recv_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("GET /protected ok (response)", n > 0);
     test_result("GET /protected ok (status 200)", expect_status(buf, CSILK_STATUS_OK));
     test_result("GET /protected ok (body)", expect_body(buf, "Protected data"));
@@ -397,8 +397,8 @@ test_get_protected_ok()
 static void
 test_get_protected_unauth()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET /protected unauth (connect)", 0);
         return;
     }
@@ -407,7 +407,7 @@ test_get_protected_unauth()
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = recv_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("GET /protected unauth (response)", n > 0);
     test_result("GET /protected unauth (status 401)",
                 expect_status(buf, CSILK_STATUS_UNAUTHORIZED));
@@ -416,8 +416,8 @@ test_get_protected_unauth()
 static void
 test_get_not_found()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET /nonexistent (connect)", 0);
         return;
     }
@@ -426,7 +426,7 @@ test_get_not_found()
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = recv_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("GET /nonexistent (response)", n > 0);
     test_result("GET /nonexistent (status 404)", expect_status(buf, CSILK_STATUS_NOT_FOUND));
 }
@@ -434,8 +434,8 @@ test_get_not_found()
 static void
 test_get_echo()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET /echo (connect)", 0);
         return;
     }
@@ -444,7 +444,7 @@ test_get_echo()
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = recv_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("GET /echo (response)", n > 0);
     test_result("GET /echo (status 200)", expect_status(buf, CSILK_STATUS_OK));
     test_result("GET /echo (body)", expect_body(buf, "Echo: test"));
@@ -453,8 +453,8 @@ test_get_echo()
 static void
 test_keepalive()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("keep-alive (connect)", 0);
         return;
     }
@@ -481,7 +481,7 @@ test_keepalive()
     n = recv_response(sock, buf, sizeof(buf));
     int ok3 = n > 0 && expect_status(buf, CSILK_STATUS_NOT_FOUND);
 
-    close(sock);
+    csilk_close_socket(sock);
     test_result("keep-alive req1: GET /", ok1);
     test_result("keep-alive req2: GET /echo?name=foo", ok2);
     test_result("keep-alive req3: GET /nonexistent (404)", ok3);
@@ -490,8 +490,8 @@ test_keepalive()
 static void
 test_post_invalid_json()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("POST /login bad json (connect)", 0);
         return;
     }
@@ -502,7 +502,7 @@ test_post_invalid_json()
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = recv_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("POST /login bad json (response)", n > 0);
     test_result("POST /login bad json (status 400)", expect_status(buf, CSILK_STATUS_BAD_REQUEST));
 }
@@ -510,8 +510,8 @@ test_post_invalid_json()
 static void
 test_streaming_response()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET /stream (connect)", 0);
         return;
     }
@@ -527,11 +527,15 @@ test_streaming_response()
         struct timeval tv = {1, 0};
         FD_ZERO(&fds);
         FD_SET(sock, &fds);
+#ifdef _WIN32
+        int ret = select(0, &fds, nullptr, nullptr, &tv);
+#else
         int ret = select(sock + 1, &fds, nullptr, nullptr, &tv);
+#endif
         if (ret <= 0) {
             break;
         }
-        int n = recv(sock, full + total, (int)sizeof(full) - 1 - total, 0);
+        int n = (int)csilk_test_recv(sock, full + total, (int)sizeof(full) - 1 - total, 0);
         if (n <= 0) {
             break;
         }
@@ -541,7 +545,7 @@ test_streaming_response()
             break;
         }
     }
-    close(sock);
+    csilk_close_socket(sock);
     test_result("GET /stream (response received)", total > 0);
     test_result("GET /stream (chunked encoding)",
                 strstr(full, "Transfer-Encoding: chunked") != nullptr);
@@ -553,8 +557,8 @@ test_streaming_response()
 static void
 test_websocket_handshake()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("WS handshake (connect)", 0);
         return;
     }
@@ -570,17 +574,27 @@ test_websocket_handshake()
     test_result("WS handshake (Upgrade: websocket)", strstr(buf, "Upgrade: websocket") != nullptr);
     test_result("WS handshake (Sec-WebSocket-Accept)",
                 strstr(buf, "Sec-WebSocket-Accept:") != nullptr);
-    close(sock);
+    csilk_close_socket(sock);
 }
 
 #ifdef CSILK_HAS_MIDDLEWARE
 static void
 test_ratelimit_integration()
 {
-    int sock1 = connect_server();
-    int sock2 = connect_server();
-    int sock3 = connect_server();
-    if (sock1 < 0 || sock2 < 0 || sock3 < 0) {
+    csilk_socket_t sock1 = connect_server();
+    csilk_socket_t sock2 = connect_server();
+    csilk_socket_t sock3 = connect_server();
+    if (sock1 == CSILK_INVALID_SOCKET || sock2 == CSILK_INVALID_SOCKET ||
+        sock3 == CSILK_INVALID_SOCKET) {
+        if (sock1 != CSILK_INVALID_SOCKET) {
+            csilk_close_socket(sock1);
+        }
+        if (sock2 != CSILK_INVALID_SOCKET) {
+            csilk_close_socket(sock2);
+        }
+        if (sock3 != CSILK_INVALID_SOCKET) {
+            csilk_close_socket(sock3);
+        }
         test_result("RateLimit (connect)", 0);
         return;
     }
@@ -603,9 +617,9 @@ test_ratelimit_integration()
     printf("DEBUG: buf3:\n%s\n", buf3);
     test_result("RateLimit 3 (status 429)", expect_status(buf3, CSILK_STATUS_TOO_MANY_REQUESTS));
 
-    close(sock1);
-    close(sock2);
-    close(sock3);
+    csilk_close_socket(sock1);
+    csilk_close_socket(sock2);
+    csilk_close_socket(sock3);
 }
 #endif
 
@@ -613,6 +627,9 @@ int
 main()
 {
     printf("=== Integration Tests ===\n\n");
+    if (csilk_winsock_init() != 0) {
+        return 1;
+    }
 
     g_port = csilk_test_pick_localhost_port();
     if (g_port < 0) {
@@ -622,9 +639,9 @@ main()
     pthread_t thread;
     pthread_create(&thread, nullptr, run_server, nullptr);
     while (!server_ready) {
-        nanosleep(&(struct timespec){0, 10000000}, nullptr);
+        csilk_sleep_ms(10);
     }
-    nanosleep(&(struct timespec){0, 50000000}, nullptr);
+    csilk_sleep_ms(50);
 
     test_get_root();
     test_get_user_param();

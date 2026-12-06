@@ -1,11 +1,9 @@
-#include <arpa/inet.h>
-#include <signal.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
+
+#include "../test_compat.h"
 #include "csilk/app/app.h"
 #include "csilk/csilk.h"
 #include "csilk/protocols/sse.h"
@@ -24,19 +22,19 @@ static csilk_server_t* srv = NULL;
             fail++;                                                                                \
         }                                                                                          \
     } while (0)
-static int
+static csilk_socket_t
 conn(void)
 {
-    int s = socket(AF_INET, SOCK_STREAM, 0);
-    if (s < 0) {
-        return -1;
+    csilk_socket_t s = socket(AF_INET, SOCK_STREAM, 0);
+    if (s == CSILK_INVALID_SOCKET) {
+        return CSILK_INVALID_SOCKET;
     }
     struct sockaddr_in a = {.sin_family = AF_INET,
                             .sin_addr.s_addr = inet_addr("127.0.0.1"),
                             .sin_port = htons(g_port)};
     if (connect(s, (struct sockaddr*)&a, sizeof(a)) < 0) {
-        close(s);
-        return -1;
+        csilk_close_socket(s);
+        return CSILK_INVALID_SOCKET;
     }
     return s;
 }
@@ -112,17 +110,17 @@ run_srv(void* a)
 static void
 t_sse_connect(void)
 {
-    int s = conn();
-    if (s < 0) {
+    csilk_socket_t s = conn();
+    if (s == CSILK_INVALID_SOCKET) {
         TR("sse connect", 0);
         return;
     }
     const char* r = "GET /events HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
-    send(s, r, strlen(r), 0);
-    usleep(50000);
+    csilk_test_send(s, r, strlen(r), 0);
+    csilk_sleep_ms(50);
     char b[BUF] = {0};
-    int  n = recv(s, b, sizeof(b) - 1, 0);
-    close(s);
+    int  n = (int)csilk_test_recv(s, b, sizeof(b) - 1, 0);
+    csilk_close_socket(s);
     TR("sse resp", n > 0);
     TR("sse 200", exp_status(b, 200));
     TR("sse content-type", strstr(b, "text/event-stream") != NULL);
@@ -131,17 +129,17 @@ t_sse_connect(void)
 static void
 t_sse_headers(void)
 {
-    int s = conn();
-    if (s < 0) {
+    csilk_socket_t s = conn();
+    if (s == CSILK_INVALID_SOCKET) {
         TR("headers connect", 0);
         return;
     }
     const char* r = "GET /events HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
-    send(s, r, strlen(r), 0);
-    usleep(50000);
+    csilk_test_send(s, r, strlen(r), 0);
+    csilk_sleep_ms(50);
     char b[BUF] = {0};
-    int  n = recv(s, b, sizeof(b) - 1, 0);
-    close(s);
+    int  n = (int)csilk_test_recv(s, b, sizeof(b) - 1, 0);
+    csilk_close_socket(s);
     TR("headers resp", n > 0);
     TR("headers cache-control", strstr(b, "no-cache") != NULL);
     TR("headers x-accel", strstr(b, "X-Accel-Buffering: no") != NULL);
@@ -150,7 +148,10 @@ int
 main(void)
 {
     printf("=== SSE Integration ===\n\n");
-    signal(SIGPIPE, SIG_IGN);
+    if (csilk_winsock_init() != 0) {
+        return 1;
+    }
+    csilk_test_ignore_sigpipe();
     g_port = csilk_test_pick_localhost_port();
     if (g_port < 0) {
         fprintf(stderr, "Error: failed to allocate a free loopback port\n");
@@ -159,9 +160,9 @@ main(void)
     pthread_t th;
     pthread_create(&th, NULL, run_srv, NULL);
     while (!ready) {
-        nanosleep(&(struct timespec){0, 10000000}, NULL);
+        csilk_sleep_ms(10);
     }
-    nanosleep(&(struct timespec){0, 50000000}, NULL);
+    csilk_sleep_ms(50);
     t_sse_connect();
     t_sse_headers();
     if (srv) {

@@ -11,15 +11,12 @@
  *
  * @copyright MIT License
  */
-#include <arpa/inet.h>
 #include <pthread.h>
-#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
+#include "../test_compat.h"
 #include "csilk/app/app.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
@@ -75,36 +72,40 @@ run_srv(void* a)
 
 /* --- Minimal RFC 6455 client --- */
 
-static int
+static csilk_socket_t
 ws_conn(void)
 {
-    int s = socket(AF_INET, SOCK_STREAM, 0);
-    if (s < 0) {
-        return -1;
+    csilk_socket_t s = socket(AF_INET, SOCK_STREAM, 0);
+    if (s == CSILK_INVALID_SOCKET) {
+        return CSILK_INVALID_SOCKET;
     }
     struct sockaddr_in a = {.sin_family = AF_INET,
                             .sin_addr.s_addr = inet_addr("127.0.0.1"),
                             .sin_port = htons(g_port)};
     if (connect(s, (struct sockaddr*)&a, sizeof(a)) < 0) {
-        close(s);
-        return -1;
+        csilk_close_socket(s);
+        return CSILK_INVALID_SOCKET;
     }
     return s;
 }
 
 static int
-sock_readable(int s, long to_s)
+sock_readable(csilk_socket_t s, long to_s)
 {
     fd_set         f;
     struct timeval tv = {to_s, 0};
     FD_ZERO(&f);
     FD_SET(s, &f);
+#ifdef _WIN32
+    return select(0, &f, NULL, NULL, &tv) > 0;
+#else
     return select(s + 1, &f, NULL, NULL, &tv) > 0;
+#endif
 }
 
 /* Read exactly n bytes into buf, using any bytes already buffered in *resid. */
 static int
-ws_recv_exact(int s, char* buf, size_t n, char* resid, size_t* rlen)
+ws_recv_exact(csilk_socket_t s, char* buf, size_t n, char* resid, size_t* rlen)
 {
     size_t got = 0;
     size_t take = (*rlen < n) ? *rlen : n;
@@ -118,7 +119,7 @@ ws_recv_exact(int s, char* buf, size_t n, char* resid, size_t* rlen)
         if (!sock_readable(s, 3)) {
             return -1;
         }
-        ssize_t r = recv(s, buf + got, n - got, 0);
+        ptrdiff_t r = csilk_test_recv(s, buf + got, n - got, 0);
         if (r <= 0) {
             return -1;
         }
@@ -130,14 +131,14 @@ ws_recv_exact(int s, char* buf, size_t n, char* resid, size_t* rlen)
 /* Read until CRLFCRLF; returns header bytes written to out, preserving any
  * already-coalesced trailing frame bytes in resid. */
 static size_t
-ws_read_headers(int s, char* out, size_t cap, char* resid, size_t* rlen)
+ws_read_headers(csilk_socket_t s, char* out, size_t cap, char* resid, size_t* rlen)
 {
     size_t n = 0;
     while (n < cap) {
         if (!sock_readable(s, 3)) {
             return 0;
         }
-        ssize_t r = recv(s, out + n, cap - n, 0);
+        ptrdiff_t r = csilk_test_recv(s, out + n, cap - n, 0);
         if (r <= 0) {
             return 0;
         }
@@ -146,7 +147,13 @@ ws_read_headers(int s, char* out, size_t cap, char* resid, size_t* rlen)
             break;
         }
     }
-    char* hp = memmem(out, n, "\r\n\r\n", 4);
+    char* hp = NULL;
+    for (size_t i = 0; i + 4 <= n; i++) {
+        if (memcmp(out + i, "\r\n\r\n", 4) == 0) {
+            hp = out + i;
+            break;
+        }
+    }
     if (!hp) {
         return 0;
     }
@@ -161,7 +168,7 @@ ws_read_headers(int s, char* out, size_t cap, char* resid, size_t* rlen)
 
 /* Read one unmasked server->client frame. Returns opcode, payload in out. */
 static int
-ws_read_frame(int s, uint8_t* out, size_t cap, size_t* plen, char* resid, size_t* rlen)
+ws_read_frame(csilk_socket_t s, uint8_t* out, size_t cap, size_t* plen, char* resid, size_t* rlen)
 {
     char hdr[14];
     if (ws_recv_exact(s, hdr, 2, resid, rlen) < 0) {
@@ -195,7 +202,7 @@ ws_read_frame(int s, uint8_t* out, size_t cap, size_t* plen, char* resid, size_t
 
 /* Send a masked client-to-server frame of arbitrary payload length. */
 static int
-ws_send_frame(int s, uint8_t opcode, const uint8_t* payload, size_t len)
+ws_send_frame(csilk_socket_t s, uint8_t opcode, const uint8_t* payload, size_t len)
 {
     size_t   hdrsz = (len <= 125) ? 6 : ((len <= 65535) ? 8 : 14);
     uint8_t* raw = malloc(hdrsz + len);
@@ -230,9 +237,9 @@ ws_send_frame(int s, uint8_t opcode, const uint8_t* payload, size_t len)
     for (size_t i = 0; i < len; i++) {
         raw[poff + i] = payload[i] ^ mask[i % 4];
     }
-    ssize_t sent = send(s, raw, (ssize_t)(hdrsz + len), 0);
+    ptrdiff_t sent = csilk_test_send(s, raw, hdrsz + len, 0);
     free(raw);
-    return sent == (ssize_t)(hdrsz + len) ? 0 : -1;
+    return sent == (ptrdiff_t)(hdrsz + len) ? 0 : -1;
 }
 
 static int
@@ -245,8 +252,8 @@ check_upgrade(const char* h)
 static void
 t_ws_roundtrip(void)
 {
-    int s = ws_conn();
-    if (s < 0) {
+    csilk_socket_t s = ws_conn();
+    if (s == CSILK_INVALID_SOCKET) {
         TR("ws connect", 0);
         return;
     }
@@ -257,7 +264,7 @@ t_ws_roundtrip(void)
                       "Sec-WebSocket-Version: 13\r\n"
                       "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
                       "\r\n";
-    send(s, req, strlen(req), 0);
+    csilk_test_send(s, req, strlen(req), 0);
 
     char   hdr[2048];
     char   resid[2048];
@@ -295,25 +302,28 @@ t_ws_roundtrip(void)
     TR("ws close code", flen >= 2 && (uint16_t)((fb[0] << 8) | fb[1]) == 1000);
 
     free(med);
-    close(s);
+    csilk_close_socket(s);
 }
 
 int
 main(void)
 {
+    if (csilk_winsock_init() != 0) {
+        return 1;
+    }
     g_port = csilk_test_pick_localhost_port();
     if (g_port < 0) {
         fprintf(stderr, "Error: failed to allocate a free loopback port\n");
         return 1;
     }
     printf("=== WebSocket Integration ===\n\n");
-    signal(SIGPIPE, SIG_IGN);
+    csilk_test_ignore_sigpipe();
     pthread_t th;
     pthread_create(&th, NULL, run_srv, NULL);
     while (!ready) {
-        nanosleep(&(struct timespec){0, 10000000}, NULL);
+        csilk_sleep_ms(10);
     }
-    nanosleep(&(struct timespec){0, 50000000}, NULL);
+    csilk_sleep_ms(50);
     t_ws_roundtrip();
     if (srv) {
         csilk_server_stop(srv);

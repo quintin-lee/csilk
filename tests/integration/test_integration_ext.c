@@ -6,16 +6,12 @@
  * via BSD sockets, verifying status codes and response bodies.
  */
 
-#include <arpa/inet.h>
-#include <netinet/in.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <time.h>
-#include <unistd.h>
 
+#include "../test_compat.h"
 #include "csilk/csilk.h"
 #include "csilk/app/app.h"
 #include "csilk/test/test.h"
@@ -39,17 +35,21 @@ test_result(const char* name, int ok)
 }
 
 static int
-recv_response(int sock, char* buf, size_t size)
+recv_response(csilk_socket_t sock, char* buf, size_t size)
 {
     fd_set         fds;
     struct timeval tv = {3, 0};
     FD_ZERO(&fds);
     FD_SET(sock, &fds);
+#ifdef _WIN32
+    int ret = select(0, &fds, nullptr, nullptr, &tv);
+#else
     int ret = select(sock + 1, &fds, nullptr, nullptr, &tv);
+#endif
     if (ret <= 0) {
         return -1;
     }
-    return recv(sock, buf, size - 1, 0);
+    return (int)csilk_test_recv(sock, buf, size - 1, 0);
 }
 
 static int
@@ -71,28 +71,28 @@ expect_body(const char* resp, const char* body)
     return strstr(body_start, body) != nullptr;
 }
 
-static int
+static csilk_socket_t
 connect_server()
 {
-    int sock = socket(AF_INET, SOCK_STREAM, 0);
-    if (sock < 0) {
-        return -1;
+    csilk_socket_t sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (sock == CSILK_INVALID_SOCKET) {
+        return CSILK_INVALID_SOCKET;
     }
     struct sockaddr_in addr;
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = inet_addr("127.0.0.1");
     addr.sin_port = htons(g_port);
     if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
-        close(sock);
-        return -1;
+        csilk_close_socket(sock);
+        return CSILK_INVALID_SOCKET;
     }
     return sock;
 }
 
 static int
-send_request(int sock, const char* req)
+send_request(csilk_socket_t sock, const char* req)
 {
-    return send(sock, req, strlen(req), 0);
+    return (int)csilk_test_send(sock, req, strlen(req), 0);
 }
 
 /* ---- Handlers ---- */
@@ -174,8 +174,8 @@ run_server(void* arg)
 static void
 test_get_root()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET / (connect)", 0);
         return;
     }
@@ -183,7 +183,7 @@ test_get_root()
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = recv_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("ext: GET / (response)", n > 0);
     test_result("ext: GET / (status 200)", expect_status(buf, CSILK_STATUS_OK));
     test_result("ext: GET / (body)", expect_body(buf, "Hello, Extended!"));
@@ -192,8 +192,8 @@ test_get_root()
 static void
 test_mq_publish()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("MQ publish (connect)", 0);
         return;
     }
@@ -201,7 +201,7 @@ test_mq_publish()
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = recv_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("ext: MQ publish (response)", n > 0);
     test_result("ext: MQ publish (status 200)", expect_status(buf, CSILK_STATUS_OK));
     test_result("ext: MQ publish (body)", expect_body(buf, "MQ published"));
@@ -210,8 +210,8 @@ test_mq_publish()
 static void
 test_admin_ui()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("Admin UI (connect)", 0);
         return;
     }
@@ -219,7 +219,7 @@ test_admin_ui()
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = recv_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("ext: Admin UI (response)", n > 0);
     /* Admin UI serves HTML — status 200 */
     test_result("ext: Admin UI (status 200)", expect_status(buf, CSILK_STATUS_OK));
@@ -228,8 +228,8 @@ test_admin_ui()
 static void
 test_admin_stats()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("Admin stats (connect)", 0);
         return;
     }
@@ -237,7 +237,7 @@ test_admin_stats()
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = recv_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("ext: Admin stats (response)", n > 0);
     test_result("ext: Admin stats (status 200)", expect_status(buf, CSILK_STATUS_OK));
     /* Verify JSON structure */
@@ -247,8 +247,8 @@ test_admin_stats()
 static void
 test_keepalive_multi()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("keepalive multi (connect)", 0);
         return;
     }
@@ -275,7 +275,7 @@ test_keepalive_multi()
     n = recv_response(sock, buf, sizeof(buf));
     int ok3 = n > 0 && expect_status(buf, CSILK_STATUS_OK) && expect_body(buf, "total_requests");
 
-    close(sock);
+    csilk_close_socket(sock);
     test_result("ext: keepalive req1: GET /", ok1);
     test_result("ext: keepalive req2: GET /mq/publish", ok2);
     test_result("ext: keepalive req3: GET /admin/stats", ok3);
@@ -284,8 +284,8 @@ test_keepalive_multi()
 static void
 test_404_not_found()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("404 (connect)", 0);
         return;
     }
@@ -293,7 +293,7 @@ test_404_not_found()
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = recv_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("ext: 404 (response)", n > 0);
     test_result("ext: 404 (status 404)", expect_status(buf, CSILK_STATUS_NOT_FOUND));
 }
@@ -301,8 +301,8 @@ test_404_not_found()
 static void
 test_get_with_query()
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET with query (connect)", 0);
         return;
     }
@@ -310,7 +310,7 @@ test_get_with_query()
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = recv_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("ext: GET with query (response)", n > 0);
     test_result("ext: GET with query (status 200)", expect_status(buf, CSILK_STATUS_OK));
 }
@@ -319,6 +319,9 @@ int
 main()
 {
     printf("=== Extended Integration Tests ===\n\n");
+    if (csilk_winsock_init() != 0) {
+        return 1;
+    }
 
     g_port = csilk_test_pick_localhost_port();
     if (g_port < 0) {
@@ -329,9 +332,9 @@ main()
     pthread_t thread;
     pthread_create(&thread, nullptr, run_server, nullptr);
     while (!server_ready) {
-        nanosleep(&(struct timespec){0, 10000000}, nullptr);
+        csilk_sleep_ms(10);
     }
-    nanosleep(&(struct timespec){0, 50000000}, nullptr);
+    csilk_sleep_ms(50);
 
     test_get_root();
     test_mq_publish();
