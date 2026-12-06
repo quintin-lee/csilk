@@ -19,9 +19,18 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(__x86_64__)
+#if defined(__x86_64__) || defined(_M_X64)
+#define CSILK_ARCH_X86_64 1
+#endif
+
+#if defined(CSILK_ARCH_X86_64)
+#ifdef _MSC_VER
+#include <immintrin.h>
+#include <intrin.h>
+#else
 #include <cpuid.h>
 #include <immintrin.h>
+#endif
 #endif
 
 #if defined(__ARM_NEON)
@@ -61,15 +70,42 @@ csilk_cpu_features_get(void)
     uint32_t feats = atomic_load_explicit(&g_csilk_cpu_features, memory_order_relaxed);
     if (__builtin_expect(!(feats & CSILK_CPU_FEAT_INIT), 0)) {
         uint32_t detected = CSILK_CPU_FEAT_INIT;
+#if defined(CSILK_ARCH_X86_64)
+#ifdef _MSC_VER
+        int regs[4] = {0};
+        __cpuid(regs, 0);
+        int max_leaf = regs[0];
+        if (max_leaf >= 7) {
+            __cpuid(regs, 1);
+            bool osxsave = (regs[2] & (1 << 27)) != 0;
+            bool avx = (regs[2] & (1 << 28)) != 0;
+            if (osxsave && avx) {
+                unsigned long long xcr0 = _xgetbv(0);
+                bool               ymm_ok = (xcr0 & 0x6ULL) == 0x6ULL;
+                bool               zmm_ok = (xcr0 & 0xE6ULL) == 0xE6ULL;
+                __cpuidex(regs, 7, 0);
+                if (ymm_ok && (regs[1] & (1 << 5)) != 0) {
+                    detected |= CSILK_CPU_FEAT_AVX2;
+                }
+#if defined(CSILK_HAS_AVX512)
+                if (zmm_ok && (regs[1] & (1 << 16)) != 0 && (regs[1] & (1 << 30)) != 0) {
+                    detected |= CSILK_CPU_FEAT_AVX512;
+                }
+#else
+                (void)zmm_ok;
+#endif
+            }
+        }
+#else
 #if defined(CSILK_HAS_AVX512)
         if (__builtin_cpu_supports("avx512f") && __builtin_cpu_supports("avx512bw")) {
             detected |= CSILK_CPU_FEAT_AVX512;
         }
 #endif
-#if defined(__x86_64__)
         if (__builtin_cpu_supports("avx2")) {
             detected |= CSILK_CPU_FEAT_AVX2;
         }
+#endif
 #elif defined(__ARM_NEON)
         detected |= CSILK_CPU_FEAT_NEON;
 #endif
@@ -100,7 +136,7 @@ csilk_has_avx512(void)
 static inline int
 csilk_has_avx2(void)
 {
-#if defined(__x86_64__)
+#if defined(CSILK_ARCH_X86_64)
     return (csilk_cpu_features_get() & CSILK_CPU_FEAT_AVX2) != 0;
 #else
     return 0;
@@ -167,7 +203,7 @@ get_next_segment_avx512(const char** p, size_t* len)
 }
 #endif
 
-#if defined(__x86_64__)
+#if defined(CSILK_ARCH_X86_64)
 __attribute__((target("avx2"))) CSILK_NO_SANITIZE_ADDR static inline const char*
 /** @brief AVX2 variant: extract the next '/'- or NUL-delimited path segment.
  * @see get_next_segment */
@@ -293,7 +329,7 @@ get_next_segment(const char** p, size_t* len)
         return get_next_segment_avx512(p, len);
     }
 #endif
-#if defined(__x86_64__)
+#if defined(CSILK_ARCH_X86_64)
     if (csilk_has_avx2()) {
         return get_next_segment_avx2(p, len);
     }
@@ -327,7 +363,7 @@ get_next_segment(const char** p, size_t* len)
  * _csilk_memcmp_fast — SIMD-accelerated comparison variants
  * -------------------------------------------------------------------------*/
 
-#if defined(__x86_64__)
+#if defined(CSILK_ARCH_X86_64)
 #if defined(CSILK_HAS_AVX512)
 __attribute__((target("avx512f,avx512bw"))) static inline int
 /** @brief AVX-512 variant: constant-time equality test for two byte buffers.
@@ -426,7 +462,7 @@ _csilk_memcmp_fast(const char* s1, const char* s2, size_t n)
         return csilk_memcmp_avx512(s1, s2, n);
     }
 #endif
-#if defined(__x86_64__)
+#if defined(CSILK_ARCH_X86_64)
     if (n >= 32 && csilk_has_avx2()) {
         return csilk_memcmp_avx2(s1, s2, n);
     }
@@ -436,7 +472,7 @@ _csilk_memcmp_fast(const char* s1, const char* s2, size_t n)
     }
 #endif
 
-#if defined(__x86_64__) || defined(__aarch64__)
+#if defined(CSILK_ARCH_X86_64) || defined(__aarch64__) || defined(_M_ARM64)
     while (n >= 8) {
         uint64_t v1, v2;
         memcpy(&v1, s1, sizeof(v1));
@@ -503,7 +539,7 @@ csilk_simd_find_char_avx512(const char* curr, const char* end, char target)
 }
 #endif
 
-#if defined(__x86_64__)
+#if defined(CSILK_ARCH_X86_64)
 __attribute__((target("avx2"))) static inline const char*
 /** @brief AVX2 variant: find the first occurrence of a byte in a range.
  * @see _csilk_simd_find_char */
@@ -554,7 +590,7 @@ _csilk_simd_find_char(const char* s, size_t len, char target)
     }
 #endif
 
-#if defined(__x86_64__)
+#if defined(CSILK_ARCH_X86_64)
     if (csilk_has_avx2()) {
         const char* res = csilk_simd_find_char_avx2(curr, end, target);
         if (res < end && *res == target) {
@@ -611,7 +647,7 @@ _csilk_common_prefix_len_fast(const char* s1, const char* s2, size_t max_len)
 {
     size_t i = 0;
 
-#if defined(__x86_64__)
+#if defined(CSILK_ARCH_X86_64)
     if (csilk_has_avx2()) {
         while (i + 32 <= max_len) {
             __m256i v1 = _mm256_loadu_si256((const __m256i*)(const void*)(s1 + i));
@@ -627,7 +663,7 @@ _csilk_common_prefix_len_fast(const char* s1, const char* s2, size_t max_len)
     }
 #endif
 
-#if defined(__x86_64__) || defined(__aarch64__)
+#if defined(CSILK_ARCH_X86_64) || defined(__aarch64__) || defined(_M_ARM64)
     while (i + 8 <= max_len) {
         uint64_t v1, v2;
         memcpy(&v1, s1 + i, 8);

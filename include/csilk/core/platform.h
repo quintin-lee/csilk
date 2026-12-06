@@ -38,6 +38,11 @@
 #include <malloc.h>
 #include <sys/stat.h>
 
+#if defined(_MSC_VER) && !defined(_SSIZE_T_DEFINED)
+typedef intptr_t ssize_t;
+#define _SSIZE_T_DEFINED
+#endif
+
 #ifndef CSILK_O_BINARY
 #define CSILK_O_BINARY _O_BINARY
 #endif
