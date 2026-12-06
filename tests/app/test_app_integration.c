@@ -1,16 +1,11 @@
-#include <arpa/inet.h>
-#include <netinet/in.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <time.h>
-#include <unistd.h>
-#include <signal.h>
 #include <stdatomic.h>
 #include <sys/stat.h>
 
+#include "../test_compat.h"
 #include "csilk/app/app.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
@@ -24,8 +19,8 @@ static int             g_port = 0;
 
 static int  g_tests_passed = 0;
 static int  g_tests_failed = 0;
-static char g_static_dir1[] = "/tmp/csilk_static_app_XXXXXX";
-static char g_static_dir2[] = "/tmp/csilk_static_app2_XXXXXX";
+static char g_static_dir1[CSILK_PATH_MAX];
+static char g_static_dir2[CSILK_PATH_MAX];
 
 static void
 test_result(const char* name, int ok)
@@ -40,7 +35,7 @@ test_result(const char* name, int ok)
 }
 
 static int
-read_response(int sock, char* buf, size_t size)
+read_response(csilk_socket_t sock, char* buf, size_t size)
 {
     fd_set         fds;
     struct timeval tv = {3, 0};
@@ -48,11 +43,15 @@ read_response(int sock, char* buf, size_t size)
     while (total < (int)size - 1) {
         FD_ZERO(&fds);
         FD_SET(sock, &fds);
+#ifdef _WIN32
+        int ret = select(0, &fds, nullptr, nullptr, &tv);
+#else
         int ret = select(sock + 1, &fds, nullptr, nullptr, &tv);
+#endif
         if (ret <= 0) {
             break;
         }
-        int n = (int)recv(sock, buf + total, (int)size - 1 - total, 0);
+        int n = (int)csilk_test_recv(sock, buf + total, (int)size - 1 - total, 0);
         if (n <= 0) {
             break;
         }
@@ -94,13 +93,13 @@ expect_body(const char* resp, const char* body)
     return strstr(body_start, body) != nullptr;
 }
 
-static int
+static csilk_socket_t
 connect_server(void)
 {
     for (int retry = 0; retry < 50; retry++) {
-        int sock = socket(AF_INET, SOCK_STREAM, 0);
-        if (sock < 0) {
-            return -1;
+        csilk_socket_t sock = socket(AF_INET, SOCK_STREAM, 0);
+        if (sock == CSILK_INVALID_SOCKET) {
+            return CSILK_INVALID_SOCKET;
         }
         struct sockaddr_in addr;
         addr.sin_family = AF_INET;
@@ -109,16 +108,16 @@ connect_server(void)
         if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) == 0) {
             return sock;
         }
-        close(sock);
-        usleep(10000);
+        csilk_close_socket(sock);
+        csilk_sleep_ms(10);
     }
-    return -1;
+    return CSILK_INVALID_SOCKET;
 }
 
 static int
-send_request(int sock, const char* req)
+send_request(csilk_socket_t sock, const char* req)
 {
-    return (int)send(sock, req, strlen(req), 0);
+    return (int)csilk_test_send(sock, req, strlen(req), 0);
 }
 
 /* ---- Custom handler ---- */
@@ -151,8 +150,8 @@ run_app(void* arg)
 static void
 test_get_hello(void)
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET /hello (connect)", 0);
         return;
     }
@@ -161,7 +160,7 @@ test_get_hello(void)
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = read_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("GET /hello (response received)", n > 0);
     test_result("GET /hello (status 200)", expect_status(buf, 200));
     test_result("GET /hello (body)", expect_body(buf, "App Integration Hello!"));
@@ -171,8 +170,8 @@ test_get_hello(void)
 static void
 test_openapi_json(void)
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET /openapi.json (connect)", 0);
         return;
     }
@@ -181,7 +180,7 @@ test_openapi_json(void)
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = read_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("GET /openapi.json (response received)", n > 0);
     int status_ok = expect_status(buf, 200);
     int body_ok = expect_body(buf, "\"openapi\"");
@@ -204,8 +203,8 @@ test_openapi_json(void)
 static void
 test_docs(void)
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET /docs (connect)", 0);
         return;
     }
@@ -214,7 +213,7 @@ test_docs(void)
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = read_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("GET /docs (response received)", n > 0);
     test_result("GET /docs (status 200)", expect_status(buf, 200));
     test_result("GET /docs (HTML body)", expect_body(buf, "<html"));
@@ -223,8 +222,8 @@ test_docs(void)
 static void
 test_swagger_alias(void)
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET /swagger (connect)", 0);
         return;
     }
@@ -233,7 +232,7 @@ test_swagger_alias(void)
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = read_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("GET /swagger (response received)", n > 0);
     test_result("GET /swagger (status 200)", expect_status(buf, 200));
     test_result("GET /swagger (HTML body)", expect_body(buf, "<html"));
@@ -242,8 +241,8 @@ test_swagger_alias(void)
 static void
 test_csilk_docs_static(void)
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET /csilk-docs/index.css (connect)", 0);
         return;
     }
@@ -253,7 +252,7 @@ test_csilk_docs_static(void)
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = read_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("GET /csilk-docs/index.css (response received)", n > 0);
     test_result("GET /csilk-docs/index.css (status 200)", expect_status(buf, 200));
     int has_html = expect_body(buf, "html");
@@ -273,10 +272,10 @@ test_openapi_disabled(void)
 {
     /* Disable OpenAPI to trigger the 404 fallback path */
     csilk_app_enable_openapi(g_app, 0);
-    usleep(50000);
+    csilk_sleep_ms(50);
 
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET /openapi.json disabled (connect)", 0);
         csilk_app_enable_openapi(g_app, 1);
         return;
@@ -286,10 +285,10 @@ test_openapi_disabled(void)
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = read_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
 
     csilk_app_enable_openapi(g_app, 1);
-    usleep(50000);
+    csilk_sleep_ms(50);
 
     test_result("GET /openapi.json disabled (response received)", n > 0);
     test_result("GET /openapi.json disabled (status 404)", expect_status(buf, 404));
@@ -299,8 +298,8 @@ test_openapi_disabled(void)
 static void
 test_not_found(void)
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET /nonexistent (connect)", 0);
         return;
     }
@@ -309,7 +308,7 @@ test_not_found(void)
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = read_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("GET /nonexistent (response received)", n > 0);
     test_result("GET /nonexistent (status 404)", expect_status(buf, 404));
 }
@@ -317,8 +316,8 @@ test_not_found(void)
 static void
 test_static_prefix_boundary(void)
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("GET /app2/hello.txt (connect)", 0);
         return;
     }
@@ -327,7 +326,7 @@ test_static_prefix_boundary(void)
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = read_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("GET /app2/hello.txt (response received)", n > 0);
     test_result("GET /app2/hello.txt (status 200)", expect_status(buf, 200));
     test_result("GET /app2/hello.txt (body FROM_APP2)", expect_body(buf, "FROM_APP2"));
@@ -336,7 +335,7 @@ test_static_prefix_boundary(void)
 static void
 write_static_fixture(const char* dir, const char* content)
 {
-    char path[256];
+    char path[CSILK_PATH_MAX + 32];
     snprintf(path, sizeof(path), "%s/hello.txt", dir);
     FILE* f = fopen(path, "w");
     if (f) {
@@ -348,56 +347,59 @@ write_static_fixture(const char* dir, const char* content)
 static void
 remove_static_fixture(const char* dir)
 {
-    char path[256];
+    char path[CSILK_PATH_MAX + 32];
     snprintf(path, sizeof(path), "%s/hello.txt", dir);
-    unlink(path);
-    rmdir(dir);
+    csilk_unlink(path);
+    csilk_test_rmdir(dir);
 }
 
 int
 main(void)
 {
+    if (csilk_winsock_init() != 0) {
+        return 1;
+    }
     g_port = csilk_test_pick_localhost_port();
     if (g_port < 0) {
         fprintf(stderr, "Error: failed to allocate a free loopback port\n");
         return 1;
     }
 
-    signal(SIGPIPE, SIG_IGN);
+    csilk_test_ignore_sigpipe();
     printf("=== App Integration Tests ===\n\n");
 
-    if (mkdtemp(g_static_dir1) != nullptr) {
+    if (csilk_test_mkdtemp(g_static_dir1, sizeof(g_static_dir1), "csilk_static_app") != nullptr) {
         write_static_fixture(g_static_dir1, "FROM_APP");
     }
-    if (mkdtemp(g_static_dir2) != nullptr) {
+    if (csilk_test_mkdtemp(g_static_dir2, sizeof(g_static_dir2), "csilk_static_app2") != nullptr) {
         write_static_fixture(g_static_dir2, "FROM_APP2");
     }
 
     pthread_t thread;
     pthread_create(&thread, nullptr, run_app, nullptr);
     while (!server_ready) {
-        nanosleep(&(struct timespec){0, 10000000}, nullptr);
+        csilk_sleep_ms(10);
     }
-    nanosleep(&(struct timespec){0, 100000000}, nullptr);
+    csilk_sleep_ms(100);
 
     test_get_hello();
-    usleep(10000);
+    csilk_sleep_ms(10);
 #ifdef CSILK_HAS_OPENAPI
     test_openapi_json();
-    usleep(10000);
+    csilk_sleep_ms(10);
     test_docs();
-    usleep(10000);
+    csilk_sleep_ms(10);
     test_swagger_alias();
-    usleep(10000);
+    csilk_sleep_ms(10);
     test_csilk_docs_static();
-    usleep(10000);
+    csilk_sleep_ms(10);
     test_openapi_disabled();
-    usleep(10000);
+    csilk_sleep_ms(10);
 #endif
     test_not_found();
-    usleep(10000);
+    csilk_sleep_ms(10);
     test_static_prefix_boundary();
-    usleep(10000);
+    csilk_sleep_ms(10);
 
     csilk_server_stop(g_server);
     pthread_join(thread, nullptr);

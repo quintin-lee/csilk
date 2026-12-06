@@ -6,14 +6,29 @@
 
 #include <assert.h>
 #include <pthread.h>
-#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
+#include "../test_compat.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
+
+#ifdef _WIN32
+#define popen _popen
+#define pclose _pclose
+#endif
+
+static int
+test_file_exists(const char* path)
+{
+    FILE* fp = fopen(path, "rb");
+    if (fp) {
+        fclose(fp);
+        return 1;
+    }
+    return 0;
+}
 
 #define BUFSIZE 4096
 
@@ -93,10 +108,10 @@ run_server(void* arg)
     config.enable_tls = 1;
     config.h2_push_enable = 1;
 
-    if (access("tests/test_cert.pem", F_OK) == 0) {
+    if (test_file_exists("tests/test_cert.pem")) {
         config.tls_cert_file = "tests/test_cert.pem";
         config.tls_key_file = "tests/test_key.pem";
-    } else if (access("../tests/test_cert.pem", F_OK) == 0) {
+    } else if (test_file_exists("../tests/test_cert.pem")) {
         config.tls_cert_file = "../tests/test_cert.pem";
         config.tls_key_file = "../tests/test_key.pem";
     }
@@ -124,7 +139,7 @@ test_h2_get()
        Use --http2 to force H2. */
     char cmd[256];
     snprintf(
-        cmd, sizeof(cmd), "curl --noproxy '*' -v -k --http2 https://127.0.0.1:%d/ 2>&1", g_port);
+        cmd, sizeof(cmd), "curl --noproxy \"*\" -v -k --http2 https://127.0.0.1:%d/ 2>&1", g_port);
 
     FILE* fp = popen(cmd, "r");
     if (!fp) {
@@ -150,7 +165,7 @@ test_h2_post()
     char cmd[256];
     snprintf(cmd,
              sizeof(cmd),
-             "curl --noproxy '*' -s -k --http2 -d 'echo me' https://127.0.0.1:%d/echo 2>&1",
+             "curl --noproxy \"*\" -s -k --http2 -d \"echo me\" https://127.0.0.1:%d/echo 2>&1",
              g_port);
 
     FILE* fp = popen(cmd, "r");
@@ -178,7 +193,7 @@ test_h2_push()
     char cmd[256];
     snprintf(cmd,
              sizeof(cmd),
-             "curl --noproxy '*' -v -k --http2 https://127.0.0.1:%d/push 2>&1",
+             "curl --noproxy \"*\" -v -k --http2 https://127.0.0.1:%d/push 2>&1",
              g_port);
 
     FILE* fp = popen(cmd, "r");
@@ -209,9 +224,10 @@ main()
     }
 
     printf("=== HTTP/2 Integration Tests ===\n\n");
-    signal(SIGPIPE, SIG_IGN);
+    csilk_test_ignore_sigpipe();
+    assert(csilk_winsock_init() == 0);
 
-    if (access("tests/test_cert.pem", F_OK) == -1 && access("../tests/test_cert.pem", F_OK) == -1) {
+    if (!test_file_exists("tests/test_cert.pem") && !test_file_exists("../tests/test_cert.pem")) {
         fprintf(stderr, "Error: Test certificates missing.\n");
         return 1;
     }
@@ -219,9 +235,9 @@ main()
     pthread_t thread;
     pthread_create(&thread, nullptr, run_server, nullptr);
     while (!server_ready) {
-        usleep(100000);
+        csilk_sleep_ms(100);
     }
-    sleep(1);
+    csilk_sleep_ms(1000);
 
     test_h2_get();
     test_h2_post();
