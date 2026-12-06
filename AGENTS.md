@@ -6,7 +6,7 @@ A lightweight HTTP web framework written in C23, delivering **P99 latency ≤ 5 
 
 - C23 (`CMAKE_C_STANDARD 23`). `nullptr`/`bool`/`static constexpr` are built in — do not include `<stdbool.h>`.
 - GCC 13+ (coverage/Ubuntu target) or Clang 19+ (default CI/fuzzing). Apple Clang and MSVC are not supported.
-- Linux primary CI. macOS single-worker only; Windows not planned.
+- Linux primary CI. macOS and Windows (MSYS2 UCRT64, libuv IOCP) single-worker only; `clang-cl`/MSVC compatibility planned next.
 
 ## Build & test (always via `ctest`, never `make test` or direct executables)
 
