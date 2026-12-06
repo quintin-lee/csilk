@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdatomic.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,6 +24,8 @@
 #else
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <signal.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -31,6 +34,7 @@
 #ifdef _WIN32
 #define CSILK_MSG_NOSIGNAL 0
 #define CSILK_SHUT_RDWR SD_BOTH
+#define CSILK_SHUT_WR SD_SEND
 #define CSILK_TEST_PATH_LIST_SEP ";"
 #define CSILK_TEST_DEV_NULL "NUL"
 #define CSILK_TEST_FILE_MODE (_S_IREAD | _S_IWRITE)
@@ -41,6 +45,7 @@
 #define CSILK_MSG_NOSIGNAL 0
 #endif
 #define CSILK_SHUT_RDWR SHUT_RDWR
+#define CSILK_SHUT_WR SHUT_WR
 #define CSILK_TEST_PATH_LIST_SEP ":"
 #define CSILK_TEST_DEV_NULL "/dev/null"
 #define CSILK_TEST_FILE_MODE 0644
@@ -184,6 +189,48 @@ csilk_test_set_sock_timeout_ms(csilk_socket_t fd, int timeout_ms)
     int r2 = setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
     return (r1 == 0 && r2 == 0) ? 0 : -1;
 #endif
+}
+
+static inline void
+csilk_test_ignore_sigpipe(void)
+{
+#ifndef _WIN32
+    (void)signal(SIGPIPE, SIG_IGN);
+#endif
+}
+
+static inline ptrdiff_t
+csilk_test_send(csilk_socket_t s, const void* buf, size_t len, int flags)
+{
+#ifdef _WIN32
+    return (ptrdiff_t)send(s, (const char*)buf, (int)len, flags);
+#else
+    return (ptrdiff_t)send(s, buf, len, flags);
+#endif
+}
+
+static inline ptrdiff_t
+csilk_test_recv(csilk_socket_t s, void* buf, size_t len, int flags)
+{
+#ifdef _WIN32
+    return (ptrdiff_t)recv(s, (char*)buf, (int)len, flags);
+#else
+    return (ptrdiff_t)recv(s, buf, len, flags);
+#endif
+}
+
+static inline int
+csilk_test_set_sock_reuseaddr(csilk_socket_t s)
+{
+    int opt = 1;
+    return setsockopt(s, SOL_SOCKET, SO_REUSEADDR, (const char*)&opt, sizeof(opt));
+}
+
+static inline int
+csilk_test_set_tcp_nodelay(csilk_socket_t s)
+{
+    int opt = 1;
+    return setsockopt(s, IPPROTO_TCP, TCP_NODELAY, (const char*)&opt, sizeof(opt));
 }
 
 #endif /* CSILK_TEST_COMPAT_H */
