@@ -13,8 +13,14 @@
 #include <string.h>
 #include <time.h>
 
+#include "../test_compat.h"
+
 #if defined(__x86_64__) || defined(_M_X64)
+#ifdef _MSC_VER
+#include <intrin.h>
+#else
 #include <x86intrin.h>
+#endif
 static inline uint64_t
 read_cpu_cycles(void)
 {

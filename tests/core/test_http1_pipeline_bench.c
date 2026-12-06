@@ -12,6 +12,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "../test_compat.h"
 #include "internal/ctx_internal.h"
 #include "internal/srv_internal.h"
 #include "base/header_map.h"

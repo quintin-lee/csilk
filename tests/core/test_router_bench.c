@@ -15,6 +15,8 @@
 #include <string.h>
 #include <time.h>
 
+#include "../test_compat.h"
+
 static void
 dummy_handler(csilk_ctx_t* c)
 {
