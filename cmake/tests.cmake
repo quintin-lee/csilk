@@ -129,7 +129,6 @@ set(CSILK_CORE_TESTS
     test_router_bench
     test_router_ordering
     test_router_iterative_bench
-    test_router_simd_fuzz_bench
     test_header_map_bench
     test_codec_prop
     test_hash_prop
@@ -140,28 +139,35 @@ set(CSILK_CORE_TESTS
     test_ctx_json
     test_io_op_model
     test_h2_stream_bench
-    test_pool_economics
     test_performance_model
     test_http1_pipeline_bench
     test_http1_e2e_bench
-    test_http1_parser_pmu
     test_logger_async_bench
     test_server_config_race
     test_core_concurrency_stress
     test_atomic_lifecycle
     test_rcu_lifecycle_stress
-    test_sendfile_workers
     test_bounded_buf
-    test_cpu_hardware_profile
     test_io_backend
     test_io_equivalence
     test_secret
     test_python_abi
     test_hot_update_atomic
     test_lazy_arena
-    test_io_poll
     test_ext_registry
 )
+
+if(NOT WIN32)
+  # POSIX / Linux-only low-level benchmarks & backend tests
+  list(APPEND CSILK_CORE_TESTS
+      test_router_simd_fuzz_bench
+      test_pool_economics
+      test_http1_parser_pmu
+      test_sendfile_workers
+      test_cpu_hardware_profile
+      test_io_poll
+  )
+endif()
 if(CSILK_USE_URING)
   list(APPEND CSILK_CORE_TESTS
       test_uring_recv_bench
