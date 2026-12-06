@@ -15,8 +15,9 @@
 
 #include <time.h>
 
+#include "csilk/core/platform.h"
+
 #if defined(_WIN32)
-#include <windows.h>
 #include <wincrypt.h>
 #endif
 #include <limits.h>

@@ -309,6 +309,7 @@ csilk_barrier_destroy(csilk_barrier_t* barrier)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
+#include <winsock2.h>
 #include <windows.h>
 #endif
 /** @brief Mutex type (uv_mutex_t under the libuv backend). */
