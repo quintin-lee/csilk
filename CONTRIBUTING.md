@@ -69,6 +69,15 @@ cmake --build build_full -j$(nproc)
 ctest --test-dir build_full -E 'test_integration|test_cmake_package_target_split' --output-on-failure
 ```
 
+**Windows (`clang-cl` + `vcpkg`, MSVC ABI):**
+```powershell
+vcpkg install libuv openssl zlib libyaml sqlite3 nghttp2 curl --triplet x64-windows
+cmake -B build_full -S . -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release `
+  -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+  -DCSILK_BUILD_STABLE=ON -DCSILK_BUILD_SHARED=ON -DCSILK_BUILD_TESTS=OFF
+cmake --build build_full
+```
+
 ## Getting Started
 
 1. **Fork the repository** on GitHub.
