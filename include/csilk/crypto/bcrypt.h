@@ -27,6 +27,8 @@
  *
  * @note Passwords longer than 72 bytes are silently truncated — this is
  *       intentional and matches the upstream OpenBSD behaviour.
+ * @deprecated SOVERSION 5 — application-layer password hashing; slated to move
+ * out of T1 base into T2 middleware or contrib (see docs/dev/gates.md).
  * @copyright MIT License
  */
 

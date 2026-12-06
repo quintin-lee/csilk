@@ -152,6 +152,8 @@ void csilk_json_error(csilk_ctx_t* c, int status, const char* message);
  * @param status    HTTP status code.
  * @param type_name Registered type name string.
  * @param ptr       Pointer to the struct instance to serialise.
+ * @deprecated SOVERSION 5 — reflection is slated to move out of T1 Web Core
+ *             into T2 alongside csilk_openapi (see docs/dev/gates.md).
  */
 void csilk_json_reflect(csilk_ctx_t* c, int status, const char* type_name, const void* ptr);
 

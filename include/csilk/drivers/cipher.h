@@ -15,6 +15,9 @@
  *
  * All functions return 0 on success and -1 on failure.
  *
+ * @deprecated SOVERSION 5 — zero in-tree external driver consumers; slated for
+ * removal under C4 Option B (see docs/dev/sv5-consolidation.md).
+ *
  * @copyright MIT License
  */
 

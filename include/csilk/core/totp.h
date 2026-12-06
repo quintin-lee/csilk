@@ -6,6 +6,9 @@
  * Provides Base32 key generation, dynamic 6-digit TOTP calculation,
  * sliding window verification (±30s), Key URI creation, and one-time
  * backup code generation and consumption.
+ *
+ * @deprecated SOVERSION 5 — zero in-tree production callers; slated to move out
+ * of T1 Web Core into T2 or contrib (see docs/dev/gates.md, SOVERSION 5 removal list).
  */
 
 #include <stdbool.h>
