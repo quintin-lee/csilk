@@ -8,6 +8,7 @@
  * @copyright MIT License
  */
 
+#include "csilk/core/platform.h"
 #include <nghttp2/nghttp2.h>
 #include "csilk/core/http/h2.h"
 #include "csilk/csilk.h"
