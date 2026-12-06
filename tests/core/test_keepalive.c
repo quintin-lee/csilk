@@ -1,12 +1,9 @@
-#include <arpa/inet.h>
-#include <netinet/in.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
+#include "../test_compat.h"
 #include "internal/internal.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
@@ -57,42 +54,46 @@ run_server(void* arg)
     return nullptr;
 }
 
-static int
+static csilk_socket_t
 connect_server()
 {
-    int sock = socket(AF_INET, SOCK_STREAM, 0);
-    if (sock < 0) {
-        return -1;
+    csilk_socket_t sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (sock == CSILK_INVALID_SOCKET) {
+        return CSILK_INVALID_SOCKET;
     }
     struct sockaddr_in addr;
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = inet_addr("127.0.0.1");
     addr.sin_port = htons(g_port);
     if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
-        close(sock);
-        return -1;
+        csilk_close_socket(sock);
+        return CSILK_INVALID_SOCKET;
     }
     return sock;
 }
 
 static int
-send_req(int sock, const char* req)
+send_req(csilk_socket_t sock, const char* req)
 {
-    return send(sock, req, strlen(req), 0) > 0 ? 0 : -1;
+    return csilk_test_send(sock, req, strlen(req), 0) > 0 ? 0 : -1;
 }
 
 static int
-recv_resp(int sock, char* buf, size_t size)
+recv_resp(csilk_socket_t sock, char* buf, size_t size)
 {
     fd_set         fds;
     struct timeval tv = {3, 0};
     FD_ZERO(&fds);
     FD_SET(sock, &fds);
+#ifdef _WIN32
+    int ret = select(0, &fds, nullptr, nullptr, &tv);
+#else
     int ret = select(sock + 1, &fds, nullptr, nullptr, &tv);
+#endif
     if (ret <= 0) {
         return -1;
     }
-    int n = recv(sock, buf, size - 1, 0);
+    int n = (int)csilk_test_recv(sock, buf, size - 1, 0);
     if (n > 0) {
         buf[n] = '\0';
     }
@@ -120,6 +121,9 @@ expect_body(const char* resp, const char* body)
 int
 main()
 {
+    if (csilk_winsock_init() != 0) {
+        return 1;
+    }
     g_port = csilk_test_pick_localhost_port();
     if (g_port < 0) {
         fprintf(stderr, "Error: failed to allocate a free loopback port\n");
@@ -130,7 +134,7 @@ main()
     pthread_create(&thread, nullptr, run_server, nullptr);
     while (!server_ready) {
     }
-    usleep(100000);
+    csilk_sleep_ms(100);
 
     int         passed = 0, failed = 0;
     const char* req1 = "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: "
@@ -141,8 +145,8 @@ main()
 
     printf("Keep-alive test: connecting...\n");
 
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         printf("FAIL: connect\n");
         csilk_server_stop(g_server);
         pthread_join(thread, nullptr);
@@ -152,7 +156,7 @@ main()
     // Request 1
     if (send_req(sock, req1) < 0) {
         printf("FAIL: send req1\n");
-        close(sock);
+        csilk_close_socket(sock);
         csilk_server_stop(g_server);
         pthread_join(thread, nullptr);
         return 1;
@@ -174,7 +178,7 @@ main()
     // Request 2 on same connection
     if (send_req(sock, req2) < 0) {
         printf("FAIL: send req2\n");
-        close(sock);
+        csilk_close_socket(sock);
         csilk_server_stop(g_server);
         pthread_join(thread, nullptr);
         return 1;
@@ -193,10 +197,10 @@ main()
         failed++;
     }
 
-    close(sock);
+    csilk_close_socket(sock);
     csilk_server_stop(g_server);
     // Give the server thread a moment to process the stop async and close handles
-    usleep(200000);
+    csilk_sleep_ms(200);
     pthread_join(thread, nullptr);
 
     printf("Keep-alive test: %d passed, %d failed\n", passed, failed);

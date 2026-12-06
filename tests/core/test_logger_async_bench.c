@@ -4,9 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <time.h>
-#include <unistd.h>
 
+#include "../test_compat.h"
 #include "csilk/csilk.h"
 #include "csilk/core/sync.h"
 #include "csilk/core/server/server.h"
@@ -21,9 +20,7 @@
 static inline double
 now_ns(void)
 {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec * 1e9 + (double)ts.tv_nsec;
+    return (double)csilk_monotonic_ns();
 }
 
 #define TEST_FILE "test_async_logger.log"
@@ -369,7 +366,7 @@ run_benchmark_case(int num_threads, int num_requests_per_thread, int logs_per_re
 
     /* 1. Synchronous Mutex Baseline */
     if (logs_per_request > 0) {
-        g_sync_fp = fopen("/dev/null", "w");
+        g_sync_fp = fopen(CSILK_TEST_DEV_NULL, "w");
         assert(g_sync_fp != NULL);
 
         double t_start = now_ns();
@@ -398,7 +395,7 @@ run_benchmark_case(int num_threads, int num_requests_per_thread, int logs_per_re
     /* 2. Asynchronous Lock-Free Pipeline */
     csilk_log_config_t cfg = {
         .level = (logs_per_request == 0) ? CSILK_LOG_ERROR : CSILK_LOG_INFO,
-        .file_path = (logs_per_request == 0) ? NULL : "/dev/null",
+        .file_path = (logs_per_request == 0) ? NULL : CSILK_TEST_DEV_NULL,
         .use_colors = 0,
         .overflow_strategy = CSILK_LOG_OVERFLOW_BLOCK,
         .queue_capacity = 32768,

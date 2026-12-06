@@ -1,12 +1,9 @@
-#include <arpa/inet.h>
-#include <netinet/in.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
+#include "../test_compat.h"
 #include "internal/internal.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
@@ -56,8 +53,8 @@ run_server(void* arg)
 static int
 connect_server(const char* req, char* buf, size_t bufsize)
 {
-    int sock = socket(AF_INET, SOCK_STREAM, 0);
-    if (sock < 0) {
+    csilk_socket_t sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (sock == CSILK_INVALID_SOCKET) {
         return -1;
     }
     struct sockaddr_in addr;
@@ -65,23 +62,27 @@ connect_server(const char* req, char* buf, size_t bufsize)
     addr.sin_addr.s_addr = inet_addr("127.0.0.1");
     addr.sin_port = htons(g_port);
     if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
-        close(sock);
+        csilk_close_socket(sock);
         return -1;
     }
-    send(sock, req, strlen(req), 0);
+    csilk_test_send(sock, req, strlen(req), 0);
     fd_set         fds;
     struct timeval tv = {3, 0};
     FD_ZERO(&fds);
     FD_SET(sock, &fds);
+#ifdef _WIN32
+    int ret = select(0, &fds, nullptr, nullptr, &tv);
+#else
     int ret = select(sock + 1, &fds, nullptr, nullptr, &tv);
+#endif
     int n = 0;
     if (ret > 0) {
-        n = recv(sock, buf, bufsize - 1, 0);
+        n = (int)csilk_test_recv(sock, buf, bufsize - 1, 0);
     }
     if (n > 0) {
         buf[n] = '\0';
     }
-    close(sock);
+    csilk_close_socket(sock);
     return n;
 }
 
@@ -106,6 +107,9 @@ expect_body(const char* resp, const char* body)
 int
 main()
 {
+    if (csilk_winsock_init() != 0) {
+        return 1;
+    }
     csilk_log_config_t lcfg = {0};
     csilk_log_init(lcfg);
 
@@ -119,7 +123,7 @@ main()
     pthread_create(&thread, nullptr, run_server, nullptr);
     while (!server_ready) {
     }
-    usleep(100000);
+    csilk_sleep_ms(100);
 
     int  passed = 0, failed = 0;
     char buf[BUFSIZE] = {0};

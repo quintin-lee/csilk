@@ -15,8 +15,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <unistd.h>
 #include <pthread.h>
+
+#include "../test_compat.h"
 
 static int tests_run = 0;
 static int tests_passed = 0;
@@ -85,7 +86,11 @@ stress_reloader_worker(void* arg)
 
         csilk_server_set_router(ctx->server, new_r);
         atomic_fetch_add_explicit(&ctx->total_reloads, 1, memory_order_relaxed);
+#ifdef _WIN32
+        csilk_sleep_ms(1);
+#else
         usleep(500); /* 0.5 ms */
+#endif
     }
     return NULL;
 }
@@ -165,7 +170,7 @@ slow_worker_thread(void* arg)
     atomic_store_explicit(&ctx->slow_worker_started, true, memory_order_release);
 
     /* Simulate long-running handler execution (50 ms) */
-    usleep(50000);
+    csilk_sleep_ms(50);
 
     /* Verify router is still intact and safe to read */
     csilk_handler_t* m = csilk_router_match(r, "GET", "/slow_endpoint");
@@ -199,7 +204,11 @@ test_slow_worker_with_continuous_reloads(void)
 
     /* Wait for slow worker to acquire r_initial before starting reloads */
     while (!atomic_load_explicit(&ctx.slow_worker_started, memory_order_acquire)) {
+#ifdef _WIN32
+        csilk_sleep_ms(1);
+#else
         usleep(100);
+#endif
     }
 
     /* While slow worker is in critical section, perform 50 continuous rapid reloads */
@@ -212,7 +221,7 @@ test_slow_worker_with_continuous_reloads(void)
         csilk_router_add(new_r, "GET", path, h_new, 1);
         csilk_server_set_router(s, new_r);
         last_r = new_r;
-        usleep(1000); /* 1 ms */
+        csilk_sleep_ms(1); /* 1 ms */
     }
 
     pthread_join(slow_th, NULL);
@@ -232,6 +241,7 @@ test_slow_worker_with_continuous_reloads(void)
 /* Test 3: Dynamic Shared Library Hot-Reload (Req 14)                 */
 /* ------------------------------------------------------------------ */
 
+#ifndef _WIN32
 static void
 test_dynamic_library_reload(void)
 {
@@ -344,6 +354,7 @@ test_dynamic_library_reload(void)
     unlink(so_file);
     PASS();
 }
+#endif /* !_WIN32 */
 
 /* ------------------------------------------------------------------ */
 /* Main Runner                                                        */
@@ -356,7 +367,9 @@ main(void)
 
     test_concurrent_reload_stress();
     test_slow_worker_with_continuous_reloads();
+#ifndef _WIN32
     test_dynamic_library_reload();
+#endif
 
     printf("\n=== Results: %d passed, %d failed ===\n", tests_passed, tests_run - tests_passed);
     return (tests_passed == tests_run) ? EXIT_SUCCESS : EXIT_FAILURE;

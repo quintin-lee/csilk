@@ -1,17 +1,13 @@
-#include <arpa/inet.h>
 #include <assert.h>
 #include <errno.h>
-#include <netinet/in.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <sys/time.h>
-#include <unistd.h>
 
+#include "../test_compat.h"
 #include "internal/srv_internal.h"
 #include "csilk/csilk.h"
 
@@ -53,10 +49,9 @@ spa_srv_thread(void* raw)
 static int
 spa_pick_port(void)
 {
-    int s = socket(AF_INET, SOCK_STREAM, 0);
-    assert(s >= 0);
-    int opt = 1;
-    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    csilk_socket_t s = socket(AF_INET, SOCK_STREAM, 0);
+    assert(s != CSILK_INVALID_SOCKET);
+    csilk_test_set_sock_reuseaddr(s);
     struct sockaddr_in addr = {0};
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = inet_addr("127.0.0.1");
@@ -65,14 +60,14 @@ spa_pick_port(void)
     socklen_t len = sizeof(addr);
     assert(getsockname(s, (struct sockaddr*)&addr, &len) == 0);
     int port = (int)ntohs(addr.sin_port);
-    close(s);
+    csilk_close_socket(s);
     return port;
 }
 
 static int
 spa_http_exchange(int port, const char* raw_req, char* resp_buf, size_t resp_cap)
 {
-    int                sock = -1;
+    csilk_socket_t     sock = CSILK_INVALID_SOCKET;
     struct sockaddr_in addr = {0};
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = inet_addr("127.0.0.1");
@@ -80,23 +75,21 @@ spa_http_exchange(int port, const char* raw_req, char* resp_buf, size_t resp_cap
 
     for (int attempt = 0; attempt < 25; attempt++) {
         sock = socket(AF_INET, SOCK_STREAM, 0);
-        assert(sock >= 0);
-        struct timeval tv = {.tv_sec = 2, .tv_usec = 0};
-        setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-        setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+        assert(sock != CSILK_INVALID_SOCKET);
+        csilk_test_set_sock_timeout_ms(sock, 2000);
         if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) == 0) {
             break;
         }
-        close(sock);
-        sock = -1;
-        usleep(10000);
+        csilk_close_socket(sock);
+        sock = CSILK_INVALID_SOCKET;
+        csilk_sleep_ms(10);
     }
-    assert(sock >= 0);
+    assert(sock != CSILK_INVALID_SOCKET);
 
     size_t req_len = strlen(raw_req);
     size_t sent_total = 0;
     while (sent_total < req_len) {
-        ssize_t s = send(sock, raw_req + sent_total, req_len - sent_total, 0);
+        ptrdiff_t s = csilk_test_send(sock, raw_req + sent_total, req_len - sent_total, 0);
         if (s < 0) {
             if (errno == EINTR) {
                 continue;
@@ -109,7 +102,7 @@ spa_http_exchange(int port, const char* raw_req, char* resp_buf, size_t resp_cap
     size_t total = 0;
     int    last_err = 0;
     while (total + 1 < resp_cap) {
-        ssize_t n = recv(sock, resp_buf + total, resp_cap - 1 - total, 0);
+        ptrdiff_t n = csilk_test_recv(sock, resp_buf + total, resp_cap - 1 - total, 0);
         if (n < 0) {
             if (errno == EINTR) {
                 continue;
@@ -127,7 +120,7 @@ spa_http_exchange(int port, const char* raw_req, char* resp_buf, size_t resp_cap
         fprintf(
             stderr, "[spa_http_exchange] port=%d received 0 bytes (errno=%d)\n", port, last_err);
     }
-    close(sock);
+    csilk_close_socket(sock);
     return (int)total;
 }
 
@@ -151,11 +144,11 @@ test_spa_fallback_functional(void)
 
     /* 2. Pre-read cache hit (file unlinked before server starts) */
     {
-        char  dir_tmpl[] = "/tmp/csilk_spa_cached_XXXXXX";
-        char* dir = mkdtemp(dir_tmpl);
+        char  dir_tmpl[CSILK_PATH_MAX];
+        char* dir = csilk_test_mkdtemp(dir_tmpl, sizeof(dir_tmpl), "csilk_spa_cached");
         assert(dir != nullptr);
 
-        char index_path[512];
+        char index_path[CSILK_PATH_MAX + 64];
         snprintf(index_path, sizeof(index_path), "%s/index.html", dir);
         FILE* f = fopen(index_path, "wb");
         assert(f != nullptr);
@@ -170,14 +163,14 @@ test_spa_fallback_functional(void)
         assert(srv->spa_index_len == strlen(payload));
 
         /* Delete disk file so only the in-memory pre-read cache can satisfy GET */
-        assert(unlink(index_path) == 0);
+        assert(csilk_unlink(index_path) == 0);
 
         int           port1 = spa_pick_port();
         spa_srv_arg_t arg = {.server = srv, .port = port1, .ready = false};
         pthread_t     tid;
         assert(pthread_create(&tid, nullptr, spa_srv_thread, &arg) == 0);
         for (int i = 0; i < 100 && !atomic_load_explicit(&arg.ready, memory_order_acquire); i++) {
-            usleep(10000);
+            csilk_sleep_ms(10);
         }
         assert(atomic_load_explicit(&arg.ready, memory_order_acquire));
 
@@ -202,13 +195,13 @@ test_spa_fallback_functional(void)
         pthread_join(tid, nullptr);
         csilk_server_free(srv);
         csilk_router_free(r);
-        rmdir(dir);
+        csilk_test_rmdir(dir);
     }
 
     /* 3. Cache-miss async fallback (index.html created after server start) */
     {
-        char  dir_tmpl[] = "/tmp/csilk_spa_async_XXXXXX";
-        char* dir = mkdtemp(dir_tmpl);
+        char  dir_tmpl[CSILK_PATH_MAX];
+        char* dir = csilk_test_mkdtemp(dir_tmpl, sizeof(dir_tmpl), "csilk_spa_async");
         assert(dir != nullptr);
 
         csilk_router_t* r = csilk_router_new();
@@ -222,11 +215,11 @@ test_spa_fallback_functional(void)
         pthread_t     tid;
         assert(pthread_create(&tid, nullptr, spa_srv_thread, &arg) == 0);
         for (int i = 0; i < 100 && !atomic_load_explicit(&arg.ready, memory_order_acquire); i++) {
-            usleep(10000);
+            csilk_sleep_ms(10);
         }
         assert(atomic_load_explicit(&arg.ready, memory_order_acquire));
 
-        char index_path[512];
+        char index_path[CSILK_PATH_MAX + 64];
         snprintf(index_path, sizeof(index_path), "%s/index.html", dir);
         FILE* f = fopen(index_path, "wb");
         assert(f != nullptr);
@@ -248,14 +241,15 @@ test_spa_fallback_functional(void)
         pthread_join(tid, nullptr);
         csilk_server_free(srv);
         csilk_router_free(r);
-        unlink(index_path);
-        rmdir(dir);
+        csilk_unlink(index_path);
+        csilk_test_rmdir(dir);
     }
 }
 
 int
 main()
 {
+    assert(csilk_winsock_init() == 0);
     csilk_router_t* r = csilk_router_new();
     csilk_server_t* srv = csilk_server_new(r);
     assert(srv != nullptr);

@@ -1,13 +1,10 @@
-#include <arpa/inet.h>
 #include <assert.h>
-#include <netinet/in.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
+#include "../test_compat.h"
 #include "internal/internal.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
@@ -44,20 +41,20 @@ run_server(void* arg)
     return nullptr;
 }
 
-static int
+static csilk_socket_t
 connect_server()
 {
-    int sock = socket(AF_INET, SOCK_STREAM, 0);
-    if (sock < 0) {
-        return -1;
+    csilk_socket_t sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (sock == CSILK_INVALID_SOCKET) {
+        return CSILK_INVALID_SOCKET;
     }
     struct sockaddr_in addr;
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = inet_addr("127.0.0.1");
     addr.sin_port = htons(g_port);
     if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
-        close(sock);
-        return -1;
+        csilk_close_socket(sock);
+        return CSILK_INVALID_SOCKET;
     }
     return sock;
 }
@@ -65,6 +62,7 @@ connect_server()
 int
 main()
 {
+    assert(csilk_winsock_init() == 0);
     g_port = csilk_test_pick_localhost_port();
     if (g_port < 0) {
         fprintf(stderr, "Error: failed to allocate a free loopback port\n");
@@ -75,20 +73,20 @@ main()
     pthread_create(&thread, nullptr, run_server, nullptr);
     while (!server_ready) {
     }
-    usleep(100000);
+    csilk_sleep_ms(100);
 
     printf("Reproduction: Keep-alive with Gzip...\n");
 
-    int sock = connect_server();
-    assert(sock >= 0);
+    csilk_socket_t sock = connect_server();
+    assert(sock != CSILK_INVALID_SOCKET);
 
     // Request 1: with Gzip
     const char* req1 = "GET / HTTP/1.1\r\nHost: localhost\r\nAccept-Encoding: "
                        "gzip\r\nConnection: keep-alive\r\n\r\n";
-    send(sock, req1, strlen(req1), 0);
+    csilk_test_send(sock, req1, strlen(req1), 0);
 
-    char buf1[BUFSIZE] = {0};
-    int  n1 = recv(sock, buf1, sizeof(buf1), 0);
+    char      buf1[BUFSIZE] = {0};
+    ptrdiff_t n1 = csilk_test_recv(sock, buf1, sizeof(buf1), 0);
     assert(n1 > 0);
     assert(strstr(buf1, "Content-Encoding: gzip") != nullptr);
     printf("  Request 1 (Gzip) OK\n");
@@ -96,7 +94,7 @@ main()
     // Request 2: without Gzip on same connection
     // If is_async is not reset, this will hang!
     const char* req2 = "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
-    send(sock, req2, strlen(req2), 0);
+    csilk_test_send(sock, req2, strlen(req2), 0);
 
     printf("  Waiting for Request 2 response (might hang if bug exists)...\n");
     char buf2[BUFSIZE] = {0};
@@ -106,23 +104,27 @@ main()
     struct timeval tv = {2, 0}; // 2 seconds timeout
     FD_ZERO(&fds);
     FD_SET(sock, &fds);
+#ifdef _WIN32
+    int ret = select(0, &fds, nullptr, nullptr, &tv);
+#else
     int ret = select(sock + 1, &fds, nullptr, nullptr, &tv);
+#endif
 
     if (ret <= 0) {
         printf("  FAIL: Request 2 timed out! (is_async not reset bug "
                "confirmed)\n");
-        close(sock);
+        csilk_close_socket(sock);
         csilk_server_stop(g_server);
         pthread_join(thread, nullptr);
         return 1;
     }
 
-    int n2 = recv(sock, buf2, sizeof(buf2), 0);
+    ptrdiff_t n2 = csilk_test_recv(sock, buf2, sizeof(buf2), 0);
     assert(n2 > 0);
     assert(strstr(buf2, "HTTP/1.1 200 OK") != nullptr);
     printf("  Request 2 OK (is_async was reset)\n");
 
-    close(sock);
+    csilk_close_socket(sock);
     csilk_server_stop(g_server);
     pthread_join(thread, nullptr);
 
