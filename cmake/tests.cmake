@@ -24,11 +24,16 @@ function(add_csilk_test name source)
   # CMake releases before 4.x drop transitive INTERFACE libraries referenced only
   # through a $<LINK_GROUP> genex, so link the I/O backend explicitly after csilk.
   if(TARGET csilk::libuv)
-    target_link_libraries(${name} csilk_test_support csilk pthread m csilk::libuv)
+    target_link_libraries(${name} csilk_test_support csilk Threads::Threads csilk::libuv)
   elseif(TARGET uring)
-    target_link_libraries(${name} csilk_test_support csilk pthread m uring)
+    target_link_libraries(${name} csilk_test_support csilk Threads::Threads uring)
   else()
-    target_link_libraries(${name} csilk_test_support csilk pthread m)
+    target_link_libraries(${name} csilk_test_support csilk Threads::Threads)
+  endif()
+  if(WIN32)
+    target_link_libraries(${name} ws2_32)
+  elseif(NOT APPLE)
+    target_link_libraries(${name} m)
   endif()
   target_compile_features(${name} PRIVATE c_std_23)
   target_compile_options(${name} PRIVATE
@@ -373,19 +378,35 @@ endforeach()
 add_library(csilk_test_plugin SHARED tests/core/test_plugin_mod.c)
 set_target_properties(csilk_test_plugin PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/plugins"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/plugins"
     POSITION_INDEPENDENT_CODE ON)
 csilk_target_setup(csilk_test_plugin PRIVATE SHARED)
 if(TARGET csilk::libuv)
   target_link_libraries(csilk_test_plugin PRIVATE csilk::libuv)
 endif()
+if(WIN32)
+  if(TARGET csilk_shared)
+    target_link_libraries(csilk_test_plugin PRIVATE csilk_shared)
+  else()
+    target_link_libraries(csilk_test_plugin PRIVATE csilk)
+  endif()
+endif()
 
 add_library(csilk_test_plugin_bad_abi SHARED tests/core/test_plugin_bad_abi.c)
 set_target_properties(csilk_test_plugin_bad_abi PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/plugins"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/plugins"
     POSITION_INDEPENDENT_CODE ON)
 csilk_target_setup(csilk_test_plugin_bad_abi PRIVATE SHARED)
 if(TARGET csilk::libuv)
   target_link_libraries(csilk_test_plugin_bad_abi PRIVATE csilk::libuv)
+endif()
+if(WIN32)
+  if(TARGET csilk_shared)
+    target_link_libraries(csilk_test_plugin_bad_abi PRIVATE csilk_shared)
+  else()
+    target_link_libraries(csilk_test_plugin_bad_abi PRIVATE csilk)
+  endif()
 endif()
 
 add_csilk_test(test_plugin "${CMAKE_CURRENT_SOURCE_DIR}/tests/core/test_plugin.c")

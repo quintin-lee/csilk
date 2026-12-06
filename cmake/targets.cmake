@@ -21,7 +21,7 @@ function(csilk_compile_setup TARGET)
       "$<$<BOOL:${DEBUG_ARENA}>:DEBUG_ARENA>"
   )
   target_compile_definitions(${TARGET} PUBLIC
-      _GNU_SOURCE
+      "$<$<NOT:$<BOOL:${WIN32}>>:_GNU_SOURCE>"
       "$<$<BOOL:${CSILK_HAS_POSTGRES}>:HAS_POSTGRES>"
       "$<$<BOOL:${CSILK_USE_URING_ONLY}>:CSILK_USE_URING>"
       "$<$<BOOL:${CSILK_ENABLE_DB}>:CSILK_HAS_DB=1>"
@@ -61,7 +61,7 @@ function(csilk_target_setup TARGET VISIBILITY TYPE)
       "$<$<BOOL:${USE_TSAN}>:${CSILK_TSAN_FLAGS}>"
   )
 
-  if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT APPLE)
+  if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT APPLE AND NOT WIN32)
     target_link_options(${TARGET} PRIVATE
         "$<$<CONFIG:Release>:-Wl,--gc-sections>"
     )
@@ -72,7 +72,7 @@ function(csilk_target_setup TARGET VISIBILITY TYPE)
     # monolithic csilk_shared and each per-module csilk_<mod>_shared), so
     # internal _csilk_* helpers and vendored third-party symbols never leak
     # into the dynamic symbol table.
-    if((CMAKE_C_COMPILER_ID STREQUAL "GNU" OR CMAKE_C_COMPILER_ID MATCHES "Clang") AND NOT APPLE)
+    if((CMAKE_C_COMPILER_ID STREQUAL "GNU" OR CMAKE_C_COMPILER_ID MATCHES "Clang") AND NOT APPLE AND NOT WIN32)
       target_link_options(${TARGET} PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/cmake/libcsilk.map")
     endif()
     if(APPLE)
@@ -87,6 +87,10 @@ function(csilk_target_setup TARGET VISIBILITY TYPE)
       if(CMAKE_LIBRARY_PATH AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.13)
         target_link_directories(${TARGET} PRIVATE ${CMAKE_LIBRARY_PATH})
       endif()
+    elseif(WIN32)
+      set_target_properties(${TARGET} PROPERTIES
+          WINDOWS_EXPORT_ALL_SYMBOLS ON
+      )
     else()
       set_target_properties(${TARGET} PROPERTIES
           BUILD_RPATH_USE_ORIGIN   TRUE
@@ -106,7 +110,7 @@ function(csilk_target_setup TARGET VISIBILITY TYPE)
   if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     include(CheckIPOSupported)
     check_ipo_supported(RESULT ipo_supported OUTPUT ipo_error LANGUAGES C)
-    if(ipo_supported AND TYPE STREQUAL "SHARED" AND NOT USE_ASAN AND NOT USE_TSAN AND NOT USE_COVERAGE)
+    if(ipo_supported AND TYPE STREQUAL "SHARED" AND NOT USE_ASAN AND NOT USE_TSAN AND NOT USE_COVERAGE AND NOT WIN32)
       set_target_properties(${TARGET} PROPERTIES INTERPROCEDURAL_OPTIMIZATION TRUE)
     endif()
   endif()
@@ -145,7 +149,11 @@ endfunction()
 
 set(CSILK_AVX2_FLAGS "")
 if(CSILK_HAS_AVX2)
-  set(CSILK_AVX2_FLAGS "-mavx2;-D__AVX2__")
+  if(MSVC)
+    set(CSILK_AVX2_FLAGS "/arch:AVX2;-D__AVX2__")
+  else()
+    set(CSILK_AVX2_FLAGS "-mavx2;-D__AVX2__")
+  endif()
 endif()
 
 function(csilk_link_module TARGET)
@@ -259,7 +267,9 @@ if(CSILK_USE_URING)
 else()
   csilk_link_module(csilk_base yyjson OpenSSL::Crypto Threads::Threads csilk::libuv)
 endif()
-if(NOT APPLE AND NOT WIN32)
+if(WIN32)
+  csilk_link_module(csilk_base ws2_32 iphlpapi psapi userenv advapi32 bcrypt)
+elseif(NOT APPLE)
   target_link_libraries(csilk_base PRIVATE m)
   if(TARGET csilk_base_shared)
     target_link_libraries(csilk_base_shared PRIVATE m)
@@ -411,7 +421,7 @@ if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.24 AND CMAKE_C_COMPILER_ID MATCHES "GNU
     )
   endif()
 endif()
-if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.24 AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT APPLE)
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.24 AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT APPLE AND NOT MSVC)
   target_link_libraries(csilk INTERFACE
       "$<LINK_GROUP:RESCAN;${CSILK_ENABLED_MODULES}>"
   )
@@ -475,7 +485,9 @@ if(CSILK_BUILD_SHARED)
     target_link_libraries(csilk_shared PUBLIC csilk::libuv Threads::Threads)
     target_compile_definitions(csilk_shared PUBLIC CSILK_USE_LIBUV)
   endif()
-  if(NOT APPLE AND NOT WIN32)
+  if(WIN32)
+    target_link_libraries(csilk_shared PUBLIC ws2_32 iphlpapi psapi userenv advapi32 bcrypt)
+  elseif(NOT APPLE)
     target_link_libraries(csilk_shared PRIVATE m ${CMAKE_DL_LIBS})
   endif()
   add_library(csilk::shared ALIAS csilk_shared)
