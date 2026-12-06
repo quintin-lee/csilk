@@ -171,6 +171,10 @@ def _register_win_dll_dir(path: str) -> None:
 def _load_cdll(path: str, *, global_scope: bool = False):
     if sys.platform.startswith("win"):
         _register_win_dll_dir(os.path.dirname(path))
+        extra_dirs = os.environ.get("CSILK_DLL_DIRS", "")
+        if extra_dirs:
+            for d in extra_dirs.split(os.pathsep):
+                _register_win_dll_dir(d)
         mingw_prefix = os.environ.get("MINGW_PREFIX")
         if mingw_prefix:
             _register_win_dll_dir(os.path.join(mingw_prefix, "bin"))
