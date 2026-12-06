@@ -4,7 +4,6 @@
  * @copyright MIT License */
 
 #include <libpq-fe.h>
-#include <poll.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

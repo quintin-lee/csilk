@@ -10,7 +10,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <unistd.h>
 
 #include "middleware_internal.h"
 #include "csilk/crypto/crypto.h"

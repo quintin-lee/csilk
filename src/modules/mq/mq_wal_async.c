@@ -6,9 +6,9 @@
 
 #include <errno.h>
 #include <stdlib.h>
-#include <unistd.h>
 
 #include "csilk/core/log.h"
+#include "csilk/core/platform.h"
 #include "csilk/core/sync.h"
 #include "mq_wal_async.h"
 
@@ -45,7 +45,7 @@ wal_write_all(int fd, const void* buf, size_t len)
     const uint8_t* p = (const uint8_t*)buf;
     size_t         written = 0;
     while (written < len) {
-        ssize_t n = write(fd, p + written, len - written);
+        int64_t n = csilk_write_fd(fd, p + written, len - written);
         if (n < 0) {
             if (errno == EINTR) {
                 continue;
@@ -63,18 +63,7 @@ wal_write_all(int fd, const void* buf, size_t len)
 static int
 wal_fsync_fd(int fd)
 {
-    if (fd < 0) {
-        return -1;
-    }
-    int rc;
-    do {
-#ifdef __APPLE__
-        rc = fsync(fd);
-#else
-        rc = fdatasync(fd);
-#endif
-    } while (rc < 0 && errno == EINTR);
-    return rc == 0 ? 0 : -1;
+    return csilk_fsync_fd(fd);
 }
 
 uint32_t

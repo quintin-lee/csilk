@@ -215,6 +215,51 @@ test_migration_auto_baseline(void)
     csilk_db_pool_free(pool);
 }
 
+static void
+test_migration_discover_edges(void)
+{
+    csilk_db_pool_t* pool = csilk_db_pool_new("sqlite", ":memory:");
+    assert(pool != NULL);
+
+    csilk_migration_engine_t* missing_engine = NULL;
+    assert(csilk_migration_engine_new(
+               pool, "/tmp/csilk_nonexistent_mig_dir_12345", &missing_engine) == 0);
+    csilk_migration_item_t* items = NULL;
+    int                     count = 0;
+    assert(csilk_migration_discover(missing_engine, &items, &count) == -1);
+    assert(items == NULL && count == 0);
+    csilk_migration_engine_free(missing_engine);
+
+    char tmp_dir[] = "/tmp/csilk_mig_edge_XXXXXX";
+    assert(mkdtemp(tmp_dir) != NULL);
+
+    csilk_migration_engine_t* engine = NULL;
+    assert(csilk_migration_engine_new(pool, tmp_dir, &engine) == 0);
+    assert(csilk_migration_discover(engine, &items, &count) == 0);
+    assert(count == 0);
+    free(items);
+    items = NULL;
+
+    char f1[512], f2[512];
+    snprintf(f1, sizeof(f1), "%s/V001__first.sql", tmp_dir);
+    snprintf(f2, sizeof(f2), "%s/V001__duplicate.sql", tmp_dir);
+    FILE* fp1 = fopen(f1, "w");
+    assert(fp1 != NULL);
+    fputs("SELECT 1;\n", fp1);
+    fclose(fp1);
+    FILE* fp2 = fopen(f2, "w");
+    assert(fp2 != NULL);
+    fputs("SELECT 2;\n", fp2);
+    fclose(fp2);
+
+    assert(csilk_migration_discover(engine, &items, &count) == -1);
+    csilk_migration_engine_free(engine);
+    unlink(f1);
+    unlink(f2);
+    rmdir(tmp_dir);
+    csilk_db_pool_free(pool);
+}
+
 int
 main(void)
 {
@@ -232,5 +277,6 @@ main(void)
     csilk_db_pool_free(pool);
 
     test_migration_auto_baseline();
+    test_migration_discover_edges();
     return 0;
 }

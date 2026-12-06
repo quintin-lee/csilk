@@ -1,10 +1,10 @@
 #include "csilk/drivers/db/migration.h"
+#include "csilk/core/platform.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <unistd.h>
 
 /*
  * Distributed migration lock with lease timeout.
@@ -182,7 +182,7 @@ csilk_migration_lock_acquire_lease(csilk_db_pool_t* pool,
         }
 
         if (attempt + 1 < max_attempts) {
-            usleep(100000); /* 100 ms backoff */
+            csilk_sleep_ms(100); /* 100 ms backoff */
         }
     }
 

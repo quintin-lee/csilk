@@ -4,12 +4,12 @@
  * @copyright MIT License
  */
 
-#include <arpa/inet.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "csilk/core/platform.h"
 #include "csilk/csilk.h"
 #include "csilk/core/middleware.h"
 #include "csilk/middleware/middleware.h"

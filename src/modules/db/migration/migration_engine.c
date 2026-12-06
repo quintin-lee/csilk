@@ -1,14 +1,15 @@
 #include "csilk/drivers/db/migration.h"
 #include "csilk/core/json/json.h"
+#include "csilk/core/platform.h"
 
 #include <ctype.h>
+#ifndef _WIN32
 #include <dirent.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <time.h>
-#include <unistd.h>
 
 struct csilk_migration_engine_s {
     csilk_db_pool_t* pool;
@@ -157,6 +158,44 @@ compare_migration_items(const void* a, const void* b)
     return 0;
 }
 
+static int
+migration_append_entry(csilk_migration_engine_t* engine,
+                       const char*               filename,
+                       csilk_migration_item_t**  items,
+                       size_t*                   count,
+                       size_t*                   capacity)
+{
+    int  version = 0;
+    char name[128] = {0};
+    if (!parse_migration_filename(filename, &version, name, sizeof(name))) {
+        return 0;
+    }
+
+    if (*count >= *capacity) {
+        *capacity *= 2;
+        csilk_migration_item_t* new_items =
+            realloc(*items, (*capacity) * sizeof(csilk_migration_item_t));
+        if (!new_items) {
+            return -1;
+        }
+        *items = new_items;
+    }
+
+    csilk_migration_item_t* cur = &(*items)[*count];
+    cur->version = version;
+    snprintf(cur->name, sizeof(cur->name), "%s", name);
+    snprintf(cur->filepath, sizeof(cur->filepath), "%s/%s", engine->dialect_dir, filename);
+    cur->is_applied = false;
+    cur->execution_time_ms = 0;
+
+    if (csilk_migration_checksum_file(cur->filepath, cur->checksum) != 0) {
+        return -1;
+    }
+
+    (*count)++;
+    return 0;
+}
+
 int
 csilk_migration_discover(csilk_migration_engine_t* engine,
                          csilk_migration_item_t**  out_items,
@@ -168,55 +207,54 @@ csilk_migration_discover(csilk_migration_engine_t* engine,
     *out_items = NULL;
     *out_count = 0;
 
-    DIR* dir = opendir(engine->dialect_dir);
-    if (!dir) {
-        return -1;
-    }
-
     size_t                  capacity = 16;
     size_t                  count = 0;
     csilk_migration_item_t* items = calloc(capacity, sizeof(csilk_migration_item_t));
     if (!items) {
-        closedir(dir);
+        return -1;
+    }
+
+#ifdef _WIN32
+    char search_pattern[CSILK_PATH_MAX];
+    int  pn = snprintf(search_pattern, sizeof(search_pattern), "%s/*", engine->dialect_dir);
+    if (pn < 0 || (size_t)pn >= sizeof(search_pattern)) {
+        free(items);
+        return -1;
+    }
+    WIN32_FIND_DATAA ffd;
+    HANDLE           hfind = FindFirstFileA(search_pattern, &ffd);
+    if (hfind == INVALID_HANDLE_VALUE) {
+        free(items);
+        return -1;
+    }
+    do {
+        if (ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            continue;
+        }
+        if (migration_append_entry(engine, ffd.cFileName, &items, &count, &capacity) != 0) {
+            free(items);
+            FindClose(hfind);
+            return -1;
+        }
+    } while (FindNextFileA(hfind, &ffd));
+    FindClose(hfind);
+#else
+    DIR* dir = opendir(engine->dialect_dir);
+    if (!dir) {
+        free(items);
         return -1;
     }
 
     struct dirent* ent = NULL;
     while ((ent = readdir(dir)) != NULL) {
-        int  version = 0;
-        char name[128] = {0};
-        if (!parse_migration_filename(ent->d_name, &version, name, sizeof(name))) {
-            continue;
-        }
-
-        if (count >= capacity) {
-            capacity *= 2;
-            csilk_migration_item_t* new_items =
-                realloc(items, capacity * sizeof(csilk_migration_item_t));
-            if (!new_items) {
-                free(items);
-                closedir(dir);
-                return -1;
-            }
-            items = new_items;
-        }
-
-        csilk_migration_item_t* cur = &items[count];
-        cur->version = version;
-        snprintf(cur->name, sizeof(cur->name), "%s", name);
-        snprintf(cur->filepath, sizeof(cur->filepath), "%s/%s", engine->dialect_dir, ent->d_name);
-        cur->is_applied = false;
-        cur->execution_time_ms = 0;
-
-        if (csilk_migration_checksum_file(cur->filepath, cur->checksum) != 0) {
+        if (migration_append_entry(engine, ent->d_name, &items, &count, &capacity) != 0) {
             free(items);
             closedir(dir);
             return -1;
         }
-
-        count++;
     }
     closedir(dir);
+#endif
 
     if (count > 1) {
         qsort(items, count, sizeof(csilk_migration_item_t), compare_migration_items);
@@ -602,8 +640,7 @@ csilk_migration_apply(csilk_migration_engine_t* engine, int* out_applied_count)
             return -1;
         }
 
-        struct timespec t_start, t_end;
-        clock_gettime(CLOCK_MONOTONIC, &t_start);
+        uint64_t t_start_ns = csilk_monotonic_ns();
 
         if (csilk_db_exec(engine->pool, sql_content) != 0) {
             csilk_db_tx_scope_rollback(engine->pool, &scope);
@@ -614,12 +651,8 @@ csilk_migration_apply(csilk_migration_engine_t* engine, int* out_applied_count)
         }
         free(sql_content);
 
-        clock_gettime(CLOCK_MONOTONIC, &t_end);
-        int elapsed_ms = (int)((t_end.tv_sec - t_start.tv_sec) * 1000 +
-                               (t_end.tv_nsec - t_start.tv_nsec) / 1000000);
-        if (elapsed_ms < 0) {
-            elapsed_ms = 0;
-        }
+        uint64_t t_end_ns = csilk_monotonic_ns();
+        int elapsed_ms = t_end_ns >= t_start_ns ? (int)((t_end_ns - t_start_ns) / 1000000ULL) : 0;
 
         static const char sql[] =
             "INSERT INTO schema_migrations "

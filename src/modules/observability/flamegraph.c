@@ -20,9 +20,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <unistd.h>
 #include <signal.h>
 #include <stdatomic.h>
+
+#include "csilk/core/platform.h"
 
 #if defined(__GLIBC__) || defined(__APPLE__)
 #define HAS_EXECINFO 1
@@ -301,9 +302,7 @@ fg_sampler_thread(void* arg)
     uint64_t       elapsed_ms = 0;
 
     if (p->auto_stop && p->duration_ms > 0) {
-        struct timespec ts;
-        clock_gettime(CLOCK_MONOTONIC, &ts);
-        start_ms = (uint64_t)ts.tv_sec * 1000 + (uint64_t)ts.tv_nsec / 1000000;
+        start_ms = csilk_monotonic_ns() / 1000000ULL;
     }
 
     while (atomic_load(&p->running)) {
@@ -344,13 +343,11 @@ fg_sampler_thread(void* arg)
         (void)buffer;
         (void)collapsed;
 #endif
-        usleep(p->interval_us);
+        csilk_sleep_ms(p->interval_us >= 1000 ? (uint32_t)(p->interval_us / 1000) : 1U);
 
         /* Auto-stop check: exit loop after duration_ms elapses */
         if (p->auto_stop && p->duration_ms > 0) {
-            struct timespec ts;
-            clock_gettime(CLOCK_MONOTONIC, &ts);
-            elapsed_ms = (uint64_t)ts.tv_sec * 1000 + (uint64_t)ts.tv_nsec / 1000000 - start_ms;
+            elapsed_ms = csilk_monotonic_ns() / 1000000ULL - start_ms;
             if (elapsed_ms >= p->duration_ms) {
                 atomic_store(&p->running, 0);
                 break;
