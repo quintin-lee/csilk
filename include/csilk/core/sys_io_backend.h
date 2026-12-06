@@ -6,10 +6,12 @@
  * @copyright MIT License
  */
 
+#ifndef _WIN32
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE 1
 #endif
 #include <pthread.h>
+#endif
 #include <stdlib.h>
 #include <uv.h>
 /** @brief Event loop type (libuv loop). */

@@ -305,6 +305,12 @@ csilk_barrier_destroy(csilk_barrier_t* barrier)
 #else
 #include <csilk/core/sys_io.h>
 #include <signal.h>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 /** @brief Mutex type (uv_mutex_t under the libuv backend). */
 typedef uv_mutex_t csilk_mutex_t;
 /** @brief Thread handle type (uv_thread_t under the libuv backend). */
@@ -373,6 +379,42 @@ csilk_once(csilk_once_t* control, void (*cb)(void))
     uv_once(control, cb);
 }
 
+#ifdef _WIN32
+/** @brief Thread-local storage key type (Win32 Fiber-Local Storage index). */
+typedef DWORD csilk_key_t;
+
+static inline int
+csilk_key_create(csilk_key_t* key, void (*destructor)(void*))
+{
+    if (!key) {
+        return -1;
+    }
+    DWORD idx = FlsAlloc((PFLS_CALLBACK_FUNCTION)(uintptr_t)destructor);
+    if (idx == FLS_OUT_OF_INDEXES) {
+        return -1;
+    }
+    *key = idx;
+    return 0;
+}
+
+static inline void
+csilk_key_delete(csilk_key_t key)
+{
+    FlsFree(key);
+}
+
+static inline void*
+csilk_key_get(csilk_key_t key)
+{
+    return FlsGetValue(key);
+}
+
+static inline int
+csilk_key_set(csilk_key_t key, const void* value)
+{
+    return FlsSetValue(key, (PVOID)value) ? 0 : -1;
+}
+#else
 /** @brief Thread-local storage key type. */
 typedef pthread_key_t csilk_key_t;
 
@@ -399,6 +441,7 @@ csilk_key_set(csilk_key_t key, const void* value)
 {
     return pthread_setspecific(key, value);
 }
+#endif
 
 /** @brief Condition variable type (uv_cond_t under the libuv backend). */
 typedef uv_cond_t csilk_cond_t;
@@ -489,14 +532,29 @@ csilk_thread_self(void)
 static inline void
 csilk_thread_yield(void)
 {
+#ifdef _WIN32
+    SwitchToThread();
+#else
     sched_yield();
+#endif
 }
 
+#ifndef _WIN32
 static inline int
 csilk_thread_sigmask(int how, const sigset_t* set, sigset_t* oldset)
 {
     return pthread_sigmask(how, set, oldset);
 }
+#else
+static inline int
+csilk_thread_sigmask(int how, const void* set, void* oldset)
+{
+    (void)how;
+    (void)set;
+    (void)oldset;
+    return 0;
+}
+#endif
 
 static inline int
 csilk_thread_setaffinity(csilk_thread_t* tid, char* cpuset, char* oldmask, int maxcpu)

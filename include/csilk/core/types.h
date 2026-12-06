@@ -22,7 +22,7 @@
 typedef struct csilk_json_s csilk_json_t;
 
 /** @brief Internal visibility macro for symbols shared across csilk sub-modules. */
-#if defined(__GNUC__) && __GNUC__ >= 4
+#if defined(__GNUC__) && __GNUC__ >= 4 && !defined(_WIN32)
 #define CSILK_INTERNAL __attribute__((visibility("default")))
 #else
 #define CSILK_INTERNAL
