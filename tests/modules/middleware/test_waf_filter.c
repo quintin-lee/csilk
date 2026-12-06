@@ -1,8 +1,9 @@
-#include <arpa/inet.h>
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "../../test_compat.h"
 
 #include "csilk/core/middleware.h"
 #include "csilk/middleware/middleware.h"
@@ -79,6 +80,7 @@ test_waf_filter_cidr_rules(void)
 int
 main(void)
 {
+    assert(csilk_winsock_init() == 0);
     test_waf_filter_ip_and_pattern();
     test_waf_filter_cidr_rules();
     printf("All test_waf_filter tests passed!\n");

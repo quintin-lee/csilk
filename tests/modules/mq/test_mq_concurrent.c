@@ -3,7 +3,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <pthread.h>
-#include <unistd.h>
+
+#include "../../test_compat.h"
 
 #include "csilk/csilk.h"
 #include "csilk/core/sys_io.h"
@@ -220,13 +221,13 @@ static void
 test_mq_concurrent_publish_with_wal_switch(void)
 {
     printf("Testing MQ concurrent publish with csilk_mq_set_persistence...\n");
-    char path1[] = "/tmp/csilk_mq_wal_sw1_XXXXXX";
-    char path2[] = "/tmp/csilk_mq_wal_sw2_XXXXXX";
-    int  fd1 = mkstemp(path1);
-    int  fd2 = mkstemp(path2);
+    char path1[CSILK_PATH_MAX];
+    char path2[CSILK_PATH_MAX];
+    int  fd1 = csilk_test_mkstemp(path1, sizeof(path1), "csilk_mq_wal_sw1");
+    int  fd2 = csilk_test_mkstemp(path2, sizeof(path2), "csilk_mq_wal_sw2");
     assert(fd1 >= 0 && fd2 >= 0);
-    close(fd1);
-    close(fd2);
+    csilk_close_fd(fd1);
+    csilk_close_fd(fd2);
 
     csilk_io_loop_t* loop = csilk_io_default_loop();
     csilk_router_t*  router = csilk_router_new();
@@ -255,8 +256,8 @@ test_mq_concurrent_publish_with_wal_switch(void)
 
     csilk_server_free(server);
     csilk_router_free(router);
-    unlink(path1);
-    unlink(path2);
+    csilk_unlink(path1);
+    csilk_unlink(path2);
     printf("MQ concurrent publish with WAL switch: PASS\n");
 }
 

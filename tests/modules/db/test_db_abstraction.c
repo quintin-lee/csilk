@@ -8,7 +8,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+
+#include "../../test_compat.h"
 
 #include "csilk/core/sync.h"
 #include "csilk/csilk.h"
@@ -235,10 +236,10 @@ test_db_pool_multi_conn_and_acquire_timeout(void)
     assert(csilk_db_pool_acquire_timeout(nullptr, &dummy, 10) == -1);
 
     /* Multi-connection file-backed SQLite pool */
-    char tmppath[] = "/tmp/csilk_db_multiconn_XXXXXX";
-    int  fd = mkstemp(tmppath);
+    char tmppath[CSILK_PATH_MAX];
+    int  fd = csilk_test_mkstemp(tmppath, sizeof(tmppath), "csilk_db_multiconn");
     assert(fd >= 0);
-    close(fd);
+    csilk_close_fd(fd);
 
     csilk_db_pool_t* mpool = csilk_db_pool_new_ex("sqlite", tmppath, 2);
     assert(mpool != nullptr);
@@ -256,7 +257,7 @@ test_db_pool_multi_conn_and_acquire_timeout(void)
     assert(csilk_db_pool_put(mpool, c2) == 0);
 
     csilk_db_pool_free(mpool);
-    unlink(tmppath);
+    csilk_unlink(tmppath);
 
     /* Single-connection contention, timeout expiry, and condvar wakeup */
     csilk_db_pool_t* spool = csilk_db_pool_new("sqlite", ":memory:");

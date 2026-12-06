@@ -1,10 +1,10 @@
 #include <assert.h>
-#include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+
+#include "../../test_compat.h"
 
 #include "csilk/csilk.h"
 #include "csilk/core/plugin_spi.h"
@@ -58,8 +58,9 @@ test_wal_async_batch(void)
     assert(w != nullptr);
 
     const char* path = "test_mq_async_batch.wal";
-    unlink(path);
-    int fd = open(path, O_CREAT | O_WRONLY | O_APPEND, 0644);
+    csilk_unlink(path);
+    int fd =
+        csilk_open_fd(path, O_CREAT | O_WRONLY | O_APPEND | CSILK_O_BINARY, CSILK_TEST_FILE_MODE);
     assert(fd >= 0);
 
     /* Three frames on the same fd: the writer thread must coalesce the fsync.
@@ -80,13 +81,13 @@ test_wal_async_batch(void)
     extern int _csilk_wal_async_flush_ex(csilk_wal_async_t*);
     assert(_csilk_wal_async_flush_ex(w) == 0);
 
-    int rfd = open(path, O_RDONLY);
+    int rfd = csilk_open_fd(path, O_RDONLY | CSILK_O_BINARY, 0);
     assert(rfd >= 0);
     char buf[16];
     memset(buf, 0, sizeof(buf));
-    assert(read(rfd, buf, 9) == 9);
+    assert(csilk_read_fd(rfd, buf, 9) == 9);
     assert(memcmp(buf, "AAABBBCCC", 9) == 0);
-    close(rfd);
+    csilk_close_fd(rfd);
 
     /* Second writer over the same path: new instance, same fd, must succeed. */
     ops->async_free(w);
@@ -98,8 +99,8 @@ test_wal_async_batch(void)
     assert(_csilk_wal_async_flush_ex(w) == 0);
     ops->async_free(w);
 
-    close(fd);
-    unlink(path);
+    csilk_close_fd(fd);
+    csilk_unlink(path);
     printf("test_wal_async_batch: PASS\n");
 }
 
@@ -125,9 +126,10 @@ static void
 test_wal_recovery_truncated(void)
 {
     const char* path = "test_mq_recovery_truncated.wal";
-    unlink(path);
+    csilk_unlink(path);
 
-    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    int fd =
+        csilk_open_fd(path, O_WRONLY | O_CREAT | O_TRUNC | CSILK_O_BINARY, CSILK_TEST_FILE_MODE);
     assert(fd >= 0);
 
     /* Frame 1 (complete and valid): topic "ok", payload "data". */
@@ -139,17 +141,18 @@ test_wal_recovery_truncated(void)
         sum1 = ops->fnv1a_update(sum1, "data", 4);
     }
     {
-        size_t n = write(fd, &t1len, 4) + write(fd, "ok", 2) + write(fd, &p1len, 4) +
-                   write(fd, "data", 4) + write(fd, &sum1, 4);
+        size_t n = (size_t)csilk_write_fd(fd, &t1len, 4) + (size_t)csilk_write_fd(fd, "ok", 2) +
+                   (size_t)csilk_write_fd(fd, &p1len, 4) + (size_t)csilk_write_fd(fd, "data", 4) +
+                   (size_t)csilk_write_fd(fd, &sum1, 4);
         (void)n;
     }
 
     /* Frame 2 (truncated): announce topic_len=64 but write only 4 topic bytes,
      * then stop. Recovery must stop with a warning and deliver frame 1. */
     uint32_t t2len = 64;
-    assert(write(fd, &t2len, 4) == 4);
-    assert(write(fd, "abcd", 4) == 4);
-    close(fd);
+    assert(csilk_write_fd(fd, &t2len, 4) == 4);
+    assert(csilk_write_fd(fd, "abcd", 4) == 4);
+    csilk_close_fd(fd);
 
     g_recovered_ok = 0;
     csilk_router_t* router = csilk_router_new();
@@ -163,13 +166,13 @@ test_wal_recovery_truncated(void)
     csilk_io_loop_t* loop = csilk_io_default_loop();
     for (int i = 0; i < 20 && g_recovered_ok == 0; i++) {
         csilk_io_run(loop, CSILK_IO_RUN_NOWAIT);
-        usleep(5000);
+        csilk_sleep_ms(5);
     }
     assert(g_recovered_ok == 1);
 
     csilk_server_free(server);
     csilk_router_free(router);
-    unlink(path);
+    csilk_unlink(path);
     printf("test_wal_recovery_truncated: PASS\n");
 }
 
@@ -285,7 +288,7 @@ test_publish_zero_len_and_stats(void)
     csilk_io_loop_t* loop = csilk_io_default_loop();
     for (int i = 0; i < 40 && g_seen_pub < 1; i++) {
         csilk_io_run(loop, CSILK_IO_RUN_NOWAIT);
-        usleep(5000);
+        csilk_sleep_ms(5);
     }
     assert(g_seen_pub >= 1);
 
