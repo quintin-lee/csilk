@@ -387,7 +387,7 @@ _csilk_plugin_cleanup_server(csilk_server_t* server)
             cleanups[i]();
         }
         if (handles[i] != NULL) {
-            dlclose(handles[i]);
+            csilk_dlclose(handles[i]);
         }
     }
 }
