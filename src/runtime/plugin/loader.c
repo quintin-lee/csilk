@@ -15,10 +15,11 @@
  * @copyright MIT License
  */
 
-#include <dlfcn.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "csilk/core/platform.h"
 
 #include "internal/ext_registry.h"
 #include "csilk/core/plugin.h"
@@ -96,7 +97,8 @@ plugin_is_safe_path(const char* path)
     if (strstr(path, "..") != NULL) {
         return false;
     }
-    if (strstr(path, ".so") == NULL && strstr(path, ".dylib") == NULL) {
+    if (strstr(path, ".so") == NULL && strstr(path, ".dylib") == NULL &&
+        strstr(path, ".dll") == NULL) {
         return false;
     }
     return true;
@@ -140,21 +142,21 @@ csilk_core_load_plugin(csilk_server_t* server, const char* path)
     csilk_once(&g_registry_once, plugin_registry_init);
 
     // NOLINTNEXTLINE(clang-analyzer-optin.taint.GenericTaint)
-    void* handle = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+    void* handle = csilk_dlopen(path);
     if (!handle) {
-        const char* err = dlerror();
+        const char* err = csilk_dlerror();
         CSILK_LOG_E("Plugin: dlopen('%s') failed: %s", path, err ? err : "unknown");
         return -1;
     }
 
     plugin_dlsym_u sym;
-    sym.ptr = dlsym(handle, "csilk_plugin_entry");
+    sym.ptr = csilk_dlsym(handle, "csilk_plugin_entry");
     if (!sym.fn) {
-        const char* err = dlerror();
+        const char* err = csilk_dlerror();
         CSILK_LOG_E("Plugin: dlsym(csilk_plugin_entry) failed for '%s': %s",
                     path,
                     err ? err : "symbol not found");
-        dlclose(handle);
+        csilk_dlclose(handle);
         return -1;
     }
 
@@ -164,7 +166,7 @@ csilk_core_load_plugin(csilk_server_t* server, const char* path)
     int slot = plugin_find_empty_slot_locked();
     if (slot < 0) {
         csilk_mutex_unlock(&g_registry_mutex);
-        dlclose(handle);
+        csilk_dlclose(handle);
         return -1;
     }
     g_plugin_registry[slot].state = PLUGIN_SLOT_LOADING;
@@ -207,7 +209,7 @@ csilk_core_load_plugin(csilk_server_t* server, const char* path)
         g_plugin_registry[slot].handle = NULL;
         g_plugin_count--;
         csilk_mutex_unlock(&g_registry_mutex);
-        dlclose(handle);
+        csilk_dlclose(handle);
         return -1;
     }
 
@@ -251,7 +253,7 @@ csilk_core_unload_plugin(csilk_server_t* server, const char* name)
         cleanup();
     }
     if (handle != NULL) {
-        dlclose(handle);
+        csilk_dlclose(handle);
     }
 
     return 0;

@@ -27,11 +27,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "csilk/core/platform.h"
 #ifdef _WIN32
-#include <io.h>
+#ifndef R_OK
 #define R_OK 4
-#else
-#include <unistd.h>
+#endif
+#ifndef access
+#define access _access
+#endif
 #endif
 
 #include "csilk/core/plugin.h"
@@ -432,13 +435,18 @@ csilk_app_load_plugins_from_env(csilk_app_t* app)
 
     int   rc = 0;
     char* saveptr = NULL;
-    char* token = strtok_r(buf, ":", &saveptr);
+#ifdef _WIN32
+    const char* delim = ";";
+#else
+    const char* delim = ":";
+#endif
+    char* token = csilk_strtok_r(buf, delim, &saveptr);
     while (token != NULL) {
         if (csilk_core_load_plugin(app->server, token) != 0) {
             CSILK_LOG_W("Failed to load plugin: %s", token);
             rc = -1;
         }
-        token = strtok_r(NULL, ":", &saveptr);
+        token = csilk_strtok_r(NULL, delim, &saveptr);
     }
 
     free(buf);

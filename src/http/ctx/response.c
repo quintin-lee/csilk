@@ -11,8 +11,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 #include <errno.h>
+#include "csilk/core/platform.h"
 #include "csilk/core/json/json.h"
 #include "csilk/reflection/reflect.h"
 #include "internal/ctx_internal.h"

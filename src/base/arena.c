@@ -31,6 +31,8 @@
 #ifdef __APPLE__
 #include <mach/mach_init.h>
 #include <mach/mach_vm.h>
+#elif defined(_WIN32)
+#include <malloc.h>
 #endif
 
 #include "internal/internal.h"
@@ -145,6 +147,8 @@ arena_aligned_alloc(size_t size)
         return NULL;
     }
     ptr = (void*)addr;
+#elif defined(_WIN32)
+    ptr = _aligned_malloc(aligned_size, CSILK_CACHE_LINE_SIZE);
 #elif defined(_POSIX_C_SOURCE) && _POSIX_C_SOURCE >= 200112L
     if (posix_memalign(&ptr, CSILK_CACHE_LINE_SIZE, aligned_size) != 0) {
         return NULL;
@@ -168,6 +172,8 @@ arena_aligned_free(void* ptr, size_t size)
 
 #if defined(__APPLE__)
     mach_vm_deallocate(mach_task_self(), (mach_vm_address_t)ptr, (mach_vm_size_t)aligned_size);
+#elif defined(_WIN32)
+    _aligned_free(ptr);
 #else
     free(ptr);
 #endif

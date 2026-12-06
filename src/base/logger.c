@@ -25,11 +25,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <time.h>
-#include <unistd.h>
 #include <errno.h>
 
+#include "csilk/core/platform.h"
 #include "csilk/core/sync.h"
 #include "csilk/core/log.h"
 #include "internal/internal.h"
@@ -175,7 +174,7 @@ update_time_cache(time_t* out_now)
     if (now != tls_time_cache.last_sec) {
         tls_time_cache.last_sec = now;
         struct tm tm;
-        localtime_r(&now, &tm);
+        csilk_localtime_r(&now, &tm);
         strftime(tls_time_cache.text, sizeof(tls_time_cache.text), "%Y-%m-%d %H:%M:%S", &tm);
     }
 }
@@ -418,8 +417,8 @@ csilk_log_init(csilk_log_config_t config)
         if (!g_logger.fp) {
             return -1;
         }
-        struct stat st;
-        if (stat(config.file_path, &st) == 0) {
+        csilk_stat_t st;
+        if (csilk_stat(config.file_path, &st) == 0) {
             g_logger.current_size = (size_t)st.st_size;
         } else {
             g_logger.current_size = 0;
@@ -431,7 +430,7 @@ csilk_log_init(csilk_log_config_t config)
     }
 
     if (g_logger.config.use_colors == -1) {
-        g_logger.config.use_colors = isatty(fileno(g_logger.fp));
+        g_logger.config.use_colors = csilk_isatty(g_logger.fp);
     }
 
     size_t cap =

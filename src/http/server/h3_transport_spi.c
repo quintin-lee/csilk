@@ -10,11 +10,11 @@
  * @copyright MIT License
  */
 
-#include <netinet/in.h>
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "csilk/core/platform.h"
 #include "csilk/core/h3_spi.h"
 #include "csilk/core/plugin_spi.h"
 #include "csilk/core/sync.h"

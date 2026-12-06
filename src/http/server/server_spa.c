@@ -13,13 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifndef _WIN32
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#else
-#include <windows.h>
-#endif
+#include "csilk/core/platform.h"
 
 #include "csilk/core/sync.h"
 #include "internal/ctx_internal.h"
@@ -33,7 +27,7 @@ enum { CSILK_SPA_MAX_CACHE_BYTES = 4 * 1024 * 1024 };
 /** @brief Async threadpool payload for SPA index.html cache-miss fallback. */
 typedef struct {
     csilk_async_token_t token;
-    char                doc_root[PATH_MAX];
+    char                doc_root[CSILK_PATH_MAX];
     bool                allow_sendfile;
     int                 status_code;
     int                 fd;
@@ -79,7 +73,7 @@ spa_read_fd_all(int fd, size_t size, char** out_buf, size_t* out_len)
     }
     size_t total = 0;
     while (total < size) {
-        ssize_t n = read(fd, buf + total, size - total);
+        int64_t n = csilk_read_fd(fd, buf + total, size - total);
         if (n < 0) {
             if (errno == EINTR) {
                 continue;
@@ -109,23 +103,23 @@ _csilk_spa_read_index_file(const char* doc_root, char** out_buf, size_t* out_len
     if (!spa_path_is_safe(doc_root)) {
         return -1;
     }
-    char path[PATH_MAX];
+    char path[CSILK_PATH_MAX];
     int  n = snprintf(path, sizeof(path), "%s/index.html", doc_root);
     if (n < 0 || (size_t)n >= sizeof(path)) {
         return -1;
     }
-    int fd = open(path, O_RDONLY);
+    int fd = csilk_open_fd(path, O_RDONLY | CSILK_O_BINARY, 0);
     if (fd < 0) {
         return -1;
     }
-    struct stat st;
-    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 ||
+    csilk_stat_t st;
+    if (csilk_fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 ||
         (size_t)st.st_size > CSILK_SPA_MAX_CACHE_BYTES) {
-        close(fd);
+        csilk_close_fd(fd);
         return -1;
     }
     int rc = spa_read_fd_all(fd, (size_t)st.st_size, out_buf, out_len);
-    close(fd);
+    csilk_close_fd(fd);
     return rc;
 }
 
@@ -138,20 +132,20 @@ spa_work_cb(csilk_io_work_t* req)
     }
     data->status_code = CSILK_STATUS_NOT_FOUND;
 
-    char path[PATH_MAX];
+    char path[CSILK_PATH_MAX];
     int  n = snprintf(path, sizeof(path), "%s/index.html", data->doc_root);
     if (n < 0 || (size_t)n >= sizeof(path)) {
         return;
     }
 
-    int fd = open(path, O_RDONLY);
+    int fd = csilk_open_fd(path, O_RDONLY | CSILK_O_BINARY, 0);
     if (fd < 0) {
         return;
     }
 
-    struct stat st;
-    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
-        close(fd);
+    csilk_stat_t st;
+    if (csilk_fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
+        csilk_close_fd(fd);
         return;
     }
 
@@ -163,13 +157,13 @@ spa_work_cb(csilk_io_work_t* req)
     }
 
     if ((size_t)st.st_size > CSILK_SPA_MAX_CACHE_BYTES) {
-        close(fd);
+        csilk_close_fd(fd);
         return;
     }
     if (spa_read_fd_all(fd, (size_t)st.st_size, &data->body, &data->body_len) == 0) {
         data->status_code = CSILK_STATUS_OK;
     }
-    close(fd);
+    csilk_close_fd(fd);
 }
 
 static void
@@ -187,7 +181,7 @@ spa_after_work_cb(csilk_io_work_t* req, int status)
                  !atomic_load_explicit(&c->stream_closed, memory_order_acquire);
     if (!valid) {
         if (data->fd >= 0) {
-            close(data->fd);
+            csilk_close_fd(data->fd);
         }
         free(data->body);
         free(data);
@@ -211,7 +205,7 @@ spa_after_work_cb(csilk_io_work_t* req, int status)
         }
     } else {
         if (data->fd >= 0) {
-            close(data->fd);
+            csilk_close_fd(data->fd);
             data->fd = -1;
         }
         free(data->body);
@@ -241,7 +235,7 @@ spa_fallback_handler(csilk_ctx_t* c)
         return;
     }
 
-    char doc_root_copy[PATH_MAX];
+    char doc_root_copy[CSILK_PATH_MAX];
     csilk_mutex_lock(&server->config_mutex);
     if (server->spa_index_buf && server->spa_index_len > 0) {
         size_t            len = server->spa_index_len;

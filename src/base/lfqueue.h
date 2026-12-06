@@ -9,7 +9,14 @@
 #ifndef CSILK_LFQUEUE_H
 #define CSILK_LFQUEUE_H
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
 #include <sched.h>
+#endif
 #include <stdatomic.h>
 #include <stddef.h>
 
@@ -76,7 +83,11 @@ csilk_lfq_dequeue(csilk_lfqueue_t* q)
 #elif defined(__aarch64__)
             __asm__ volatile("yield" ::: "memory");
 #else
+#ifdef _WIN32
+            SwitchToThread();
+#else
             sched_yield();
+#endif
 #endif
         }
         q->tail = next;

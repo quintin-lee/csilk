@@ -4,22 +4,20 @@
  * @copyright MIT License
  */
 
-#include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
+#include "csilk/core/platform.h"
 #include "internal/internal.h"
 #include "internal/ctx_internal.h"
 
 typedef struct {
     csilk_ctx_t* ctx;
-    char         root_dir[PATH_MAX];
-    char         prefix[PATH_MAX];
-    char         request_path[PATH_MAX];
+    char         root_dir[CSILK_PATH_MAX];
+    char         prefix[CSILK_PATH_MAX];
+    char         request_path[CSILK_PATH_MAX];
     char         range_header[128];
     bool         has_range;
     bool         is_file_mode;
@@ -238,9 +236,9 @@ static void
 static_work_cb(csilk_io_work_t* req)
 {
     static_work_data_t* data = (static_work_data_t*)req->data;
-    char                full_path[PATH_MAX];
-    char                resolved_root[PATH_MAX];
-    char                resolved_file[PATH_MAX];
+    char                full_path[CSILK_PATH_MAX];
+    char                resolved_root[CSILK_PATH_MAX];
+    char                resolved_file[CSILK_PATH_MAX];
 
     if (contains_null_or_control(data->request_path)) {
         data->status_code = CSILK_STATUS_FORBIDDEN;
@@ -254,7 +252,7 @@ static_work_cb(csilk_io_work_t* req)
         return;
     }
 
-    if (realpath(data->root_dir, resolved_root) == NULL) {
+    if (csilk_realpath(data->root_dir, resolved_root, sizeof(resolved_root)) == NULL) {
         data->status_code = CSILK_STATUS_INTERNAL_SERVER_ERROR;
         data->error_msg = "Internal Server Error";
         return;
@@ -276,22 +274,26 @@ static_work_cb(csilk_io_work_t* req)
         return;
     }
 
-    if (realpath(full_path, resolved_file) == NULL) {
+    if (csilk_realpath(full_path, resolved_file, sizeof(resolved_file)) == NULL) {
         data->status_code = CSILK_STATUS_NOT_FOUND;
         data->error_msg = "Not Found";
         return;
     }
 
     size_t root_len = strlen(resolved_root);
-    if (strncmp(resolved_root, resolved_file, root_len) != 0 ||
-        (resolved_file[root_len] != '/' && resolved_file[root_len] != '\0')) {
+#ifdef _WIN32
+    bool prefix_match = strncasecmp(resolved_root, resolved_file, root_len) == 0;
+#else
+    bool prefix_match = strncmp(resolved_root, resolved_file, root_len) == 0;
+#endif
+    if (!prefix_match || (resolved_file[root_len] != '/' && resolved_file[root_len] != '\0')) {
         data->status_code = CSILK_STATUS_FORBIDDEN;
         data->error_msg = "Forbidden";
         return;
     }
 
     csilk_io_fs_t open_req;
-    int           fd = csilk_io_fs_open(NULL, &open_req, resolved_file, O_RDONLY, 0, NULL);
+    int fd = csilk_io_fs_open(NULL, &open_req, resolved_file, O_RDONLY | CSILK_O_BINARY, 0, NULL);
     csilk_io_fs_req_cleanup(&open_req);
     if (fd < 0) {
         data->status_code = CSILK_STATUS_NOT_FOUND;
@@ -333,7 +335,7 @@ file_work_cb(csilk_io_work_t* req)
     static_work_data_t* data = (static_work_data_t*)req->data;
 
     csilk_io_fs_t open_req;
-    int           fd = csilk_io_fs_open(NULL, &open_req, data->root_dir, O_RDONLY, 0, NULL);
+    int fd = csilk_io_fs_open(NULL, &open_req, data->root_dir, O_RDONLY | CSILK_O_BINARY, 0, NULL);
     csilk_io_fs_req_cleanup(&open_req);
     if (fd < 0) {
         data->status_code = CSILK_STATUS_NOT_FOUND;

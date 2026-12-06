@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #endif
 
+#include "csilk/core/platform.h"
 #include "csilk/core/secret.h"
 #include "csilk/core/sync.h"
 
@@ -101,9 +102,7 @@ ensure_secret_cache(void)
 static uint64_t
 secret_now_ms(void)
 {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)(ts.tv_nsec / 1000000);
+    return csilk_monotonic_ns() / 1000000ULL;
 }
 
 /* FNV-1a 64-bit over the key -> cache slot. */

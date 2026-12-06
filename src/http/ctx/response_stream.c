@@ -11,8 +11,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 
+#include "csilk/core/platform.h"
 #include "csilk/core/http/h2.h"
 #include "internal/ctx_internal.h"
 #include "internal/internal.h"

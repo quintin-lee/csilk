@@ -7,6 +7,7 @@
 
 #include <string.h>
 
+#include "csilk/core/platform.h"
 #include "csilk/core/json/json.h"
 #include "internal/ctx_internal.h"
 #include "internal/internal.h"
@@ -98,7 +99,7 @@ csilk_get_cookie(csilk_ctx_t* c, const char* name)
     }
 
     char* saveptr;
-    char* cookie = strtok_r(cookies, "; ", &saveptr);
+    char* cookie = csilk_strtok_r(cookies, "; ", &saveptr);
 
     while (cookie) {
         char* eq = strchr(cookie, '=');
@@ -108,7 +109,7 @@ csilk_get_cookie(csilk_ctx_t* c, const char* name)
                 return csilk_arena_strdup(c->arena, eq + 1);
             }
         }
-        cookie = strtok_r(NULL, "; ", &saveptr);
+        cookie = csilk_strtok_r(NULL, "; ", &saveptr);
     }
 
     return NULL;

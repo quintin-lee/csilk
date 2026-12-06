@@ -7,6 +7,7 @@
 
 #include <time.h>
 
+#include "csilk/core/platform.h"
 #include "internal/internal.h"
 
 /* ---- middleware handler ---- */
@@ -38,13 +39,12 @@
 void
 csilk_logger_handler(csilk_ctx_t* c)
 {
-    struct timespec start, end;
-    clock_gettime(CLOCK_MONOTONIC, &start);
+    uint64_t start_ns = csilk_monotonic_ns();
 
     csilk_next(c);
 
-    clock_gettime(CLOCK_MONOTONIC, &end);
-    double duration = (end.tv_sec - start.tv_sec) + (end.tv_nsec - start.tv_nsec) / 1e9;
+    uint64_t end_ns = csilk_monotonic_ns();
+    double   duration = (double)(end_ns - start_ns) / 1e9;
 
     const char* method = csilk_get_method(c) ? csilk_get_method(c) : "UNKNOWN";
     const char* path = csilk_get_path(c) ? csilk_get_path(c) : "UNKNOWN";
