@@ -124,6 +124,17 @@ if(NOT LLHTTP_LIB)
     GIT_REPOSITORY https://github.com/nodejs/llhttp.git
     GIT_TAG        release/v9.4.1
   )
+  # llhttp's CMakeLists.txt calls project() with no language arguments, which
+  # on Windows picks up both C and C++ compilers.  Under clang-cl + vcpkg the
+  # default C++ compiler is clang++ (GNU-like) while C is clang-cl (MSVC-like),
+  # triggering CMake's "mixed frontend variants" fatal error.  Force the C++
+  # compiler to match the C compiler so both languages use the MSVC frontend.
+  if(CMAKE_C_COMPILER_ID MATCHES "Clang" AND WIN32 AND CMAKE_C_COMPILER_FRONTEND_VARIANT MATCHES "MSVC")
+    find_program(_CSILK_CLANG_CL "clang-cl")
+    if(_CSILK_CLANG_CL)
+      set(CMAKE_CXX_COMPILER "${_CSILK_CLANG_CL}" CACHE FILEPATH "Force C++ compiler to match C (MSVC frontend)" FORCE)
+    endif()
+  endif()
   FetchContent_MakeAvailable(llhttp)
   if(llhttp_SOURCE_DIR)
     include_directories(${llhttp_SOURCE_DIR}/include)
