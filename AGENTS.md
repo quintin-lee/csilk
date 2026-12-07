@@ -20,6 +20,7 @@ ctest --test-dir build -R test_integration --output-on-failure                  
 ```
 
 - Configure once per variant — do not re-configure an existing build dir.
+- Memory-isolated runs (caps a runaway test so it cannot freeze the host): `scripts/run_tests.sh --mem 8G -- [ctest args]` — cgroup v2 slice isolation on Linux; details: CONTRIBUTING.md → Isolated (memory-capped) test runs.
 - Changes touching `cmake/`, `src/{base,runtime,http,app}/`, or `include/` must compile and pass `ctest` in **both** Core-Only and Stable builds, plus `contrib/build_all.sh` when SPI contracts change.
 - Test timeout budgets: `test_timeout` 10s; `test_multi_worker`/`test_mq_concurrent` 30s; `test_ws_concurrent`/`test_sse_concurrent` 15s; `test_cmake_package_target_split` 180s.
 

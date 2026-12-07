@@ -301,6 +301,34 @@ messaging, observability, and the integration family (`test_integration`,
 `test_ws_concurrent`/`test_sse_concurrent` 15s;
 `test_cmake_package_target_split` 180s. Always pass an explicit `--timeout`.
 
+### Isolated (memory-capped) test runs
+
+On Linux hosts with cgroup v2 user delegation (a `user@UID.service` cgroup
+with the `memory` controller), `scripts/run_tests.sh` runs `ctest` inside a
+per-user cgroup slice so a leaking or runaway test cannot exhaust host RAM
+and freeze the machine. The whole ctest tree (plus every test binary it
+spawns) is charged against the slice's `memory.max` / `memory.swap.max`
+(optional `cpu.max` / `pids.max` caps), the slice's peak and OOM counters
+are reported after the run, and the limits are restored afterwards:
+
+```bash
+# Default: 8G RAM cap, no swap, auto-detect build dir; ctest args after --
+scripts/run_tests.sh -- -E test_integration --timeout 30 --output-on-failure
+
+# Tighter/throttled run with a heavy parallel suite
+scripts/run_tests.sh --mem 4G --cpu 150 --tasks 1024 --build build_full -j 8
+```
+
+The script exits `137` (with guidance to raise `--mem` or reduce `-j`)
+when a process was OOM-killed at the cap. Options: `--build DIR` (default:
+first of `build_full`, `build_core`, `build`), `--mem SIZE` ($CSILK_TEST_MEM,
+default `8G`), `--swap SIZE` ($CSILK_TEST_SWAP, default `0`), `--cpu PCT`
+($CSILK_TEST_CPU_PCT, default none), `--tasks N` ($CSILK_TEST_TASKS,
+default `512`), `--slice NAME` ($CSILK_TEST_SLICE, default
+`csilk-test.slice`), `--keep` (persist limits), `--no-isolate` (plain
+ctest). Without cgroup delegation the script warns and falls back to an
+unisolated `ctest` run.
+
 ### Sanitizers
 
 ```bash
