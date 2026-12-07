@@ -176,6 +176,11 @@ test_h2_post()
 
     char buf[BUFSIZE];
     if (fgets(buf, sizeof(buf), fp) != nullptr) {
+        /* Trim trailing CR/LF/whitespace (Windows curl/cmd may append "\r\n") */
+        size_t bsz = strlen(buf);
+        while (bsz > 0 && (buf[bsz - 1] == '\n' || buf[bsz - 1] == '\r' || buf[bsz - 1] == ' ')) {
+            buf[--bsz] = '\0';
+        }
         printf("  [CURL] %s\n", buf);
         test_result("HTTP/2 POST (body content)", strcmp(buf, "echo me") == 0);
     } else {
