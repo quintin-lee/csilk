@@ -131,7 +131,7 @@ minimal or zero core Web usage (all marked `@deprecated SOVERSION 5` in headers)
 - **`totp` (`(removed)`, 306 LOC, −6 exports):** zero non-test
   callers anywhere in-tree (`src/`, `contrib/`, `python/`, `examples/`). Move
   to T2/contrib or drop.
-- **`secret` (`src/runtime/config/secret.c`, 545 LOC, −9 exports):** 8
+- **`secret` (`(removed)`, 545 LOC, −9 exports):** 8
   `csilk_secret_*` + `csilk_env_get`. The sole non-test caller (`contrib/mcp/src/mcp_stdio_pool.c`)
   was decoupled onto `getenv()` in SOVERSION 4; zero non-test callers remain.
 - **`bcrypt` (`src/base/crypto/bcrypt.c`, 441 LOC, −2 exports):** zero business

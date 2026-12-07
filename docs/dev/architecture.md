@@ -38,7 +38,7 @@ TCP/SSL accept → worker loop receives event (libuv/io_uring)
 | `csilk_ai_skill_t` | `contrib/workflow/include/csilk/drivers/ai/skill.h` | Agent Skill abstraction (L1/L2/L3 progressive disclosure); LOCAL via bounded fork/execvpe, REMOTE via `csilk_mq` |
 | `csilk_tool_registry_t` | `contrib/ai/include/csilk/drivers/ai/tool_registry.h` | Centralized tool definition, schema generation & dispatch |
 | `csilk_mcp_stdio_pool_t` | `contrib/mcp/include/csilk/protocols/mcp.h` | Reusable Model Context Protocol stdio client process pool |
-| `csilk_secret_provider_t` | `include/csilk/core/secret.h` | Tiered cloud-native secret provider with circuit breakers |
+| `csilk_secret_provider_t` | `(removed)` | Tiered cloud-native secret provider with circuit breakers |
 
 ## Concurrency model
 

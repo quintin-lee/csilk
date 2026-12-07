@@ -33,7 +33,6 @@ set(CSILK_RUNTIME_SOURCES
     src/runtime/config/config.c
     src/runtime/config/hooks.c
     src/runtime/config/hot_reload.c
-    src/runtime/config/secret.c
     src/runtime/ctx_defer.c
     src/runtime/router/router.c
     src/runtime/router/router_simd.c

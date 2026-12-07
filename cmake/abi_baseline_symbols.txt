@@ -224,7 +224,6 @@ csilk_dev_hot_reload_stop
 csilk_dev_hot_reload_trigger
 csilk_dispatch
 csilk_dispatch_try
-csilk_env_get
 csilk_file
 csilk_flamegraph_is_running
 csilk_flamegraph_start
@@ -471,14 +470,6 @@ csilk_rsa_encrypt
 csilk_rsa_generate_keypair
 csilk_rsa_sign
 csilk_rsa_verify
-csilk_secret_clear_test_overrides
-csilk_secret_get
-csilk_secret_is_test_mode
-csilk_secret_is_valid
-csilk_secret_set_manager
-csilk_secret_set_prefix
-csilk_secret_set_test_mode
-csilk_secret_set_test_override
 csilk_security_get_stats
 csilk_security_headers_middleware
 csilk_security_headers_middleware_ex

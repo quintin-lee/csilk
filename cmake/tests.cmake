@@ -161,7 +161,6 @@ set(CSILK_CORE_TESTS
     test_bounded_buf
     test_io_backend
     test_io_equivalence
-    test_secret
     test_python_abi
     test_hot_update_atomic
     test_lazy_arena
