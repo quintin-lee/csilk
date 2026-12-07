@@ -52,7 +52,11 @@ reader_512_worker(void* raw_arg)
     readers_stress_ctx_t* ctx = (readers_stress_ctx_t*)raw_arg;
 
     while (!atomic_load_explicit(&ctx->start_gate, memory_order_acquire)) {
+#if defined(_WIN32)
+        SwitchToThread();
+#else
         sched_yield();
+#endif
     }
 
     for (int iter = 0; iter < 50; iter++) {
@@ -388,7 +392,11 @@ storm_reader_worker(void* raw_arg)
     storm_ctx_t* ctx = (storm_ctx_t*)raw_arg;
 
     while (!atomic_load_explicit(&ctx->start_gate, memory_order_acquire)) {
+#if defined(_WIN32)
+        SwitchToThread();
+#else
         sched_yield();
+#endif
     }
 
     for (int i = 0; i < READER_STORM_ACQ_PER_READER; i++) {
