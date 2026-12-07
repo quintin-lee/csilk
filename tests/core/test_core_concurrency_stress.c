@@ -440,18 +440,24 @@ test_scenario_hot_reload_router_stress(void)
     pthread_t           writers[NUM_ROUTER_WRITERS];
     router_stress_arg_t w_args[NUM_ROUTER_WRITERS];
 
+    /* MinGW's default pthread stack (1 MB) is too small for csilk router /
+     * trie construction in the stress workers; enlarge it to match Linux. */
+    pthread_attr_t attr;
+    (void)pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, 8u * 1024u * 1024u);
+
     for (int i = 0; i < NUM_ROUTER_READERS; i++) {
         r_args[i].server = server;
         atomic_init(&r_args[i].running, true);
         r_args[i].reads = 0;
-        pthread_create(&readers[i], NULL, router_reader_thread, &r_args[i]);
+        pthread_create(&readers[i], &attr, router_reader_thread, &r_args[i]);
     }
 
     for (int i = 0; i < NUM_ROUTER_WRITERS; i++) {
         w_args[i].server = server;
         atomic_init(&w_args[i].running, true);
         w_args[i].swaps = 0;
-        pthread_create(&writers[i], NULL, router_writer_thread, &w_args[i]);
+        pthread_create(&writers[i], &attr, router_writer_thread, &w_args[i]);
     }
 
     usleep(150000); /* 150 ms stress */
@@ -464,6 +470,7 @@ test_scenario_hot_reload_router_stress(void)
         atomic_store_explicit(&r_args[i].running, false, memory_order_relaxed);
         pthread_join(readers[i], NULL);
     }
+    pthread_attr_destroy(&attr);
 
     uint64_t total_reads = 0;
     for (int i = 0; i < NUM_ROUTER_READERS; i++) {
