@@ -10,7 +10,6 @@
  * @copyright MIT License
  */
 
-#include <fnmatch.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -329,7 +328,7 @@ on_mq_async(csilk_io_async_t* handle)
 
         size_t total_handlers = mq->global_mw_count;
         for (csilk_mq_topic_t* t = mq->topics; t; t = t->next) {
-            if (fnmatch(t->name, msg->topic, 0) == 0) {
+            if (_csilk_mq_fnmatch(t->name, msg->topic, 0) == 0) {
                 total_handlers += t->handler_count;
             }
         }
@@ -347,7 +346,7 @@ on_mq_async(csilk_io_async_t* handle)
                 }
 
                 for (csilk_mq_topic_t* t = mq->topics; t; t = t->next) {
-                    if (fnmatch(t->name, msg->topic, 0) == 0 && t->handler_count > 0) {
+                    if (_csilk_mq_fnmatch(t->name, msg->topic, 0) == 0 && t->handler_count > 0) {
                         memcpy(chain + idx,
                                t->handlers,
                                t->handler_count * sizeof(csilk_mq_handler_t));
