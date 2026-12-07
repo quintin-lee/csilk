@@ -14,7 +14,7 @@ csilk ships with 15 built-in middleware handlers covering authentication, securi
 | Gzip | `src/app/middleware/gzip.c` | Response compression |
 | SSE | `src/app/middleware/sse.c` | Server-Sent Events |
 | Multipart | `src/app/middleware/multipart.c` | File upload parsing |
-| JWT | `src/app/middleware/jwt.c` | JSON Web Token auth (HS256) |
+| JWT | `src/modules/middleware/jwt.c` | JSON Web Token auth (HS256) |
 | Metrics | `src/modules/observability/metrics.c` | Prometheus metrics |
 | RequestID | `src/app/middleware/request_id.c` | UUID v4 request tracing |
 | Session | `src/modules/middleware/session.c` | Cookie-based session management |

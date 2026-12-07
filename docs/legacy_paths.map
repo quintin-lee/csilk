@@ -108,3 +108,4 @@ src/runtime/config/secret.c | REMOVED
 include/csilk/core/secret.h | REMOVED
 include/csilk/crypto/bcrypt.h | REMOVED
 include/csilk/reflection/reflect.h | include/csilk/openapi/reflect.h
+src/app/middleware/jwt.c | src/modules/middleware/jwt.c

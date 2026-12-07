@@ -45,6 +45,39 @@ typedef enum {
     CSILK_JWT_ES256 = 2  /**< ECDSA P-256 + SHA-256. */
 } csilk_jwt_alg_t;
 
+struct csilk_ctx_s;
+typedef struct csilk_ctx_s csilk_ctx_t;
+
+/**
+ * @brief Public ctx-scoped crypto facades.
+ *
+ * SOVERSION 5 convergence note (sv5 C7b): the T2 middleware JWT module
+ * dispatches crypto through the pluggable cipher-driver VFT; these
+ * wrappers keep that coupling inside T1.  See docs/dev/gates.md.
+ */
+void csilk_ctx_hmac_sha256(csilk_ctx_t*   c,
+                           const uint8_t* key,
+                           size_t         key_len,
+                           const uint8_t* data,
+                           size_t         data_len,
+                           uint8_t        out[32]);
+int  csilk_ctx_jwt_sign(csilk_ctx_t*    c,
+                        const char*     key,
+                        size_t          key_len,
+                        const uint8_t*  data,
+                        size_t          data_len,
+                        uint8_t*        signature,
+                        size_t*         sig_len,
+                        csilk_jwt_alg_t algorithm);
+int  csilk_ctx_jwt_verify(csilk_ctx_t*    c,
+                          const char*     key,
+                          size_t          key_len,
+                          const uint8_t*  data,
+                          size_t          data_len,
+                          const uint8_t*  signature,
+                          size_t          sig_len,
+                          csilk_jwt_alg_t algorithm);
+
 /**
  * @brief JWT validation policy and requirement flags.
  */
@@ -56,9 +89,6 @@ typedef enum {
     CSILK_JWT_REQUIRE_ISS = (1 << 3), /**< Require a string 'iss' claim. */
     CSILK_JWT_REQUIRE_AUD = (1 << 4)  /**< Require an 'aud' claim (string or array). */
 } csilk_jwt_flags_t;
-
-struct csilk_ctx_s;
-typedef struct csilk_ctx_s csilk_ctx_t;
 
 /**
  * @brief Configuration options for JWT verification and middleware.

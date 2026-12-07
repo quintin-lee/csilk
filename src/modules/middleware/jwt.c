@@ -9,7 +9,12 @@
 #include <string.h>
 #include <time.h>
 
-#include "internal/internal.h"
+#include "csilk/core/ctx/context.h"
+#include "csilk/core/ctx/response.h"
+#include "csilk/core/middleware.h"
+#include "csilk/core/json/json.h"
+#include "csilk/core/log.h"
+#include "csilk/core/primitives/codec.h"
 #include "csilk/crypto/crypto.h"
 #include "csilk/drivers/cipher.h"
 #include <openssl/crypto.h>
@@ -137,7 +142,7 @@ jwt_generate_internal(csilk_ctx_t*    c,
 
     if (algorithm == CSILK_JWT_HS256) {
         uint8_t sig[32];
-        _csilk_hmac_sha256(
+        csilk_ctx_hmac_sha256(
             c, (const uint8_t*)key, key_len, (const uint8_t*)sign_input, strlen(sign_input), sig);
         csilk_base64url_encode(sig, 32, sig_b64);
         explicit_bzero(sig, sizeof(sig));
@@ -145,14 +150,14 @@ jwt_generate_internal(csilk_ctx_t*    c,
         size_t sig_len =
             (algorithm == CSILK_JWT_ES256) ? CSILK_ES256_SIGNATURE_SIZE : CSILK_RSA_SIGNATURE_SIZE;
         uint8_t sig[CSILK_RSA_SIGNATURE_SIZE];
-        if (_csilk_jwt_sign(c,
-                            key,
-                            key_len,
-                            (const uint8_t*)sign_input,
-                            strlen(sign_input),
-                            sig,
-                            &sig_len,
-                            algorithm) != 0) {
+        if (csilk_ctx_jwt_sign(c,
+                               key,
+                               key_len,
+                               (const uint8_t*)sign_input,
+                               strlen(sign_input),
+                               sig,
+                               &sig_len,
+                               algorithm) != 0) {
             CSILK_LOG_E("JWT: Signing failed for alg=%s", jwt_alg_str(algorithm));
             free(header_b64);
             free(payload_b64);
@@ -328,7 +333,7 @@ jwt_verify_internal(csilk_ctx_t*               c,
     if (algorithm == CSILK_JWT_HS256) {
         /* HS256: HMAC-SHA256 + constant-time compare */
         uint8_t sig_actual[32];
-        _csilk_hmac_sha256(
+        csilk_ctx_hmac_sha256(
             c, (const uint8_t*)key, key_len, (const uint8_t*)token, sign_input_len, sig_actual);
         char sig_expected_b64[45];
         csilk_base64url_encode(sig_actual, 32, sig_expected_b64);
@@ -346,14 +351,14 @@ jwt_verify_internal(csilk_ctx_t*               c,
         uint8_t sig_decoded[CSILK_RSA_SIGNATURE_SIZE];
         int     dec_len = csilk_base64url_decode(sig_ptr, sig_decoded, CSILK_RSA_SIGNATURE_SIZE);
         if (dec_len > 0) {
-            sig_ok = (_csilk_jwt_verify(c,
-                                        key,
-                                        key_len,
-                                        (const uint8_t*)token,
-                                        sign_input_len,
-                                        sig_decoded,
-                                        (size_t)dec_len,
-                                        algorithm) == 0);
+            sig_ok = (csilk_ctx_jwt_verify(c,
+                                           key,
+                                           key_len,
+                                           (const uint8_t*)token,
+                                           sign_input_len,
+                                           sig_decoded,
+                                           (size_t)dec_len,
+                                           algorithm) == 0);
         }
         explicit_bzero(sig_decoded, sizeof(sig_decoded));
     }

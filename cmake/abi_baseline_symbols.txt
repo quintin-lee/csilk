@@ -152,7 +152,10 @@ csilk_ctx_get_status
 csilk_ctx_get_storage_driver
 csilk_ctx_get_string
 csilk_ctx_get_trace_id
+csilk_ctx_hmac_sha256
 csilk_ctx_is_closed
+csilk_ctx_jwt_sign
+csilk_ctx_jwt_verify
 csilk_ctx_ref
 csilk_ctx_release_async
 csilk_ctx_send_response

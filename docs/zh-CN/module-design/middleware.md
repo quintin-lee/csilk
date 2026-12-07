@@ -14,7 +14,7 @@ csilk 提供 15 个内置中间件处理器，涵盖认证、安全、可观测�
 | Gzip | `src/app/middleware/gzip.c` | 响应压缩 |
 | SSE | `src/app/middleware/sse.c` | 服务器发送事件 |
 | Multipart | `src/app/middleware/multipart.c` | 文件上传解析 |
-| JWT | `src/app/middleware/jwt.c` | JSON Web Token 认证 (HS256) |
+| JWT | `src/modules/middleware/jwt.c` | JSON Web Token 认证 (HS256) |
 | Metrics | `src/modules/observability/metrics.c` | Prometheus 指标 |
 | RequestID | `src/app/middleware/request_id.c` | UUID v4 请求追踪 |
 | Session | `src/modules/middleware/session.c` | 基于 Cookie 的会话管理 |

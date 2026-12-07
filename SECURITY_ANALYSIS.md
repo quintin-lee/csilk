@@ -43,7 +43,7 @@
 ## CRITICAL — Must Fix Immediately
 
 ### C1. JWT HS256 Signature Verification — Out-of-Bounds Read  ✅ **FIXED**
-**File**: `src/app/middleware/jwt.c:342-358` (line numbers updated post-fix)
+**File**: `src/modules/middleware/jwt.c:342-358` (line numbers updated post-fix)
 **Impact**: Authentication bypass or stack memory disclosure
 
 > **Status**: Fixed. `jwt.c:352-358` now bounds signature length with `strnlen(sig_ptr, 45)`, copies up to 44 bytes into a zero-initialized `uint8_t sig_actual_b64[45]`, evaluates `(sig_len == 43) & (constant_time_compare(sig_actual_b64, (const uint8_t*)sig_expected_b64, 44) == 0)` without short-circuit branching, and wipes `sig_actual` via `explicit_bzero()`. See L1 regarding replacing `constant_time_compare()` with `CRYPTO_memcmp()`.
@@ -318,7 +318,7 @@ Between `mkstemp()` and `unlink()`, another process could create a file with the
 ## LOW — Documentation/Minor Fixes
 
 ### L1. `constant_time_compare` Implementation Fragile  ✅ **FIXED**
-**File**: `src/app/middleware/jwt.c:340`
+**File**: `src/modules/middleware/jwt.c:340`
 
 > **Status**: Fixed. Removed custom `constant_time_compare()`; HS256 JWT verification uses OpenSSL `CRYPTO_memcmp()`.
 
@@ -328,7 +328,7 @@ Between `mkstemp()` and `unlink()`, another process could create a file with the
 > **Status**: Fixed. `cleanse_and_free_bio()` wipes `priv_bio`'s internal `BUF_MEM` buffer with `OPENSSL_cleanse()` before `BIO_free()` across all exit paths of `default_generate_keypair()`.
 
 ### L3. JWT Algorithm Default Case  ✅ **FIXED**
-**File**: `src/app/middleware/jwt.c:27-39`
+**File**: `src/modules/middleware/jwt.c:27-39`
 
 > **Status**: Fixed. `jwt_alg_str()` now returns `"unknown algorithm"` in the `default:` case instead of degrading to `"HS256"`.
 

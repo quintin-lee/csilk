@@ -144,7 +144,6 @@ set(CSILK_PROTOCOLS_SOURCES
 set(CSILK_MIDDLEWARE_SOURCES
     src/app/middleware/cors.c
     src/app/middleware/gzip.c
-    src/app/middleware/jwt.c
     src/app/middleware/logger.c
     src/app/middleware/multipart.c
     src/app/middleware/request_id.c
@@ -156,6 +155,7 @@ set(CSILK_MIDDLEWARE_SOURCES
 # ── Reflection Module ────────────────────────────────────────────────────
 # ── Optional middleware suite (T2 csilk_middleware) ───────────────────────
 set(CSILK_MIDDLEWARE_MODULE_SOURCES
+    src/modules/middleware/jwt.c
     src/modules/middleware/auth.c
     src/modules/middleware/circuit_breaker.c
     src/modules/middleware/csrf.c

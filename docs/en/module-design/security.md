@@ -4,7 +4,7 @@
 
 The Security module provides a **layered security architecture** spanning authentication (JWT), authorization (pluggable permission/ACL drivers), request validation (WAF, CSRF), and transport-level protections (CORS, rate limiting). Each layer is implemented as middleware and can be independently enabled, configured, or replaced. Security middleware **MUST** be evaluated in the documented order: CORS → Rate Limiter → WAF → CSRF → JWT → Permission. Rate limiter **MUST** use sliding-window counters with atomic increments. JWT verification **MUST NOT** allocate on the hot path for valid tokens. WAF rules **SHOULD** be compiled to a deterministic finite automaton (DFA) for O(n) scanning with input length n. Sensitive buffers (CSRF tokens, JWT signatures, session keys) **MUST** be zeroed after use to prevent data leakage.
 
-**Files**: `contrib/permission/src/perm.c`, `src/app/middleware/jwt.c`, `src/modules/middleware/waf.c`, `src/modules/middleware/csrf.c`, `src/app/middleware/cors.c`, `contrib/permission/include/csilk/permission/perm.h`
+**Files**: `contrib/permission/src/perm.c`, `src/modules/middleware/jwt.c`, `src/modules/middleware/waf.c`, `src/modules/middleware/csrf.c`, `src/app/middleware/cors.c`, `contrib/permission/include/csilk/permission/perm.h`
 
 ---
 
@@ -167,7 +167,7 @@ simple_check(ctx, permission, resource):
 
 ## 4. Authentication: JWT Middleware
 
-**File**: `src/app/middleware/jwt.c`
+**File**: `src/modules/middleware/jwt.c`
 
 ### Algorithm
 
@@ -339,7 +339,7 @@ csilk_app_add_route_extended_perm(app, "POST", "/orders",
 | `contrib/permission/src/perm.c` | Permission subsystem: driver registry, check, require, auto-middleware |
 | `contrib/permission/include/csilk/permission/perm.h` | Public API: perm_driver_t, registration, check/require |
 | `contrib/permission/src/simple.c` | Built-in in-memory RBAC driver with wildcard pattern matching |
-| `src/app/middleware/jwt.c` | JWT HS256 authentication middleware + token generation |
+| `src/modules/middleware/jwt.c` | JWT HS256 authentication middleware + token generation |
 | `src/modules/middleware/waf.c` | WAF middleware: SQLi/XSS/traversal pattern detection |
 | `src/modules/middleware/csrf.c` | CSRF double-submit cookie protection |
 | `src/app/middleware/cors.c` | CORS header middleware |

@@ -4,7 +4,7 @@
 
 安全模块提供了一个 **分层安全架构**，跨越身份验证（JWT）、授权（可插拔权限/ACL 驱动）、请求验证（WAF、CSRF）以及传输级保护（CORS、速率限制）。每一层都实现为中间件，可以独立启用、配置或替换。安全中间件 **MUST** 按文档中所述的顺序进行评估：CORS → 速率限制器 → WAF → CSRF → JWT → 权限。速率限制器 **MUST** 使用滑动窗口计数器进行原子递增。JWT 验证 **MUST NOT** 在热路径（有效令牌）上分配。WAF 规则 **SHOULD** 编译为确定性有限自动机 (DFA)，以进行 O(n) 扫描（其中 n 为输入长度）。
 
-**文件**: `contrib/permission/src/perm.c`, `src/app/middleware/jwt.c`, `src/modules/middleware/waf.c`, `src/modules/middleware/csrf.c`, `src/app/middleware/cors.c`, `contrib/permission/include/csilk/permission/perm.h`
+**文件**: `contrib/permission/src/perm.c`, `src/modules/middleware/jwt.c`, `src/modules/middleware/waf.c`, `src/modules/middleware/csrf.c`, `src/app/middleware/cors.c`, `contrib/permission/include/csilk/permission/perm.h`
 
 ---
 
@@ -160,7 +160,7 @@ simple_check(ctx, permission, resource):
 
 ## 4. 身份验证：JWT 中间件
 
-**文件**: `src/app/middleware/jwt.c`
+**文件**: `src/modules/middleware/jwt.c`
 
 ### 算法
 
@@ -331,7 +331,7 @@ csilk_app_add_route_extended_perm(app, "POST", "/orders",
 | `contrib/permission/src/perm.c` | 权限子系统：驱动注册表、检查、要求、自动中间件 |
 | `contrib/permission/include/csilk/permission/perm.h` | 公共 API：perm_driver_t、注册、检查/要求 |
 | `contrib/permission/src/simple.c` | 内置内存中的 RBAC 驱动，带有通配符模式匹配 |
-| `src/app/middleware/jwt.c` | JWT HS256 身份认证中间件 + 令牌生成 |
+| `src/modules/middleware/jwt.c` | JWT HS256 身份认证中间件 + 令牌生成 |
 | `src/modules/middleware/waf.c` | WAF 中间件：SQLi/XSS/遍历模式检测 |
 | `src/modules/middleware/csrf.c` | 双重提交 Cookie CSRF 保护 |
 | `src/app/middleware/cors.c` | CORS 头中间件 |

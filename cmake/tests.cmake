@@ -211,7 +211,6 @@ set(CSILK_MIDDLEWARE_TESTS
     test_cors
     test_cors_ext
     test_gzip
-    test_jwt
     test_logger
     test_logger_ext
     test_multipart
@@ -242,6 +241,8 @@ if(CSILK_ENABLE_MIDDLEWARE)
       test_session_ext
       test_session_store
       test_circuit_breaker
+      test_jwt
+      test_jwt_security
       test_waf
       test_waf_filter
   )
@@ -273,7 +274,6 @@ endif()
 # -- Security tests --
 set(CSILK_SECURITY_TESTS
     test_crypto_primitives
-    test_jwt_security
     test_uuid
     test_bcrypt
     test_cipher
@@ -283,7 +283,7 @@ set(CSILK_SECURITY_TESTS
 )
 # Build matching directory list dynamically so ZIP_LISTS never drifts.
 set(CSILK_SECURITY_TEST_DIRS
-    security;security;security;security;security;security;crypto;security
+    security;security;security;security;security;crypto;security
 )
 
 # -- Data / DB module tests --

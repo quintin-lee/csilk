@@ -37,6 +37,7 @@
 #include "csilk/core/service_locator.h"
 #include "csilk/app/app.h"
 #ifdef CSILK_HAS_MIDDLEWARE
+#include "csilk/middleware/jwt.h"
 #include "csilk/middleware/middleware.h"
 #endif
 #ifdef CSILK_HAS_DB

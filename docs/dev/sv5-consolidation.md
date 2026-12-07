@@ -107,7 +107,7 @@ Evidence (2026-12 quantitative audit): **both** `csilk_cipher_driver_t`
 `csilk_server_set_crypto_driver`, `csilk_ctx_set_crypto_driver`) have **zero
 in-tree consumers outside `src/base/crypto` and `src/http/ctx/ctx_crypto.c`**.
 Furthermore, `cipher_dispatch.c` (613 LOC) exports 7 `csilk_rsa_*` /
-`csilk_symmetric_*` symbols with zero in-tree business callers; `src/app/middleware/jwt.c`
+`csilk_symmetric_*` symbols with zero in-tree business callers; `src/modules/middleware/jwt.c`
 is the sole internal production consumer of `cipher_dispatch.c` (`_csilk_jwt_sign_with` /
 `_csilk_jwt_verify_with`). Two options:
 

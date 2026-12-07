@@ -209,3 +209,50 @@ _csilk_jwt_verify(csilk_ctx_t*    c,
     return _csilk_jwt_verify_with(
         ctx_cipher_driver(c), key, key_len, data, data_len, signature, sig_len, algorithm);
 }
+
+/* ------------------------------------------------------------------------
+ * Public ctx crypto facades (SOVERSION 5, sv5 C7b).
+ *
+ * The T2 middleware JWT implementation moved out of T1 Web Core but still
+ * needs pluggable-driver crypto dispatch (C4 Option A: the driver VFT is
+ * the sole dispatch path).  These public wrappers keep that coupling on
+ * the T1 side; every new export carries this convergence note per the
+ * New-API rule (docs/dev/gates.md).
+ * ------------------------------------------------------------------------ */
+
+void
+csilk_ctx_hmac_sha256(csilk_ctx_t*   c,
+                      const uint8_t* key,
+                      size_t         key_len,
+                      const uint8_t* data,
+                      size_t         data_len,
+                      uint8_t        out[32])
+{
+    _csilk_hmac_sha256(c, key, key_len, data, data_len, out);
+}
+
+int
+csilk_ctx_jwt_sign(csilk_ctx_t*    c,
+                   const char*     key,
+                   size_t          key_len,
+                   const uint8_t*  data,
+                   size_t          data_len,
+                   uint8_t*        signature,
+                   size_t*         sig_len,
+                   csilk_jwt_alg_t algorithm)
+{
+    return _csilk_jwt_sign(c, key, key_len, data, data_len, signature, sig_len, algorithm);
+}
+
+int
+csilk_ctx_jwt_verify(csilk_ctx_t*    c,
+                     const char*     key,
+                     size_t          key_len,
+                     const uint8_t*  data,
+                     size_t          data_len,
+                     const uint8_t*  signature,
+                     size_t          sig_len,
+                     csilk_jwt_alg_t algorithm)
+{
+    return _csilk_jwt_verify(c, key, key_len, data, data_len, signature, sig_len, algorithm);
+}
