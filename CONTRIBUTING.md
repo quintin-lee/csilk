@@ -324,7 +324,7 @@ when a process was OOM-killed at the cap. Options: `--build DIR` (default:
 first of `build_full`, `build_core`, `build`), `--mem SIZE` ($CSILK_TEST_MEM,
 default `8G`), `--swap SIZE` ($CSILK_TEST_SWAP, default `0`), `--cpu PCT`
 ($CSILK_TEST_CPU_PCT, default none), `--tasks N` ($CSILK_TEST_TASKS,
-default `512`), `--slice NAME` ($CSILK_TEST_SLICE, default
+default `4096`), `--slice NAME` ($CSILK_TEST_SLICE, default
 `csilk-test.slice`), `--keep` (persist limits), `--no-isolate` (plain
 ctest). Without cgroup delegation the script warns and falls back to an
 unisolated `ctest` run.

@@ -21,7 +21,8 @@
 #   --mem SIZE      total cap for the whole suite, default 8G        ($CSILK_TEST_MEM)
 #   --swap SIZE     swap cap, default 0 (RAM-only accounting)        ($CSILK_TEST_SWAP)
 #   --cpu PCT       CPU quota percentage, e.g. 150 (default: none)   ($CSILK_TEST_CPU_PCT)
-#   --tasks N       process-count cap, default 512                  ($CSILK_TEST_TASKS)
+#   --tasks N       process-count cap, default 4096 (test_rcu_lifecycle_stress
+#                   alone spawns 512 threads; 512 is too tight)      ($CSILK_TEST_TASKS)
 #   --slice NAME    cgroup slice name, default csilk-test.slice     ($CSILK_TEST_SLICE)
 #   --keep          leave limits in place after the run
 #   --no-isolate    run ctest directly without cgroup isolation
@@ -40,7 +41,7 @@ set -euo pipefail
 MEM="${CSILK_TEST_MEM:-8G}"
 SWAP="${CSILK_TEST_SWAP:-0}"
 CPU="${CSILK_TEST_CPU_PCT:-}"
-TASKS="${CSILK_TEST_TASKS:-512}"
+TASKS="${CSILK_TEST_TASKS:-4096}"
 SLICE="${CSILK_TEST_SLICE:-csilk-test.slice}"
 BUILD="${CSILK_TEST_BUILD:-}"
 KEEP=0
