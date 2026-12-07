@@ -175,6 +175,12 @@ _csilk_generate_uuid_with(const csilk_crypto_driver_t* d, char buf[CSILK_UUID_BU
 CSILK_INTERNAL int
 _csilk_fill_random_with(const csilk_crypto_driver_t* d, void* out, size_t len)
 {
+    /* A zero-length fill is a trivially successful no-op; never touch the
+     * entropy source (some CAPI/Windows paths reject a NULL zero-length buf). */
+    if (len == 0) {
+        return 0;
+    }
+
     if (d && d->fill_random) {
         return d->fill_random(out, len);
     }
