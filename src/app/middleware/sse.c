@@ -120,9 +120,7 @@ csilk_sse_init(csilk_ctx_t* c)
     csilk_client_t* cl = (csilk_client_t*)internal_client;
     _csilk_conn_set_state(cl, CSILK_CONN_STREAMING);
     csilk_io_stream_t* stream = (csilk_io_stream_t*)&cl->handle;
-#ifndef CSILK_USE_URING
     req->handle = stream;
-#endif
     _csilk_client_ref(cl);
     _csilk_client_pending_io_inc(cl);
     int r = csilk_io_write(req, stream, &uv_buf, 1, on_sse_write);
@@ -209,9 +207,7 @@ csilk_sse_send(csilk_ctx_t* c, const char* event, const char* data)
     req->data = buf;
     req->cb = (void*)on_sse_write;
     csilk_io_stream_t* stream = (csilk_io_stream_t*)&cl->handle;
-#ifndef CSILK_USE_URING
     req->handle = stream;
-#endif
     _csilk_client_ref(cl);
     _csilk_client_pending_io_inc(cl);
     int r = csilk_io_write(req, stream, &uv_buf, 1, on_sse_write);

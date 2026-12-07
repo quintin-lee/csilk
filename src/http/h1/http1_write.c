@@ -408,11 +408,7 @@ _csilk_client_get_write_queue_size(csilk_client_t* client)
     if (!client) {
         return 0;
     }
-#ifndef CSILK_USE_URING
     return ((csilk_io_stream_t*)&client->handle)->write_queue_size;
-#else
-    return client->pending_write_bytes;
-#endif
 }
 
 CSILK_INTERNAL void

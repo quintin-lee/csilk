@@ -309,9 +309,7 @@ bind_and_listen(csilk_io_loop_t* loop,
             close(fd);
             return -1;
         }
-#ifndef CSILK_USE_URING
         out_handle->flags |= UV_HANDLE_BOUND;
-#endif
         return csilk_io_listen((csilk_io_stream_t*)out_handle, backlog, on_new_connection);
     }
 #endif

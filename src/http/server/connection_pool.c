@@ -115,13 +115,6 @@ pool_get(worker_pool_t* wp)
 
         atomic_store_explicit(&client->ref_count, 0, memory_order_relaxed);
         atomic_store_explicit(&client->pending_io, 0, memory_order_relaxed);
-#ifdef CSILK_USE_URING
-        client->handle.generation = gen;
-        client->timer.generation = gen;
-        client->read_timer.generation = gen;
-        client->write_timer.generation = gen;
-        client->request_timer.generation = gen;
-#endif
         atomic_store_explicit(&client->ctx.conn_closed, 0, memory_order_relaxed);
         client->ctx.file_fd = -1;
         client->primary_write_in_flight = 0;
@@ -257,12 +250,6 @@ pool_put(worker_pool_t* wp, csilk_client_t* client)
             return;
         }
     }
-#ifdef CSILK_USE_URING
-    if (client->read_buf) {
-        pool_put_read_buf(wp, (char*)client->read_buf, CSILK_READ_BUF_64KB);
-        client->read_buf = NULL;
-    }
-#endif
     CSILK_POOL_STAT_FREE(CSILK_POOL_STAT_CONNECTION);
     free(client);
 }

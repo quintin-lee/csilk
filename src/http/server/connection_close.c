@@ -311,12 +311,6 @@ client_destroy(csilk_client_t* client)
         return;
     }
 
-#ifdef CSILK_USE_URING
-    if (client->handle.fd >= 0) {
-        close(client->handle.fd);
-        client->handle.fd = -1;
-    }
-#endif
     if (client->server) {
         atomic_fetch_sub_explicit(&client->server->active_connections, 1, memory_order_relaxed);
     }
