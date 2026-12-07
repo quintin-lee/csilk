@@ -9,13 +9,18 @@ add_library(csilk_test_support_shared SHARED ${CSILK_TEST_SUPPORT_SOURCES})
 csilk_target_setup(csilk_test_support PRIVATE STATIC)
 csilk_target_setup(csilk_test_support_shared PRIVATE SHARED)
 target_link_libraries(csilk_test_support PRIVATE csilk)
-# The shared helper links the monolithic csilk_shared umbrella only. Linking the
-# per-module static archives alongside the monolithic import lib would embed the
-# same object code twice and trip Windows linkers with "multiple definition".
-if(TARGET csilk_shared)
+if(WIN32)
+  # On Windows, linking the static module archives alongside the monolithic
+  # csilk_shared import lib embeds the same object code twice and fails with
+  # "multiple definition". Link the self-contained umbrella only; OOM test
+  # globals are not exercised on Windows shared builds.
   target_link_libraries(csilk_test_support_shared PRIVATE csilk_shared)
 else()
-  target_link_libraries(csilk_test_support_shared PRIVATE csilk)
+  # On ELF/macOS, the static module archives carry OOM-test globals
+  # (g_oom_*) that the umbrella .so does not export (they miss the csilk_*
+  # export whitelist). Link the archives so test-only data resolves.
+  target_link_libraries(csilk_test_support_shared PRIVATE
+      csilk_runtime csilk_base csilk_http csilk_app csilk_shared)
 endif()
 
 # Helper to add a test executable and register with CTest
