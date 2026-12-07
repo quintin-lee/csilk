@@ -170,13 +170,10 @@ set(CSILK_MIDDLEWARE_MODULE_SOURCES
 set(CSILK_OPENAPI_MODULE_SOURCES
     src/modules/openapi/openapi_gen.c
     src/modules/openapi/swagger_serve.c
-)
-
-set(CSILK_REFLECTION_SOURCES
-    src/base/reflection/reflect.c
-    src/base/reflection/reflect_marshal.c
-    src/base/reflection/reflect_unmarshal.c
-    src/base/reflection/reflect_free.c
+    src/modules/openapi/reflection/reflect.c
+    src/modules/openapi/reflection/reflect_marshal.c
+    src/modules/openapi/reflection/reflect_unmarshal.c
+    src/modules/openapi/reflection/reflect_free.c
 )
 
 # ── Application Module ───────────────────────────────────────────────────
@@ -217,7 +214,6 @@ set(CSILK_SOURCES
     ${CSILK_HTTP2_SOURCES}
     ${CSILK_PROTOCOLS_SOURCES}
     ${CSILK_MIDDLEWARE_SOURCES}
-    ${CSILK_REFLECTION_SOURCES}
     ${CSILK_APP_SOURCES}
 )
 if(CSILK_ENABLE_DB)

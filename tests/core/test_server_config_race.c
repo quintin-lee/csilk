@@ -4,7 +4,6 @@
  */
 
 #include "internal/srv_impl.h"
-#include "csilk/reflection/reflect.h"
 #include "internal/srv_internal.h"
 #include "csilk/core/server/server.h"
 
@@ -268,7 +267,6 @@ __attribute__((optimize("O0"))) int
 main(void)
 {
     _csilk_arena_init();
-    csilk_reflect_init();
     printf("=================================================================\n");
     printf("         CSILK SERVER CONFIG CONCURRENCY & RACE TEST             \n");
     printf("=================================================================\n\n");

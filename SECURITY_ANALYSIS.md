@@ -34,7 +34,7 @@
 > **Update 2026-11-30 (v1.4.0 status reconciliation)**: The summary table had stale
 > "open" markers for M2/M8 and I4/I8. Verified against code: M2 is mitigated via
 > `csilk_session_set_bind_client()` (`src/modules/middleware/session.c:641-695`), M8 via
-> `csilk_json_unmarshal_allowlisted()` (`src/base/reflection/reflect_unmarshal.c:264`);
+> `csilk_json_unmarshal_allowlisted()` (`src/modules/openapi/reflection/reflect_unmarshal.c:264`);
 > I4 (WAF multi-round unescaping) and I8 (admin rate limiting) are documented as
 > by-design policy boundaries rather than open defects. No runtime behavior changed.
 
@@ -290,7 +290,7 @@ Invalid `%XX` sequences are passed through unchanged instead of being rejected o
 > **Status**: Fixed. YAML integer parsing now uses bounded `strtol()`/`strtoll()` helpers (`parse_int_strtol`, `parse_ll_clamped`, `parse_timeout_ms`), string updates free prior values on duplicate keys, YAML nesting depth is capped at `CONFIG_YAML_MAX_DEPTH` (32), and `csilk_config_validate()` checks `idle_timeout_ms`/`read_timeout_ms`/`write_timeout_ms`/`request_timeout_ms` range (`<= INT_MAX`) plus `ai.base_url` scheme/SSRF safety via `csilk_security_url_is_ssrf_safe()`.
 
 ### M8. Mass Assignment via Reflection  ✅ **MITIGATED**
-**File**: `src/base/reflection/reflect_unmarshal.c`
+**File**: `src/modules/openapi/reflection/reflect_unmarshal.c`
 **Impact**: Privilege escalation via untrusted JSON input
 
 > **Status**: Mitigated. `csilk_json_unmarshal_allowlisted()` restricts top-level JSON unmarshalling to an explicit field allowlist (`allowed_fields` / `allowed_count`).

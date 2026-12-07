@@ -38,7 +38,7 @@ typedef struct TestNode_s {
                                                                     struct TestNode_s : "TestNode"
 
 #include "csilk/csilk.h"
-#include "csilk/reflection/reflect.h"
+#include "csilk/openapi/reflect.h"
 #include "csilk/test/test.h"
 
 #define POINT_REFLECT_MAP(X)                                                                       \
@@ -106,16 +106,22 @@ test_context_reflect()
 {
     csilk_ctx_t* c = csilk_test_ctx_new();
 
-    // Test binding with macro (uses type string conversion)
+    // Test binding the request body via the T2 engine API (SOVERSION 5: the
+    // T1 csilk_bind/csilK_json_t ctx macros were removed with the T1 wrappers)
     const char* body_str = "{\"id\":3, \"name\":\"Charlie\", \"score\":77.5}";
     csilk_test_ctx_set_body(c, body_str, strlen(body_str));
     TestUser user = {0};
-    int      ok = csilk_bind(c, TestUser, &user);
+    int      ok = csilk_json_unmarshal("TestUser", body_str, &user);
     assert(ok == 1);
     assert(user.id == 3);
 
-    // Test response with macro
-    csilk_json_t(c, CSILK_STATUS_OK, TestUser, &user);
+    // Test response plumbing: marshal into the ctx arena and attach the body
+    csilk_arena_t* arena = csilk_ctx_get_arena(c);
+    size_t         len = 0;
+    char*          json = csilk_json_marshal_arena(arena, "TestUser", &user, &len);
+    assert(json != nullptr);
+    csilk_ctx_set_status(c, CSILK_STATUS_OK);
+    csilk_ctx_set_response_body_ex(c, json, len, CSILK_OWN_ARENA);
     assert(csilk_ctx_get_status(c) == CSILK_STATUS_OK);
     assert(csilk_ctx_get_response_body(c, nullptr) != nullptr);
 

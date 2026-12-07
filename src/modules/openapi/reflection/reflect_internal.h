@@ -12,7 +12,7 @@
 #ifndef CSILK_REFLECT_INTERNAL_H
 #define CSILK_REFLECT_INTERNAL_H
 
-#include "csilk/reflection/reflect.h"
+#include "csilk/openapi/reflect.h"
 
 /**
  * @brief Map a primitive type name string to a csilk_field_desc_t.

@@ -14,7 +14,7 @@
 
 #include "csilk/app/app.h"
 #include "csilk/csilk.h"
-#include "csilk/reflection/reflect.h"
+#include "csilk/openapi/reflect.h"
 
 /* =================================================================
  *  Complex Reflection Structs
@@ -222,6 +222,25 @@ echo(csilk_ctx_t* c)
 
 /* ---- Reflection-based handlers ---- */
 
+/** Respond with a reflected struct serialized to JSON.
+ *  SOVERSION 5 (sv5 C6d): the T1 csilk_json_reflect() wrapper was removed;
+ *  the reflection engine now lives in the T2 openapi module, so examples
+ *  serialize through the engine directly and attach the arena-owned body. */
+static void
+example_respond_reflect_json(csilk_ctx_t* c, int status, const char* type_name, const void* ptr)
+{
+    csilk_arena_t* arena = csilk_ctx_get_arena(c);
+    size_t         len = 0;
+    char*          json = arena ? csilk_json_marshal_arena(arena, type_name, ptr, &len) : nullptr;
+    if (!json) {
+        csilk_json_error(c, CSILK_STATUS_INTERNAL_SERVER_ERROR, "Reflection serialization failed");
+        return;
+    }
+    csilk_ctx_set_status(c, status);
+    csilk_ctx_set_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_response_body_ex(c, json, len, CSILK_OWN_ARENA);
+}
+
 /** @brief Handler for POST /api/users — creates a user via reflection binding.
  *  Accepts JSON body with nested address, arrays, booleans, etc. */
 static void
@@ -231,7 +250,9 @@ create_user(csilk_ctx_t* c)
     memset(&u, 0, sizeof(u));
     u.bio = nullptr;
 
-    if (!csilk_bind_reflect(c, "reflect_user_t", &u)) {
+    size_t      body_len = 0;
+    const char* body = csilk_ctx_get_body(c, &body_len);
+    if (!body || body_len == 0 || !csilk_json_unmarshal("reflect_user_t", body, &u)) {
         csilk_json_error(c, CSILK_STATUS_BAD_REQUEST, "Invalid user JSON");
         return;
     }
@@ -300,7 +321,7 @@ get_user(csilk_ctx_t* c)
     u.address.is_primary = true;
     u.bio = strdup("Reflection demo bio text");
 
-    csilk_json_reflect(c, CSILK_STATUS_OK, "reflect_user_t", &u);
+    example_respond_reflect_json(c, CSILK_STATUS_OK, "reflect_user_t", &u);
     free(u.bio);
 }
 
@@ -312,14 +333,16 @@ create_order(csilk_ctx_t* c)
     reflect_order_t o;
     memset(&o, 0, sizeof(o));
 
-    if (!csilk_bind_reflect(c, "reflect_order_t", &o)) {
+    size_t      body_len = 0;
+    const char* body = csilk_ctx_get_body(c, &body_len);
+    if (!body || body_len == 0 || !csilk_json_unmarshal("reflect_order_t", body, &o)) {
         csilk_json_error(c, CSILK_STATUS_BAD_REQUEST, "Invalid order JSON");
         return;
     }
 
     o.order_id = (int64_t)(time(nullptr) % 100000);
 
-    csilk_json_reflect(c, CSILK_STATUS_OK, "reflect_order_t", &o);
+    example_respond_reflect_json(c, CSILK_STATUS_OK, "reflect_order_t", &o);
 }
 
 /** @brief Handler for GET /api/orders/:id — returns a mock order via
@@ -351,7 +374,7 @@ get_order(csilk_ctx_t* c)
 
     snprintf(o.notes, sizeof(o.notes), "Order placed via reflection API");
 
-    csilk_json_reflect(c, CSILK_STATUS_OK, "reflect_order_t", &o);
+    example_respond_reflect_json(c, CSILK_STATUS_OK, "reflect_order_t", &o);
 }
 
 /* ---- SSE demo ---- */

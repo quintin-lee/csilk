@@ -21,7 +21,7 @@
 #include "csilk/core/plugin_spi.h"
 #include "csilk/core/sync.h"
 #include "csilk/openapi/openapi.h"
-#include "csilk/reflection/reflect.h"
+#include "csilk/openapi/reflect.h"
 
 enum { OPENAPI_CACHE_CAP = 16 };
 

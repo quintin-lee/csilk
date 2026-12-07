@@ -37,7 +37,7 @@
  * @copyright MIT License
  */
 
-#include "csilk/reflection/reflect.h"
+#include "csilk/openapi/reflect.h"
 
 #include <stdio.h>
 #include "csilk/core/sync.h"

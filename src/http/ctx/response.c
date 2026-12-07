@@ -14,7 +14,6 @@
 #include <errno.h>
 #include "csilk/core/platform.h"
 #include "csilk/core/json/json.h"
-#include "csilk/reflection/reflect.h"
 #include "internal/ctx_internal.h"
 #include "internal/srv_impl.h"
 #include "internal/internal.h"
@@ -427,48 +426,6 @@ csilk_json_error(csilk_ctx_t* c, int status, const char* message)
         c->response.body_len = strlen(body);
         c->response.body_ownership = CSILK_OWN_HEAP;
     }
-}
-
-/**
- * @brief Serialize a struct into the response body via reflection metadata.
- *
- * Automatically infers the output type from the matched handler if type_name
- * is omitted. Returns HTTP 500 if reflection serialization fails.
- *
- * @param[in] c         Request context (must not be NULL).
- * @param[in] status    HTTP status code to set.
- * @param[in] type_name Registered struct name, or NULL to infer from handler.
- * @param[in] ptr       Pointer to the struct instance (must not be NULL).
- */
-static void
-csilk_json_marshal_response(csilk_ctx_t* c, int status, const char* type_name, const void* ptr)
-{
-    if (!c || !ptr) {
-        return;
-    }
-    if (!type_name && c->current_handler) {
-        type_name = c->current_handler->output_type;
-    }
-    if (!type_name) {
-        return;
-    }
-    size_t body_len = 0;
-    char*  json_str = csilk_json_marshal_arena(c->arena, type_name, ptr, &body_len);
-    if (json_str) {
-        c->response.status = status;
-        csilk_ctx_set_header(c, "Content-Type", "application/json");
-        csilk_response_body_release(c);
-        c->response.body = json_str;
-        c->response.body_len = body_len;
-        c->response.body_ownership = (json_str && c->arena) ? CSILK_OWN_ARENA : CSILK_OWN_HEAP;
-    }
-}
-
-/** @brief Send a JSON response from a registered struct via reflection. */
-void
-csilk_json_reflect(csilk_ctx_t* c, int status, const char* type_name, const void* ptr)
-{
-    csilk_json_marshal_response(c, status, type_name, ptr);
 }
 
 /* =========================================================================

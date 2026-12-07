@@ -745,35 +745,6 @@ test_csilk_set_get_storage_driver()
 }
 
 static void
-test_csilk_bind_reflect()
-{
-    printf("Testing csilk_bind_reflect...\n");
-    assert(csilk_bind_reflect(nullptr, nullptr, nullptr) == 0);
-    csilk_ctx_t* ctx = csilk_test_ctx_new();
-    assert(csilk_bind_reflect(ctx, nullptr, nullptr) == 0);
-    csilk_test_ctx_set_body(ctx, "{}", 2);
-    int dummy;
-    assert(csilk_bind_reflect(ctx, "nonexistent", &dummy) == 0);
-    csilk_test_ctx_free(ctx);
-    printf("csilk_bind_reflect passed!\n");
-}
-
-static void
-test_csilk_json_reflect()
-{
-    printf("Testing csilk_json_reflect...\n");
-    csilk_json_reflect(nullptr, 200, nullptr, nullptr);
-    csilk_ctx_t* ctx = csilk_test_ctx_new();
-    int          dummy = 42;
-    csilk_json_reflect(ctx, 200, nullptr, &dummy);
-    assert(csilk_ctx_get_response_body(ctx, nullptr) == nullptr);
-    assert(csilk_ctx_get_status(ctx) == 0);
-    csilk_json_reflect(ctx, 200, "nonexistent", &dummy);
-    csilk_test_ctx_free(ctx);
-    printf("csilk_json_reflect passed!\n");
-}
-
-static void
 test_csilk_response_write_end_null()
 {
     printf("Testing csilk_response_write/end with nullptr...\n");
@@ -1102,8 +1073,6 @@ main()
     test_csilk_set_get_null();
     test_csilk_set_no_arena();
     test_csilk_set_get_storage_driver();
-    test_csilk_bind_reflect();
-    test_csilk_json_reflect();
     test_csilk_response_write_end_null();
     test_csilk_parse_form_urlencoded_null();
     test_csilk_get_form_field_null();

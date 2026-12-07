@@ -4,6 +4,15 @@
 # To regenerate after an intentional API addition, run the gate with --update-t2-baseline and commit the diff.
 #
 csilk_generate_openapi_json
+csilk_json_marshal
+csilk_json_marshal_arena
+csilk_json_unmarshal
+csilk_json_unmarshal_allowlisted
+csilk_reflect_find
+csilk_reflect_foreach
+csilk_reflect_init
+csilk_reflect_register
 csilk_serve_openapi
 csilk_serve_swagger_ui
 csilk_serve_swagger_ui_ext
+csilk_struct_free_reflect

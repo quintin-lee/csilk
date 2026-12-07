@@ -10,7 +10,6 @@
 #include "csilk/core/json/json.h"
 #include "internal/internal.h"
 #include "csilk/csilk.h"
-#include "csilk/reflection/reflect.h"
 #include "csilk/test/test.h"
 
 static int tests_run = 0;

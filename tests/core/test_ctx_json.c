@@ -1,6 +1,6 @@
 /**
  * @file test_ctx_json.c
- * @brief Unit tests for ctx_json.c: csilk_bind_json, csilk_ctx_get_cookie, csilk_bind_reflect.
+ * @brief Unit tests for ctx_json.c: csilk_bind_json, csilk_ctx_get_cookie.
  */
 #include <assert.h>
 #include <stdio.h>
@@ -100,17 +100,6 @@ test_get_cookie_found(void)
     csilk_test_ctx_free(c);
     printf("  passed\n");
 }
-static void
-test_bind_reflect_null(void)
-{
-    printf("test_bind_reflect_null...\n");
-    int d = 0;
-    assert(csilk_bind_reflect(NULL, "X", &d) == 0);
-    csilk_ctx_t* c = csilk_test_ctx_new();
-    assert(csilk_bind_reflect(c, "X", NULL) == 0);
-    csilk_test_ctx_free(c);
-    printf("  passed\n");
-}
 int
 main(void)
 {
@@ -123,7 +112,6 @@ main(void)
     test_get_cookie_null_ctx();
     test_get_cookie_missing();
     test_get_cookie_found();
-    test_bind_reflect_null();
     printf("All test_ctx_json tests passed!\n");
     return 0;
 }

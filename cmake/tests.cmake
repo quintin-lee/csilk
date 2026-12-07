@@ -94,7 +94,6 @@ set(CSILK_CORE_TESTS
     test_context
     test_context_ext
     test_context_sizeof
-    test_context_reflect_ext
     test_async_op
     test_edge
     test_get_param
@@ -267,6 +266,8 @@ set(CSILK_OPENAPI_TESTS)
 if(CSILK_ENABLE_OPENAPI)
   set(CSILK_OPENAPI_TESTS
       test_swagger
+      test_reflect
+      test_context_reflect_ext
   )
 endif()
 
@@ -304,11 +305,6 @@ if(CSILK_ENABLE_DB)
       test_db
   )
 endif()
-
-# -- Reflection tests --
-set(CSILK_REFLECTION_TESTS
-    test_reflect
-)
 
 # -- Messaging (MQ) module tests --
 set(CSILK_MESSAGING_TESTS)
@@ -372,7 +368,6 @@ set(CSILK_ALL_TEST_NAMES
     ${CSILK_OPENAPI_TESTS}
     ${CSILK_SECURITY_TESTS}
     ${CSILK_DATA_TESTS}
-    ${CSILK_REFLECTION_TESTS}
     ${CSILK_MESSAGING_TESTS}
     ${CSILK_OBSERVABILITY_TESTS}
     ${CSILK_EXTRA_TESTS}
@@ -467,9 +462,6 @@ foreach(_name IN LISTS CSILK_DATA_TESTS)
     add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/db/${_name}.c")
 endforeach()
 
-foreach(_name IN LISTS CSILK_REFLECTION_TESTS)
-    add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/reflection/${_name}.c")
-endforeach()
 
 foreach(_name IN LISTS CSILK_MESSAGING_TESTS)
     add_csilk_test(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/tests/modules/mq/${_name}.c")

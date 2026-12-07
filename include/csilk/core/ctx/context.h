@@ -818,30 +818,6 @@ csilk_json_t* csilk_bind_json_err(csilk_ctx_t* c, const char** error);
 const char* csilk_ctx_get_cookie(csilk_ctx_t* c, const char* name);
 
 /**
- * @brief Parse the JSON request body into a struct registered via reflection.
- *
- * Combines csilk_bind_json_err and csilk_json_unmarshal into one call.
- * The struct at @p ptr must have been registered with CSILK_REGISTER_REFLECT
- * or csilk_reflect_register.
- *
- * @param c         The request context.
- * @param type_name Registered type name string (must match the name used in
- *                  csilk_reflect_register).
- * @param[out] ptr  Pointer to the struct instance to populate.
- * @return 1 on success, 0 on failure (with the response set to a JSON error).
- * @deprecated SOVERSION 5 — reflection is slated to move out of T1 Web Core
- *             into T2 alongside csilk_openapi (see docs/dev/gates.md).
- */
-int csilk_bind_reflect(csilk_ctx_t* c, const char* type_name, void* ptr);
-
-/** @brief Convenience macro for binding JSON body to a reflected struct.
- *  Wraps csilk_bind_reflect, automatically stringifying the type name.
- *  @param c The request context.
- *  @param type The struct type (used with #type to get the name).
- *  @param ptr Pointer to the struct instance. */
-#define csilk_bind(c, type, ptr) csilk_bind_reflect(c, #type, ptr)
-
-/**
  * @brief Parse the request body as application/x-www-form-urlencoded.
  *
  * Populates the form_params hash map in the request.  After calling this,

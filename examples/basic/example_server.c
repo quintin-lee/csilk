@@ -13,7 +13,7 @@
 #include <time.h>
 
 #include "csilk/csilk.h"
-#include "csilk/reflection/reflect.h"
+#include "csilk/openapi/reflect.h"
 
 // --- OpenAPI Demo: Reflected Structs ---
 

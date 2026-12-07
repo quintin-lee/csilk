@@ -1,6 +1,6 @@
 /**
  * @file ctx_json.c
- * @brief JSON binding, cookie parsing, and reflection helpers for csilk context.
+ * @brief JSON binding and cookie parsing helpers for csilk context.
  *
  * @copyright MIT License
  */
@@ -11,7 +11,6 @@
 #include "csilk/core/json/json.h"
 #include "internal/ctx_internal.h"
 #include "internal/internal.h"
-#include "csilk/reflection/reflect.h"
 
 /** @brief Parse the request body as JSON using cJSON.
  *
@@ -113,54 +112,4 @@ csilk_ctx_get_cookie(csilk_ctx_t* c, const char* name)
     }
 
     return NULL;
-}
-
-/** @brief Bind the request body JSON to a registered struct via reflection.
- *
- * Deserializes the JSON request body into the provided struct pointer using
- * the csilk reflection engine. If @p type_name is NULL, the type is inferred
- * from the current handler's input_type metadata (if available).
- *
- * @param c         The request context.
- * @param type_name Registered type name (e.g., "my_request_t"), or NULL to
- *                  infer from the route handler's metadata.
- * @param ptr       Pointer to the target struct to populate.
- * @return 1 on success, 0 on failure (NULL context, no body, type not found,
- *         or JSON parse error).
- * @note Uses csilk_json_unmarshal() internally. The struct should have been
- *       registered via CSILK_REGISTER_REFLECT(). */
-int
-csilk_bind_reflect(csilk_ctx_t* c, const char* type_name, void* ptr)
-{
-    if (!c || !c->request.body || !ptr) {
-        CSILK_LOG_D("Context: csilk_bind_reflect failed: null context, body, or target pointer");
-        return 0;
-    }
-    if (!type_name && c->current_handler) {
-        type_name = c->current_handler->input_type;
-    }
-    if (!type_name) {
-        CSILK_LOG_D("Context: csilk_bind_reflect failed: no type name specified or inferred");
-        return 0;
-    }
-    size_t body_len = c->request.body_len;
-    if (body_len == 0) {
-        CSILK_LOG_D("Context: csilk_bind_reflect failed: empty request body");
-        return 0;
-    }
-    char* json_buf = malloc(body_len + 1);
-    if (!json_buf) {
-        CSILK_LOG_W("Context: csilk_bind_reflect failed: OOM");
-        return 0;
-    }
-    memcpy(json_buf, c->request.body, body_len);
-    json_buf[body_len] = '\0';
-    int ret = csilk_json_unmarshal(type_name, json_buf, ptr);
-    free(json_buf);
-    if (!ret) {
-        CSILK_LOG_W("Context: failed to unmarshal request body JSON to type '%s'", type_name);
-    } else {
-        CSILK_LOG_D("Context: successfully bound request body JSON to type '%s'", type_name);
-    }
-    return ret;
 }

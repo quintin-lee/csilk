@@ -151,9 +151,9 @@ struct csilk_method_handler_s {
     /** Metadata for OpenAPI spec generation */
     char*       path;        /**< URL path pattern (e.g., "/users/:id"). */
     const char* input_type;  /**< Registered type name for request body binding
-                              (optional, used by csilk_bind_reflect()). */
+                              (read by T2 openapi spec generation). */
     const char* output_type; /**< Registered type name for response generation
-                              (optional, used by csilk_json_reflect()). */
+                              (read by T2 openapi spec generation). */
     const char* summary;     /**< Short summary of the operation. */
     const char* description; /**< Detailed description of the operation. */
 

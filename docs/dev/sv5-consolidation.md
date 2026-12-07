@@ -4,7 +4,12 @@ Execution plan for the SOVERSION 4 → 5 major convergence. Inputs: the SOVERSIO
 removal list in [gates.md](gates.md). Target: public export count 616 → ~500, T2
 budgets re-measured, one canonical naming per API concept.
 
-**Status: design only. Nothing here executes while SOVERSION is 4.**
+**Status: C1–C5 executed on `release/sv5`; C6 executed (C6d moved reflection
+   into the T2 openapi module — openapi budget 4 → 15 and floor 0.90 → 0.60
+   re-pinned per section 4, an intentional ratchet exception documented here
+   and in the C6d commit). C7–C8 pending; exit checklist pending. C4 Option A
+   was selected (zero export changes; VFTs kept, standalone API routes through
+   them).
 
 ## 1. Branch & cycle strategy
 

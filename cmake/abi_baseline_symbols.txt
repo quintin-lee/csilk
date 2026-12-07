@@ -50,7 +50,6 @@ csilk_base64url_decode
 csilk_base64url_encode
 csilk_bind_json
 csilk_bind_json_err
-csilk_bind_reflect
 csilk_body_alloc
 csilk_body_free
 csilk_body_pool_cleanup
@@ -322,7 +321,6 @@ csilk_json_object_val
 csilk_json_parse
 csilk_json_parse_err
 csilk_json_parse_len
-csilk_json_reflect
 csilk_json_replace_object
 csilk_json_serialize
 csilk_json_serialize_pretty

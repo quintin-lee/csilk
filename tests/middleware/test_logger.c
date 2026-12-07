@@ -6,7 +6,6 @@
 #include <unistd.h>
 
 #include "csilk/csilk.h"
-#include "csilk/reflection/reflect.h"
 #include "csilk/test/test.h"
 
 // Mock handler
@@ -100,7 +99,6 @@ main()
 
     // 4. Test JSON structured middleware logging (decoupled from reflection)
     printf("Testing JSON middleware logging...\n");
-    assert(csilk_reflect_find("csilk_req_log_t") == nullptr);
 
     const char*        json_log_file = "test_json.log";
     csilk_log_config_t json_cfg = {

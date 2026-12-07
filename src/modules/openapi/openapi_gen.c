@@ -34,7 +34,7 @@
 #include "csilk/csilk.h"
 #include "csilk/core/sync.h"
 #include "csilk/openapi/openapi.h"
-#include "csilk/reflection/reflect.h"
+#include "csilk/openapi/reflect.h"
 
 /** @brief Convert a csilk path pattern to OpenAPI 3.0 path format.
  *
