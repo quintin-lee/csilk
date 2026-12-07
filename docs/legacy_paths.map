@@ -100,3 +100,11 @@ tests/modules/permission/test_perm_ext.c | contrib/permission/tests/test_perm_ex
 fuzz/fuzz_h3.c | contrib/http3/fuzz/fuzz_h3.c
 # contrib/python was removed from the repository; these historical references
 # are no longer resolvable (legacy_paths.map cannot point at a nonexistent target).
+
+# SOVERSION 5 convergence (sv5 C6) — features removed from T1 Web Core
+src/base/crypto/totp.c | REMOVED
+include/csilk/core/totp.h | REMOVED
+src/runtime/config/secret.c | REMOVED
+include/csilk/core/secret.h | REMOVED
+include/csilk/crypto/bcrypt.h | REMOVED
+include/csilk/reflection/reflect.h | include/csilk/openapi/reflect.h

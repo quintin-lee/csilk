@@ -23,7 +23,6 @@ set(CSILK_CRYPTO_SOURCES
     src/base/crypto/uuid.c
     src/base/crypto/crypto.c
     src/base/crypto/bcrypt.c
-    src/base/crypto/totp.c
     src/base/crypto/cipher_openssl.c
 )
 

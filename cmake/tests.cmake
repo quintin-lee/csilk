@@ -280,12 +280,11 @@ set(CSILK_SECURITY_TESTS
     test_cipher
     test_crypto_driver
     test_crypto
-    test_totp
     test_ssrf
 )
 # Build matching directory list dynamically so ZIP_LISTS never drifts.
 set(CSILK_SECURITY_TEST_DIRS
-    security;security;security;security;security;security;crypto;crypto;security
+    security;security;security;security;security;security;crypto;security
 )
 
 # -- Data / DB module tests --

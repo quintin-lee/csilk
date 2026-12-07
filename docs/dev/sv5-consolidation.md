@@ -128,7 +128,7 @@ Use `CSILK_BUILD_STABLE=ON` directly instead.
 Quantitative audit of T1 Web Core identified four self-contained surfaces with
 minimal or zero core Web usage (all marked `@deprecated SOVERSION 5` in headers):
 
-- **`totp` (`src/base/crypto/totp.c`, 306 LOC, −6 exports):** zero non-test
+- **`totp` (`(removed)`, 306 LOC, −6 exports):** zero non-test
   callers anywhere in-tree (`src/`, `contrib/`, `python/`, `examples/`). Move
   to T2/contrib or drop.
 - **`secret` (`src/runtime/config/secret.c`, 545 LOC, −9 exports):** 8
