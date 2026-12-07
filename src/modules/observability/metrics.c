@@ -27,8 +27,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "internal/internal.h"
-#include "internal/obs_registry.h"
+#include "csilk/core/plugin_spi.h"
+#include "csilk/core/ctx/context.h"
+#include "csilk/core/config/errors.h"
+#include "csilk/core/middleware.h"
+#include "csilk/core/sys_io_compat.h"
 
 /** @brief Maximum number of metrics entries tracked. */
 enum { CSILK_METRICS_MAX_ENTRIES = 1024 };
@@ -589,7 +592,7 @@ csilk_metrics_handler(csilk_ctx_t* c)
 
     /* --- Part 6: Sub-system Statistics (Optional, via runtime registry) --- */
     metrics_writer_t collector_writer = {buf, size, offset};
-    _csilk_metrics_collect_all(c, metrics_writer_emit, &collector_writer);
+    csilk_obs_collect_metrics(c, metrics_writer_emit, &collector_writer);
     buf = collector_writer.buf;
     size = collector_writer.size;
     offset = collector_writer.offset;

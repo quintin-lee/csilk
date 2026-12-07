@@ -449,6 +449,12 @@ csilk_obs_register_metrics(const char* name, csilk_metrics_collect_fn fn)
     return _csilk_metrics_register_collector(name, fn);
 }
 
+void
+csilk_obs_collect_metrics(csilk_ctx_t* c, csilk_metrics_emit_fn emit, void* writer)
+{
+    _csilk_metrics_collect_all(c, emit, writer);
+}
+
 int
 csilk_obs_register_admin_stats(const char* name, csilk_admin_stats_fn fn)
 {

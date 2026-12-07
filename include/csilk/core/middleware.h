@@ -138,33 +138,6 @@ void csilk_jwt_middleware(csilk_ctx_t* c, const char* secret);
 void csilk_static(csilk_ctx_t* c, const char* root_dir);
 
 /**
- * @brief Prometheus metrics middleware.
- *
- * Tracks request-level metrics: QPS, latency distribution histogram, and
- * HTTP status code counters.  Should be added early in the middleware chain.
- *
- * @param c   The request context.
- * @param arg Optional config string (currently unused, pass NULL).
- */
-void csilk_metrics_middleware(csilk_ctx_t* c, const char* arg);
-
-/**
- * @brief Prometheus /metrics endpoint handler.
- *
- * Exposes collected metrics in the standard Prometheus text exposition format
- * (content-type: text/plain; version=0.0.4).
- *
- * @param c  The request context.
- */
-void csilk_metrics_handler(csilk_ctx_t* c);
-/** @brief Get the total number of requests processed.
- *  @return Total request count since the server started. */
-uint64_t csilk_metrics_get_total_requests(void);
-/** @brief Get the cumulative request processing duration.
- *  @return Total duration in microseconds since the server started. */
-uint64_t csilk_metrics_get_total_duration(void);
-
-/**
  * @brief Parse a multipart/form-data request body.
  *
  * Iterates over all parts in the request body (using the Content-Type

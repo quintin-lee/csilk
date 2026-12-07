@@ -3,6 +3,7 @@
  * @brief Unified administration and monitoring controller implementation.
  */
 
+#include "csilk/observability/metrics.h"
 #include "csilk/observability/admin.h"
 #include "csilk/app/app.h"
 

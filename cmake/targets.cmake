@@ -357,6 +357,10 @@ if(CSILK_ENABLE_OPENAPI)
 endif()
 if(CSILK_ENABLE_MIDDLEWARE)
   csilk_link_module(csilk_middleware csilk_app csilk_http csilk_runtime csilk_base Threads::Threads)
+  if(CSILK_ENABLE_OBSERVABILITY)
+    # C7a: _csilk_metrics_inc_* counter definitions moved to the observability module
+    csilk_link_module(csilk_middleware csilk_observability)
+  endif()
 endif()
 
 # ── Declared link graph (consumed by scripts/check_layer_deps.py) ─────────

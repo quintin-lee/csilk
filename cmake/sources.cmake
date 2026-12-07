@@ -146,7 +146,6 @@ set(CSILK_MIDDLEWARE_SOURCES
     src/app/middleware/gzip.c
     src/app/middleware/jwt.c
     src/app/middleware/logger.c
-    src/app/middleware/metrics.c
     src/app/middleware/multipart.c
     src/app/middleware/request_id.c
     src/app/middleware/security_headers.c
@@ -185,6 +184,7 @@ set(CSILK_APP_SOURCES
 
 # ── Observability & Admin Module (optional) ──────────────────────────────
 set(CSILK_OBSERVABILITY_SOURCES
+    src/modules/observability/metrics.c
     src/modules/observability/otlp_exporter.c
     src/modules/observability/otlp_trace.c
     src/modules/observability/flamegraph.c

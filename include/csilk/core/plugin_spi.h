@@ -241,6 +241,19 @@ void csilk_obs_notify_admin_monitor_close(csilk_ctx_t* c);
 int csilk_obs_register_metrics(const char* name, csilk_metrics_collect_fn fn);
 
 /**
+ * @brief Invoke every registered Prometheus metrics collector (obs_registry).
+ *
+ * Public façade over the internal obs registry used by the T2 observability
+ * module's /metrics middleware (SOVERSION 5, sv5 C7a: metrics moved out of
+ * T1 Web Core; T2 modules must not include src/internal/ headers).
+ *
+ * @param c      The request context (may be NULL for collector-only stats).
+ * @param emit   Printf-style line emitter (e.g. a buffered writer callback).
+ * @param writer Opaque writer forwarded to @p emit.
+ */
+void csilk_obs_collect_metrics(csilk_ctx_t* c, csilk_metrics_emit_fn emit, void* writer);
+
+/**
  * @brief Register (idempotently by @p name) an admin /stats JSON provider.
  *
  * @param name Static subsystem identifier.

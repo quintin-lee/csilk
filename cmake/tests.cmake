@@ -214,7 +214,6 @@ set(CSILK_MIDDLEWARE_TESTS
     test_jwt
     test_logger
     test_logger_ext
-    test_metrics
     test_multipart
     test_security_headers
     test_recovery
@@ -331,6 +330,7 @@ if(CSILK_ENABLE_OBSERVABILITY)
       test_otlp_exporter
       test_otlp_trace_span
       test_apm_dashboard_route
+      test_metrics
   )
   if(CSILK_ENABLE_MIDDLEWARE)
     list(APPEND CSILK_OBSERVABILITY_TESTS test_trace_circuit_breaker)

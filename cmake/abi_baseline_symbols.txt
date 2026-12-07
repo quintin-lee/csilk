@@ -384,6 +384,7 @@ csilk_mq_unregister_monitor
 csilk_mq_use
 csilk_multipart_parse
 csilk_next
+csilk_obs_collect_metrics
 csilk_obs_foreach_admin_stats
 csilk_obs_notify_admin_monitor_close
 csilk_obs_notify_admin_monitor_open

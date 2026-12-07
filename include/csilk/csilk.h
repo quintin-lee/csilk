@@ -48,6 +48,7 @@
 #ifdef CSILK_HAS_OBSERVABILITY
 #include "csilk/observability/admin.h"
 #include "csilk/observability/flamegraph.h"
+#include "csilk/observability/metrics.h"
 #include "csilk/observability/otlp_trace.h"
 #endif
 #ifdef CSILK_HAS_OPENAPI

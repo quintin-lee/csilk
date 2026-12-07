@@ -282,7 +282,7 @@ csilk_app_run(app, 8080);
 
 | 文件 | 角色 |
 |------|------|
-| `src/app/middleware/metrics.c` | 核心实现（579 行）——计数器、哈希表、中间件、handler |
+| `src/modules/observability/metrics.c` | 核心实现（579 行）——计数器、哈希表、中间件、handler |
 | `src/modules/observability/admin.c` | Admin dashboard（读取 metrics 做实时可视化） |
 | `contrib/permission/src/perm.c` | 权限驱动（安全计数器） |
 | `src/modules/db/db.c` | DB 统计收集 |

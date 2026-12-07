@@ -11,6 +11,10 @@ csilk_flamegraph_is_running
 csilk_flamegraph_start
 csilk_flamegraph_start_async
 csilk_flamegraph_stop
+csilk_metrics_get_total_duration
+csilk_metrics_get_total_requests
+csilk_metrics_handler
+csilk_metrics_middleware
 csilk_otlp_apm_spans_handler
 csilk_otlp_apm_ui_handler
 csilk_otlp_exporter_export_grpc
@@ -29,4 +33,6 @@ csilk_otlp_tracer_set_buffer_size
 csilk_otlp_tracer_set_sample_rate
 csilk_otlp_tracer_start_span
 csilk_otlp_tracer_start_span_ctx
+csilk_process_get_stats
+csilk_security_get_stats
 csilk_trace_middleware

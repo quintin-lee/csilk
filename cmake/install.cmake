@@ -202,6 +202,9 @@ endif()
 
 # middleware
 set(CSILK_MIDDLEWARE_PC_REQUIRES "csilk-app csilk-http csilk-runtime csilk-base")
+if(CSILK_ENABLE_OBSERVABILITY)
+  string(APPEND CSILK_MIDDLEWARE_PC_REQUIRES " csilk-observability")
+endif()
 set(CSILK_MIDDLEWARE_PC_REQUIRES_PRIVATE "")
 set(CSILK_MIDDLEWARE_PC_LIBS_PRIVATE "")
 if(NOT APPLE AND NOT WIN32)
