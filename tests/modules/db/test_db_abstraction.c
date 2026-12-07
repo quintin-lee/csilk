@@ -288,7 +288,7 @@ test_db_pool_multi_conn_and_acquire_timeout(void)
     };
     csilk_thread_t tid2;
     assert(csilk_thread_create(&tid2, pool_wake_worker, &wake_arg) == 0);
-    usleep(20000);
+    csilk_sleep_ms(20);
     assert(csilk_db_pool_put(spool, cm1) == 0);
     assert(csilk_thread_join(&tid2) == 0);
     assert(wake_arg.rc_wake_acquire == 0);
