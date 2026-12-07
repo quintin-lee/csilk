@@ -34,9 +34,19 @@
 #include "internal/internal.h"
 #include "base/lfqueue.h"
 
-/* Exported atomic level and init flags for zero-overhead inline macro checks */
+/* Exported atomic level and init flags for zero-overhead inline macro checks.
+ *  Access is funneled through csilk_log_level_enabled() so cross-module
+ *  consumers (and the monolithic csilk_shared image) resolve the log state
+ *  through a single exported function rather than raw cross-DLL data. */
 _Atomic(int) g_csilk_log_level_val = CSILK_LOG_INFO;
 _Atomic(int) g_csilk_log_is_init = 0;
+
+int
+csilk_log_level_enabled(csilk_log_level_t lv)
+{
+    return atomic_load_explicit(&g_csilk_log_is_init, memory_order_relaxed) &&
+           ((int)lv >= atomic_load_explicit(&g_csilk_log_level_val, memory_order_relaxed));
+}
 
 #define CSILK_LOG_NODE_BUF_SIZE 2048
 #define CSILK_LOG_DEFAULT_QUEUE_CAPACITY 8192
