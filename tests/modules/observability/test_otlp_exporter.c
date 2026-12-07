@@ -151,9 +151,13 @@ test_otlp_exporter_background_worker(void)
                               .status_code = 1};
     csilk_otlp_exporter_record_span(exp, &span);
 
-    /* Sleep 120ms to allow background worker to flush */
-    csilk_io_sleep(120);
-
+    /* Poll up to ~500 ms for the background worker to flush; a single fixed
+     * sleep is timing-sensitive and flakes on slower/scheduler-starved CI.
+     * The first flush at the 50 ms interval usually lands well within this
+     * budget, but Windows CI occasionally needs more headroom. */
+    for (int attempt = 0; attempt < 10 && atomic_load(&flush_count) < 1; attempt++) {
+        csilk_io_sleep(50);
+    }
     assert(atomic_load(&flush_count) >= 1);
 
     csilk_otlp_exporter_stop(exp);

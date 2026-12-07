@@ -168,7 +168,6 @@ set(CSILK_CORE_TESTS
     test_logger_async_bench
     test_server_config_race
     test_atomic_lifecycle
-    test_rcu_lifecycle_stress
     test_bounded_buf
     test_io_backend
     test_io_equivalence
@@ -192,6 +191,9 @@ if(NOT WIN32)
       # stress test (worker thread stacks overflow); RCU lifecycle tests above
       # cover the same invariants portably.
       test_core_concurrency_stress
+      # 512-thread RCU stress test: MinGW's default 1 MB thread stack and slow
+      # pthread spawn make it time out on Windows; run it on POSIX only.
+      test_rcu_lifecycle_stress
   )
 endif()
 if(CSILK_USE_URING)
