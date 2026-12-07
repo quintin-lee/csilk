@@ -167,7 +167,6 @@ set(CSILK_CORE_TESTS
     test_http1_e2e_bench
     test_logger_async_bench
     test_server_config_race
-    test_core_concurrency_stress
     test_atomic_lifecycle
     test_rcu_lifecycle_stress
     test_bounded_buf
@@ -189,6 +188,10 @@ if(NOT WIN32)
       test_sendfile_workers
       test_cpu_hardware_profile
       test_io_poll
+      # Windows UCRT/MinGW cannot reliably run this heavy pthread concurrency
+      # stress test (worker thread stacks overflow); RCU lifecycle tests above
+      # cover the same invariants portably.
+      test_core_concurrency_stress
   )
 endif()
 if(CSILK_USE_URING)
