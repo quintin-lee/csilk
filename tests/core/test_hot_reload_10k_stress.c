@@ -116,8 +116,12 @@ reload_10k_writer(void* arg)
         csilk_server_set_router(ctx->server, new_r);
         atomic_fetch_add_explicit(&ctx->total_reloads, 1, memory_order_relaxed);
 
-        /* Yield to let readers interleave */
+        /* Yield to let readers interleave (Sleep(0) on Windows, sched_yield elsewhere) */
+#if defined(_WIN32)
+        SwitchToThread();
+#else
         sched_yield();
+#endif
     }
     return NULL;
 }
