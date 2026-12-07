@@ -254,8 +254,8 @@ csilk_wf_node_set_interactive(n_review, 1);  // 需要人工审批
 
 // 在外部（如 HTTP 请求）中发送继续信号：
 void approve_handler(csilk_ctx_t* c) {
-    const char* exec_id = csilk_get_param(c, "exec_id");
-    const char* feedback = csilk_get_param(c, "feedback");
+    const char* exec_id = csilk_ctx_get_param(c, "exec_id");
+    const char* feedback = csilk_ctx_get_param(c, "feedback");
 
     csilk_data_t input = {.type = "text/plain", .value = (void*)feedback};
     csilk_wf_signal_continue(wf, exec_id, &input, on_complete);

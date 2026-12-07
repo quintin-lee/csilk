@@ -21,19 +21,19 @@ Thank you for your interest in contributing to csilk! We welcome all contributio
 
 **Required dependencies:**
 
-| Dependency | Ubuntu/Debian | macOS (Homebrew) |
-|---|---|---|
-| C23 compiler (gcc/clang) | `build-essential` | Xcode CLT |
-| CMake >= 3.11 | `cmake` | `cmake` |
-| libuv >= 1.48 | fetched automatically | fetched automatically |
-| llhttp >= 9.4 | `libllhttp-dev` or fetched | fetched automatically |
-| cJSON >= 1.7 | fetched automatically | fetched automatically |
-| libyaml | `libyaml-dev` | `libyaml` |
-| zlib | `zlib1g-dev` | `zlib` |
-| OpenSSL | `libssl-dev` | `openssl` |
-| SQLite3 | `libsqlite3-dev` | `sqlite3` |
-| libcurl | `libcurl4-openssl-dev` | `curl` |
-| pthreads | `libpthread-stubs0-dev` | (system) |
+| Dependency | Ubuntu/Debian | macOS (Homebrew) | Windows (MSYS2 UCRT64) |
+|---|---|---|---|
+| C23 compiler (gcc/clang) | `build-essential` | Xcode CLT | `mingw-w64-ucrt-x86_64-clang` |
+| CMake >= 3.11 | `cmake` | `cmake` | `mingw-w64-ucrt-x86_64-cmake` (`ninja`) |
+| libuv >= 1.48 | fetched automatically | fetched automatically | `mingw-w64-ucrt-x86_64-libuv` |
+| llhttp >= 9.4 | `libllhttp-dev` or fetched | fetched automatically | fetched automatically |
+| cJSON >= 1.7 | fetched automatically | fetched automatically | fetched automatically |
+| libyaml | `libyaml-dev` | `libyaml` | `mingw-w64-ucrt-x86_64-libyaml` |
+| zlib | `zlib1g-dev` | `zlib` | `mingw-w64-ucrt-x86_64-zlib` |
+| OpenSSL | `libssl-dev` | `openssl` | `mingw-w64-ucrt-x86_64-openssl` |
+| SQLite3 | `libsqlite3-dev` | `sqlite3` | `mingw-w64-ucrt-x86_64-sqlite3` |
+| libcurl | `libcurl4-openssl-dev` | `curl` | `mingw-w64-ucrt-x86_64-curl` |
+| pthreads | `libpthread-stubs0-dev` | (system) | (included in UCRT64) |
 
 **Optional dependencies:**
 
@@ -54,6 +54,29 @@ Thank you for your interest in contributing to csilk! We welcome all contributio
 sudo apt-get install -y cmake clang clang-format clang-tidy libyaml-dev \
   zlib1g-dev libcurl4-openssl-dev libpq-dev libmongoc-dev libbson-dev \
   libhiredis-dev libssl-dev libsqlite3-dev doxygen python3
+```
+
+**Windows (MSYS2 UCRT64 shell):**
+```bash
+pacman -S --needed mingw-w64-ucrt-x86_64-clang mingw-w64-ucrt-x86_64-cmake \
+  mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-libuv \
+  mingw-w64-ucrt-x86_64-openssl mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-libyaml \
+  mingw-w64-ucrt-x86_64-sqlite3 mingw-w64-ucrt-x86_64-postgresql mingw-w64-ucrt-x86_64-nghttp2 \
+  mingw-w64-ucrt-x86_64-curl mingw-w64-ucrt-x86_64-python
+cmake -B build_full -S . -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release \
+  -DCSILK_BUILD_STABLE=ON -DCSILK_BUILD_SHARED=ON
+cmake --build build_full -j$(nproc)
+ctest --test-dir build_full -E 'test_integration|test_cmake_package_target_split' --output-on-failure
+```
+
+**Windows (`clang-cl` + `vcpkg`, MSVC ABI):**
+```powershell
+vcpkg install libuv openssl zlib libyaml sqlite3 nghttp2 curl --triplet x64-windows
+cmake -B build_full -S . -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release `
+  -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+  -DCSILK_BUILD_STABLE=ON -DCSILK_BUILD_SHARED=ON
+cmake --build build_full
+ctest --test-dir build_full -E 'test_integration|test_cmake_package_target_split' --output-on-failure
 ```
 
 ## Getting Started

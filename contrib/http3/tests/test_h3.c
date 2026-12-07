@@ -32,12 +32,12 @@ static void
 _test_h3_order_handler(csilk_ctx_t* c)
 {
     g_h3_handler_invoked = 1;
-    const char* auth = csilk_get_header(c, "Authorization");
+    const char* auth = csilk_ctx_get_header(c, "Authorization");
     if (auth) {
         snprintf(g_h3_received_auth, sizeof(g_h3_received_auth), "%s", auth);
     }
     size_t      body_len = 0;
-    const char* body = csilk_get_body(c, &body_len);
+    const char* body = csilk_ctx_get_body(c, &body_len);
     if (body && body_len > 0) {
         snprintf(g_h3_received_body,
                  sizeof(g_h3_received_body),
@@ -46,7 +46,7 @@ _test_h3_order_handler(csilk_ctx_t* c)
                                                                  : sizeof(g_h3_received_body) - 1),
                  body);
     }
-    csilk_set_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_header(c, "Content-Type", "application/json");
     csilk_string(c, 201, "{\"status\":\"order_created\"}");
 }
 
@@ -162,7 +162,7 @@ test_h3_alt_svc_and_listener_edge_cases(void)
     void*        client = spi->client_acquire(NULL, NULL, NULL);
     csilk_ctx_t* ctx = spi->client_get_ctx(client);
     csilk_h3_inject_alt_svc_header(ctx, 0);
-    const char* alt_svc = csilk_get_response_header(ctx, "Alt-Svc");
+    const char* alt_svc = csilk_ctx_get_response_header(ctx, "Alt-Svc");
     assert(alt_svc != nullptr && strstr(alt_svc, "h3=\":443\"") != nullptr);
     spi->client_release(NULL, NULL, client);
 
@@ -206,7 +206,7 @@ test_h3_alt_svc_header()
     csilk_ctx_t* ctx = spi->client_get_ctx(client);
 
     csilk_h3_inject_alt_svc_header(ctx, 443);
-    const char* alt_svc = csilk_get_response_header(ctx, "Alt-Svc");
+    const char* alt_svc = csilk_ctx_get_response_header(ctx, "Alt-Svc");
     assert(alt_svc != NULL);
     assert(strstr(alt_svc, "h3=\":443\"") != NULL);
 

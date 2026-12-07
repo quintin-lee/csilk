@@ -60,7 +60,7 @@ srv_thread_fn(void* arg)
 static void
 gw_test_handler(csilk_ctx_t* c)
 {
-    const char* grpc_status = csilk_get_response_header(c, "grpc-status");
+    const char* grpc_status = csilk_ctx_get_response_header(c, "grpc-status");
     if (grpc_status) {
         csilk_status(c, 200);
         return;

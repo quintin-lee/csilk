@@ -1,14 +1,10 @@
-#include <arpa/inet.h>
-#include <netinet/in.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <time.h>
-#include <unistd.h>
 #include <stdatomic.h>
 
+#include "../test_compat.h"
 #include "csilk/app/app.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
@@ -48,7 +44,7 @@ test_result(const char* name, int ok)
 }
 
 static int
-read_response(int sock, char* buf, size_t size)
+read_response(csilk_socket_t sock, char* buf, size_t size)
 {
     fd_set         fds;
     struct timeval tv = {3, 0};
@@ -56,11 +52,15 @@ read_response(int sock, char* buf, size_t size)
     while (total < (int)size - 1) {
         FD_ZERO(&fds);
         FD_SET(sock, &fds);
+#ifdef _WIN32
+        int ret = select(0, &fds, nullptr, nullptr, &tv);
+#else
         int ret = select(sock + 1, &fds, nullptr, nullptr, &tv);
+#endif
         if (ret <= 0) {
             break;
         }
-        int n = (int)recv(sock, buf + total, (int)size - 1 - total, 0);
+        int n = (int)csilk_test_recv(sock, buf + total, (int)size - 1 - total, 0);
         if (n <= 0) {
             break;
         }
@@ -102,13 +102,13 @@ expect_body(const char* resp, const char* body)
     return strstr(body_start, body) != nullptr;
 }
 
-static int
+static csilk_socket_t
 connect_server(void)
 {
     for (int retry = 0; retry < 50; retry++) {
-        int sock = socket(AF_INET, SOCK_STREAM, 0);
-        if (sock < 0) {
-            return -1;
+        csilk_socket_t sock = socket(AF_INET, SOCK_STREAM, 0);
+        if (sock == CSILK_INVALID_SOCKET) {
+            return CSILK_INVALID_SOCKET;
         }
         struct sockaddr_in addr;
         addr.sin_family = AF_INET;
@@ -117,16 +117,16 @@ connect_server(void)
         if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) == 0) {
             return sock;
         }
-        close(sock);
-        usleep(10000);
+        csilk_close_socket(sock);
+        csilk_sleep_ms(10);
     }
-    return -1;
+    return CSILK_INVALID_SOCKET;
 }
 
 static int
-send_request(int sock, const char* req)
+send_request(csilk_socket_t sock, const char* req)
 {
-    return (int)send(sock, req, strlen(req), 0);
+    return (int)csilk_test_send(sock, req, strlen(req), 0);
 }
 
 /* ---- Handler: emit JSON-RPC success / error frames ---- */
@@ -186,8 +186,8 @@ run_app(void* arg)
 static void
 test_success_frame(void)
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("success frame (connect)", 0);
         return;
     }
@@ -196,7 +196,7 @@ test_success_frame(void)
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = read_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("success frame (response received)", n > 0);
     test_result("success frame (status 200)", expect_status(buf, 200));
     test_result("success frame (has result)", expect_body(buf, "\"result\""));
@@ -207,8 +207,8 @@ test_success_frame(void)
 static void
 test_error_frame(void)
 {
-    int sock = connect_server();
-    if (sock < 0) {
+    csilk_socket_t sock = connect_server();
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("error frame (connect)", 0);
         return;
     }
@@ -217,7 +217,7 @@ test_error_frame(void)
     send_request(sock, req);
     char buf[BUFSIZE] = {0};
     int  n = read_response(sock, buf, sizeof(buf));
-    close(sock);
+    csilk_close_socket(sock);
     test_result("error frame (response received)", n > 0);
     test_result("error frame (has error)", expect_body(buf, "\"error\""));
     test_result("error frame (code -32601)", expect_body(buf, "-32601"));
@@ -227,6 +227,9 @@ test_error_frame(void)
 int
 main(void)
 {
+    if (csilk_winsock_init() != 0) {
+        return 1;
+    }
     g_port = csilk_test_pick_localhost_port();
     if (g_port < 0) {
         fprintf(stderr, "Error: failed to allocate a free loopback port\n");
@@ -237,7 +240,7 @@ main(void)
     pthread_create(&th, NULL, run_app, NULL);
 
     for (int i = 0; i < 100 && !server_ready; i++) {
-        usleep(50000);
+        csilk_sleep_ms(50);
     }
 
     test_success_frame();

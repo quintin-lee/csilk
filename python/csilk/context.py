@@ -779,15 +779,20 @@ class Context:
         return self._session_obj
 
     def session_start(self):
-        """Initialise a new session for this request."""
-        self._lib.csilk_session_start(self._ctx)
+        """Initialise or resume the session for this request.
+
+        Returns the opaque C session handle (``None`` on failure).
+        """
+        self._session_handle = self._lib.csilk_session_new(self._ctx, None)
+        return self._session_handle
 
     def session_destroy(self):
         """Destroy the current session."""
         sid = self.session_id
         if sid:
             _python_sessions.pop(sid, None)
-        self._lib.csilk_session_destroy(self._ctx)
+        self._lib.csilk_session_free(self._ctx, getattr(self, "_session_handle", None))
+        self._session_handle = None
 
     @property
     def session_id(self) -> str:

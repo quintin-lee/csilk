@@ -5,7 +5,7 @@
 
 #include <errno.h>
 #include <string.h>
-#include <strings.h>
+#include "csilk/core/platform.h"
 #include "json_internal.h"
 
 /* ====================================================================

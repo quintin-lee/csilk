@@ -18,7 +18,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
+
+#include "csilk/core/platform.h"
 
 #include "internal/header_map_types.h"
 #include "internal/internal.h"

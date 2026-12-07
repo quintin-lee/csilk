@@ -23,6 +23,7 @@
 #include <string.h>
 #include <yaml.h>
 
+#include "csilk/core/platform.h"
 #include "csilk/core/security.h"
 #include "csilk/csilk.h"
 #include "internal/srv_internal.h"

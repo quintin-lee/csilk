@@ -31,7 +31,7 @@
  * carry no per-request server pointer in their signature.  bind_app() stashes
  * the csilk_mcp_server_t* in the owning HTTP server's per-server mcp_server
  * slot, so a handler recovers it via csilk_ctx_get_server(c)->mcp_server.
- * Falls back to the legacy csilk_get_param(c, "_mcp_server") path-param and
+ * Falls back to the legacy csilk_ctx_get_param(c, "_mcp_server") path-param and
  * the csilk_get(c, "_mcp_server") ctx-storage path for compatibility with
  * callers that inject the server manually (e.g. tests, raw handlers).
  *
@@ -51,7 +51,7 @@ _csilk_mcp_server_for_ctx(csilk_ctx_t* c)
             return mcp;
         }
     }
-    csilk_mcp_server_t* via_param = (csilk_mcp_server_t*)csilk_get_param(c, "_mcp_server");
+    csilk_mcp_server_t* via_param = (csilk_mcp_server_t*)csilk_ctx_get_param(c, "_mcp_server");
     if (via_param) {
         return via_param;
     }
@@ -101,7 +101,7 @@ mcp_authorize(csilk_ctx_t* c, csilk_mcp_server_t* server)
     csilk_mutex_unlock(&server->mutex);
 
     if (token[0] != '\0') {
-        const char* hdr = csilk_get_header(c, "Authorization");
+        const char* hdr = csilk_ctx_get_header(c, "Authorization");
         if (hdr != NULL && strncasecmp(hdr, "Bearer ", 7) == 0 && mcp_token_equal(token, hdr + 7)) {
             return 0;
         }
@@ -114,10 +114,10 @@ static void
 mcp_reject_unauthorized(csilk_ctx_t* c)
 {
     const char* body = "{\"error\":\"Unauthorized\"}";
-    csilk_set_status(c, 401);
-    csilk_set_header(c, "WWW-Authenticate", "Bearer realm=\"mcp\"");
-    csilk_set_header(c, "Content-Type", "application/json");
-    csilk_set_response_body(c, body, strlen(body), 0);
+    csilk_ctx_set_status(c, 401);
+    csilk_ctx_set_header(c, "WWW-Authenticate", "Bearer realm=\"mcp\"");
+    csilk_ctx_set_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_response_body(c, body, strlen(body), 0);
 }
 
 /**
@@ -675,20 +675,20 @@ mcp_sse_post_handler(csilk_ctx_t* c)
     }
 
     size_t      body_len = 0;
-    const char* body = csilk_get_body(c, &body_len);
+    const char* body = csilk_ctx_get_body(c, &body_len);
 
     if (!server || !body || body_len == 0) {
-        csilk_set_status(c, 400);
+        csilk_ctx_set_status(c, 400);
         const char* err_str = "{\"error\":\"Invalid request\"}";
-        csilk_set_response_body(c, err_str, strlen(err_str), 0);
+        csilk_ctx_set_response_body(c, err_str, strlen(err_str), 0);
         return;
     }
 
     csilk_mcp_msg_t* req = _csilk_mcp_msg_parse(body, body_len, NULL);
     if (!req) {
-        csilk_set_status(c, 400);
+        csilk_ctx_set_status(c, 400);
         const char* err_str = "{\"error\":\"Parse error\"}";
-        csilk_set_response_body(c, err_str, strlen(err_str), 0);
+        csilk_ctx_set_response_body(c, err_str, strlen(err_str), 0);
         return;
     }
 
@@ -697,14 +697,14 @@ mcp_sse_post_handler(csilk_ctx_t* c)
     const char*      payload = out ? out : "{}";
     size_t           payload_len = strlen(payload);
 
-    csilk_set_status(c, 200);
-    csilk_set_header(c, "Content-Type", "application/json");
+    csilk_ctx_set_status(c, 200);
+    csilk_ctx_set_header(c, "Content-Type", "application/json");
     if (out) {
         /* Heap-owned: ctx takes ownership and frees it when the arena resets. */
-        csilk_set_response_body(c, payload, payload_len, 1);
+        csilk_ctx_set_response_body(c, payload, payload_len, 1);
     } else {
         /* Static literal: borrowed, no free needed. */
-        csilk_set_response_body(c, payload, payload_len, 0);
+        csilk_ctx_set_response_body(c, payload, payload_len, 0);
     }
 
     if (out) {
@@ -743,7 +743,7 @@ mcp_sse_get_handler(csilk_ctx_t* c)
         return;
     }
 
-    const char* prefix = (const char*)csilk_get_param(c, "_mcp_prefix");
+    const char* prefix = (const char*)csilk_ctx_get_param(c, "_mcp_prefix");
     if (!prefix) {
         prefix = "/mcp";
     }
@@ -751,9 +751,9 @@ mcp_sse_get_handler(csilk_ctx_t* c)
     char endpoint_ev[384];
     snprintf(endpoint_ev, sizeof(endpoint_ev), "event: endpoint\ndata: %s/message\n\n", prefix);
     csilk_string(c, 200, endpoint_ev);
-    csilk_set_header(c, "Content-Type", "text/event-stream");
-    csilk_set_header(c, "Cache-Control", "no-cache");
-    csilk_set_header(c, "Connection", "keep-alive");
+    csilk_ctx_set_header(c, "Content-Type", "text/event-stream");
+    csilk_ctx_set_header(c, "Cache-Control", "no-cache");
+    csilk_ctx_set_header(c, "Connection", "keep-alive");
 }
 
 static void
@@ -823,7 +823,7 @@ mcp_ws_handler(csilk_ctx_t* c)
 
     csilk_ws_handshake(c);
     if (csilk_is_websocket(c)) {
-        csilk_set_on_ws_message(c, mcp_ws_on_message);
+        csilk_ctx_set_on_ws_message(c, mcp_ws_on_message);
     }
 }
 

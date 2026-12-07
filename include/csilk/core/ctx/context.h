@@ -829,6 +829,8 @@ const char* csilk_ctx_get_cookie(csilk_ctx_t* c, const char* name);
  *                  csilk_reflect_register).
  * @param[out] ptr  Pointer to the struct instance to populate.
  * @return 1 on success, 0 on failure (with the response set to a JSON error).
+ * @deprecated SOVERSION 5 — reflection is slated to move out of T1 Web Core
+ *             into T2 alongside csilk_openapi (see docs/dev/gates.md).
  */
 int csilk_bind_reflect(csilk_ctx_t* c, const char* type_name, void* ptr);
 
@@ -957,6 +959,8 @@ void csilk_ctx_set_storage_driver(csilk_ctx_t* c, csilk_storage_driver_t* driver
  * @brief Set the crypto driver for the context.
  * @param c       The request context.
  * @param driver  The crypto driver vtable.
+ * @deprecated SOVERSION 5 — zero external driver consumers; slated for removal
+ *             with csilk_crypto_driver_t (see docs/dev/sv5-consolidation.md).
  */
 void csilk_ctx_set_crypto_driver(csilk_ctx_t* c, csilk_crypto_driver_t* driver);
 
@@ -964,6 +968,8 @@ void csilk_ctx_set_crypto_driver(csilk_ctx_t* c, csilk_crypto_driver_t* driver);
  * @brief Set the cipher driver for the context.
  * @param c       The request context.
  * @param driver  The cipher driver vtable.
+ * @deprecated SOVERSION 5 — zero external driver consumers; slated for removal
+ *             under C4 Option B (see docs/dev/sv5-consolidation.md).
  */
 void csilk_ctx_set_cipher_driver(csilk_ctx_t* c, csilk_cipher_driver_t* driver);
 

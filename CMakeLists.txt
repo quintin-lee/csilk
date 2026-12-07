@@ -43,16 +43,23 @@ if(DEFINED CSILK_PORTABLE)
 endif()
 
 set(CSILK_COMMON_FLAGS "")
-if(CSILK_ENABLE_NATIVE_ARCH AND NOT CMAKE_CROSSCOMPILING)
-  set(CSILK_RELEASE_FLAGS "$<$<CONFIG:Release>:-O2;-fomit-frame-pointer;-march=native>")
+if(MSVC)
+  set(CSILK_RELEASE_FLAGS "$<$<CONFIG:Release>:/O2>")
+  set(CSILK_DEBUG_FLAGS "$<$<NOT:$<CONFIG:Release>>:/Od>")
+  add_compile_definitions(_CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_DEPRECATE)
+  if(CMAKE_C_COMPILER_ID MATCHES "Clang")
+    add_compile_options(-Wno-keyword-macro -Wno-deprecated-declarations)
+  endif()
 else()
-  set(CSILK_RELEASE_FLAGS "$<$<CONFIG:Release>:-O2;-fomit-frame-pointer>")
+  if(CSILK_ENABLE_NATIVE_ARCH AND NOT CMAKE_CROSSCOMPILING)
+    set(CSILK_RELEASE_FLAGS "$<$<CONFIG:Release>:-O2;-fomit-frame-pointer;-march=native>")
+  else()
+    set(CSILK_RELEASE_FLAGS "$<$<CONFIG:Release>:-O2;-fomit-frame-pointer>")
+  endif()
+  set(CSILK_DEBUG_FLAGS "$<$<NOT:$<CONFIG:Release>>:-O2>")
+  # Suppress benign third-party warnings (cJSON/yyjson macros, nghttp2/libuv deprecations).
+  add_compile_options(-Wno-keyword-macro -Wno-deprecated-declarations)
 endif()
-set(CSILK_DEBUG_FLAGS   "$<$<NOT:$<CONFIG:Release>>:-O2>")
-
-
-# Suppress benign third-party warnings (cJSON/yyjson macros, nghttp2/libuv deprecations).
-add_compile_options(-Wno-keyword-macro -Wno-deprecated-declarations)
 
 # Suppress v2.0 extraction/retirement deprecation warnings when building csilk itself,
 # while still surfacing CSILK_DEPRECATED notices to external package consumers.
@@ -61,7 +68,11 @@ add_compile_definitions(CSILK_SUPPRESS_DEPRECATION_WARNINGS=1)
 # SIMD acceleration for router path matching (AVX2/AVX-512 on x86_64, NEON on aarch64)
 include(CheckCSourceCompiles)
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
-  set(CMAKE_REQUIRED_FLAGS "-mavx2")
+  if(MSVC)
+    set(CMAKE_REQUIRED_FLAGS "/arch:AVX2")
+  else()
+    set(CMAKE_REQUIRED_FLAGS "-mavx2")
+  endif()
   check_c_source_compiles("
     #include <immintrin.h>
     int main(void) {
@@ -80,7 +91,11 @@ if(CSILK_HAS_AVX2)
 endif()
 
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
-  set(CMAKE_REQUIRED_FLAGS "-mavx512f -mavx512bw")
+  if(MSVC)
+    set(CMAKE_REQUIRED_FLAGS "/arch:AVX512")
+  else()
+    set(CMAKE_REQUIRED_FLAGS "-mavx512f -mavx512bw")
+  endif()
   check_c_source_compiles("
     #include <immintrin.h>
     int main(void) {
@@ -97,6 +112,9 @@ endif()
 
 # ── Modular includes ─────────────────────────────────────────────────────
 include(cmake/options.cmake)
+if(WIN32 AND CSILK_USE_URING)
+  message(FATAL_ERROR "CSILK_USE_URING is Linux-only; set -DCSILK_USE_URING=OFF on Windows.")
+endif()
 include(cmake/dependencies.cmake)
 
 # Source files — organized per module in cmake/sources.cmake
@@ -150,12 +168,30 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     if(ENABLE_OOM_TEST)
         add_executable(test_oom tests/core/test_oom.c)
         target_compile_definitions(test_oom PRIVATE TEST_OOM)
-        target_link_libraries(test_oom csilk csilk_test_support pthread m)
+        if(MSVC)
+          target_include_directories(test_oom PRIVATE "${CMAKE_SOURCE_DIR}/tests/compat/msvc")
+        endif()
+        if(WIN32)
+          target_link_libraries(test_oom csilk csilk_test_support Threads::Threads ws2_32)
+        elseif(APPLE)
+          target_link_libraries(test_oom csilk csilk_test_support Threads::Threads)
+        else()
+          target_link_libraries(test_oom csilk csilk_test_support Threads::Threads m)
+        endif()
         add_test(NAME test_oom COMMAND test_oom)
 
         add_executable(test_oom_io tests/core/test_oom_io.c)
         target_compile_definitions(test_oom_io PRIVATE TEST_OOM)
-        target_link_libraries(test_oom_io csilk csilk_test_support pthread m)
+        if(MSVC)
+          target_include_directories(test_oom_io PRIVATE "${CMAKE_SOURCE_DIR}/tests/compat/msvc")
+        endif()
+        if(WIN32)
+          target_link_libraries(test_oom_io csilk csilk_test_support Threads::Threads ws2_32)
+        elseif(APPLE)
+          target_link_libraries(test_oom_io csilk csilk_test_support Threads::Threads)
+        else()
+          target_link_libraries(test_oom_io csilk csilk_test_support Threads::Threads m)
+        endif()
         add_test(NAME test_oom_io COMMAND test_oom_io)
     endif()
 

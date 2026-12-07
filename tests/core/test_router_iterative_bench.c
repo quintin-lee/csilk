@@ -15,6 +15,8 @@
 #include <string.h>
 #include <time.h>
 
+#include "../test_compat.h"
+
 /* ====================================================================
  * Reference Recursive Implementation for Differential Verification
  * ==================================================================== */

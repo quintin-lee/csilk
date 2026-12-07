@@ -140,12 +140,12 @@ void async_chat_handler(csilk_ctx_t* c) {
 
     // 构造请求
     csilk_ai_message_t* msgs = csilk_arena_alloc(
-        csilk_get_arena(c), 2 * sizeof(csilk_ai_message_t));
+        csilk_ctx_get_arena(c), 2 * sizeof(csilk_ai_message_t));
     msgs[0] = (csilk_ai_message_t){.role = "system", .content = "You are helpful."};
     msgs[1] = (csilk_ai_message_t){.role = "user", .content = user_msg};
 
     csilk_ai_chat_request_t* req = csilk_arena_alloc(
-        csilk_get_arena(c), sizeof(csil_ai_chat_request_t));
+        csilk_ctx_get_arena(c), sizeof(csil_ai_chat_request_t));
     *req = (csilk_ai_chat_request_t){
         .model         = "gpt-4",
         .messages      = msgs,
@@ -190,7 +190,7 @@ void on_chunk(const char* chunk, void* user_data) {
 void stream_chat_handler(csilk_ctx_t* c) {
     // 初始化 SSE 连接
     csilk_sse_init(c);
-    csilk_set_header(c, "Cache-Control", "no-cache");
+    csilk_ctx_set_header(c, "Cache-Control", "no-cache");
 
     // 构造 AI 流式请求
     csilk_ai_message_t messages[] = {

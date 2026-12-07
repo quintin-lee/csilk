@@ -1,13 +1,10 @@
-#include <arpa/inet.h>
-#include <netinet/in.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
-#include <stdatomic.h>
 
+#include "../test_compat.h"
 #include "internal/internal.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
@@ -51,6 +48,9 @@ run_server(void* arg)
 int
 main()
 {
+    if (csilk_winsock_init() != 0) {
+        return 1;
+    }
     g_port = csilk_test_pick_localhost_port();
     if (g_port < 0) {
         fprintf(stderr, "Error: failed to allocate a free loopback port\n");
@@ -63,11 +63,11 @@ main()
     // Wait for server to be ready
     int retries = 0;
     while (!server_ready && retries < 10) {
-        usleep(50000); // 50ms
+        csilk_sleep_ms(50); // 50ms
         retries++;
     }
 
-    int                sock = -1;
+    csilk_socket_t     sock = CSILK_INVALID_SOCKET;
     struct sockaddr_in addr;
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = inet_addr("127.0.0.1");
@@ -75,18 +75,18 @@ main()
 
     for (int r = 0; r < 50; r++) {
         sock = socket(AF_INET, SOCK_STREAM, 0);
-        if (sock < 0) {
+        if (sock == CSILK_INVALID_SOCKET) {
             continue;
         }
         if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) == 0) {
             break;
         }
-        close(sock);
-        sock = -1;
-        usleep(10000);
+        csilk_close_socket(sock);
+        sock = CSILK_INVALID_SOCKET;
+        csilk_sleep_ms(10);
     }
 
-    if (sock < 0) {
+    if (sock == CSILK_INVALID_SOCKET) {
         perror("connect");
         printf("FAIL: connect\n");
         csilk_server_stop(g_server);
@@ -94,11 +94,11 @@ main()
         return 1;
     }
     const char* req = "GET /idle HTTP/1.1\r\nConnection: close\r\n\r\n";
-    send(sock, req, strlen(req), 0);
+    csilk_test_send(sock, req, strlen(req), 0);
 
     // Blocking read for response
     char buf[1024] = {0};
-    int  n = recv(sock, buf, sizeof(buf) - 1, 0);
+    int  n = (int)csilk_test_recv(sock, buf, sizeof(buf) - 1, 0);
     int  passed = 1;
     if (n <= 0) {
         printf("FAIL: No response (n=%d)\n", n);
@@ -114,7 +114,7 @@ main()
         }
     }
 
-    close(sock);
+    csilk_close_socket(sock);
     csilk_server_stop(g_server);
     pthread_join(thread, nullptr);
     return passed ? 0 : 1;

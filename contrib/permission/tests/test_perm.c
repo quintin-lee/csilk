@@ -35,7 +35,7 @@ handler_simple_no_role(csilk_ctx_t* c)
     csilk_perm_set_default("simple");
     csilk_perm_require(c, "read", "users:1");
     assert(csilk_is_aborted(c) == 1);
-    assert(csilk_get_status(c) == CSILK_STATUS_FORBIDDEN);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_FORBIDDEN);
 }
 
 static void
@@ -91,7 +91,7 @@ handler_simple_role_and_jwt(csilk_ctx_t* c)
     /* Deny abort on require */
     csilk_perm_require(c, "write", "articles:42");
     assert(csilk_is_aborted(c) == 1);
-    assert(csilk_get_status(c) == CSILK_STATUS_FORBIDDEN);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_FORBIDDEN);
 }
 
 static void
@@ -123,7 +123,7 @@ handler_route_perm_meta(csilk_ctx_t* c)
 static void
 role_and_auto_mw(csilk_ctx_t* c)
 {
-    const char* role = csilk_get_header(c, "X-Test-Role");
+    const char* role = csilk_ctx_get_header(c, "X-Test-Role");
     if (role) {
         csilk_set(c, "role", (void*)role);
     }

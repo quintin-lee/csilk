@@ -137,7 +137,7 @@ void list_users(csilk_ctx_t* c) {
 }
 
 void get_user(csilk_ctx_t* c) {
-    const char* id = csilk_get_param(c, "id");
+    const char* id = csilk_ctx_get_param(c, "id");
     char resp[128];
     snprintf(resp, sizeof(resp), "{\"id\":%s,\"name\":\"User_%s\"}", id, id);
     csilk_string(c, 200, resp);

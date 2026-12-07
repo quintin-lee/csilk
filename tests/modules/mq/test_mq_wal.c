@@ -1,9 +1,9 @@
 #include <assert.h>
-#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+
+#include "../../test_compat.h"
 
 #include "csilk/csilk.h"
 #include "csilk/core/sys_io.h"
@@ -32,7 +32,7 @@ test_mq_wal_persistence_recovery()
 {
     printf("Testing MQ WAL Persistence and Recovery (Task 4)...\n");
     const char* wal_path = "test_full.wal";
-    unlink(wal_path);
+    csilk_unlink(wal_path);
 
     /* Phase 1: Publish messages and shut down */
     {
@@ -53,7 +53,7 @@ test_mq_wal_persistence_recovery()
 
         /* Wait a bit for WAL to be written if it's async (though usually it's sync
          * in this impl) */
-        usleep(100000);
+        csilk_sleep_ms(100);
 
         csilk_server_free(server);
         csilk_router_free(router);
@@ -90,7 +90,7 @@ test_mq_wal_persistence_recovery()
         int retries = 0;
         while (received_count < 3 && retries < 100) {
             csilk_io_run(loop, CSILK_IO_RUN_NOWAIT);
-            usleep(10000);
+            csilk_sleep_ms(10);
             retries++;
         }
 #endif /* CSILK_USE_URING */
@@ -122,7 +122,7 @@ test_mq_wal_persistence_recovery()
 #endif
     }
 
-    unlink(wal_path);
+    csilk_unlink(wal_path);
     printf("test_mq_wal: PASS\n");
 }
 
@@ -163,9 +163,9 @@ test_mq_wal_async_write_error(void)
 
     /* Grab a descriptor number, then close it so the writer's write() fails
      * with EBADF while the enqueue-time fd check still accepts it. */
-    int doomed_fd = open("/dev/null", O_WRONLY);
+    int doomed_fd = csilk_open_fd(CSILK_TEST_DEV_NULL, O_WRONLY, 0);
     assert(doomed_fd >= 0);
-    close(doomed_fd);
+    csilk_close_fd(doomed_fd);
 
     char* frame = malloc(8);
     assert(frame != nullptr);

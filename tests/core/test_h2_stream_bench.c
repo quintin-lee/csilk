@@ -4,6 +4,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "../test_compat.h"
 #include "internal/internal.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"

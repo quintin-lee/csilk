@@ -10,16 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE
-#endif
-#ifndef _WIN32
-#include <sched.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <unistd.h>
-#include <fcntl.h>
-#endif
+#include "csilk/core/platform.h"
 
 #include "internal/ctx_internal.h"
 #include "internal/internal.h"

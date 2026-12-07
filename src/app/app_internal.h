@@ -20,8 +20,11 @@ enum { CSILK_MAX_STATIC = 32 };
 /** @brief Maximum number of route groups per app. */
 enum { CSILK_MAX_GROUPS = 32 };
 
-/** @brief Maximum number of dual-parameter middleware thunks per app (csilk#9c). */
-enum { CSILK_MAX_MW_THUNKS = 32 };
+/** @brief Maximum number of dual-parameter middleware thunks per app (csilk#9c).
+ *  Override at compile time via -DCSILK_MAX_MW_THUNKS=<N> if more slots are needed. */
+#ifndef CSILK_MAX_MW_THUNKS
+#define CSILK_MAX_MW_THUNKS 32
+#endif
 
 /** @brief Initial capacity for group middleware array. */
 enum { CSILK_GROUP_MW_INIT_CAP = 4 };

@@ -53,7 +53,7 @@ wasm_host_api_handler(csilk_ctx_t* ctx)
 
     res = csilk_wasm_host_set_status(ctx, 403);
     assert(res == 0);
-    assert(csilk_get_status(ctx) == 403);
+    assert(csilk_ctx_get_status(ctx) == 403);
     csilk_wasm_host_set_body(ctx, "forbidden", 9);
 }
 
@@ -123,12 +123,12 @@ wasm_ext_host_api_handler(csilk_ctx_t* ctx)
 
     assert(csilk_wasm_host_set_body(ctx, "{\"ok\":true}", 11) == 0);
     size_t      res_len = 0;
-    const char* res_body = csilk_get_response_body(ctx, &res_len);
+    const char* res_body = csilk_ctx_get_response_body(ctx, &res_len);
     assert(res_body != NULL && res_len == 11);
     assert(strncmp(res_body, "{\"ok\":true}", 11) == 0);
 
     csilk_wasm_host_log(2, "Test message from WASM plugin");
-    csilk_set_status(ctx, 200);
+    csilk_ctx_set_status(ctx, 200);
 }
 
 static void
@@ -188,7 +188,7 @@ static void
 run_filter_handler(csilk_ctx_t* ctx)
 {
     g_test_mw(ctx);
-    const char* p_hdr = csilk_get_response_header(ctx, "X-WASM-Plugin");
+    const char* p_hdr = csilk_ctx_get_response_header(ctx, "X-WASM-Plugin");
     assert(p_hdr != NULL);
     assert(strcmp(p_hdr, "custom_filter") == 0);
     csilk_string(ctx, 200, "filter_ok");
@@ -199,8 +199,8 @@ run_trap_handler(csilk_ctx_t* ctx)
 {
     g_test_mw_trap(ctx);
     assert(csilk_is_aborted(ctx) == 1);
-    assert(csilk_get_status(ctx) == 500);
-    const char* err_hdr = csilk_get_response_header(ctx, "X-WASM-Error");
+    assert(csilk_ctx_get_status(ctx) == 500);
+    const char* err_hdr = csilk_ctx_get_response_header(ctx, "X-WASM-Error");
     assert(err_hdr != NULL && strncmp(err_hdr, "CSILK_WASM_TRAP_", 16) == 0);
 }
 
@@ -259,7 +259,7 @@ multi_mw_handler(csilk_ctx_t* ctx)
     const char* expected[] = {"mw_alpha", "mw_beta", "mw_gamma", "on_request"};
     for (int i = 3; i >= 0; i--) {
         g_multi_mws[i](ctx);
-        const char* hdr = csilk_get_response_header(ctx, "X-WASM-Plugin");
+        const char* hdr = csilk_ctx_get_response_header(ctx, "X-WASM-Plugin");
         assert(hdr != NULL && strcmp(hdr, expected[i]) == 0);
     }
     csilk_string(ctx, 200, "multi_ok");
@@ -322,7 +322,7 @@ static void
 stale_handler(csilk_ctx_t* ctx)
 {
     g_stale_mw(ctx);
-    assert(csilk_get_response_header(ctx, "X-WASM-Plugin") == NULL);
+    assert(csilk_ctx_get_response_header(ctx, "X-WASM-Plugin") == NULL);
     csilk_string(ctx, 200, "stale_ok");
 }
 
@@ -333,7 +333,7 @@ reclaimed_handler(csilk_ctx_t* ctx)
         char fname[16];
         snprintf(fname, sizeof(fname), "fn%d", k);
         g_reclaimed_mws[k](ctx);
-        const char* hdr = csilk_get_response_header(ctx, "X-WASM-Plugin");
+        const char* hdr = csilk_ctx_get_response_header(ctx, "X-WASM-Plugin");
         assert(hdr != NULL && strcmp(hdr, fname) == 0);
     }
     csilk_string(ctx, 200, "reclaimed_ok");

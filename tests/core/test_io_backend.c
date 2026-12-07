@@ -1,12 +1,10 @@
 #include <assert.h>
-#include <netinet/in.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
+#include "../test_compat.h"
 #include "csilk/core/sys_io.h"
 
 /* ====================================================================
@@ -64,10 +62,17 @@ test_tcp_socket_options(void)
     rc = csilk_io_tcp_keepalive(&server, 1, 60);
     assert(rc == 0);
 
+#ifdef _WIN32
+    csilk_io_os_fd_t fd = NULL;
+    rc = csilk_io_fileno((const csilk_io_handle_t*)&server, &fd);
+    assert(rc == 0);
+    assert(fd != NULL && fd != INVALID_HANDLE_VALUE);
+#else
     csilk_io_os_fd_t fd = -1;
     rc = csilk_io_fileno((const csilk_io_handle_t*)&server, &fd);
     assert(rc == 0);
     assert(fd >= 0);
+#endif
 
     struct sockaddr_in sock_addr;
     int                sock_len = sizeof(sock_addr);
@@ -209,6 +214,7 @@ test_error_and_memory(void)
 int
 main(void)
 {
+    assert(csilk_winsock_init() == 0);
     printf("=== Running Backend-Neutral Csilk IO Tests ===\n\n");
     test_loop_lifecycle();
     test_tcp_socket_options();

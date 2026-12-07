@@ -45,7 +45,7 @@ csilk_wf_debug_handler(csilk_ctx_t* c)
         return;
     }
 
-    csilk_set_status(c, 200);
+    csilk_ctx_set_status(c, 200);
     const char* ok_msg = "{\"status\":\"debug_ws_connected\"}";
-    csilk_set_response_body(c, ok_msg, strlen(ok_msg), 0);
+    csilk_ctx_set_response_body(c, ok_msg, strlen(ok_msg), 0);
 }

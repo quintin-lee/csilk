@@ -16,20 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE
-#endif
-#ifndef _WIN32
-#include <sched.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#include <fcntl.h>
-#include <dlfcn.h>
-#else
-#include <windows.h>
-#endif
+#include "csilk/core/platform.h"
 
 #include "internal/ctx_internal.h"
 #include "internal/internal.h"
@@ -525,7 +512,7 @@ csilk_server_free(csilk_server_t* server)
     /* Free after the loop close above: the io_uring backend drains pending
      * close operations inside csilk_io_loop_close(), and those completions
      * still dereference worker_pool_t slots (dispatch async handles). */
-    free(server->worker_pools);
+    csilk_aligned_free(server->worker_pools);
     server->worker_pools = NULL;
 
     _csilk_arena_flush_free_list();
@@ -829,10 +816,21 @@ csilk_server_run(csilk_server_t* server, int port)
         }
     }
 
+    if (csilk_winsock_init() != 0) {
+        CSILK_LOG_E("Server: Winsock initialization failed");
+        return -1;
+    }
+
     int workers = server->config.worker_threads;
     if (workers <= 0) {
         workers = 1;
     }
+#ifdef _WIN32
+    if (workers > 1) {
+        CSILK_LOG_W("Server: Windows Phase 1 runs single-worker IOCP; clamping %d -> 1", workers);
+        workers = 1;
+    }
+#endif
 
     int r = csilk_io_async_init(server->loop, &server->async_handle, on_stop_async);
     if (r < 0) {
@@ -851,7 +849,7 @@ csilk_server_run(csilk_server_t* server, int port)
     server->worker_pool_count = workers;
     size_t worker_pool_size = (size_t)workers * sizeof(worker_pool_t);
     size_t alloc_size = (worker_pool_size + 63) & ~(size_t)63;
-    server->worker_pools = aligned_alloc(64, alloc_size);
+    server->worker_pools = csilk_aligned_alloc(64, alloc_size);
     if (server->worker_pools) {
         memset(server->worker_pools, 0, alloc_size);
     }

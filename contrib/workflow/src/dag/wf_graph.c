@@ -48,7 +48,7 @@ csilk_wf_ui_handler(csilk_ctx_t* c)
                 char* buf = calloc(1, (size_t)sz + 1);
                 if (buf) {
                     if (fread(buf, 1, (size_t)sz, f) == (size_t)sz) {
-                        csilk_set_header(c, "Content-Type", "text/html");
+                        csilk_ctx_set_header(c, "Content-Type", "text/html");
                         csilk_string(c, 200, buf);
                     }
                     free(buf);
@@ -166,7 +166,7 @@ csilk_wf_ui_handler(csilk_ctx_t* c)
         "</body>\n"
         "</html>\n";
 
-    csilk_set_header(c, "Content-Type", "text/html");
+    csilk_ctx_set_header(c, "Content-Type", "text/html");
     csilk_string(c, 200, g_embedded_workflow_ui_html);
 }
 

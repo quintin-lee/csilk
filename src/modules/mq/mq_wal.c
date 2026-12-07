@@ -7,11 +7,10 @@
  * @copyright MIT License
  */
 
-#include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
+#include "csilk/core/platform.h"
 #include "csilk/core/sync.h"
 #include "csilk/csilk.h"
 #include "csilk/messaging/mq.h"
@@ -293,8 +292,8 @@ csilk_mq_set_persistence(csilk_mq_t* mq, const char* wal_path)
     }
 
     csilk_io_fs_t open_req;
-    int           fd =
-        csilk_io_fs_open(mq->loop, &open_req, wal_path, O_CREAT | O_RDWR | O_APPEND, 0644, NULL);
+    int           fd = csilk_io_fs_open(
+        mq->loop, &open_req, wal_path, O_CREAT | O_RDWR | O_APPEND | CSILK_O_BINARY, 0644, NULL);
     csilk_io_fs_req_cleanup(&open_req);
 
     if (fd < 0) {

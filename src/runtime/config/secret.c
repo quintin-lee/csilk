@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #endif
 
+#include "csilk/core/platform.h"
 #include "csilk/core/secret.h"
 #include "csilk/core/sync.h"
 
@@ -101,9 +102,7 @@ ensure_secret_cache(void)
 static uint64_t
 secret_now_ms(void)
 {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)(ts.tv_nsec / 1000000);
+    return csilk_monotonic_ns() / 1000000ULL;
 }
 
 /* FNV-1a 64-bit over the key -> cache slot. */
@@ -291,6 +290,44 @@ csilk_secret_clear_test_overrides(void)
     csilk_mutex_unlock(&s_secret_lock);
 }
 
+/**
+ * @brief Portable case-insensitive substring search.
+ *
+ * glibc exposes strcasestr under _GNU_SOURCE; MSVC / MSYS2 (UCRT) and
+ * macOS (libSystem) do not.  The WAF middleware has an equivalent
+ * helper (_csilk_strcasestr_pattern) but that lives in a T2 module
+ * which the runtime layer cannot depend on, so this TU inlines a
+ * local O(n*m) implementation using tourol from <ctype.h>.
+ *
+ * @param haystack  NUL-terminated string to search.
+ * @param needle    NUL-terminated pattern (must already be lowercase).
+ * @return 1 if @p needle is found in @p haystack (case-insensitive), 0 otherwise.
+ */
+static int
+_csilk_strcasestr_local(const char* haystack, const char* needle)
+{
+    if (!haystack || !needle) {
+        return 0;
+    }
+    size_t haystack_len = strlen(haystack);
+    size_t needle_len = strlen(needle);
+    if (needle_len > haystack_len) {
+        return 0;
+    }
+    for (size_t i = 0; i <= haystack_len - needle_len; i++) {
+        size_t j;
+        for (j = 0; j < needle_len; j++) {
+            if (toupper((unsigned char)haystack[i + j]) != toupper((unsigned char)needle[j])) {
+                break;
+            }
+        }
+        if (j == needle_len) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static bool
 contains_forbidden_pattern(const char* val)
 {
@@ -298,7 +335,7 @@ contains_forbidden_pattern(const char* val)
         return false;
     }
     for (int i = 0; FORBIDDEN_PATTERNS[i] != NULL; i++) {
-        if (strcasestr(val, FORBIDDEN_PATTERNS[i]) != NULL) {
+        if (_csilk_strcasestr_local(val, FORBIDDEN_PATTERNS[i])) {
             return true;
         }
     }

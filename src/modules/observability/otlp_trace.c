@@ -14,6 +14,7 @@
 #include "csilk/core/json/json.h"
 #include "csilk/core/log.h"
 #include "csilk/core/middleware.h"
+#include "csilk/core/platform.h"
 #include "csilk/core/plugin_spi.h"
 #include "csilk/core/sync.h"
 #include "csilk/core/trace_hooks.h"
@@ -266,9 +267,7 @@ csilk_otlp_get_current_trace_context(char*  out_trace_id,
 static uint64_t
 get_current_time_ns(void)
 {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
+    return csilk_monotonic_ns();
 }
 
 /**

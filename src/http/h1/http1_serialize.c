@@ -270,7 +270,7 @@ _csilk_serialize_http1_response(csilk_ctx_t* c, char* buf, size_t capacity)
     return pos;
 }
 
-#if defined(__GNUC__) || defined(__clang__)
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(_MSC_VER)
 __attribute__((weak))
 #endif
 CSILK_INTERNAL void

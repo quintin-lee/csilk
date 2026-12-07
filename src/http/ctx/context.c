@@ -23,7 +23,8 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
-#include <strings.h>
+
+#include "csilk/core/platform.h"
 
 #include "internal/ctx_internal.h"
 #include "base/header_map.h"

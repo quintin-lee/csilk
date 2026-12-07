@@ -297,15 +297,15 @@ static void mcp_sse_handler(csilk_ctx_t* c) {
     csilk_mcp_sse_t* sse = c->app->mcp_sse;
     
     // 检查是否是 SSE 连接
-    if (csilk_get_header(c, "Accept") && 
-        strstr(csilk_get_header(c, "Accept"), "text/event-stream")) {
+    if (csilk_ctx_get_header(c, "Accept") && 
+        strstr(csilk_ctx_get_header(c, "Accept"), "text/event-stream")) {
         // 建立 SSE 连接
         connection_sse_upgrade(c, sse->session);
         return;
     }
     
     // 否则处理 JSON-RPC 请求
-    const char* body = csilk_get_body_str(c);
+    const char* body = csilk_ctx_get_body_str(c);
     csilk_mcp_session_handle_message(sse->session, body, strlen(body));
     
     csilk_string(c, 200, "OK");

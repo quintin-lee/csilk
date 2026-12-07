@@ -63,6 +63,7 @@ if(CSILK_BUILD_SHARED)
     endforeach()
     install(TARGETS ${CSILK_SHARED_INSTALL_TARGETS}
         EXPORT csilk-targets
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
         PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
@@ -241,6 +242,8 @@ if(CSILK_ENABLE_OPENAPI)
 endif()
 if(CSILK_USE_URING)
   string(APPEND CSILK_PC_LIBS_PRIVATE " -luring -lpthread -lm")
+elseif(WIN32)
+  string(APPEND CSILK_PC_LIBS_PRIVATE " -luv -lws2_32 -liphlpapi -lpsapi -luserenv -ladvapi32 -lbcrypt")
 else()
   string(APPEND CSILK_PC_LIBS_PRIVATE " -luv -lpthread -lm")
 endif()

@@ -176,6 +176,8 @@ int csilk_server_set_trust_proxy_headers(csilk_server_t* server, int enabled);
  * @param server The server instance.
  * @param driver Pointer to a csilk_crypto_driver_t, or NULL for defaults.
  *               The driver struct must remain valid for the server's lifetime.
+ * @deprecated SOVERSION 5 — zero external driver consumers; slated for removal
+ *             with csilk_crypto_driver_t (see docs/dev/sv5-consolidation.md).
  */
 void csilk_server_set_crypto_driver(csilk_server_t* server, csilk_crypto_driver_t* driver);
 
@@ -189,6 +191,8 @@ void csilk_server_set_crypto_driver(csilk_server_t* server, csilk_crypto_driver_
  * @param server The server instance.
  * @param driver Pointer to a csilk_cipher_driver_t, or NULL for defaults.
  *               The driver struct must remain valid for the server's lifetime.
+ * @deprecated SOVERSION 5 — zero external driver consumers; slated for removal
+ *             under C4 Option B (see docs/dev/sv5-consolidation.md).
  */
 void csilk_server_set_cipher_driver(csilk_server_t* server, csilk_cipher_driver_t* driver);
 

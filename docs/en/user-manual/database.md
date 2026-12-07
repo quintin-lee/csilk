@@ -110,7 +110,7 @@ void list_users_handler(csilk_ctx_t* c) {
 ```c
 void get_user_handler(csilk_ctx_t* c) {
     csilk_db_pool_t* pool = (csilk_db_pool_t*)csilk_get(c, "db_pool");
-    const char* user_id = csilk_get_param(c, "id");
+    const char* user_id = csilk_ctx_get_param(c, "id");
 
     const char* params[] = {user_id, nullptr};  // nullptr 终止
     cJSON* result = csilk_db_query_param_json(pool,
@@ -279,7 +279,7 @@ void list_users(csilk_ctx_t* c) {
 
 // UPDATE
 void update_user(csilk_ctx_t* c) {
-    const char* id = csilk_get_param(c, "id");
+    const char* id = csilk_ctx_get_param(c, "id");
     cJSON* body = csilk_get_json(c);
     const char* email = cJSON_GetObjectItem(body, "email")->valuestring;
 
@@ -293,7 +293,7 @@ void update_user(csilk_ctx_t* c) {
 
 // DELETE
 void delete_user(csilk_ctx_t* c) {
-    const char* id = csilk_get_param(c, "id");
+    const char* id = csilk_ctx_get_param(c, "id");
     const char* params[] = {id, nullptr};
 
     csilk_db_query_param_json(g_db,

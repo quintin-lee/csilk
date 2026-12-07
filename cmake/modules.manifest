@@ -64,7 +64,7 @@ ALWAYS|csilk_runtime|runtime|csilk-runtime|ALWAYS|csilk/csilk.h|CSILK_RUNTIME_LA
 ALWAYS|csilk_http|http|csilk-http|ALWAYS|csilk/csilk.h|CSILK_HTTP_LAYER_SOURCES|core|n/a|0|0|0.00
 ALWAYS|csilk_app|app|csilk-app|ALWAYS|csilk/csilk.h|CSILK_APP_LAYER_SOURCES|core|n/a|0|0|0.00
 CSILK_ENABLE_DB|csilk_db|db|csilk-db|CSILK_HAS_DB|csilk/drivers/db.h|CSILK_DB_SOURCES|supported|db|64|0|0.59
-CSILK_ENABLE_MQ|csilk_mq|mq|csilk-mq|CSILK_HAS_MQ|csilk/messaging/mq.h|CSILK_MQ_SOURCES|supported|none|15|0|0.47
+CSILK_ENABLE_MQ|csilk_mq|mq|csilk-mq|CSILK_HAS_MQ|csilk/messaging/mq.h|CSILK_MQ_SOURCES|supported|none|15|0|0.50
 CSILK_ENABLE_OBSERVABILITY|csilk_observability|observability|csilk-observability|CSILK_HAS_OBSERVABILITY|csilk/observability/admin.h|CSILK_OBSERVABILITY_SOURCES|supported|none|27|0|0.50
 CSILK_ENABLE_MIDDLEWARE|csilk_middleware|middleware|csilk-middleware|CSILK_HAS_MIDDLEWARE|csilk/middleware/middleware.h|CSILK_MIDDLEWARE_MODULE_SOURCES|supported|none|37|0|0.73
 CSILK_ENABLE_OPENAPI|csilk_openapi|openapi|csilk-openapi|CSILK_HAS_OPENAPI|csilk/openapi/openapi.h|CSILK_OPENAPI_MODULE_SOURCES|supported|none|4|0|0.90

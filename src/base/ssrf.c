@@ -5,18 +5,14 @@
  */
 
 #include "csilk/core/security.h"
+#include "csilk/core/platform.h"
 
-#include <arpa/inet.h>
 #include <ctype.h>
-#include <netdb.h>
-#include <netinet/in.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
-#include <sys/socket.h>
 
 static bool
 is_private_ipv4(uint32_t ip)
@@ -386,6 +382,10 @@ csilk_security_url_resolve_ssrf_safe(const char* url,
 #ifdef AI_ADDRCONFIG
     hints.ai_flags = AI_ADDRCONFIG;
 #endif
+
+    if (csilk_winsock_init() != 0) {
+        return false;
+    }
 
     struct addrinfo* res = NULL;
     if (getaddrinfo(tgt.host, port_str, &hints, &res) != 0 || res == NULL) {

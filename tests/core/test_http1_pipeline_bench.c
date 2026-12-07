@@ -12,6 +12,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "../test_compat.h"
 #include "internal/ctx_internal.h"
 #include "internal/srv_internal.h"
 #include "base/header_map.h"
@@ -28,7 +29,11 @@ static uint64_t
 now_ns(void)
 {
     struct timespec ts;
+#ifdef CLOCK_MONOTONIC_RAW
     clock_gettime(CLOCK_MONOTONIC_RAW, &ts);
+#else
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+#endif
     return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
 }
 

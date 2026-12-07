@@ -6,7 +6,6 @@
  */
 
 #include "csilk/protocols/mcp.h"
-#include "csilk/core/secret.h"
 #include "csilk/core/sync.h"
 #include "mcp_internal.h"
 
@@ -56,14 +55,25 @@ ensure_pool_init(void)
     csilk_once(&s_pool_once, pool_lock_init);
 }
 
+static const char*
+env_or_default(const char* primary, const char* fallback_key, const char* def)
+{
+    const char* val = primary ? getenv(primary) : NULL;
+    if (val && val[0] != '\0') {
+        return val;
+    }
+    val = fallback_key ? getenv(fallback_key) : NULL;
+    if (val && val[0] != '\0') {
+        return val;
+    }
+    return def;
+}
+
 static int
 get_max_procs(void)
 {
-    char        buf[32];
-    const char* val = csilk_env_get("CSILK_MCP_STDIO_MAX_PROCS", buf, sizeof(buf), NULL);
-    if (!val) {
-        val = csilk_env_get("MINEFOLIO_MCP_STDIO_MAX_PROCS", buf, sizeof(buf), "32");
-    }
+    const char* val =
+        env_or_default("CSILK_MCP_STDIO_MAX_PROCS", "MINEFOLIO_MCP_STDIO_MAX_PROCS", "32");
     int max = atoi(val);
     if (max > CSILK_MCP_STDIO_POOL_CAP) {
         max = CSILK_MCP_STDIO_POOL_CAP;
@@ -77,12 +87,8 @@ get_max_procs(void)
 static int
 get_ttl_seconds(void)
 {
-    char        buf[32];
-    const char* val = csilk_env_get("CSILK_MCP_STDIO_CACHE_TTL", buf, sizeof(buf), NULL);
-    if (!val) {
-        val = csilk_env_get("MINEFOLIO_MCP_CACHE_TTL", buf, sizeof(buf), "60");
-    }
-    int ttl = atoi(val);
+    const char* val = env_or_default("CSILK_MCP_STDIO_CACHE_TTL", "MINEFOLIO_MCP_CACHE_TTL", "60");
+    int         ttl = atoi(val);
     return ttl > 0 ? ttl : CSILK_MCP_STDIO_DEFAULT_TTL;
 }
 

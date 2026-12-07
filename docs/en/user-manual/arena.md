@@ -33,7 +33,7 @@ Arena 的优势：
 
 ```c
 // 从请求上下文获取 Arena
-csilk_arena_t* arena = csilk_get_arena(c);
+csilk_arena_t* arena = csilk_ctx_get_arena(c);
 ```
 
 每个请求的 Context 内嵌一个 Arena，请求处理完自动重置。
@@ -44,7 +44,7 @@ csilk_arena_t* arena = csilk_get_arena(c);
 
 ```c
 void handler(csilk_ctx_t* c) {
-    csilk_arena_t* arena = csilk_get_arena(c);
+    csilk_arena_t* arena = csilk_ctx_get_arena(c);
 
     // 分配一个 int
     int* p = (int*)csilk_arena_alloc(arena, sizeof(int));
@@ -72,15 +72,15 @@ csilk 的 Context API 内部使用 Arena，无需手动调用 `csilk_arena_alloc
 
 ```c
 void efficient_handler(csilk_ctx_t* c) {
-    // csilk_set_header / csilk_string 等函数内部使用 Arena 复制字符串
-    csilk_set_header(c, "X-Custom", "value");  // 自动 Arena 分配
+    // csilk_ctx_set_header / csilk_string 等函数内部使用 Arena 复制字符串
+    csilk_ctx_set_header(c, "X-Custom", "value");  // 自动 Arena 分配
 
     // 解析 JSON 时使用 Arena
     cJSON* json = csilk_get_json(c);  // 从 Arena 分配
 
     // 零拷贝：直接引用请求体缓冲区（不复制）
     size_t len;
-    const char* body = csilk_get_body(c, &len);
+    const char* body = csilk_ctx_get_body(c, &len);
     // body 指向 TCP 接收缓冲区 —— 零拷贝！
 }
 ```
@@ -91,7 +91,7 @@ void efficient_handler(csilk_ctx_t* c) {
 
 ```c
 void string_example(csilk_ctx_t* c) {
-    csilk_arena_t* arena = csilk_get_arena(c);
+    csilk_arena_t* arena = csilk_ctx_get_arena(c);
 
     // 复制字符串到 Arena（请求结束时自动释放）
     char* name = csilk_arena_strdup(arena, "Alice");
@@ -111,7 +111,7 @@ void string_example(csilk_ctx_t* c) {
 
 ```c
 void json_with_arena(csilk_ctx_t* c) {
-    csilk_arena_t* arena = csilk_get_arena(c);
+    csilk_arena_t* arena = csilk_ctx_get_arena(c);
 
     // 构造 JSON 响应
     cJSON* json = cJSON_CreateObject();
@@ -131,7 +131,7 @@ void json_with_arena(csilk_ctx_t* c) {
 
 ## 7. 零拷贝技巧
 
-`csilk_get_body` 返回的指针直接引用 llhttp 解析器的接收缓冲区——没有 `malloc`/`memcpy` 开销：
+`csilk_ctx_get_body` 返回的指针直接引用 llhttp 解析器的接收缓冲区——没有 `malloc`/`memcpy` 开销：
 
 ```c
 void zero_copy_handler(csilk_ctx_t* c) {
@@ -142,7 +142,7 @@ void zero_copy_handler(csilk_ctx_t* c) {
 
     // ✅ 高效方式：body 指针直接引用接收缓冲区
     size_t len;
-    const char* raw = csilk_get_body(c, &len);
+    const char* raw = csilk_ctx_get_body(c, &len);
     cJSON* json = cJSON_ParseWithLength(raw, len);   // 零拷贝！
 
     // 使用 json...
@@ -197,7 +197,7 @@ void load_config(void) {
 
 void handler(csilk_ctx_t* c) {
     // 请求内数据用 Arena
-    char* tmp = csilk_arena_strdup(csilk_get_arena(c), "temp");
+    char* tmp = csilk_arena_strdup(csilk_ctx_get_arena(c), "temp");
 
     // 全局数据用堆
     csilk_string(c, 200, g_config->greeting);
@@ -233,7 +233,7 @@ void handler(csilk_ctx_t* c) {
 在 csilk 的 HTTP 请求处理中，**所有字符串复制、头部分配、JSON 序列化**都优先使用 Arena：
 
 - `csilk_string(c, 200, msg)` → msg 复制到 Arena
-- `csilk_set_header(c, k, v)` → k/v 复制到 Arena
+- `csilk_ctx_set_header(c, k, v)` → k/v 复制到 Arena
 - `csilk_json(c, 200, json)` → JSON 字符串分配到 Arena
 
 ---
@@ -243,7 +243,7 @@ void handler(csilk_ctx_t* c) {
 | 实践 | 说明 |
 |:-----|:------|
 | **SHOULD** 请求内数据优先用 Arena | `csilk_arena_alloc` / `csilk_arena_strdup` 而非 `malloc` |
-| **SHOULD** 使用 `csilk_get_body` 零拷贝 | 直接引用接收缓冲区，不复制 |
+| **SHOULD** 使用 `csilk_ctx_get_body` 零拷贝 | 直接引用接收缓冲区，不复制 |
 | **SHOULD** 使用 `cJSON_ParseWithLength` | 传入长度避免 `strlen` 额外扫描 |
 | **MAY** 使用 `csilk_ctx_defer` 管理外部资源 | 文件描述符、数据库连接等 |
 | **MUST NOT** 在 Arena 分配后 `free` | Arena 整体重置，单次 `free` 会导致崩溃 |

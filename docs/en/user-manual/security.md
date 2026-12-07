@@ -414,11 +414,11 @@ When response headers are stored in `map_set` and `map_add`, `\r` and `\n` contr
 
 ## 10. Cookie Security & SameSite Attribute
 
-csilk provides fine-grained cookie control via `csilk_set_cookie_ex()`, fully supporting the `SameSite` attribute:
+csilk provides fine-grained cookie control via `csilk_ctx_set_cookie_ex()`, fully supporting the `SameSite` attribute:
 
 ```c
 // Set a secure cookie with SameSite policy
-csilk_set_cookie_ex(c, "session_id", sid, 86400, "/", "example.com", 1, 1, "Strict");
+csilk_ctx_set_cookie_ex(c, "session_id", sid, 86400, "/", "example.com", 1, 1, "Strict");
 ```
 
 | Attribute | Description | Recommended Setting |

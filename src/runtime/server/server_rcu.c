@@ -15,16 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE
-#endif
-#ifndef _WIN32
-#include <sched.h>
-#include <unistd.h>
-#include <dlfcn.h>
-#else
-#include <windows.h>
-#endif
+#include "csilk/core/platform.h"
 
 #include "internal/ctx_internal.h"
 #include "internal/internal.h"
@@ -283,6 +274,13 @@ csilk_server_router_acquire(csilk_server_t* server, csilk_rcu_token_t* token)
     }
 
     if (token) {
+#ifndef NDEBUG
+        if (token->active) {
+            CSILK_LOG_E(
+                "RCU: csilk_server_router_acquire() called on a token already marked "
+                "active — possible missing csilk_server_router_release() before re-acquire");
+        }
+#endif
         token->slot = slot;
         token->epoch = epoch;
         token->active = 1;
@@ -294,7 +292,17 @@ csilk_server_router_acquire(csilk_server_t* server, csilk_rcu_token_t* token)
 void
 csilk_server_router_release(csilk_server_t* server, csilk_rcu_token_t* token)
 {
-    if (!token || !token->active || !token->slot) {
+    if (!token || !token->slot) {
+        return;
+    }
+    if (!token->active) {
+#ifndef NDEBUG
+        CSILK_LOG_E("RCU: csilk_server_router_release() called on a token that is not active "
+                    "— possible release without a matching acquire()");
+#endif
+        /* Still clear the slot to avoid leaving it stuck. */
+        token->slot = NULL;
+        token->epoch = 0;
         return;
     }
     (void)server;
@@ -372,14 +380,10 @@ _csilk_reload_try_reclaim(csilk_server_t* server)
                 csilk_router_free(list->router);
             }
             if (list->dl_handle) {
-#ifndef _WIN32
-                dlclose(list->dl_handle);
-#else
-                FreeLibrary((HMODULE)list->dl_handle);
-#endif
+                csilk_dlclose(list->dl_handle);
             }
             if (list->tmp_path) {
-                unlink(list->tmp_path);
+                csilk_unlink(list->tmp_path);
                 free(list->tmp_path);
             }
             free(list);
@@ -577,8 +581,8 @@ csilk_server_wait_grace_period(csilk_server_t* server)
         if (all_done) {
             break;
         }
-        sched_yield();
-        usleep(1000); /* 1 ms */
+        csilk_thread_yield();
+        csilk_sleep_ms(1); /* 1 ms */
     }
 
     _csilk_reload_try_reclaim(server);
@@ -602,14 +606,14 @@ rcu_wait_slot_idle(csilk_rcu_slot_t* slot)
         if (atomic_load_explicit(&slot->active_epoch, memory_order_acquire) == 0) {
             return true;
         }
-        sched_yield();
+        csilk_thread_yield();
     }
     uint32_t timeout_ms = atomic_load_explicit(&g_rcu_teardown_timeout_ms, memory_order_relaxed);
     for (uint32_t i = 0; i < timeout_ms; i++) {
         if (atomic_load_explicit(&slot->active_epoch, memory_order_acquire) == 0) {
             return true;
         }
-        usleep(1000); /* 1 ms; bounded wait under heavy load / TSAN */
+        csilk_sleep_ms(1); /* 1 ms; bounded wait under heavy load / TSAN */
     }
     uint64_t stuck_epoch = atomic_load_explicit(&slot->active_epoch, memory_order_acquire);
     if (stuck_epoch == 0) {
@@ -734,14 +738,10 @@ _csilk_reload_mgr_free(csilk_server_t* server)
                 csilk_router_free(list->router);
             }
             if (list->dl_handle) {
-#ifndef _WIN32
-                dlclose(list->dl_handle);
-#else
-                FreeLibrary((HMODULE)list->dl_handle);
-#endif
+                csilk_dlclose(list->dl_handle);
             }
             if (list->tmp_path) {
-                unlink(list->tmp_path);
+                csilk_unlink(list->tmp_path);
                 free(list->tmp_path);
             }
             free(list);

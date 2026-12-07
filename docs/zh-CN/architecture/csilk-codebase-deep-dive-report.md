@@ -129,7 +129,7 @@ graph LR
         subgraph Sub_Arena ["1. 内存模型"]
             ArenaTier["三级自适应 Tier Chunk (4K / 16K / 64K)"]
             TLSFreeList["线程局部 TLS Free List 缓存 (最大 16 块)"]
-            RAIIChain["csilk_set_ex 析构挂载链表"]
+            RAIIChain["csilk_ctx_set_ex 析构挂载链表"]
         end
         subgraph Sub_SysIO ["2. 双后端 I/O 与调度"]
             SysIOHeader["include/csilk/core/sys_io.h 统一接口"]
@@ -171,8 +171,8 @@ graph LR
 - **严格不透明封装 (Opaque Handle)**：
   - 外部仅持有 `csilk_ctx_t*` 句柄指针，内部结构体 `struct csilk_ctx_s` 隐藏在 `ctx_internal.h` 中，集中包含请求行、Header 字典、Response 缓冲区、Storage 槽位、Arena 句柄与租约计数器；
   - 外部调用者只能通过 `csilk_req_header()`、`csilk_param()`、`csilk_get()` 等接口访问，杜绝非受控破坏。
-- **RAII 挂载机制 (`csilk_set_ex`)**：
-  - 当需要在上下文生命周期内保存堆分配对象（例如外部 cJSON 节点、第三方 SDK 句柄）时，使用 `csilk_set_ex(ctx, key, ptr, destructor)` 注册自定义析构函数；
+- **RAII 挂载机制 (`csilk_ctx_set_ex`)**：
+  - 当需要在上下文生命周期内保存堆分配对象（例如外部 cJSON 节点、第三方 SDK 句柄）时，使用 `csilk_ctx_set_ex(ctx, key, ptr, destructor)` 注册自定义析构函数；
   - 上下文重置/销毁时，自动倒序遍历执行析构回调，确保外部动态分配资源与内部 Arena 内存同步释放。
 - **异步租约机制 (Async Lease)**：
   - **痛点场景**：HTTP 请求处理过程中触发了慢速后台任务（如向 MQ 投递、执行复杂 AI 推理、离线存储），如果此时客户端主动断开连接，主事件循环可能会提前重置请求 Arena，导致后台线程访问上下文出现 Use-After-Free；

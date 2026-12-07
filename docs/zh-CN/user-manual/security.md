@@ -414,11 +414,11 @@ void setup_security_headers(csilk_app_t* app) {
 
 ## 10. Cookie 安全与 SameSite 属性
 
-csilk 提供了细粒度的 Cookie 控制接口 `csilk_set_cookie_ex()`，完整支持 `SameSite` 属性配置：
+csilk 提供了细粒度的 Cookie 控制接口 `csilk_ctx_set_cookie_ex()`，完整支持 `SameSite` 属性配置：
 
 ```c
 // 设置携带 SameSite 策略的安全 Cookie
-csilk_set_cookie_ex(c, "session_id", sid, 86400, "/", "example.com", 1, 1, "Strict");
+csilk_ctx_set_cookie_ex(c, "session_id", sid, 86400, "/", "example.com", 1, 1, "Strict");
 ```
 
 | 属性 | 说明 | 推荐值 |

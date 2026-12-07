@@ -203,7 +203,7 @@ static int h2_on_header(const nghttp2_frame* frame,
         }
     } else {
         // 普通头部
-        csilk_set_request_header(stream->ctx,
+        csilk_ctx_set_request_header(stream->ctx,
                                   (const char*)header->name.base,
                                   header->name.len,
                                   (const char*)value,

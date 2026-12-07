@@ -13,6 +13,9 @@
  * Features active circuit-breaking in non-test mode to reject default placeholder
  * and weak passwords ("change-me", "default-secret", etc.).
  *
+ * @deprecated SOVERSION 5 — zero in-tree production callers; slated for removal
+ * or extraction from T1 runtime (see docs/dev/gates.md, SOVERSION 5 removal list).
+ *
  * @copyright MIT License
  */
 

@@ -5,7 +5,7 @@
 
 #include <assert.h>
 #include <stdatomic.h>
-#include <unistd.h>
+#include "csilk/core/platform.h"
 #include "internal/ctx_internal.h"
 #include "internal/srv_internal.h"
 #include "internal/srv_impl.h"

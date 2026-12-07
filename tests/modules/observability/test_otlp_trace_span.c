@@ -1,11 +1,9 @@
-#include <arpa/inet.h>
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
+#include "../../test_compat.h"
 #include "csilk/core/sync.h"
 #include "csilk/csilk.h"
 #include "csilk/observability/otlp_trace.h"
@@ -56,10 +54,10 @@ otlp_srv_thread(void* arg)
 static int
 otlp_http_exchange(const char* raw_req, char* resp_buf, size_t resp_cap)
 {
-    int fd = -1;
+    csilk_socket_t fd = CSILK_INVALID_SOCKET;
     for (int tries = 0; tries < 50; tries++) {
         fd = socket(AF_INET, SOCK_STREAM, 0);
-        if (fd < 0) {
+        if (fd == CSILK_INVALID_SOCKET) {
             return -1;
         }
         struct sockaddr_in addr;
@@ -70,33 +68,33 @@ otlp_http_exchange(const char* raw_req, char* resp_buf, size_t resp_cap)
         if (connect(fd, (struct sockaddr*)&addr, sizeof(addr)) == 0) {
             break;
         }
-        close(fd);
-        fd = -1;
-        usleep(20000);
+        csilk_close_socket(fd);
+        fd = CSILK_INVALID_SOCKET;
+        csilk_sleep_ms(20);
     }
-    if (fd < 0) {
+    if (fd == CSILK_INVALID_SOCKET) {
         return -1;
     }
     size_t req_len = strlen(raw_req);
     size_t sent = 0;
     while (sent < req_len) {
-        ssize_t n = send(fd, raw_req + sent, req_len - sent, 0);
+        ptrdiff_t n = csilk_test_send(fd, raw_req + sent, req_len - sent, 0);
         if (n <= 0) {
-            close(fd);
+            csilk_close_socket(fd);
             return -1;
         }
         sent += (size_t)n;
     }
     size_t total = 0;
     while (total + 1 < resp_cap) {
-        ssize_t n = recv(fd, resp_buf + total, resp_cap - 1 - total, 0);
+        ptrdiff_t n = csilk_test_recv(fd, resp_buf + total, resp_cap - 1 - total, 0);
         if (n <= 0) {
             break;
         }
         total += (size_t)n;
     }
     resp_buf[total] = '\0';
-    close(fd);
+    csilk_close_socket(fd);
     return (int)total;
 }
 
@@ -259,7 +257,7 @@ test_otlp_batch_exporter_lifecycle(void)
     int rc = csilk_otlp_exporter_start(exp, 100);
     assert(rc == 0);
     /* Give the worker a moment to process */
-    usleep(200000); /* 200ms */
+    csilk_sleep_ms(200); /* 200ms */
     csilk_otlp_exporter_stop(exp);
 
     csilk_otlp_exporter_free(exp);
@@ -303,7 +301,7 @@ test_otlp_trace_context_and_middleware(void)
     csilk_thread_t srv_thr;
     assert(csilk_thread_create(&srv_thr, otlp_srv_thread, nullptr) == 0);
     while (!atomic_load(&g_srv_ready)) {
-        usleep(5000);
+        csilk_sleep_ms(5);
     }
 
     char        resp[8192];
@@ -394,6 +392,7 @@ test_otlp_export_ui_and_sampling(void)
 int
 main(void)
 {
+    assert(csilk_winsock_init() == 0);
     g_port = csilk_test_pick_localhost_port();
     if (g_port < 0) {
         fprintf(stderr, "Error: failed to allocate a free loopback port\n");

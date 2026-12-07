@@ -52,7 +52,6 @@ class App:
         self._websocket_contexts = {}
         self._exception_handlers = {}
         self._asgi_app = asgi_app
-        self._lib.csilk_session_init()
 
         import asyncio
         import threading

@@ -166,7 +166,7 @@ int ok = csilk_json_unmarshal("User", json_str, &u);
 void create_user_handler(csilk_ctx_t* c) {
     // 获取请求体 JSON 字符串
     size_t body_len = 0;
-    const char* body = csilk_get_body(c, &body_len);
+    const char* body = csilk_ctx_get_body(c, &body_len);
 
     User u = {0};
     if (csilk_unmarshal(body, &u)) {
@@ -319,7 +319,7 @@ CSILK_REGISTER_REFLECT(User, USER_MAP)
 // 创建用户（自动反序列化请求体）
 void create_user(csilk_ctx_t* c) {
     size_t len;
-    const char* body = csilk_get_body(c, &len);
+    const char* body = csilk_ctx_get_body(c, &len);
 
     User u = {0};
     if (!csilk_unmarshal(body, &u)) {

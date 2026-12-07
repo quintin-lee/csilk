@@ -1,11 +1,9 @@
-#include <arpa/inet.h>
-#include <signal.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
+
+#include "../test_compat.h"
 #include "csilk/app/app.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
@@ -23,24 +21,24 @@ static csilk_server_t* srv = NULL;
             fail++;                                                                                \
         }                                                                                          \
     } while (0)
-static int
+static csilk_socket_t
 conn(void)
 {
-    int s = socket(AF_INET, SOCK_STREAM, 0);
-    if (s < 0) {
-        return -1;
+    csilk_socket_t s = socket(AF_INET, SOCK_STREAM, 0);
+    if (s == CSILK_INVALID_SOCKET) {
+        return CSILK_INVALID_SOCKET;
     }
     struct sockaddr_in a = {.sin_family = AF_INET,
                             .sin_addr.s_addr = inet_addr("127.0.0.1"),
                             .sin_port = htons(g_port)};
     if (connect(s, (struct sockaddr*)&a, sizeof(a)) < 0) {
-        close(s);
-        return -1;
+        csilk_close_socket(s);
+        return CSILK_INVALID_SOCKET;
     }
     return s;
 }
 static int
-recv_resp(int s, char* b, size_t sz)
+recv_resp(csilk_socket_t s, char* b, size_t sz)
 {
     fd_set f;
     int    t = 0;
@@ -48,10 +46,14 @@ recv_resp(int s, char* b, size_t sz)
         struct timeval tv = {2, 0};
         FD_ZERO(&f);
         FD_SET(s, &f);
+#ifdef _WIN32
+        if (select(0, &f, NULL, NULL, &tv) <= 0) {
+#else
         if (select(s + 1, &f, NULL, NULL, &tv) <= 0) {
+#endif
             break;
         }
-        int n = recv(s, b + t, (int)sz - 1 - t, 0);
+        int n = (int)csilk_test_recv(s, b + t, (int)sz - 1 - t, 0);
         if (n <= 0) {
             break;
         }
@@ -118,16 +120,16 @@ static void
 t_chain_executed(void)
 {
     middleware_called = 0;
-    int s = conn();
-    if (s < 0) {
+    csilk_socket_t s = conn();
+    if (s == CSILK_INVALID_SOCKET) {
         TR("chain connect", 0);
         return;
     }
     const char* r = "GET /chain HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
-    send(s, r, strlen(r), 0);
+    csilk_test_send(s, r, strlen(r), 0);
     char b[BUF] = {0};
     int  n = recv_resp(s, b, sizeof(b));
-    close(s);
+    csilk_close_socket(s);
     TR("chain resp", n > 0);
     TR("chain 200", exp_status(b, 200));
     TR("chain body", exp_body(b, "chain-ok"));
@@ -136,16 +138,16 @@ t_chain_executed(void)
 static void
 t_multiple_mw(void)
 {
-    int s = conn();
-    if (s < 0) {
+    csilk_socket_t s = conn();
+    if (s == CSILK_INVALID_SOCKET) {
         TR("multi connect", 0);
         return;
     }
     const char* r = "GET /chain HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
-    send(s, r, strlen(r), 0);
+    csilk_test_send(s, r, strlen(r), 0);
     char b[BUF] = {0};
     int  n = recv_resp(s, b, sizeof(b));
-    close(s);
+    csilk_close_socket(s);
     TR("multi resp", n > 0);
     TR("multi 200", exp_status(b, 200));
 }
@@ -153,18 +155,21 @@ int
 main(void)
 {
     printf("=== Middleware Chain Integration ===\n\n");
+    if (csilk_winsock_init() != 0) {
+        return 1;
+    }
     g_port = csilk_test_pick_localhost_port();
     if (g_port < 0) {
         fprintf(stderr, "Error: failed to allocate a free loopback port\n");
         return 1;
     }
-    signal(SIGPIPE, SIG_IGN);
+    csilk_test_ignore_sigpipe();
     pthread_t th;
     pthread_create(&th, NULL, run_srv, NULL);
     while (!ready) {
-        nanosleep(&(struct timespec){0, 10000000}, NULL);
+        csilk_sleep_ms(10);
     }
-    nanosleep(&(struct timespec){0, 50000000}, NULL);
+    csilk_sleep_ms(50);
     t_chain_executed();
     t_multiple_mw();
     if (srv) {

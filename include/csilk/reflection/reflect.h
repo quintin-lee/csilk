@@ -8,6 +8,9 @@
  * _Generic for type dispatch and GCC constructor attributes for
  * self-registration.
  *
+ * @deprecated SOVERSION 5 — slated to move out of T1 Web Core into T2
+ * alongside csilk_openapi (see docs/dev/gates.md, SOVERSION 5 removal list).
+ *
  * @copyright MIT License
  */
 

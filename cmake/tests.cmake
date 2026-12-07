@@ -23,12 +23,28 @@ function(add_csilk_test name source)
   # precedes external shared libraries (libuv, OpenSSL, etc.) under --as-needed.
   # CMake releases before 4.x drop transitive INTERFACE libraries referenced only
   # through a $<LINK_GROUP> genex, so link the I/O backend explicitly after csilk.
-  if(TARGET csilk::libuv)
-    target_link_libraries(${name} csilk_test_support csilk pthread m csilk::libuv)
+  if(WIN32 AND name STREQUAL "test_plugin" AND TARGET csilk_shared)
+    target_link_libraries(${name} csilk_shared Threads::Threads)
+    if(TARGET csilk::libuv)
+      target_link_libraries(${name} csilk::libuv)
+    endif()
+  elseif(TARGET csilk::libuv)
+    target_link_libraries(${name} csilk_test_support csilk Threads::Threads csilk::libuv)
   elseif(TARGET uring)
-    target_link_libraries(${name} csilk_test_support csilk pthread m uring)
+    target_link_libraries(${name} csilk_test_support csilk Threads::Threads uring)
   else()
-    target_link_libraries(${name} csilk_test_support csilk pthread m)
+    target_link_libraries(${name} csilk_test_support csilk Threads::Threads)
+  endif()
+  if(MSVC)
+    target_include_directories(${name} PRIVATE "${CMAKE_SOURCE_DIR}/tests/compat/msvc")
+    if(name MATCHES "^(test_file|test_gzip|test_static)$")
+      target_link_options(${name} PRIVATE /FORCE:MULTIPLE)
+    endif()
+  endif()
+  if(WIN32)
+    target_link_libraries(${name} ws2_32)
+  elseif(NOT APPLE)
+    target_link_libraries(${name} m)
   endif()
   target_compile_features(${name} PRIVATE c_std_23)
   target_compile_options(${name} PRIVATE
@@ -36,7 +52,7 @@ function(add_csilk_test name source)
       "$<$<BOOL:${USE_ASAN}>:${CSILK_ASAN_FLAGS}>"
       "$<$<BOOL:${USE_TSAN}>:${CSILK_TSAN_FLAGS}>"
       "$<$<BOOL:${USE_COVERAGE}>:--coverage;-O0;-g>"
-      -UNDEBUG
+      "$<IF:$<BOOL:${MSVC}>,/UNDEBUG,-UNDEBUG>"
   )
   target_link_options(${name} PRIVATE
       "$<$<BOOL:${USE_COVERAGE}>:--coverage>"
@@ -124,7 +140,6 @@ set(CSILK_CORE_TESTS
     test_router_bench
     test_router_ordering
     test_router_iterative_bench
-    test_router_simd_fuzz_bench
     test_header_map_bench
     test_codec_prop
     test_hash_prop
@@ -135,28 +150,35 @@ set(CSILK_CORE_TESTS
     test_ctx_json
     test_io_op_model
     test_h2_stream_bench
-    test_pool_economics
     test_performance_model
     test_http1_pipeline_bench
     test_http1_e2e_bench
-    test_http1_parser_pmu
     test_logger_async_bench
     test_server_config_race
     test_core_concurrency_stress
     test_atomic_lifecycle
     test_rcu_lifecycle_stress
-    test_sendfile_workers
     test_bounded_buf
-    test_cpu_hardware_profile
     test_io_backend
     test_io_equivalence
     test_secret
     test_python_abi
     test_hot_update_atomic
     test_lazy_arena
-    test_io_poll
     test_ext_registry
 )
+
+if(NOT WIN32)
+  # POSIX / Linux-only low-level benchmarks & backend tests
+  list(APPEND CSILK_CORE_TESTS
+      test_router_simd_fuzz_bench
+      test_pool_economics
+      test_http1_parser_pmu
+      test_sendfile_workers
+      test_cpu_hardware_profile
+      test_io_poll
+  )
+endif()
 if(CSILK_USE_URING)
   list(APPEND CSILK_CORE_TESTS
       test_uring_recv_bench
@@ -302,6 +324,7 @@ if(CSILK_ENABLE_MQ)
       test_mq_wal
       test_mq_wal_write
       test_mq_concurrent
+      test_mq_async
   )
 endif()
 
@@ -372,19 +395,35 @@ endforeach()
 add_library(csilk_test_plugin SHARED tests/core/test_plugin_mod.c)
 set_target_properties(csilk_test_plugin PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/plugins"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/plugins"
     POSITION_INDEPENDENT_CODE ON)
 csilk_target_setup(csilk_test_plugin PRIVATE SHARED)
 if(TARGET csilk::libuv)
   target_link_libraries(csilk_test_plugin PRIVATE csilk::libuv)
 endif()
+if(WIN32)
+  if(TARGET csilk_shared)
+    target_link_libraries(csilk_test_plugin PRIVATE csilk_shared)
+  else()
+    target_link_libraries(csilk_test_plugin PRIVATE csilk)
+  endif()
+endif()
 
 add_library(csilk_test_plugin_bad_abi SHARED tests/core/test_plugin_bad_abi.c)
 set_target_properties(csilk_test_plugin_bad_abi PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/plugins"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/plugins"
     POSITION_INDEPENDENT_CODE ON)
 csilk_target_setup(csilk_test_plugin_bad_abi PRIVATE SHARED)
 if(TARGET csilk::libuv)
   target_link_libraries(csilk_test_plugin_bad_abi PRIVATE csilk::libuv)
+endif()
+if(WIN32)
+  if(TARGET csilk_shared)
+    target_link_libraries(csilk_test_plugin_bad_abi PRIVATE csilk_shared)
+  else()
+    target_link_libraries(csilk_test_plugin_bad_abi PRIVATE csilk)
+  endif()
 endif()
 
 add_csilk_test(test_plugin "${CMAKE_CURRENT_SOURCE_DIR}/tests/core/test_plugin.c")

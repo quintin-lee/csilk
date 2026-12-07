@@ -439,9 +439,9 @@ SSE 必须设置 `Content-Type: text/event-stream` 和 `Cache-Control: no-cache`
 ```c
 void sse_stream_handler(csilk_ctx_t* c) {
     csilk_sse_t* sse = csilk_sse_init(c);
-    csilk_set_header(c, "Content-Type", "text/event-stream");
-    csilk_set_header(c, "Cache-Control", "no-cache");
-    csilk_set_header(c, "Connection", "keep-alive");
+    csilk_ctx_set_header(c, "Content-Type", "text/event-stream");
+    csilk_ctx_set_header(c, "Cache-Control", "no-cache");
+    csilk_ctx_set_header(c, "Connection", "keep-alive");
 
     csilk_sse_send(sse, "event: connected\ndata: connected\n\n", 24);
 
@@ -584,7 +584,7 @@ csilk_set(c, "json", json_str);
 cJSON_Delete(json);
 
 // 零拷贝方式（引用 buffer）
-csilk_str_view_t body = csilk_get_body(c);
+csilk_str_view_t body = csilk_ctx_get_body(c);
 cJSON* json = cJSON_ParseWithLength(body.data, body.len);
 csilk_set(c, "json", json);  // 传递指针，不复制
 cJSON_Delete(json);
@@ -642,7 +642,7 @@ void on_config_watch(csilk_ctx_t* c) {
 
 ```c
 void custom_error_handler(csilk_ctx_t* c) {
-    int status = csilk_get_status(c);
+    int status = csilk_ctx_get_status(c);
     cJSON* error = cJSON_CreateObject();
 
     cJSON_AddStringToObject(error, "error", "Internal Server Error");

@@ -4,7 +4,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+
+#include "../test_compat.h"
 
 #include "csilk/core/config/config.h"
 #include "csilk/core/ctx/context.h"
@@ -172,6 +173,9 @@ resolve_repo_root(char* out, size_t out_sz)
     const char* file_path = __FILE__;
     const char* marker = "/tests/core/test_python_abi.c";
     const char* pos = strstr(file_path, marker);
+    if (pos == nullptr) {
+        pos = strstr(file_path, "\\tests\\core\\test_python_abi.c");
+    }
     if (pos != nullptr) {
         size_t len = (size_t)(pos - file_path);
         if (len > 0 && len < out_sz) {
@@ -193,18 +197,22 @@ main(int argc, char** argv)
 
     verify_c_invariants();
 
+#ifdef _WIN32
+    if (system("python3 --version >nul 2>&1") != 0) {
+#else
     if (system("command -v python3 >/dev/null 2>&1") != 0) {
+#endif
         printf("python3 not found; skipping Python ctypes ABI layout comparison\n");
         return 0;
     }
 
-    char repo_root[PATH_MAX] = {0};
+    char repo_root[CSILK_PATH_MAX] = {0};
     if (resolve_repo_root(repo_root, sizeof(repo_root)) != 0) {
         fprintf(stderr, "Failed to resolve repository root from __FILE__ (%s)\n", __FILE__);
         return 1;
     }
 
-    char script_path[PATH_MAX + 64] = {0};
+    char script_path[CSILK_PATH_MAX + 64] = {0};
     snprintf(script_path, sizeof(script_path), "%s/python/tests/test_abi_layout.py", repo_root);
 
     FILE* fp = fopen(script_path, "r");
@@ -214,16 +222,16 @@ main(int argc, char** argv)
     }
     fclose(fp);
 
-    char*       allocated_bin = realpath(argv[0], NULL);
-    const char* probe_bin = (allocated_bin != nullptr) ? allocated_bin : argv[0];
+    char        resolved_bin[CSILK_PATH_MAX] = {0};
+    const char* probe_bin =
+        (csilk_realpath(argv[0], resolved_bin, sizeof(resolved_bin)) == 0) ? resolved_bin : argv[0];
 
-    setenv("CSILK_ABI_PROBE_BIN", probe_bin, 1);
-    setenv("CSILK_REQUIRE_ABI_PROBE", "1", 1);
+    csilk_test_setenv("CSILK_ABI_PROBE_BIN", probe_bin);
+    csilk_test_setenv("CSILK_REQUIRE_ABI_PROBE", "1");
 
-    char cmd[PATH_MAX + 128] = {0};
+    char cmd[CSILK_PATH_MAX + 128] = {0};
     snprintf(cmd, sizeof(cmd), "python3 \"%s\"", script_path);
     int rc = system(cmd);
-    free(allocated_bin);
     if (rc != 0) {
         fprintf(stderr, "Python ABI layout verification failed (rc=%d)\n", rc);
         return 1;

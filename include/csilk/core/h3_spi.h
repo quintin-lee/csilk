@@ -15,7 +15,11 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#ifdef _WIN32
+#include <winsock2.h>
+#else
 #include <sys/socket.h>
+#endif
 
 #include "csilk/core/server/server.h"
 #include "csilk/core/sys_io.h"

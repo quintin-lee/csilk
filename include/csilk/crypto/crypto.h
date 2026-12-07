@@ -120,6 +120,9 @@ void csilk_generate_uuid(char* buf);
  * Allows users to replace the default software implementations of SHA256,
  * HMAC-SHA256, and UUID generation (e.g., with hardware-accelerated or
  * FIPS-compliant versions).  All function pointers must be non-NULL.
+ *
+ * @deprecated SOVERSION 5 — zero in-tree external driver consumers; slated for
+ * removal alongside csilk_cipher_driver_t (see docs/dev/sv5-consolidation.md).
  */
 typedef struct {
     /** @brief Compute the SHA-256 hash of a buffer.

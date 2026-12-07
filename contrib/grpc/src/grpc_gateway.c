@@ -53,8 +53,8 @@ csilk_grpc_gateway_middleware(csilk_ctx_t* c)
         return;
     }
 
-    const char* ct = csilk_get_header(c, "content-type");
-    const char* gw_hdr = csilk_get_header(c, "x-grpc-gateway");
+    const char* ct = csilk_ctx_get_header(c, "content-type");
+    const char* gw_hdr = csilk_ctx_get_header(c, "x-grpc-gateway");
 
     /* Check if request is gRPC JSON transcoding target */
     int is_grpc_json =
@@ -62,19 +62,19 @@ csilk_grpc_gateway_middleware(csilk_ctx_t* c)
 
     if (is_grpc_json) {
         size_t      body_len = 0;
-        const char* body = csilk_get_body(c, &body_len);
+        const char* body = csilk_ctx_get_body(c, &body_len);
 
         /* Set gRPC response headers */
-        csilk_set_header(c, "content-type", "application/grpc");
-        csilk_set_header(c, "grpc-status", "0"); // 0 = OK (Success)
+        csilk_ctx_set_header(c, "content-type", "application/grpc");
+        csilk_ctx_set_header(c, "grpc-status", "0"); // 0 = OK (Success)
 
         if (body && body_len > 0) {
-            uint8_t* frame_buf = csilk_arena_alloc(csilk_get_arena(c), body_len + 5);
+            uint8_t* frame_buf = csilk_arena_alloc(csilk_ctx_get_arena(c), body_len + 5);
             if (frame_buf) {
                 int frame_len = csilk_grpc_frame_encode(
                     (const uint8_t*)body, body_len, frame_buf, body_len + 5);
                 if (frame_len > 0) {
-                    csilk_set_response_body(c, (const char*)frame_buf, (size_t)frame_len, 0);
+                    csilk_ctx_set_response_body(c, (const char*)frame_buf, (size_t)frame_len, 0);
                 }
             }
         }

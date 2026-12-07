@@ -3,18 +3,14 @@
  * @brief Tests for the admin dashboard module.
  * @copyright MIT License
  */
-#include <arpa/inet.h>
 #include <assert.h>
 #include <errno.h>
-#include <netinet/in.h>
-#include <signal.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
+#include "../../test_compat.h"
 #include "csilk/observability/admin.h"
 #include "csilk/app/app.h"
 #include "csilk/core/json/json.h"
@@ -295,12 +291,11 @@ admin_test_srv_thread(void* arg)
 static int
 admin_pick_ephemeral_port(void)
 {
-    int sock = socket(AF_INET, SOCK_STREAM, 0);
-    if (sock < 0) {
+    csilk_socket_t sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (sock == CSILK_INVALID_SOCKET) {
         return -1;
     }
-    int opt = 1;
-    setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    csilk_test_set_sock_reuseaddr(sock);
 
     struct sockaddr_in addr = {0};
     addr.sin_family = AF_INET;
@@ -314,17 +309,17 @@ admin_pick_ephemeral_port(void)
             port = ntohs(addr.sin_port);
         }
     }
-    close(sock);
+    csilk_close_socket(sock);
     return port;
 }
 
-static int
+static csilk_socket_t
 admin_connect_localhost(int port)
 {
     for (int attempt = 0; attempt < 50; attempt++) {
-        int sock = socket(AF_INET, SOCK_STREAM, 0);
-        if (sock < 0) {
-            return -1;
+        csilk_socket_t sock = socket(AF_INET, SOCK_STREAM, 0);
+        if (sock == CSILK_INVALID_SOCKET) {
+            return CSILK_INVALID_SOCKET;
         }
         struct sockaddr_in addr = {0};
         addr.sin_family = AF_INET;
@@ -333,10 +328,10 @@ admin_connect_localhost(int port)
         if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) == 0) {
             return sock;
         }
-        close(sock);
-        usleep(10000);
+        csilk_close_socket(sock);
+        csilk_sleep_ms(10);
     }
-    return -1;
+    return CSILK_INVALID_SOCKET;
 }
 
 static void
@@ -362,8 +357,8 @@ test_admin_profile_async_response(void)
         csilk_thread_yield();
     }
 
-    int sock = admin_connect_localhost(port);
-    if (sock < 0) {
+    csilk_socket_t sock = admin_connect_localhost(port);
+    if (sock == CSILK_INVALID_SOCKET) {
         csilk_server_stop(csilk_app_server(app));
         csilk_thread_join(&tid);
         csilk_app_free(app);
@@ -372,17 +367,16 @@ test_admin_profile_async_response(void)
     }
 
     const char* req = "GET /admin/profile HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
-    ssize_t     sent = send(sock, req, strlen(req), 0);
-    assert(sent == (ssize_t)strlen(req));
+    ptrdiff_t   sent = csilk_test_send(sock, req, strlen(req), 0);
+    assert(sent == (ptrdiff_t)strlen(req));
 
-    struct timeval tv = {3, 0};
-    setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    csilk_test_set_sock_timeout_ms(sock, 3000);
 
     char   buf[4096];
     size_t total = 0;
     buf[0] = '\0';
     while (total < sizeof(buf) - 1) {
-        ssize_t n = recv(sock, buf + total, sizeof(buf) - 1 - total, 0);
+        ptrdiff_t n = csilk_test_recv(sock, buf + total, sizeof(buf) - 1 - total, 0);
         if (n < 0 && errno == EINTR) {
             continue;
         }
@@ -396,7 +390,7 @@ test_admin_profile_async_response(void)
         }
     }
     buf[total] = '\0';
-    close(sock);
+    csilk_close_socket(sock);
 
     csilk_server_stop(csilk_app_server(app));
     csilk_thread_join(&tid);
@@ -434,16 +428,16 @@ test_admin_profile_disconnect_before_complete_no_uaf(void)
         csilk_thread_yield();
     }
 
-    int sock = admin_connect_localhost(port);
-    assert(sock >= 0);
+    csilk_socket_t sock = admin_connect_localhost(port);
+    assert(sock != CSILK_INVALID_SOCKET);
 
     const char* req = "GET /admin/profile HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
-    ssize_t     sent = send(sock, req, strlen(req), 0);
-    assert(sent == (ssize_t)strlen(req));
+    ptrdiff_t   sent = csilk_test_send(sock, req, strlen(req), 0);
+    assert(sent == (ptrdiff_t)strlen(req));
 
     /* Close client socket immediately and wait for timeout + sampler completion */
-    close(sock);
-    usleep(220000);
+    csilk_close_socket(sock);
+    csilk_sleep_ms(220);
 
     csilk_server_stop(csilk_app_server(app));
     csilk_thread_join(&tid);
@@ -472,17 +466,17 @@ test_admin_flamegraph_server_stop_cancels_sampler(void)
         csilk_thread_yield();
     }
 
-    int sock = admin_connect_localhost(port);
-    assert(sock >= 0);
+    csilk_socket_t sock = admin_connect_localhost(port);
+    assert(sock != CSILK_INVALID_SOCKET);
 
     /* /admin/flamegraph starts a 5-second profiler; stopping the server mid-flight
      * must cancel and join the sampler cleanly without waiting 5s or triggering UAF. */
     const char* req =
         "GET /admin/flamegraph HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
-    ssize_t sent = send(sock, req, strlen(req), 0);
-    assert(sent == (ssize_t)strlen(req));
-    usleep(40000);
-    close(sock);
+    ptrdiff_t sent = csilk_test_send(sock, req, strlen(req), 0);
+    assert(sent == (ptrdiff_t)strlen(req));
+    csilk_sleep_ms(40);
+    csilk_close_socket(sock);
 
     csilk_server_stop(csilk_app_server(app));
     csilk_thread_join(&tid);
@@ -494,6 +488,8 @@ test_admin_flamegraph_server_stop_cancels_sampler(void)
 int
 main(void)
 {
+    assert(csilk_winsock_init() == 0);
+    csilk_test_ignore_sigpipe();
     printf("=== Admin Module Tests ===\n\n");
 
     test_admin_enable_metrics_collection();

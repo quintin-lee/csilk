@@ -27,11 +27,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "csilk/core/platform.h"
 #ifdef _WIN32
-#include <io.h>
+#ifndef R_OK
 #define R_OK 4
-#else
-#include <unistd.h>
+#endif
+#ifndef access
+#define access _access
+#endif
 #endif
 
 #include "csilk/core/plugin.h"
@@ -432,13 +435,18 @@ csilk_app_load_plugins_from_env(csilk_app_t* app)
 
     int   rc = 0;
     char* saveptr = NULL;
-    char* token = strtok_r(buf, ":", &saveptr);
+#ifdef _WIN32
+    const char* delim = ";";
+#else
+    const char* delim = ":";
+#endif
+    char* token = csilk_strtok_r(buf, delim, &saveptr);
     while (token != NULL) {
         if (csilk_core_load_plugin(app->server, token) != 0) {
             CSILK_LOG_W("Failed to load plugin: %s", token);
             rc = -1;
         }
-        token = strtok_r(NULL, ":", &saveptr);
+        token = csilk_strtok_r(NULL, delim, &saveptr);
     }
 
     free(buf);
@@ -572,11 +580,23 @@ CSILK_MW_THUNK_SHIM(31)
  * @param[in] mw  Dual-parameter middleware handler.
  * @param[in] user_data Config pointer forwarded to @p mw on every request.
  */
-void
-csilk_app_use_mw(csilk_app_t* app, csilk_middleware_t mw, void* user_data)
+/**
+ * @brief Register a dual-parameter middleware with a config pointer (csilk#9c).
+ *
+ * Like csilk_app_use_mw(), but reports failure via the return value instead of
+ * silently dropping the middleware when the thunk slot limit is reached.
+ *
+ * @param app      Application handle.
+ * @param mw       Dual-parameter middleware handler.
+ * @param user_data Config pointer forwarded to @p mw on every request.
+ * @return 0 on success, -1 if arguments are invalid or the thunk slot limit
+ *         (CSILK_MAX_MW_THUNKS) is reached.
+ */
+int
+csilk_app_use_mw_ex(csilk_app_t* app, csilk_middleware_t mw, void* user_data)
 {
     if (!app || !app->server || !mw) {
-        return;
+        return -1;
     }
     csilk_mutex_lock(&app->app_mutex);
     int slot = atomic_load_explicit(&app->mw_thunk_used, memory_order_relaxed);
@@ -585,7 +605,7 @@ csilk_app_use_mw(csilk_app_t* app, csilk_middleware_t mw, void* user_data)
         CSILK_LOG_E("App: dual-parameter middleware shim limit (%d) reached. Dropped: %p",
                     CSILK_MAX_MW_THUNKS,
                     (void*)mw);
-        return;
+        return -1;
     }
     app->mw_thunk_pool[slot].fn = mw;
     app->mw_thunk_pool[slot].user_data = user_data;
@@ -596,11 +616,18 @@ csilk_app_use_mw(csilk_app_t* app, csilk_middleware_t mw, void* user_data)
         atomic_store_explicit(&app->mw_thunk_used, slot, memory_order_release); /* roll back slot */
         csilk_mutex_unlock(&app->app_mutex);
         CSILK_LOG_E("App: failed to register dual-parameter middleware %p", (void*)mw);
-        return;
+        return -1;
     }
     csilk_mutex_unlock(&app->app_mutex);
     CSILK_LOG_I(
         "Registered dual-parameter middleware: %p data=%p slot=%d", (void*)mw, user_data, slot);
+    return 0;
+}
+
+void
+csilk_app_use_mw(csilk_app_t* app, csilk_middleware_t mw, void* user_data)
+{
+    (void)csilk_app_use_mw_ex(app, mw, user_data);
 }
 
 void

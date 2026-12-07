@@ -230,15 +230,15 @@ csilk_wasm_plugin_execute(csilk_wasm_plugin_t* plugin, csilk_ctx_t* ctx, const c
     if (!res) {
         if (strcmp(err_buf, "CSILK_WASM_TRAP_FUEL_EXHAUSTED") == 0) {
             if (ctx) {
-                csilk_set_status(ctx, 500);
-                csilk_set_header(ctx, "X-WASM-Error", "TRAP_FUEL_EXHAUSTED");
+                csilk_ctx_set_status(ctx, 500);
+                csilk_ctx_set_header(ctx, "X-WASM-Error", "TRAP_FUEL_EXHAUSTED");
                 csilk_abort(ctx);
             }
             return CSILK_WASM_ERR_OUT_OF_FUEL;
         }
         if (ctx) {
-            csilk_set_status(ctx, 500);
-            csilk_set_header(
+            csilk_ctx_set_status(ctx, 500);
+            csilk_ctx_set_header(
                 ctx, "X-WASM-Error", err_buf[0] ? err_buf : "CSILK_WASM_TRAP_EXECUTION_ERR");
             csilk_abort(ctx);
         }
@@ -246,7 +246,7 @@ csilk_wasm_plugin_execute(csilk_wasm_plugin_t* plugin, csilk_ctx_t* ctx, const c
     }
     free(res);
     if (ctx) {
-        csilk_set_header(ctx, "X-WASM-Plugin", func_name);
+        csilk_ctx_set_header(ctx, "X-WASM-Plugin", func_name);
     }
     return 0;
 }
@@ -286,9 +286,9 @@ csilk_wasm_plugin_get_fuel(const csilk_wasm_plugin_t* plugin)
 const char*
 csilk_wasm_host_get_header(csilk_ctx_t* ctx, const char* name)
 {
-    const char* val = csilk_get_header(ctx, name);
+    const char* val = csilk_ctx_get_header(ctx, name);
     if (!val) {
-        val = csilk_get_response_header(ctx, name);
+        val = csilk_ctx_get_response_header(ctx, name);
     }
     return val;
 }
@@ -303,7 +303,7 @@ csilk_wasm_host_get_header(csilk_ctx_t* ctx, const char* name)
 int
 csilk_wasm_host_set_header(csilk_ctx_t* ctx, const char* name, const char* value)
 {
-    csilk_set_header(ctx, name, value);
+    csilk_ctx_set_header(ctx, name, value);
     return 0;
 }
 
@@ -321,9 +321,9 @@ csilk_wasm_host_get_param(csilk_ctx_t* ctx, const char* name)
     if (!ctx || !name) {
         return NULL;
     }
-    const char* val = csilk_get_param(ctx, name);
+    const char* val = csilk_ctx_get_param(ctx, name);
     if (!val) {
-        val = csilk_get_query(ctx, name);
+        val = csilk_ctx_get_query(ctx, name);
     }
     return val;
 }
@@ -340,7 +340,7 @@ csilk_wasm_host_set_status(csilk_ctx_t* ctx, int status)
     if (!ctx) {
         return -1;
     }
-    csilk_set_status(ctx, status);
+    csilk_ctx_set_status(ctx, status);
     return 0;
 }
 
@@ -353,7 +353,7 @@ csilk_wasm_host_get_body(csilk_ctx_t* ctx, size_t* out_len)
         }
         return NULL;
     }
-    return csilk_get_body(ctx, out_len);
+    return csilk_ctx_get_body(ctx, out_len);
 }
 
 int
@@ -362,20 +362,20 @@ csilk_wasm_host_set_body(csilk_ctx_t* ctx, const char* data, size_t len)
     if (!ctx || !data) {
         return -1;
     }
-    csilk_set_response_body(ctx, data, len, 0);
+    csilk_ctx_set_response_body(ctx, data, len, 0);
     return 0;
 }
 
 const char*
 csilk_wasm_host_get_method(csilk_ctx_t* ctx)
 {
-    return ctx ? csilk_get_method(ctx) : NULL;
+    return ctx ? csilk_ctx_get_method(ctx) : NULL;
 }
 
 const char*
 csilk_wasm_host_get_path(csilk_ctx_t* ctx)
 {
-    return ctx ? csilk_get_path(ctx) : NULL;
+    return ctx ? csilk_ctx_get_path(ctx) : NULL;
 }
 
 void

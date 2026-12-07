@@ -14,14 +14,7 @@
 #include <string.h>
 #include <time.h>
 
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <dlfcn.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#endif
-
+#include "csilk/core/platform.h"
 #include "csilk/core/sync.h"
 
 typedef csilk_router_t* (*csilk_app_init_t)(void);
@@ -119,13 +112,13 @@ copy_file_to_fd(const char* src, int dst_fd)
 {
     FILE* in = fopen(src, "rb");
     if (!in) {
-        close(dst_fd);
+        csilk_close_fd(dst_fd);
         return -1;
     }
     FILE* out = fdopen(dst_fd, "wb");
     if (!out) {
         fclose(in);
-        close(dst_fd);
+        csilk_close_fd(dst_fd);
         return -1;
     }
     char buf[8192];
@@ -169,7 +162,7 @@ create_temp_lib_copy(const char* src_path, char* out_path, size_t max_len)
         return -1;
     }
     if (copy_file_to_fd(src_path, fd) != 0) {
-        unlink(out_path);
+        csilk_unlink(out_path);
         return -1;
     }
     return 0;
@@ -183,7 +176,7 @@ create_temp_lib_copy(const char* src_path, char* out_path, size_t max_len)
              (unsigned long)time(NULL),
              rand());
     if (copy_file(src_path, out_path) != 0) {
-        unlink(out_path);
+        csilk_unlink(out_path);
         return -1;
     }
     return 0;
@@ -219,57 +212,35 @@ load_and_swap_router(hot_reload_ctx_t* ctx)
         return -1;
     }
 
-    void*            new_handle = NULL;
+    void*            new_handle = csilk_dlopen(tmp_path);
     csilk_app_init_t init_fn = NULL;
 
-#ifdef _WIN32
-    new_handle = LoadLibraryA(tmp_path);
     if (!new_handle) {
-        CSILK_LOG_E("[Hot-Reload] Failed to load library: %s", tmp_path);
-        unlink(tmp_path);
-        csilk_mutex_unlock(&ctx->reload_mutex);
-        return -1;
-    }
-    init_fn = (csilk_app_init_t)GetProcAddress((HMODULE)new_handle, ctx->init_sym);
-    if (!init_fn) {
-        CSILK_LOG_E("[Hot-Reload] Failed to find symbol: %s", ctx->init_sym);
-        FreeLibrary((HMODULE)new_handle);
-        unlink(tmp_path);
-        csilk_mutex_unlock(&ctx->reload_mutex);
-        return -1;
-    }
-#else
-    new_handle = dlopen(tmp_path, RTLD_NOW | RTLD_LOCAL);
-    if (!new_handle) {
-        CSILK_LOG_E("[Hot-Reload] Failed to load library: %s (%s)", tmp_path, dlerror());
-        unlink(tmp_path);
+        const char* err = csilk_dlerror();
+        CSILK_LOG_E(
+            "[Hot-Reload] Failed to load library: %s (%s)", tmp_path, err ? err : "unknown");
+        csilk_unlink(tmp_path);
         csilk_mutex_unlock(&ctx->reload_mutex);
         return -1;
     }
 
-    dlerror(); /* Clear any old error */
-    init_fn = (csilk_app_init_t)dlsym(new_handle, ctx->init_sym);
-    const char* dlsym_error = dlerror();
-    if (dlsym_error || !init_fn) {
+    init_fn = (csilk_app_init_t)(uintptr_t)csilk_dlsym(new_handle, ctx->init_sym);
+    if (!init_fn) {
+        const char* dlsym_error = csilk_dlerror();
         CSILK_LOG_E("[Hot-Reload] Failed to find symbol '%s': %s",
                     ctx->init_sym,
                     dlsym_error ? dlsym_error : "NULL symbol");
-        dlclose(new_handle);
-        unlink(tmp_path);
+        csilk_dlclose(new_handle);
+        csilk_unlink(tmp_path);
         csilk_mutex_unlock(&ctx->reload_mutex);
         return -1;
     }
-#endif
 
     csilk_router_t* new_router = init_fn();
     if (!new_router) {
         CSILK_LOG_E("[Hot-Reload] Initialization function returned NULL router");
-#ifndef _WIN32
-        dlclose(new_handle);
-#else
-        FreeLibrary((HMODULE)new_handle);
-#endif
-        unlink(tmp_path);
+        csilk_dlclose(new_handle);
+        csilk_unlink(tmp_path);
         csilk_mutex_unlock(&ctx->reload_mutex);
         return -1;
     }
@@ -278,12 +249,8 @@ load_and_swap_router(hot_reload_ctx_t* ctx)
     if (!new_tmp_dup) {
         CSILK_LOG_E("[Hot-Reload] OOM allocating temp path copy");
         csilk_router_free(new_router);
-#ifndef _WIN32
-        dlclose(new_handle);
-#else
-        FreeLibrary((HMODULE)new_handle);
-#endif
-        unlink(tmp_path);
+        csilk_dlclose(new_handle);
+        csilk_unlink(tmp_path);
         csilk_mutex_unlock(&ctx->reload_mutex);
         return -1;
     }

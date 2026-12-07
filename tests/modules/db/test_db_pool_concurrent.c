@@ -3,8 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
+#include "../../test_compat.h"
 #include "csilk/csilk.h"
 #include "csilk/drivers/db.h"
 #include "csilk/core/sync.h"
@@ -41,15 +41,30 @@ thread_self_addr(void)
 /* Use a fixed absolute path under /tmp so the test works regardless of the
  * build tree's CWD and does not collide with leftover WAL files from a
  * prior SIGKILL'd run in a different directory. */
-static const char* TEST_DB_PATH = "/tmp/test_csilk_pool_concurrent.db";
+static const char*
+get_test_db_path(void)
+{
+    static char path[CSILK_PATH_MAX] = {0};
+    if (path[0] == '\0') {
+        snprintf(path, sizeof(path), "%s/test_csilk_pool_concurrent.db", csilk_test_tmpdir());
+    }
+    return path;
+}
+
+#define TEST_DB_PATH get_test_db_path()
 
 static void
 cleanup(void)
 {
-    remove(TEST_DB_PATH);
-    remove("/tmp/test_csilk_pool_concurrent.db-journal");
-    remove("/tmp/test_csilk_pool_concurrent.db-wal");
-    remove("/tmp/test_csilk_pool_concurrent.db-shm");
+    const char* db = TEST_DB_PATH;
+    char        aux[CSILK_PATH_MAX + 16];
+    remove(db);
+    snprintf(aux, sizeof(aux), "%s-journal", db);
+    remove(aux);
+    snprintf(aux, sizeof(aux), "%s-wal", db);
+    remove(aux);
+    snprintf(aux, sizeof(aux), "%s-shm", db);
+    remove(aux);
 }
 
 /* ------------------------------------------------------------------
@@ -326,7 +341,7 @@ thread_hl_api_worker(void* arg)
             if (result) {
                 break;
             }
-            usleep(10 * 1000);
+            csilk_sleep_ms(10);
         }
         if (!result) {
             fprintf(stderr,
@@ -403,7 +418,11 @@ slow_with_fn(void* conn, void* user_ctx)
     assert(rc == 0);
 
     atomic_store(&ctx->entered, 1);
+#ifdef _WIN32
+    csilk_sleep_ms((uint32_t)(ctx->sleep_us > 0 ? (ctx->sleep_us + 999) / 1000 : 1));
+#else
     usleep((useconds_t)ctx->sleep_us);
+#endif
     return 0;
 }
 

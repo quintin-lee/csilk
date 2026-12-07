@@ -3,6 +3,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "../test_compat.h"
 #include "internal/internal.h"
 
 static void test_bcrypt_openbsd_vectors(void);

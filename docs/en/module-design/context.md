@@ -245,7 +245,7 @@ graph TB
     end
 
     subgraph lookup["fa:fa-search Lookup 'Content-Type'"]
-        IN["fa:fa-play csilk_get_header(ctx, 'Content-Type')"]
+        IN["fa:fa-play csilk_ctx_get_header(ctx, 'Content-Type')"]
         IN --> HASH["fa:fa-cog djb2_hash('content-type') % 16 → bucket 0"]
         HASH --> SCAN["fa:fa-list strcasecmp walk list"]
         SCAN --> MATCH["fa:fa-check Found: 'application/json'"]
@@ -265,10 +265,10 @@ typedef struct {
 
 | Scope | Zero-Copy Borrowed View | Owned / NUL-Terminated C-String |
 |-------|-------------------------|--------------------------------|
-| **Query Param** | `csilk_get_query_view(c, "key")` | `csilk_get_query(c, "key")` |
-| **Path Param**  | `csilk_get_param_view(c, "id")`  | `csilk_get_param(c, "id")`  |
-| **Header**      | `csilk_get_header_view(c, "Host")` | `csilk_get_header(c, "Host")` |
-| **Body**        | `csilk_get_body_view(c)` | `csilk_get_body(c)` |
+| **Query Param** | `csilk_ctx_get_query_view(c, "key")` | `csilk_ctx_get_query(c, "key")` |
+| **Path Param**  | `csilk_ctx_get_param_view(c, "id")`  | `csilk_ctx_get_param(c, "id")`  |
+| **Header**      | `csilk_ctx_get_header_view(c, "Host")` | `csilk_ctx_get_header(c, "Host")` |
+| **Body**        | `csilk_ctx_get_body_view(c)` | `csilk_ctx_get_body(c)` |
 
 > [!IMPORTANT]
 > `csilk_view_t` directly references raw network receive buffers with zero copying and zero allocations. It is valid only for the duration of the current request handler. If you require a NUL-terminated string or persistent copy, use the standard `csilk_get_*()` functions or duplicate via `csilk_arena_strndup()`.
@@ -291,22 +291,22 @@ typedef enum {
 
 ```c
 // Set response body with explicit ownership
-csilk_set_response_body_ex(c, data, len, CSILK_OWN_HEAP);
+csilk_ctx_set_response_body_ex(c, data, len, CSILK_OWN_HEAP);
 
 // Query response body ownership
-csilk_ownership_t own = csilk_get_response_body_ownership(c);
+csilk_ownership_t own = csilk_ctx_get_response_body_ownership(c);
 ```
 
 ## Custom Storage Destructors (RAII)
 
-For heap-allocated resources stored in `csilk_ctx_t` (such as cJSON objects, database handles, or third-party structures), `csilk_set_ex()` registers an automatic cleanup callback invoked during request cleanup:
+For heap-allocated resources stored in `csilk_ctx_t` (such as cJSON objects, database handles, or third-party structures), `csilk_ctx_set_ex()` registers an automatic cleanup callback invoked during request cleanup:
 
 ```c
 typedef void (*csilk_destructor_t)(void* value);
 
 // Store heap object with automatic destructor
 cJSON* payload = jwt_verify_internal(...);
-csilk_set_ex(c, "jwt_payload", payload, (csilk_destructor_t)csilk_json_free);
+csilk_ctx_set_ex(c, "jwt_payload", payload, (csilk_destructor_t)csilk_json_free);
 ```
 
 
@@ -379,7 +379,7 @@ flowchart TB
 Between requests (keep-alive), `csilk_ctx_cleanup()` efficiently resets state:
 
 1. **Deferred callbacks (LIFO)** — `csilk_ctx_defer_free()` runs all registered cleanup functions.
-2. **Storage destructors** — Run custom `csilk_destructor_t` on `csilk_set_ex()` objects and driver clear.
+2. **Storage destructors** — Run custom `csilk_destructor_t` on `csilk_ctx_set_ex()` objects and driver clear.
 3. **Zero-copy file response** — Close `file_fd` if open, reset `file_offset` and `file_size`.
 4. **Request body** — Free only when managed (`CSILK_OWN_HEAP`, `CSILK_OWN_TRANSFER`, or `body_is_managed`). Size-class cached buffers return to the TLS pool.
 5. **Response body** — Same ownership logic; also resets `status = 0`.

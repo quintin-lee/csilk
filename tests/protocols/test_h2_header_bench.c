@@ -11,6 +11,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "../test_compat.h"
 #include "csilk/csilk.h"
 #include "csilk/core/http/h2.h"
 #include "csilk/test/test.h"

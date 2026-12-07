@@ -4,13 +4,10 @@
  * @copyright MIT License
  */
 
-#include <arpa/inet.h>
-#include <netinet/in.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
+#include "csilk/core/platform.h"
 #include "internal/ctx_internal.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
@@ -221,26 +218,29 @@ csilk_test_ctx_count_response_headers(csilk_ctx_t* c, const char* key, const cha
 int
 csilk_test_pick_localhost_port(void)
 {
-    int s = socket(AF_INET, SOCK_STREAM, 0);
-    if (s < 0) {
+    if (csilk_winsock_init() != 0) {
+        return -1;
+    }
+    csilk_socket_t s = socket(AF_INET, SOCK_STREAM, 0);
+    if (s == CSILK_INVALID_SOCKET) {
         return -1;
     }
     int opt = 1;
-    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, (const char*)&opt, sizeof(opt));
     struct sockaddr_in addr = {0};
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = inet_addr("127.0.0.1");
     addr.sin_port = 0;
     if (bind(s, (struct sockaddr*)&addr, sizeof(addr)) != 0) {
-        close(s);
+        csilk_close_socket(s);
         return -1;
     }
     socklen_t len = sizeof(addr);
     if (getsockname(s, (struct sockaddr*)&addr, &len) != 0) {
-        close(s);
+        csilk_close_socket(s);
         return -1;
     }
     int port = (int)ntohs(addr.sin_port);
-    close(s);
+    csilk_close_socket(s);
     return port;
 }

@@ -47,22 +47,22 @@ void on_server_stop(csilk_server_t* s) {
 }
 
 void on_conn_open(csilk_ctx_t* c) {
-    const char* ip = csilk_get_client_ip(c);
+    const char* ip = csilk_ctx_get_client_ip(c);
     CSILK_LOG_I("New connection from %s", ip);
 }
 
 void on_conn_close(csilk_ctx_t* c) {
-    const char* ip = csilk_get_client_ip(c);
+    const char* ip = csilk_ctx_get_client_ip(c);
     CSILK_LOG_I("Connection closed: %s", ip);
 }
 
 void on_request_begin(csilk_ctx_t* c) {
     CSILK_LOG_I("Request: %s %s",
-        csilk_get_method(c), csilk_get_path(c));
+        csilk_ctx_get_method(c), csilk_ctx_get_path(c));
 }
 
 void on_request_end(csilk_ctx_t* c) {
-    CSILK_LOG_I("Response sent: %d", csilk_get_status(c));
+    CSILK_LOG_I("Response sent: %d", csilk_ctx_get_status(c));
 }
 
 int main() {
@@ -119,7 +119,7 @@ void conn_close_hook(csilk_ctx_t* c) {
 void req_begin_hook(csilk_ctx_t* c) {
     // 在上下文存储中记录开始时间
     uint64_t* start = (uint64_t*)csilk_arena_alloc(
-        csilk_get_arena(c), sizeof(uint64_t));
+        csilk_ctx_get_arena(c), sizeof(uint64_t));
     *start = uv_hrtime();
     csilk_set(c, "req_start", start);
 }
@@ -173,11 +173,11 @@ void on_shutdown(csilk_server_t* s) {
 
 ```c
 void audit_log_hook(csilk_ctx_t* c) {
-    const char* method  = csilk_get_method(c);
-    const char* path    = csilk_get_path(c);
-    const char* ip      = csilk_get_client_ip(c);
-    const char* ua      = csilk_get_header(c, "User-Agent");
-    int status          = csilk_get_status(c);
+    const char* method  = csilk_ctx_get_method(c);
+    const char* path    = csilk_ctx_get_path(c);
+    const char* ip      = csilk_ctx_get_client_ip(c);
+    const char* ua      = csilk_ctx_get_header(c, "User-Agent");
+    int status          = csilk_ctx_get_status(c);
 
     CSILK_LOG_I("[AUDIT] %s %s %d | %s | %s",
         method, path, status, ip, ua ? ua : "-");

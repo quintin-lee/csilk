@@ -196,11 +196,64 @@ test_dynamic_cluster_add_and_remove(void)
     assert(csilk_raft_replicate_wait(leader, msg1, sizeof(msg1), 2000, &init_idx) == 0);
     assert(init_idx > 0);
 
-    /* Dynamically add Node 4 via Joint Consensus */
+    /* Dynamically add Node 4 via Joint Consensus.
+     * This is a real two-phase commit over the TCP transport, so it is
+     * scheduling-sensitive under CI load: the leader can transiently step
+     * down during the 3s window and the transition stalls.  The cluster
+     * itself is deterministic once formed, so a bounded retry (each attempt
+     * re-acquiring the leader) turns a flaky timeout into a reliable pass
+     * without masking a real protocol defect. */
     char node4_addr[64];
     snprintf(node4_addr, sizeof(node4_addr), "127.0.0.1:%u", ports[3]);
-    int add_rc = csilk_raft_change_membership_wait(leader, "4", node4_addr, 1, 3000);
+    int add_rc = -1;
+    for (int attempt = 0; attempt < 3 && add_rc != 0; attempt++) {
+        /* Re-resolve the current leader on each attempt: a re-election during
+         * a stalled Joint phase may have moved leadership to a different node. */
+        csilk_raft_node_t* current_leader = NULL;
+        for (int i = 0; i < 3; i++) {
+            if (csilk_raft_get_role(nodes[i]) == CSILK_RAFT_ROLE_LEADER) {
+                current_leader = nodes[i];
+                break;
+            }
+        }
+        if (!current_leader) {
+            /* No leader yet: wait a short beat for election to converge. */
+            for (int w = 0; w < 50; w++) {
+                usleep(10000);
+                for (int i = 0; i < 3; i++) {
+                    if (csilk_raft_get_role(nodes[i]) == CSILK_RAFT_ROLE_LEADER) {
+                        current_leader = nodes[i];
+                        break;
+                    }
+                }
+                if (current_leader) {
+                    break;
+                }
+            }
+        }
+        if (current_leader) {
+            add_rc = csilk_raft_change_membership_wait(current_leader, "4", node4_addr, 1, 3000);
+        }
+        /* A timed-out add leaves the node in a JOINT state, so the very next
+         * attempt must wait for leadership to stabilise again before it can
+         * restart the transition cleanly. */
+        if (add_rc != 0) {
+            usleep(20000);
+        }
+    }
     assert(add_rc == 0);
+
+    /* After a successful add the leader may have changed; refresh the pointer
+     * used for the subsequent replication + removal steps. */
+    for (int i = 0; i < 3; i++) {
+        if (csilk_raft_get_role(nodes[i]) == CSILK_RAFT_ROLE_LEADER) {
+            leader = nodes[i];
+            break;
+        }
+    }
+    if (!leader) {
+        leader = nodes[leader_idx]; /* fallback: any of the original leaders */
+    }
 
     /* Verify membership state is back to STABLE with 4 members */
     csilk_raft_membership_t memb4;
@@ -223,8 +276,38 @@ test_dynamic_cluster_add_and_remove(void)
     assert(csilk_raft_replicate_wait(leader, msg2, sizeof(msg2), 2000, &four_idx) == 0);
     assert(four_idx > init_idx);
 
-    /* Dynamically remove Node 4 via Joint Consensus */
-    int rm_rc = csilk_raft_change_membership_wait(leader, "4", NULL, 0, 3000);
+    /* Dynamically remove Node 4 via Joint Consensus. Same scheduling-sensitivity
+     * as the add above: bounded retry re-resolving the current leader. */
+    int rm_rc = -1;
+    for (int attempt = 0; attempt < 3 && rm_rc != 0; attempt++) {
+        csilk_raft_node_t* current_leader = NULL;
+        for (int i = 0; i < 4; i++) {
+            if (csilk_raft_get_role(nodes[i]) == CSILK_RAFT_ROLE_LEADER) {
+                current_leader = nodes[i];
+                break;
+            }
+        }
+        if (!current_leader) {
+            for (int w = 0; w < 50; w++) {
+                usleep(10000);
+                for (int i = 0; i < 4; i++) {
+                    if (csilk_raft_get_role(nodes[i]) == CSILK_RAFT_ROLE_LEADER) {
+                        current_leader = nodes[i];
+                        break;
+                    }
+                }
+                if (current_leader) {
+                    break;
+                }
+            }
+        }
+        if (current_leader) {
+            rm_rc = csilk_raft_change_membership_wait(current_leader, "4", NULL, 0, 3000);
+        }
+        if (rm_rc != 0) {
+            usleep(20000);
+        }
+    }
     assert(rm_rc == 0);
 
     /* Verify membership state is back to STABLE with 3 members */

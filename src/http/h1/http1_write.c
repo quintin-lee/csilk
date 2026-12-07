@@ -9,7 +9,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+
+#include "csilk/core/platform.h"
 
 #include "internal/internal.h"
 #include "internal/srv_internal.h"
@@ -21,6 +22,7 @@
 
 /* --- Sendfile completion --- */
 
+#ifndef _WIN32
 static void
 on_sendfile_complete(csilk_io_fs_t* req)
 {
@@ -65,6 +67,102 @@ on_sendfile_complete(csilk_io_fs_t* req)
     _csilk_client_pending_io_dec(client);
     _csilk_client_unref(client);
 }
+#else
+enum { CSILK_WIN32_FILE_CHUNK = 65536 };
+
+typedef struct {
+    csilk_client_t* client;
+    int             fd;
+    size_t          remaining;
+    char            buf[CSILK_WIN32_FILE_CHUNK];
+} win32_file_stream_t;
+
+static void win32_send_next_chunk(win32_file_stream_t* fs);
+
+static void
+win32_finish_file_stream(win32_file_stream_t* fs, int had_err)
+{
+    csilk_client_t* client = fs->client;
+    if (fs->fd >= 0) {
+        csilk_close_fd(fs->fd);
+        fs->fd = -1;
+    }
+    free(fs);
+    if (!client) {
+        return;
+    }
+    if (_csilk_server_get_write_timeout_ms(client->server) > 0) {
+        csilk_io_timer_stop(&client->write_timer);
+    }
+
+    extern void on_idle_timeout(csilk_io_timer_t * handle);
+    extern void on_close(csilk_io_handle_t * handle);
+    extern void _csilk_client_read_start(csilk_client_t * client);
+    extern void _csilk_trigger_hooks(csilk_server_t * s, csilk_ctx_t * c, csilk_hook_type_t type);
+    extern void csilk_ctx_cleanup(csilk_ctx_t * c);
+
+    int keep_alive = !had_err && llhttp_should_keep_alive(_csilk_client_parser(client));
+    client->keep_alive = (int)keep_alive;
+    if (keep_alive) {
+        unsigned int idle_timeout = _csilk_server_get_idle_timeout_ms(client->server);
+        csilk_io_timer_start(&client->timer, on_idle_timeout, idle_timeout, 0);
+        _csilk_client_read_start(client);
+    } else if (!csilk_io_is_closing((csilk_io_handle_t*)&client->handle)) {
+        csilk_io_close((csilk_io_handle_t*)&client->handle, on_close);
+    }
+
+    _csilk_trigger_hooks(client->server, &client->ctx, CSILK_HOOK_REQUEST_END);
+    csilk_ctx_cleanup(&client->ctx);
+    _csilk_client_pending_io_dec(client);
+    _csilk_client_unref(client);
+}
+
+static void
+win32_on_file_chunk_write(csilk_io_write_t* wreq, int status)
+{
+    win32_file_stream_t* fs = (win32_file_stream_t*)wreq->data;
+    free(wreq);
+    if (!fs) {
+        return;
+    }
+    if (status < 0 || !fs->client || _csilk_conn_get_state(fs->client) == CSILK_CONN_CLOSING ||
+        _csilk_conn_get_state(fs->client) == CSILK_CONN_CLOSED) {
+        win32_finish_file_stream(fs, 1);
+        return;
+    }
+    win32_send_next_chunk(fs);
+}
+
+static void
+win32_send_next_chunk(win32_file_stream_t* fs)
+{
+    if (fs->remaining == 0) {
+        win32_finish_file_stream(fs, 0);
+        return;
+    }
+    size_t to_read =
+        fs->remaining > CSILK_WIN32_FILE_CHUNK ? CSILK_WIN32_FILE_CHUNK : fs->remaining;
+    int64_t n = csilk_read_fd(fs->fd, fs->buf, to_read);
+    if (n <= 0) {
+        win32_finish_file_stream(fs, n < 0 ? 1 : 0);
+        return;
+    }
+    csilk_io_write_t* wreq = malloc(sizeof(csilk_io_write_t));
+    if (!wreq) {
+        win32_finish_file_stream(fs, 1);
+        return;
+    }
+    wreq->data = fs;
+    fs->remaining -= (size_t)n;
+    csilk_io_buf_t iov = csilk_io_buf_init(fs->buf, (unsigned int)n);
+    if (csilk_io_write(
+            wreq, (csilk_io_stream_t*)&fs->client->handle, &iov, 1, win32_on_file_chunk_write) !=
+        0) {
+        free(wreq);
+        win32_finish_file_stream(fs, 1);
+    }
+}
+#endif
 
 /* --- Write completion --- */
 
@@ -91,7 +189,34 @@ on_write(csilk_io_write_t* req, int status)
     }
 
     if (client && client->ctx.file_fd >= 0) {
-        int              sendfile_err = 0;
+        int sendfile_err = 0;
+#ifdef _WIN32
+        int    fd = client->ctx.file_fd;
+        size_t offset = client->ctx.file_offset;
+        size_t size = client->ctx.file_size;
+        client->ctx.file_fd = -1;
+
+        win32_file_stream_t* fs = malloc(sizeof(win32_file_stream_t));
+        if (fs && csilk_lseek64(fd, (int64_t)offset, SEEK_SET) >= 0) {
+            fs->client = client;
+            fs->fd = fd;
+            fs->remaining = size;
+            _csilk_client_ref(client);
+            _csilk_client_pending_io_inc(client);
+            if (req == &client->primary_write_req) {
+                client->primary_write_in_flight = 0;
+            } else {
+                free(req);
+            }
+            win32_send_next_chunk(fs);
+            _csilk_client_pending_io_dec(client);
+            _csilk_client_unref(client);
+            return;
+        }
+        free(fs);
+        csilk_close_fd(fd);
+        sendfile_err = 1;
+#else
         csilk_io_os_fd_t sock_fd;
         if (csilk_io_fileno((const csilk_io_handle_t*)&client->handle, &sock_fd) == 0) {
             csilk_io_fs_t* fs_req = malloc(sizeof(csilk_io_fs_t));
@@ -120,7 +245,7 @@ on_write(csilk_io_write_t* req, int status)
                     _csilk_client_pending_io_dec(client);
                     _csilk_client_unref(client);
                     free(fs_req);
-                    close(fd);
+                    csilk_close_fd(fd);
                     client->ctx.file_fd = -1;
                     sendfile_err = 1;
                 } else {
@@ -134,15 +259,16 @@ on_write(csilk_io_write_t* req, int status)
                     return;
                 }
             } else {
-                close(client->ctx.file_fd);
+                csilk_close_fd(client->ctx.file_fd);
                 client->ctx.file_fd = -1;
                 sendfile_err = 1;
             }
         } else {
-            close(client->ctx.file_fd);
+            csilk_close_fd(client->ctx.file_fd);
             client->ctx.file_fd = -1;
             sendfile_err = 1;
         }
+#endif
 
         if (sendfile_err) {
             extern void on_close(csilk_io_handle_t * handle);

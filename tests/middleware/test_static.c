@@ -2,9 +2,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
+#include "../test_compat.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
 #include "internal/internal.h"
@@ -19,7 +18,7 @@ _csilk_send_response(csilk_ctx_t* c)
 static void
 setup_test_file()
 {
-    mkdir("./test_public", 0777);
+    csilk_test_mkdir("./test_public");
     FILE* f = fopen("./test_public/hello.txt", "w");
     if (!f) {
         return;
@@ -194,6 +193,6 @@ main()
     test_static_directory_rejected();
 
     remove("./test_public/hello.txt");
-    rmdir("./test_public");
+    csilk_test_rmdir("./test_public");
     return 0;
 }

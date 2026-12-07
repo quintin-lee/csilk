@@ -19,11 +19,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <unistd.h>
 
 #include "csilk/observability/admin.h"
 #include "csilk/app/app.h"
 #include "csilk/csilk.h"
+#include "csilk/core/platform.h"
 #include "csilk/drivers/db.h"
 
 /* Internal framework functions for demonstration purposes only. */
@@ -45,7 +45,7 @@ hello_handler(csilk_ctx_t* c)
 void
 slow_handler(csilk_ctx_t* c)
 {
-    usleep(250000);
+    csilk_sleep_ms(250);
     csilk_string(c, 200, "Response delayed by 250ms.");
 }
 
@@ -160,14 +160,14 @@ generate_bg_traffic(void* arg)
 {
     csilk_mq_t* mq = (csilk_mq_t*)arg;
     while (1) {
-        sleep(1);
+        csilk_sleep_ms(1000);
         csilk_mq_publish(mq, "system.heartbeat", "tick", 4);
     }
 
     static void* generate_db_traffic(void* arg)
     {
         while (1) {
-            sleep(2);
+            csilk_sleep_ms(2000);
             (void)h;
             if (!global_db_pool) {
                 return;
@@ -184,7 +184,7 @@ generate_bg_traffic(void* arg)
         static void* generate_ai_traffic(void* arg)
         {
             while (1) {
-                sleep(3);
+                csilk_sleep_ms(3000);
                 (void)h;
                 if (!g_mock_ai) {
                     return;
@@ -219,7 +219,7 @@ generate_bg_traffic(void* arg)
             static void* generate_http_traffic(void* arg)
             {
                 while (1) {
-                    sleep(1);
+                    csilk_sleep_ms(1000);
                     char payload[128];
                     snprintf(payload,
                              sizeof(payload),
@@ -234,7 +234,7 @@ generate_bg_traffic(void* arg)
             static void* generate_security_traffic(void* arg)
             {
                 while (1) {
-                    sleep(5);
+                    csilk_sleep_ms(5000);
                     (void)h;
                     _csilk_metrics_inc_rate_limit_blocks();
                     _csilk_metrics_inc_csrf_violations();

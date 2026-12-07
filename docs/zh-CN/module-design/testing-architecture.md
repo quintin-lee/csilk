@@ -506,7 +506,7 @@ steps:
 // ✅ 好的测试
 TEST_CASE(test_empty_body_returns_null) {
     csilk_ctx_t* ctx = create_test_context();
-    const char* body = csilk_get_body(ctx, NULL);
+    const char* body = csilk_ctx_get_body(ctx, NULL);
     CHECK(body == NULL);
     csilk_ctx_free(ctx);
 }

@@ -11,17 +11,14 @@
  *   5. Optional `--emit-json <path>` output for automated cross-backend diffing.
  */
 
-#include <arpa/inet.h>
 #include <assert.h>
 #include <errno.h>
-#include <netinet/in.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
+#include "../test_compat.h"
 #include "internal/internal.h"
 #include "csilk/core/server/hot_reload.h"
 #include "csilk/core/sync.h"
@@ -57,10 +54,9 @@ static eq_report_t g_rep = {0};
 static int
 reserve_ephemeral_port(void)
 {
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
-    assert(fd >= 0);
-    int opt = 1;
-    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    csilk_socket_t fd = socket(AF_INET, SOCK_STREAM, 0);
+    assert(fd != CSILK_INVALID_SOCKET);
+    csilk_test_set_sock_reuseaddr(fd);
     struct sockaddr_in addr = {0};
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
@@ -69,20 +65,18 @@ reserve_ephemeral_port(void)
     socklen_t len = sizeof(addr);
     assert(getsockname(fd, (struct sockaddr*)&addr, &len) == 0);
     int port = ntohs(addr.sin_port);
-    close(fd);
+    csilk_close_socket(fd);
     return port;
 }
 
-static int
+static csilk_socket_t
 tcp_connect_loopback(int port)
 {
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
-    if (fd < 0) {
-        return -1;
+    csilk_socket_t fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd == CSILK_INVALID_SOCKET) {
+        return CSILK_INVALID_SOCKET;
     }
-    struct timeval tv = {.tv_sec = 5, .tv_usec = 0};
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+    csilk_test_set_sock_timeout_ms(fd, 5000);
     struct sockaddr_in addr = {0};
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
@@ -93,27 +87,35 @@ tcp_connect_loopback(int port)
     } while (rc != 0 && errno == EINTR);
     if (rc != 0) {
         int saved_errno = errno;
-        close(fd);
+        csilk_close_socket(fd);
         errno = saved_errno;
-        return -1;
+        return CSILK_INVALID_SOCKET;
     }
     return fd;
 }
 
-static int
+static csilk_socket_t
 tcp_connect_loopback_retry(int port, int max_attempts)
 {
     int last_errno = 0;
     for (int attempt = 0; attempt < max_attempts; attempt++) {
-        int fd = tcp_connect_loopback(port);
-        if (fd >= 0) {
+        csilk_socket_t fd = tcp_connect_loopback(port);
+        if (fd != CSILK_INVALID_SOCKET) {
             return fd;
         }
+#ifdef _WIN32
+        last_errno = WSAGetLastError();
+        if (last_errno != WSAECONNREFUSED && last_errno != WSAEWOULDBLOCK &&
+            last_errno != WSAEINTR && last_errno != WSAEADDRNOTAVAIL) {
+            break;
+        }
+#else
         last_errno = errno;
         if (last_errno != ECONNREFUSED && last_errno != EAGAIN && last_errno != EINTR &&
             last_errno != EADDRNOTAVAIL) {
             break;
         }
+#endif
         csilk_io_sleep(10);
     }
     fprintf(stderr,
@@ -122,15 +124,15 @@ tcp_connect_loopback_retry(int port, int max_attempts)
             max_attempts,
             strerror(last_errno),
             last_errno);
-    return -1;
+    return CSILK_INVALID_SOCKET;
 }
 
 static int
-send_all(int fd, const char* data, size_t len)
+send_all(csilk_socket_t fd, const char* data, size_t len)
 {
     size_t sent = 0;
     while (sent < len) {
-        ssize_t n = send(fd, data + sent, len - sent, 0);
+        ptrdiff_t n = csilk_test_send(fd, data + sent, len - sent, 0);
         if (n < 0) {
             if (errno == EINTR) {
                 continue;
@@ -146,7 +148,7 @@ send_all(int fd, const char* data, size_t len)
 }
 
 static int
-read_http_response(int fd, int* out_status, char* out_body, size_t body_cap)
+read_http_response(csilk_socket_t fd, int* out_status, char* out_body, size_t body_cap)
 {
     char   buf[8192];
     size_t used = 0;
@@ -156,7 +158,7 @@ read_http_response(int fd, int* out_status, char* out_body, size_t body_cap)
     char*  hdr_end = NULL;
 
     while (used < sizeof(buf) - 1) {
-        ssize_t n = recv(fd, buf + used, sizeof(buf) - 1 - used, 0);
+        ptrdiff_t n = csilk_test_recv(fd, buf + used, sizeof(buf) - 1 - used, 0);
         if (n < 0) {
             if (errno == EINTR) {
                 continue;
@@ -455,20 +457,20 @@ tcp_client_thread_fn(void* arg)
 {
     int port = *(int*)arg;
     csilk_io_sleep(10);
-    int fd = tcp_connect_loopback_retry(port, 20);
-    assert(fd >= 0);
+    csilk_socket_t fd = tcp_connect_loopback_retry(port, 20);
+    assert(fd != CSILK_INVALID_SOCKET);
     assert(send_all(fd, "hello-io", 8) == 0);
-    char    reply[64] = {0};
-    ssize_t total = 0;
+    char      reply[64] = {0};
+    ptrdiff_t total = 0;
     while (total < 13) {
-        ssize_t n = recv(fd, reply + total, sizeof(reply) - 1 - (size_t)total, 0);
+        ptrdiff_t n = csilk_test_recv(fd, reply + total, sizeof(reply) - 1 - (size_t)total, 0);
         assert(n > 0);
         total += n;
     }
     reply[total] = '\0';
     assert(strcmp(reply, "ECHO:hello-io") == 0);
-    shutdown(fd, SHUT_WR);
-    close(fd);
+    shutdown(fd, CSILK_SHUT_WR);
+    csilk_close_socket(fd);
 }
 
 static void
@@ -607,20 +609,20 @@ test_http_server_equivalence(void)
     assert(csilk_thread_create(&srv_th, http_server_thread_fn, &sctx) == 0);
 
     /* Wait for listener readiness */
-    int probe = -1;
+    csilk_socket_t probe = CSILK_INVALID_SOCKET;
     for (int i = 0; i < 100; i++) {
         probe = tcp_connect_loopback(port);
-        if (probe >= 0) {
-            close(probe);
+        if (probe != CSILK_INVALID_SOCKET) {
+            csilk_close_socket(probe);
             break;
         }
         csilk_io_sleep(10);
     }
-    assert(probe >= 0);
+    assert(probe != CSILK_INVALID_SOCKET);
 
     /* 1. GET JSON (keep-alive 4x reuse) */
-    int fd = tcp_connect_loopback_retry(port, 20);
-    assert(fd >= 0);
+    csilk_socket_t fd = tcp_connect_loopback_retry(port, 20);
+    assert(fd != CSILK_INVALID_SOCKET);
     const char* req_get =
         "GET /eq/json HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n";
     for (int i = 0; i < 4; i++) {
@@ -644,11 +646,11 @@ test_http_server_equivalence(void)
            0);
     assert(g_rep.http_post_status == 201);
     assert(strcmp(g_rep.http_post_body, "payload=equiv-123") == 0);
-    close(fd);
+    csilk_close_socket(fd);
 
     /* 3. Streaming chunked response */
     fd = tcp_connect_loopback_retry(port, 20);
-    assert(fd >= 0);
+    assert(fd != CSILK_INVALID_SOCKET);
     const char* req_stream =
         "GET /eq/stream HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
     int stream_status = 0;
@@ -657,11 +659,11 @@ test_http_server_equivalence(void)
                fd, &stream_status, g_rep.http_stream_body, sizeof(g_rep.http_stream_body)) == 0);
     assert(stream_status == 200);
     assert(strcmp(g_rep.http_stream_body, "part1-part2") == 0);
-    close(fd);
+    csilk_close_socket(fd);
 
     /* 4. Cross-worker csilk_dispatch() */
     fd = tcp_connect_loopback_retry(port, 20);
-    assert(fd >= 0);
+    assert(fd != CSILK_INVALID_SOCKET);
     const char* req_disp =
         "GET /eq/dispatch HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
     assert(send_all(fd, req_disp, strlen(req_disp)) == 0);
@@ -671,18 +673,18 @@ test_http_server_equivalence(void)
                               sizeof(g_rep.http_dispatch_body)) == 0);
     assert(g_rep.http_dispatch_status == 200);
     assert(strcmp(g_rep.http_dispatch_body, "dispatched-ok") == 0);
-    close(fd);
+    csilk_close_socket(fd);
 
     /* 5. 404 Not Found */
     fd = tcp_connect_loopback_retry(port, 20);
-    assert(fd >= 0);
+    assert(fd != CSILK_INVALID_SOCKET);
     const char* req_404 =
         "GET /eq/missing HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
     char body404[64] = {0};
     assert(send_all(fd, req_404, strlen(req_404)) == 0);
     assert(read_http_response(fd, &g_rep.http_404_status, body404, sizeof(body404)) == 0);
     assert(g_rep.http_404_status == 404);
-    close(fd);
+    csilk_close_socket(fd);
 
     csilk_server_stop(srv);
     assert(csilk_thread_join(&srv_th) == 0);
@@ -693,6 +695,7 @@ test_http_server_equivalence(void)
 int
 main(int argc, char** argv)
 {
+    assert(csilk_winsock_init() == 0);
     const char* emit_json = NULL;
     for (int i = 1; i + 1 < argc; i++) {
         if (strcmp(argv[i], "--emit-json") == 0) {

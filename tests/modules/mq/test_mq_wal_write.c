@@ -1,10 +1,10 @@
 #include <assert.h>
-#include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+
+#include "../../test_compat.h"
 
 #include "csilk/csilk.h"
 
@@ -13,7 +13,7 @@ test_mq_wal_write()
 {
     printf("Testing MQ WAL Write...\n");
     const char* wal_path = "test_publish.wal";
-    unlink(wal_path);
+    csilk_unlink(wal_path);
 
     csilk_router_t* router = csilk_router_new();
     csilk_server_t* server = csilk_server_new(router);
@@ -33,23 +33,23 @@ test_mq_wal_write()
     extern int _mq_wal_flush(void);
     assert(_mq_wal_flush() == 0);
 
-    int fd = open(wal_path, O_RDONLY);
+    int fd = csilk_open_fd(wal_path, O_RDONLY | CSILK_O_BINARY, 0);
     assert(fd >= 0);
 
     uint32_t tlen = 0, plen = 0, checksum = 0;
-    assert(read(fd, &tlen, 4) == 4);
+    assert(csilk_read_fd(fd, &tlen, 4) == 4);
     assert(tlen == (uint32_t)strlen(topic));
 
     char* tbuf = malloc(tlen + 1);
-    assert(read(fd, tbuf, tlen) == (ssize_t)tlen);
+    assert((size_t)csilk_read_fd(fd, tbuf, tlen) == tlen);
     tbuf[tlen] = '\0';
     assert(strcmp(tbuf, topic) == 0);
 
-    assert(read(fd, &plen, 4) == 4);
+    assert(csilk_read_fd(fd, &plen, 4) == 4);
     assert(plen == (uint32_t)payload_len);
 
     char* pbuf = malloc(plen + 1);
-    assert(read(fd, pbuf, plen) == (ssize_t)plen);
+    assert((size_t)csilk_read_fd(fd, pbuf, plen) == plen);
     pbuf[plen] = '\0';
     assert(strcmp(pbuf, payload) == 0);
 
@@ -61,13 +61,13 @@ test_mq_wal_write()
     uint32_t expected_checksum = mq_wal_checksum(topic, tlen, payload, plen);
     assert(checksum == expected_checksum);
 
-    close(fd);
+    csilk_close_fd(fd);
     free(tbuf);
     free(pbuf);
 
     csilk_server_free(server);
     csilk_router_free(router);
-    unlink(wal_path);
+    csilk_unlink(wal_path);
     printf("test_mq_wal_write: PASS\n");
 }
 

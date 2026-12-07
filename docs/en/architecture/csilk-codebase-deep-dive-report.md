@@ -58,7 +58,7 @@ graph LR
         subgraph Sub_Arena ["1. Memory Model"]
             ArenaTier["Tiered Chunks (4K / 16K / 64K)"]
             TLSFreeList["Thread-Local Free List (Max 16 chunks)"]
-            RAIIChain["csilk_set_ex Destructor Chain"]
+            RAIIChain["csilk_ctx_set_ex Destructor Chain"]
         end
         subgraph Sub_SysIO ["2. Dual-Backend I/O & Scheduling"]
             SysIOHeader["include/csilk/core/sys_io.h Interface"]
@@ -89,7 +89,7 @@ graph LR
 ### 2.2 Context Lifecycle & Async Lease Protection
 - **Source Files**: `src/http/ctx/context.c`, `src/internal/ctx_internal.h`, `include/csilk/core/ctx/context.h`
 - **Opaque Handle Model**: Public headers expose `csilk_ctx_t*` while `struct csilk_ctx_s` remains in `ctx_internal.h`.
-- **RAII Storage (`csilk_set_ex`)**: Destructor functions automatically execute in reverse order upon request completion.
+- **RAII Storage (`csilk_ctx_set_ex`)**: Destructor functions automatically execute in reverse order upon request completion.
 - **Async Lease (`csilk_ctx_lease_acquire`/`release`)**: Protects contexts passed to background AI, MQ, or DB workers from premature reclamation if the client disconnects.
 
 ---

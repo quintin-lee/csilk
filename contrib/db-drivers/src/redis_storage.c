@@ -68,7 +68,7 @@ _redis_op_get_fn(void* raw_conn, void* user_ctx)
     size_t      lens[] = {3, strlen(op->key)};
     redisReply* reply = redisCommandArgv(conn->c, 2, argv, lens);
     if (reply) {
-        csilk_arena_t* arena = csilk_get_arena(op->c);
+        csilk_arena_t* arena = csilk_ctx_get_arena(op->c);
         if (reply->type == REDIS_REPLY_STRING && reply->str && arena) {
             op->out_ptr = csilk_arena_strdup(arena, reply->str);
         }

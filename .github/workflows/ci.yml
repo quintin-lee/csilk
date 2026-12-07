@@ -155,6 +155,163 @@ jobs:
         ASAN_OPTIONS: detect_leaks=${{ runner.os == 'Linux' && '1' || '0' }}:symbolize=1:abort_on_error=1
         LSAN_OPTIONS: suppressions=${{ github.workspace }}/cmake/.lsan-suppressions
 
+  windows-ucrt64:
+    name: Windows (MSYS2 UCRT64, ${{ matrix.build_type }})
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    strategy:
+      matrix:
+        build_type: [Release]
+      fail-fast: false
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Set up MSYS2 UCRT64
+      uses: msys2/setup-msys2@v2
+      with:
+        msystem: UCRT64
+        update: true
+        install: >-
+          mingw-w64-ucrt-x86_64-clang
+          mingw-w64-ucrt-x86_64-cmake
+          mingw-w64-ucrt-x86_64-ninja
+          mingw-w64-ucrt-x86_64-pkgconf
+          mingw-w64-ucrt-x86_64-libuv
+          mingw-w64-ucrt-x86_64-openssl
+          mingw-w64-ucrt-x86_64-zlib
+          mingw-w64-ucrt-x86_64-libyaml
+          mingw-w64-ucrt-x86_64-sqlite3
+          mingw-w64-ucrt-x86_64-postgresql
+          mingw-w64-ucrt-x86_64-nghttp2
+          mingw-w64-ucrt-x86_64-ccache
+          mingw-w64-ucrt-x86_64-python
+          mingw-w64-ucrt-x86_64-curl
+
+    - name: Configure & Build Core-Only
+      run: |
+        cmake -B build_core -S . -G Ninja \
+          -DCMAKE_C_COMPILER=clang \
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
+          -DCSILK_BUILD_SHARED=ON
+        cmake --build build_core -j$(nproc)
+
+    - name: Run Core-Only unit tests (ctest)
+      run: |
+        PATH="$PWD/build_core:$PATH" \
+        ctest --test-dir build_core -E 'test_integration|test_cmake_package_target_split' --timeout 60 -j4 --output-on-failure
+
+    - name: Configure & Build Stable (T1 + all 5 T2)
+      run: |
+        cmake -B build_full -S . -G Ninja \
+          -DCMAKE_C_COMPILER=clang \
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
+          -DCSILK_BUILD_STABLE=ON \
+          -DCSILK_BUILD_SHARED=ON
+        cmake --build build_full -j$(nproc)
+
+    - name: Run Stable unit & integration tests (ctest)
+      run: |
+        PATH="$PWD/build_full:$PATH" \
+        ctest --test-dir build_full -E 'test_integration|test_cmake_package_target_split' --timeout 60 -j4 --output-on-failure
+        PATH="$PWD/build_full:$PATH" \
+        ctest --test-dir build_full -R '^test_integration' --timeout 60 --output-on-failure
+
+    - name: Verify Python bindings & run Python test suite
+      run: |
+        export LIBCSILK_PATH="$(cygpath -w "$PWD/build_full/libcsilk.dll")"
+        export LIBCSILK_TEST_SUPPORT_PATH="$(cygpath -w "$PWD/build_full")"
+        export CSILK_ABI_PROBE_BIN="$(cygpath -w "$PWD/build_full/test_python_abi.exe")"
+        export CSILK_REQUIRE_ABI_PROBE=1
+        python3 -c "from csilk.lib import get_bindings; b = get_bindings(); print('Loaded:', b)"
+        python3 python/tests/test_csilk.py
+        python3 python/tests/test_abi_layout.py
+        python3 python/tests/test_middleware_bindings.py
+        python3 python/tests/test_test_context_compat.py
+        python3 python/tests/test_asyncio_support.py
+      env:
+        PYTHONPATH: python
+
+  windows-clang-cl:
+    name: Windows (clang-cl + vcpkg, MSVC ABI)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+    - uses: actions/checkout@v5
+
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.12'
+
+    - name: Set up MSVC environment
+      uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: x64
+
+    - name: Cache vcpkg packages
+      uses: actions/cache@v5
+      with:
+        path: |
+          ${{ env.VCPKG_INSTALLATION_ROOT }}/installed
+          C:/Users/runneradmin/AppData/Local/vcpkg/archives
+        key: win-clangcl-vcpkg-${{ hashFiles('CMakeLists.txt', 'cmake/*.cmake') }}
+        restore-keys: |
+          win-clangcl-vcpkg-
+
+    - name: Install dependencies (vcpkg x64-windows)
+      run: |
+        & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install `
+          libuv openssl zlib libyaml sqlite3 nghttp2 curl --triplet x64-windows
+
+    - name: Configure & Build Core-Only (clang-cl)
+      run: |
+        cmake -B build_core -S . -G Ninja `
+          -DCMAKE_C_COMPILER=clang-cl `
+          -DCMAKE_BUILD_TYPE=Release `
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+          -DCSILK_BUILD_SHARED=ON
+        cmake --build build_core -j
+
+    - name: Run Core-Only unit tests (clang-cl ctest)
+      run: |
+        $env:PATH = "$PWD\build_core;$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin;$env:PATH"
+        ctest --test-dir build_core -E 'test_integration|test_cmake_package_target_split' --timeout 60 -j4 --output-on-failure
+
+    - name: Configure & Build Stable (clang-cl, T1 + all 5 T2)
+      run: |
+        cmake -B build_full -S . -G Ninja `
+          -DCMAKE_C_COMPILER=clang-cl `
+          -DCMAKE_BUILD_TYPE=Release `
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+          -DCSILK_BUILD_STABLE=ON `
+          -DCSILK_BUILD_SHARED=ON
+        cmake --build build_full -j
+
+    - name: Run Stable unit & integration tests (clang-cl ctest)
+      run: |
+        $env:PATH = "$PWD\build_full;$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin;$env:PATH"
+        ctest --test-dir build_full -E 'test_integration|test_cmake_package_target_split' --timeout 60 -j4 --output-on-failure
+        ctest --test-dir build_full -R '^test_integration' --timeout 60 --output-on-failure
+
+    - name: Verify Python bindings & run Python test suite (MSVC ABI)
+      run: |
+        $env:LIBCSILK_PATH = (Resolve-Path "build_full/csilk.dll").Path
+        $env:LIBCSILK_TEST_SUPPORT_PATH = (Resolve-Path "build_full").Path
+        $env:CSILK_DLL_DIRS = "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin"
+        $env:CSILK_ABI_PROBE_BIN = (Resolve-Path "build_full/test_python_abi.exe").Path
+        $env:CSILK_REQUIRE_ABI_PROBE = "1"
+        $env:PYTHONPATH = "python"
+        python -c "from csilk.lib import get_bindings; b = get_bindings(); print('Loaded:', b)"
+        python python/tests/test_csilk.py
+        python python/tests/test_abi_layout.py
+        python python/tests/test_middleware_bindings.py
+        python python/tests/test_test_context_compat.py
+        python python/tests/test_asyncio_support.py
+
   lint:
     name: Lint & Static Analysis
     runs-on: ubuntu-24.04

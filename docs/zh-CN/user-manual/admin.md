@@ -204,7 +204,7 @@ csilk_admin_serve_secure(app, "/admin",
 
 ```c
 void custom_admin_auth(csilk_ctx_t* c) {
-    const char* api_key = csilk_get_header(c, "X-Admin-Key");
+    const char* api_key = csilk_ctx_get_header(c, "X-Admin-Key");
     if (!api_key || strcmp(api_key, getenv("ADMIN_API_KEY")) != 0) {
         csilk_json_error(c, 401, "Unauthorized");
         return;

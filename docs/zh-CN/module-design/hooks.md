@@ -39,7 +39,7 @@ graph TB
 
 ```c
 void on_connect(csilk_ctx_t* c) {
-    CSILK_LOG_I("新连接来自 IP: %s", csilk_get_client_ip(c));
+    CSILK_LOG_I("新连接来自 IP: %s", csilk_ctx_get_client_ip(c));
 }
 
 void on_disconnect(csilk_ctx_t* c) {
@@ -58,8 +58,8 @@ int main() {
 
 ```c
 void on_req_end(csilk_ctx_t* c) {
-    const char* req_id = csilk_get_request_id(c);
-    int status = csilk_get_status(c);
+    const char* req_id = csilk_ctx_get_request_id(c);
+    int status = csilk_ctx_get_status(c);
     CSILK_LOG_I("请求 %s 以状态 %d 完成", req_id, status);
 }
 

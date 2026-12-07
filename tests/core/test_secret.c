@@ -3,7 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+
+#include "../test_compat.h"
 
 #include "csilk/core/secret.h"
 
@@ -47,28 +48,28 @@ static void
 test_env_and_file_provider(void)
 {
     /* Environment lookup */
-    setenv("CSILK_DB_PASS", "db-pass-secure", 1);
+    csilk_test_setenv("CSILK_DB_PASS", "db-pass-secure");
     char        buf[128];
     const char* val = csilk_secret_get("DB_PASS", buf, sizeof(buf));
     assert(val != NULL);
     assert(strcmp(val, "db-pass-secure") == 0);
-    unsetenv("CSILK_DB_PASS");
+    csilk_test_unsetenv("CSILK_DB_PASS");
 
     /* File lookup */
-    char tmp_file[] = "/tmp/csilk_sec_XXXXXX";
-    int  fd = mkstemp(tmp_file);
+    char tmp_file[CSILK_PATH_MAX];
+    int  fd = csilk_test_mkstemp(tmp_file, sizeof(tmp_file), "csilk_sec");
     assert(fd >= 0);
     const char* file_content = "secret-from-disk\r\n";
-    assert(write(fd, file_content, strlen(file_content)) == (ssize_t)strlen(file_content));
-    close(fd);
+    assert((size_t)csilk_write_fd(fd, file_content, strlen(file_content)) == strlen(file_content));
+    csilk_close_fd(fd);
 
-    setenv("CSILK_DISK_KEY_FILE", tmp_file, 1);
+    csilk_test_setenv("CSILK_DISK_KEY_FILE", tmp_file);
     val = csilk_secret_get("DISK_KEY", buf, sizeof(buf));
     assert(val != NULL);
     assert(strcmp(val, "secret-from-disk") == 0);
 
-    unsetenv("CSILK_DISK_KEY_FILE");
-    unlink(tmp_file);
+    csilk_test_unsetenv("CSILK_DISK_KEY_FILE");
+    csilk_unlink(tmp_file);
 }
 
 static void
@@ -127,7 +128,7 @@ test_external_manager_cached(void)
 static void
 test_safety_circuit_breaker(void)
 {
-    setenv("CSILK_DANGEROUS_SECRET", "please-change-me-later", 1);
+    csilk_test_setenv("CSILK_DANGEROUS_SECRET", "please-change-me-later");
 
     /* In production mode, forbidden pattern must trip circuit breaker */
     csilk_secret_set_test_mode(false);
@@ -149,7 +150,7 @@ test_safety_circuit_breaker(void)
     assert(val != NULL);
     assert(strcmp(val, "please-change-me-later") == 0);
 
-    unsetenv("CSILK_DANGEROUS_SECRET");
+    csilk_test_unsetenv("CSILK_DANGEROUS_SECRET");
 }
 
 static void

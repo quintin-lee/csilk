@@ -132,19 +132,19 @@ reserve_free_tcp_port(void)
 static void
 h3_hello_handler(csilk_ctx_t* c)
 {
-    csilk_set_header(c, "X-H3-Server", "csilk");
+    csilk_ctx_set_header(c, "X-H3-Server", "csilk");
     csilk_string(c, 200, "hello-http3");
 }
 
 static void
 h3_echo_handler(csilk_ctx_t* c)
 {
-    const char* tag = csilk_get_header(c, "x-req-tag");
+    const char* tag = csilk_ctx_get_header(c, "x-req-tag");
     if (tag) {
-        csilk_set_header(c, "X-Echo-Tag", tag);
+        csilk_ctx_set_header(c, "X-Echo-Tag", tag);
     }
     size_t      blen = 0;
-    const char* body = csilk_get_body(c, &blen);
+    const char* body = csilk_ctx_get_body(c, &blen);
     char        buf[256] = {0};
     if (body && blen > 0) {
         size_t n = blen < sizeof(buf) - 1 ? blen : sizeof(buf) - 1;
@@ -157,7 +157,7 @@ h3_echo_handler(csilk_ctx_t* c)
 static void
 h3_stream_handler(csilk_ctx_t* c)
 {
-    csilk_set_status(c, 200);
+    csilk_ctx_set_status(c, 200);
     csilk_response_write(c, (const uint8_t*)"chunk-a:", 8);
     csilk_response_write(c, (const uint8_t*)"chunk-b", 7);
     csilk_response_end(c);

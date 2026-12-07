@@ -1,13 +1,10 @@
-#include <arpa/inet.h>
 #include <assert.h>
-#include <netinet/in.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
+#include "../test_compat.h"
 #include "internal/internal.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
@@ -67,8 +64,8 @@ run_server(void* arg)
 static int
 do_request(const char* req, char* buf, size_t bufsize)
 {
-    int sock = socket(AF_INET, SOCK_STREAM, 0);
-    if (sock < 0) {
+    csilk_socket_t sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (sock == CSILK_INVALID_SOCKET) {
         return -1;
     }
     struct sockaddr_in addr;
@@ -76,29 +73,34 @@ do_request(const char* req, char* buf, size_t bufsize)
     addr.sin_addr.s_addr = inet_addr("127.0.0.1");
     addr.sin_port = htons(g_port);
     if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
-        close(sock);
+        csilk_close_socket(sock);
         return -1;
     }
-    send(sock, req, strlen(req), 0);
+    csilk_test_send(sock, req, strlen(req), 0);
     fd_set         fds;
     struct timeval tv = {5, 0};
     FD_ZERO(&fds);
     FD_SET(sock, &fds);
+#ifdef _WIN32
+    int ret = select(0, &fds, nullptr, nullptr, &tv);
+#else
     int ret = select(sock + 1, &fds, nullptr, nullptr, &tv);
+#endif
     int n = 0;
     if (ret > 0) {
-        n = recv(sock, buf, bufsize - 1, 0);
+        n = (int)csilk_test_recv(sock, buf, bufsize - 1, 0);
     }
     if (n > 0) {
         buf[n] = '\0';
     }
-    close(sock);
+    csilk_close_socket(sock);
     return n;
 }
 
 int
 main()
 {
+    assert(csilk_winsock_init() == 0);
     g_port = csilk_test_pick_localhost_port();
     if (g_port < 0) {
         fprintf(stderr, "Error: failed to allocate a free loopback port\n");
@@ -142,7 +144,7 @@ main()
 
     int retries = 0;
     while (!server_ready && retries < 20) {
-        usleep(100000);
+        csilk_sleep_ms(100);
         retries++;
     }
     if (!server_ready) {
@@ -151,7 +153,7 @@ main()
         remove(TEST_YAML);
         return 1;
     }
-    usleep(50000);
+    csilk_sleep_ms(50);
 
     char buf[8192] = {0};
     int  n = do_request(

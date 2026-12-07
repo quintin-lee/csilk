@@ -42,7 +42,7 @@ handler_require_forbidden(csilk_ctx_t* c)
     csilk_perm_require(c, "deny", nullptr);
     assert(driver_eval_called == 1);
     assert(csilk_is_aborted(c) == 1);
-    assert(csilk_get_status(c) == CSILK_STATUS_FORBIDDEN);
+    assert(csilk_ctx_get_status(c) == CSILK_STATUS_FORBIDDEN);
 }
 
 static void

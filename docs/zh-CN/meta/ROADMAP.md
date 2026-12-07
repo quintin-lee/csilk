@@ -1,6 +1,6 @@
-# csilk 演进路线图 (v1.5.0 / SOVERSION 4)
+# csilk 演进路线图 (v1.6.0 / SOVERSION 4)
 
-> **当前版本**: `1.5.0` | **SOVERSION**: `4` | **状态**: 主仓保留 Web Core + 3 个可选模块；10 个领域扩展已外移至 `contrib/` 独立子项目
+> **当前版本**: `1.6.0` | **SOVERSION**: `4` | **状态**: 主仓保留 Web Core + 5 个可选模块（`db`/`mq`/`observability`/`middleware`/`openapi`）；领域扩展已外移至 `contrib/` 独立子项目
 >
 > [English](../../en/meta/ROADMAP.md) | [中文](ROADMAP.md)
 
@@ -15,10 +15,10 @@
 | 项目 | 取值 |
 |---|---|
 | 语言 / 标准 | C23（GCC 13+ / Clang 19+） |
-| 构建布局 | 4 层 Web Core（`base`、`runtime`、`http`、`app`）+ 3 个主仓可选模块（另有 10 个独立包位于 `contrib/`） |
+| 构建布局 | 4 层 Web Core（`base`、`runtime`、`http`、`app`）+ 5 个主仓可选模块（另有 `contrib/` 独立子项目） |
 | 模块单源清单 | `cmake/modules.manifest`（由 `cmake/manifest.cmake` 解析） |
 | 默认构建 | `CSILK_BUILD_STABLE=OFF` — 仅 T1 Web Core，对 `sqlite3` / `libcurl` 零依赖 |
-| Stable 分级 | `CSILK_BUILD_STABLE=ON` 启用全部 3 个 T2 `supported` 模块（`db`、`mq`、`observability`）（`CSILK_BUILD_FULL` 别名已在 SOVERSION 4 收敛期移除） |
+| Stable 分级 | `CSILK_BUILD_STABLE=ON` 启用全部 5 个 T2 `supported` 模块（`db`、`mq`、`observability`、`middleware`、`openapi`）（`CSILK_BUILD_FULL` 别名已在 SOVERSION 4 收敛期移除） |
 | 测试 | Core-Only + Stable + `contrib/` 9 包 CI 矩阵（`ctest` 100% 通过；由 `scripts/check_tier_gates.sh` 分层校验） |
 | ABI | SOVERSION 4，613 个稳定导出符号 + 1 个 `TEST_OOM` 变体钩子（见 [公开符号审查](ABI_SYMBOL_REVIEW.md)） |
 | 实现纪律 | 运行时缺失时 fail-closed（`ENOTSUP`）；无模拟 stub |
@@ -38,6 +38,7 @@
 | **v1.3.0** | **自顶向下功能收敛 + 自底向上架构硬化**：4 层 Web Core、`obs_registry` 运行时解耦、重复子系统合并、删除模拟 stub 与空壳插件包装器、真实 WASM/HTTP3 运行时、安全加固 |
 | **v1.4.0** | **架构收敛发布**：SOVERSION 3 ABI 冻结（834 个稳定符号）、模块清单分层、分层覆盖率门禁、T2 DB 测试加固，以及 MCP SSE 栈 UAF、HTTP/3 OpenSSL 兼容性与 MySQL 8.0 事务修复 |
 | **v1.5.0** | **SOVERSION 3 收口与护栏发布**：公开插件 SPI（`plugin_spi.h`，+11 符号至 845）、外移候选模块与 `wasm` 实现 `src/internal/` 零引用、仓外独立编译验证（`vector`/`ai`/`raft`/`workflow`/`mcp`）、v2.0 弃用公告、T1/T2 超大单文件拆分与自动化门禁（`<= 845` ABI 上限/LOC/allowlist），以及 macOS `@rpath` 与 `csilk::shared` 打包修复 |
+| **v1.6.0** | **Web Core 收敛与模块治理收口**：`contrib/csv` 退役与 `contrib/` 元数据门禁、T2 模块 API 冻结（`cmake/abi_t2/` 基线 + `--t2-frozen-check` 双向校验）、T2 `csilk_middleware` 与 `csilk_openapi` 提取、OTLP API 收敛至 `csilk_observability`、数据库驱动收敛至 `contrib/db-drivers`、`WAL SPI` 提升为公开能力、T1 核心符号 505→457，全局基线 613 冻结 |
 
 ### v1.4.0 架构收敛（已发布）
 
@@ -49,6 +50,19 @@
 - `curl_common.h`、`wal_common.*`、指针注册表统一；删除死 helper。
 - `SOVERSION` 由 2 升至 3；CSV 拆为独立可选模块。
 - io_uring `fs_event` 改为真实 `inotify`；logger free pool 修复 TSan ABA 竞态。
+
+逐提交记录见 `CHANGELOG.md`。
+
+### v1.6.0 Web Core 收敛与模块治理（已发布）
+
+`v1.6.0` 是 SOVERSION 4 的治理收口版本，完成模块提取、API 冻结与护栏量化：
+
+- **T2 模块提取**：`csilk_middleware`（session / ratelimit / waf / csrf / auth / circuit_breaker）与 `csilk_openapi`（spec + Swagger UI）从 Web Core 拆出，T1 核心导出符号 505 → 457。
+- **T2 模块 API 冻结**：每个 T2 模块的 `csilk_*` 导出集合在 `cmake/abi_t2/` 冻结，`check_tier_gates.sh --t2-frozen-check` 双向校验（新增/移除均须评审）。
+- **数据库驱动收敛**：SQLite3 + PostgreSQL 保留在 `csilk_db`；MySQL / Redis / MongoDB 驱动外移至 `contrib/db-drivers/`；不透明 prepared-statement SPI 助手（`csilk_stmt_alloc` / `csilk_stmt_get_handle` / `csilk_stmt_free`）公开。
+- **WAL 异步组提交 SPI**：`mq_wal_async` 写线程与 FNV-1a 校验助手提升为 `CSILK_CAP_WAL_ASYNC_OPS` 公开能力（`include/csilk/messaging/wal.h`），供共识 / 工作流层复用。
+- **contrib 生命周期**：`csilk-contrib-meta`（`Owner` / `Tier` / `Review-By`）成为 `check_tier_gates.sh` 强制门禁；T2 `test_ratio_floor` 棘轮只升不降。
+- **测试密度收口**：`mq` 模块 `test/src` LOC 比率由 0.47 提升至 **0.50**（新增 `test_mq_async` 覆盖 FNV-1a 边界、WAL 异步批写、截断恢复、handler 链顺序、零长发布与统计单调性）。
 
 逐提交记录见 `CHANGELOG.md`。
 

@@ -4,24 +4,31 @@
  * @copyright MIT License
  */
 
-#include <arpa/inet.h>
 #include <assert.h>
-#include <netinet/in.h>
 #include <openssl/err.h>
 #include <openssl/ssl.h>
 #include <pthread.h>
-#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
+#include "../test_compat.h"
 #include "internal/internal.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
 
 #define BUFSIZE 4096
+
+static int
+test_file_exists(const char* path)
+{
+    FILE* fp = fopen(path, "rb");
+    if (fp) {
+        fclose(fp);
+        return 1;
+    }
+    return 0;
+}
 
 static int g_tests_passed = 0;
 static int g_tests_failed = 0;
@@ -75,10 +82,10 @@ run_server(void* arg)
     config.listen_backlog = 128;
     config.enable_tls = 1;
 
-    if (access("tests/test_cert.pem", F_OK) == 0) {
+    if (test_file_exists("tests/test_cert.pem")) {
         config.tls_cert_file = "tests/test_cert.pem";
         config.tls_key_file = "tests/test_key.pem";
-    } else if (access("../tests/test_cert.pem", F_OK) == 0) {
+    } else if (test_file_exists("../tests/test_cert.pem")) {
         config.tls_cert_file = "../tests/test_cert.pem";
         config.tls_key_file = "../tests/test_key.pem";
     } else {
@@ -116,8 +123,8 @@ test_https_get()
         return;
     }
 
-    int sock = socket(AF_INET, SOCK_STREAM, 0);
-    if (sock < 0) {
+    csilk_socket_t sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (sock == CSILK_INVALID_SOCKET) {
         perror("  [CLIENT] Socket creation failed");
         test_result("HTTPS GET (socket)", 0);
         SSL_CTX_free(ctx);
@@ -133,12 +140,13 @@ test_https_get()
     if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) != 0) {
         perror("  [CLIENT] Connect failed");
         test_result("HTTPS GET (connect)", 0);
+        csilk_close_socket(sock);
         SSL_CTX_free(ctx);
         return;
     }
 
     SSL* ssl = SSL_new(ctx);
-    SSL_set_fd(ssl, sock);
+    SSL_set_fd(ssl, (int)sock);
 
     printf("  [CLIENT] Performing TLS handshake...\n");
     if (SSL_connect(ssl) <= 0) {
@@ -170,7 +178,7 @@ test_https_get()
     }
 
     SSL_free(ssl);
-    close(sock);
+    csilk_close_socket(sock);
     SSL_CTX_free(ctx);
 }
 
@@ -181,8 +189,8 @@ test_https_keepalive()
     const SSL_METHOD* method = TLS_client_method();
     SSL_CTX*          ctx = SSL_CTX_new(method);
 
-    int sock = socket(AF_INET, SOCK_STREAM, 0);
-    if (sock < 0) {
+    csilk_socket_t sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (sock == CSILK_INVALID_SOCKET) {
         test_result("HTTPS Keep-Alive (socket)", 0);
         SSL_CTX_free(ctx);
         return;
@@ -195,12 +203,13 @@ test_https_keepalive()
 
     if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) != 0) {
         test_result("HTTPS Keep-Alive (connect)", 0);
+        csilk_close_socket(sock);
         SSL_CTX_free(ctx);
         return;
     }
 
     SSL* ssl = SSL_new(ctx);
-    SSL_set_fd(ssl, sock);
+    SSL_set_fd(ssl, (int)sock);
 
     if (SSL_connect(ssl) > 0) {
         const char* req1 = "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: "
@@ -236,7 +245,7 @@ test_https_keepalive()
     }
 
     SSL_free(ssl);
-    close(sock);
+    csilk_close_socket(sock);
     SSL_CTX_free(ctx);
 }
 
@@ -244,10 +253,11 @@ int
 main()
 {
     printf("=== HTTPS Integration Tests ===\n\n");
-    signal(SIGPIPE, SIG_IGN);
+    csilk_test_ignore_sigpipe();
+    assert(csilk_winsock_init() == 0);
 
     /* Ensure certs exist (check both current and parent dir) */
-    if (access("tests/test_cert.pem", F_OK) == -1 && access("../tests/test_cert.pem", F_OK) == -1) {
+    if (!test_file_exists("tests/test_cert.pem") && !test_file_exists("../tests/test_cert.pem")) {
         fprintf(stderr,
                 "Error: Test certificates missing. Run openssl command "
                 "to generate "
@@ -263,12 +273,12 @@ main()
     }
     pthread_create(&thread, nullptr, run_server, nullptr);
     while (!server_ready) {
-        usleep(100000);
+        csilk_sleep_ms(100);
     }
     if (server_ready < 0) {
         return 1;
     }
-    sleep(1); /* Wait a bit more for server to bind */
+    csilk_sleep_ms(1000); /* Wait a bit more for server to bind */
 
     test_https_get();
     test_https_keepalive();

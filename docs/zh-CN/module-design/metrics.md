@@ -159,9 +159,9 @@ void csilk_metrics_middleware(csilk_ctx_t* c, const char* arg) {
     atomic_fetch_add(&http_request_duration_microseconds, duration_ns / 1000);
 
     // 2. 维度指标：方法、路由模式、状态码
-    const char* method = csilk_get_method(c);
+    const char* method = csilk_ctx_get_method(c);
     const char* route = csilk_ctx_get_handler_path(c); // 静态路由模式
-    int status = csilk_get_status(c);
+    int status = csilk_ctx_get_status(c);
 
     // 3. 哈希表找（或创建）槽位
     csilk_route_metric_t* slot = get_metric_slot(method, route, status);
@@ -225,7 +225,7 @@ void csilk_metrics_middleware(csilk_ctx_t* c, const char* arg) {
 
 **响应格式**：`text/plain; version=0.0.4`（Prometheus 标准文本格式）
 
-**动态字符串构建**：`append_metric()` 函数处理动态 buffer 增长（从 4KB 开始，按需 2 倍扩容），输出通过 `csilk_set_response_body(c, buf, offset, 1)` 交给框架——`body_is_managed = 1` 确保框架在响应发送后自动 `free(buf)`。
+**动态字符串构建**：`append_metric()` 函数处理动态 buffer 增长（从 4KB 开始，按需 2 倍扩容），输出通过 `csilk_ctx_set_response_body(c, buf, offset, 1)` 交给框架——`body_is_managed = 1` 确保框架在响应发送后自动 `free(buf)`。
 
 ---
 

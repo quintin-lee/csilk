@@ -6,6 +6,7 @@
 
 #include "csilk/core/totp.h"
 #include "csilk/core/json/json.h"
+#include "csilk/crypto/crypto.h"
 
 #include <ctype.h>
 #include <openssl/crypto.h>
@@ -90,14 +91,7 @@ csilk_totp_generate_secret(char* out_secret, size_t cap)
 
     uint8_t raw[20];
     if (RAND_bytes(raw, sizeof(raw)) != 1) {
-        FILE* f = fopen("/dev/urandom", "rb");
-        if (f) {
-            size_t r = fread(raw, 1, sizeof(raw), f);
-            fclose(f);
-            if (r != sizeof(raw)) {
-                return -1;
-            }
-        } else {
+        if (csilk_crypto_fill_random(raw, sizeof(raw)) != 0) {
             return -1;
         }
     }

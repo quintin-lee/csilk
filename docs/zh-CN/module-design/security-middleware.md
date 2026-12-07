@@ -190,8 +190,8 @@ typedef struct csilk_waf_s {
 ```c
 int csilk_waf_middleware(csilk_ctx_t* c) {
     csilk_waf_t* waf = c->waf;
-    const char* path = csilk_get_path(c);
-    const char* body = csilk_get_body_str(c);
+    const char* path = csilk_ctx_get_path(c);
+    const char* body = csilk_ctx_get_body_str(c);
     
     // 检查路径
     for (uint32_t i = 0; i < waf->rule_count; i++) {

@@ -3,20 +3,16 @@
  * @brief Real TCP HTTP/1.1 end-to-end latency benchmark.
  */
 
-#include <arpa/inet.h>
 #include <assert.h>
 #include <inttypes.h>
 #include <math.h>
-#include <netinet/in.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <time.h>
-#include <unistd.h>
 
+#include "../test_compat.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
 
@@ -37,9 +33,7 @@ static csilk_server_t* server;
 static uint64_t
 now_ns(void)
 {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC_RAW, &ts);
-    return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
+    return csilk_monotonic_ns();
 }
 
 static void
@@ -86,34 +80,32 @@ server_main(void* raw_args)
     return NULL;
 }
 
-static int
+static csilk_socket_t
 connect_client(int port)
 {
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
-    if (fd < 0) {
-        return -1;
+    csilk_socket_t fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd == CSILK_INVALID_SOCKET) {
+        return CSILK_INVALID_SOCKET;
     }
-    struct timeval timeout = {.tv_sec = E2E_TIMEOUT_SEC, .tv_usec = 0};
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
-    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
+    csilk_test_set_sock_timeout_ms(fd, E2E_TIMEOUT_SEC * 1000);
     struct sockaddr_in address = {0};
     address.sin_family = AF_INET;
     address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     address.sin_port = htons((uint16_t)port);
     if (connect(fd, (struct sockaddr*)&address, sizeof(address)) < 0) {
-        close(fd);
-        return -1;
+        csilk_close_socket(fd);
+        return CSILK_INVALID_SOCKET;
     }
     return fd;
 }
 
 static int
-read_response(int fd)
+read_response(csilk_socket_t fd)
 {
     char   buffer[4096];
     size_t used = 0;
     while (used < sizeof(buffer) - 1) {
-        ssize_t n = recv(fd, buffer + used, sizeof(buffer) - 1 - used, 0);
+        ptrdiff_t n = csilk_test_recv(fd, buffer + used, sizeof(buffer) - 1 - used, 0);
         if (n <= 0) {
             return -1;
         }
@@ -130,21 +122,22 @@ static void*
 client_main(void* raw_args)
 {
     client_args_t* args = raw_args;
-    int            fd = connect_client(args->port);
-    if (fd < 0) {
+    csilk_socket_t fd = connect_client(args->port);
+    if (fd == CSILK_INVALID_SOCKET) {
         return NULL;
     }
     static const char request[] = "GET /health HTTP/1.1\r\nHost: localhost\r\n"
                                   "Connection: keep-alive\r\n\r\n";
     for (size_t i = 0; i < args->requests; i++) {
         uint64_t start = now_ns();
-        if (send(fd, request, sizeof(request) - 1, 0) != (ssize_t)(sizeof(request) - 1) ||
+        if (csilk_test_send(fd, request, sizeof(request) - 1, 0) !=
+                (ptrdiff_t)(sizeof(request) - 1) ||
             read_response(fd) != 0) {
             break;
         }
         args->samples[args->sample_offset + args->completed++] = now_ns() - start;
     }
-    close(fd);
+    csilk_close_socket(fd);
     return NULL;
 }
 
@@ -235,8 +228,7 @@ run_worker_benchmark(int workers, int port)
     pthread_t     server_thread;
     assert(pthread_create(&server_thread, NULL, server_main, &server_args) == 0);
     for (int i = 0; i < E2E_TIMEOUT_SEC * 100 && !server_ready; i++) {
-        struct timespec pause = {.tv_sec = 0, .tv_nsec = 10000000L};
-        nanosleep(&pause, NULL);
+        csilk_sleep_ms(10);
     }
     assert(server_ready);
 
@@ -338,6 +330,7 @@ run_worker_benchmark(int workers, int port)
 int
 main(void)
 {
+    assert(csilk_winsock_init() == 0);
     int p[4];
     for (int i = 0; i < 4; i++) {
         p[i] = csilk_test_pick_localhost_port();
@@ -347,7 +340,9 @@ main(void)
         }
     }
 
+#ifndef _WIN32
     alarm(120);
+#endif
     const int worker_counts[] = {1, 2, 4, 8};
     int       any_failed = 0;
     for (size_t i = 0; i < sizeof(worker_counts) / sizeof(worker_counts[0]); i++) {

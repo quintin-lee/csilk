@@ -9,8 +9,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 #include <zlib.h>
+
+#include "csilk/core/platform.h"
 
 #include "internal/internal.h"
 #include "internal/ctx_internal.h"

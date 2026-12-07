@@ -1,13 +1,10 @@
-#include <arpa/inet.h>
 #include <assert.h>
-#include <netinet/in.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
+#include "../test_compat.h"
 #include "internal/internal.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
@@ -70,8 +67,8 @@ run_client(void* arg)
     r->fail_count = 0;
 
     for (int i = 0; i < 5; i++) {
-        int sock = socket(AF_INET, SOCK_STREAM, 0);
-        if (sock < 0) {
+        csilk_socket_t sock = socket(AF_INET, SOCK_STREAM, 0);
+        if (sock == CSILK_INVALID_SOCKET) {
             r->fail_count++;
             continue;
         }
@@ -80,21 +77,25 @@ run_client(void* arg)
         addr.sin_addr.s_addr = inet_addr("127.0.0.1");
         addr.sin_port = htons(g_port);
         if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
-            close(sock);
+            csilk_close_socket(sock);
             r->fail_count++;
             continue;
         }
         const char* req = "GET /ping HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
-        send(sock, req, strlen(req), 0);
+        csilk_test_send(sock, req, strlen(req), 0);
 
         fd_set         fds;
         struct timeval tv = {10, 0};
         FD_ZERO(&fds);
         FD_SET(sock, &fds);
         char buf[1024] = {0};
-        int  ret = select(sock + 1, &fds, nullptr, nullptr, &tv);
+#ifdef _WIN32
+        int ret = select(0, &fds, nullptr, nullptr, &tv);
+#else
+        int ret = select(sock + 1, &fds, nullptr, nullptr, &tv);
+#endif
         if (ret > 0) {
-            int n = recv(sock, buf, sizeof(buf) - 1, 0);
+            int n = (int)csilk_test_recv(sock, buf, sizeof(buf) - 1, 0);
             if (n > 0) {
                 buf[n] = '\0';
                 if (strstr(buf, "200 OK") && strstr(buf, "pong")) {
@@ -111,7 +112,7 @@ run_client(void* arg)
             r->fail_count++;
             printf("FAIL (select returned %d, errno %d)\n", ret, errno);
         }
-        close(sock);
+        csilk_close_socket(sock);
     }
     return nullptr;
 }
@@ -119,6 +120,7 @@ run_client(void* arg)
 int
 main(void)
 {
+    assert(csilk_winsock_init() == 0);
     g_port = csilk_test_pick_localhost_port();
     if (g_port < 0) {
         fprintf(stderr, "Error: failed to allocate a free loopback port\n");
@@ -133,7 +135,7 @@ main(void)
 
     int retries = 0;
     while (!server_ready && retries < 50) {
-        usleep(100000);
+        csilk_sleep_ms(100);
         retries++;
     }
     if (!server_ready) {
@@ -141,7 +143,7 @@ main(void)
         pthread_join(srv, nullptr);
         return 1;
     }
-    usleep(100000);
+    csilk_sleep_ms(100);
 
     pthread_t       clients[NUM_CLIENTS];
     client_result_t results[NUM_CLIENTS];

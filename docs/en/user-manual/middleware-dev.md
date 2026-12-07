@@ -38,8 +38,8 @@ flowchart TB
 void my_middleware(csilk_ctx_t* c) {
     // === PRE-PROCESSING ===
     // Access request data
-    const char* token = csilk_get_header(c, "Authorization");
-    const char* ip = csilk_get_client_ip(c);
+    const char* token = csilk_ctx_get_header(c, "Authorization");
+    const char* ip = csilk_ctx_get_client_ip(c);
 
     // Validate / check conditions
     if (!token) {
@@ -66,7 +66,7 @@ void my_middleware(csilk_ctx_t* c) {
 
 ```c
 void auth_middleware(csilk_ctx_t* c) {
-    const char* auth = csilk_get_header(c, "Authorization");
+    const char* auth = csilk_ctx_get_header(c, "Authorization");
     if (!auth || strncmp(auth, "Bearer ", 7) != 0) {
         csilk_json_error(c, 401, "Unauthorized");
         return;
@@ -93,9 +93,9 @@ void timing_middleware(csilk_ctx_t* c) {
 
     uint64_t elapsed = (uv_hrtime() - start) / 1000000;
     CSILK_LOG_I("%s %s → %d (%llums)",
-        csilk_get_method(c),
-        csilk_get_path(c),
-        csilk_get_status(c),
+        csilk_ctx_get_method(c),
+        csilk_ctx_get_path(c),
+        csilk_ctx_get_status(c),
         elapsed);
 }
 ```
@@ -107,9 +107,9 @@ void security_headers_middleware(csilk_ctx_t* c) {
     csilk_next(c);
 
     // Add security headers after handler runs
-    csilk_set_header(c, "X-Content-Type-Options", "nosniff");
-    csilk_set_header(c, "X-Frame-Options", "DENY");
-    csilk_set_header(c, "X-XSS-Protection", "1; mode=block");
+    csilk_ctx_set_header(c, "X-Content-Type-Options", "nosniff");
+    csilk_ctx_set_header(c, "X-Frame-Options", "DENY");
+    csilk_ctx_set_header(c, "X-XSS-Protection", "1; mode=block");
 }
 ```
 
@@ -134,7 +134,7 @@ void protected_resource_handler(csilk_ctx_t* c) {
 
 ```c
 void trace_middleware(csilk_ctx_t* c) {
-    const char* req_id = csilk_get_request_id(c);
+    const char* req_id = csilk_ctx_get_request_id(c);
     
     // Add request ID to all logs via context-aware logging (future feature)
     // Or just manually:

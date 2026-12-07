@@ -503,7 +503,7 @@ flowchart TB
 - 每个 HTTP/2 流对应一个独立的 `csilk_ctx_t`，通过 `csilk_h2_get_or_create_stream()` 获取
 - 伪头部（`:method`, `:path`）解析为请求方法和路径
 - `:path` 进一步拆分为 path 和 query string
-- 普通头部通过 `csilk_set_request_header()` 存储
+- 普通头部通过 `csilk_ctx_set_request_header()` 存储
 - 每个流独立经过 `_csilk_dispatch_request()` 分发
 
 ### 5.3 HTTP/2 推送

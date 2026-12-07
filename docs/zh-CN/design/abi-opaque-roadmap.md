@@ -17,14 +17,14 @@
 在 `include/csilk/core/ctx/context.h` 中实现了访问器/修改器 API：
 
 ```c
-const char* csilk_get_method(csilk_ctx_t* c);       // （原计划中为 csilk_ctx_get_method）
-const char* csilk_get_path(csilk_ctx_t* c);          // （原计划中为 csilk_ctx_get_path）
-int         csilk_get_status(csilk_ctx_t* c);        // （原计划中为 csilk_ctx_get_status）
+const char* csilk_ctx_get_method(csilk_ctx_t* c);       // （原计划中为 csilk_ctx_get_method）
+const char* csilk_ctx_get_path(csilk_ctx_t* c);          // （原计划中为 csilk_ctx_get_path）
+int         csilk_ctx_get_status(csilk_ctx_t* c);        // （原计划中为 csilk_ctx_get_status）
 int         csilk_is_websocket(csilk_ctx_t* c);      // （原计划中为 csilk_ctx_is_websocket）
-csilk_arena_t* csilk_get_arena(csilk_ctx_t* c);      // （原计划中为 csilk_ctx_get_arena）
-const char* csilk_get_header(csilk_ctx_t* c, const char* key);
-void        csilk_set_header(csilk_ctx_t* c, const char* key, const char* value);
-void        csilk_set_response_body(csilk_ctx_t* c, const char* data, size_t len, int managed);
+csilk_arena_t* csilk_ctx_get_arena(csilk_ctx_t* c);      // （原计划中为 csilk_ctx_get_arena）
+const char* csilk_ctx_get_header(csilk_ctx_t* c, const char* key);
+void        csilk_ctx_set_header(csilk_ctx_t* c, const char* key, const char* value);
+void        csilk_ctx_set_response_body(csilk_ctx_t* c, const char* data, size_t len, int managed);
 // ... 以及 30+ 更多访问器已完整实现
 ```
 

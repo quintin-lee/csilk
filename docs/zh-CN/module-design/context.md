@@ -245,7 +245,7 @@ graph TB
     end
 
     subgraph lookup["fa:fa-search Lookup 'Content-Type'"]
-        IN["fa:fa-play csilk_get_header(ctx, 'Content-Type')"]
+        IN["fa:fa-play csilk_ctx_get_header(ctx, 'Content-Type')"]
         IN --> HASH["fa:fa-cog djb2_hash('content-type') % 16 → bucket 0"]
         HASH --> SCAN["fa:fa-list strcasecmp walk list"]
         SCAN --> MATCH["fa:fa-check Found: 'application/json'"]
@@ -265,10 +265,10 @@ typedef struct {
 
 | 查询作用域 | 零拷贝借用视图 (Zero-Copy View) | 独立所有权字符串 (NUL-Terminated) |
 |-----------|--------------------------------|----------------------------------|
-| **查询参数** | `csilk_get_query_view(c, "key")` | `csilk_get_query(c, "key")` |
-| **路径参数** | `csilk_get_param_view(c, "id")`  | `csilk_get_param(c, "id")`  |
-| **请求头部** | `csilk_get_header_view(c, "Host")` | `csilk_get_header(c, "Host")` |
-| **请求体**   | `csilk_get_body_view(c)` | `csilk_get_body(c)` |
+| **查询参数** | `csilk_ctx_get_query_view(c, "key")` | `csilk_ctx_get_query(c, "key")` |
+| **路径参数** | `csilk_ctx_get_param_view(c, "id")`  | `csilk_ctx_get_param(c, "id")`  |
+| **请求头部** | `csilk_ctx_get_header_view(c, "Host")` | `csilk_ctx_get_header(c, "Host")` |
+| **请求体**   | `csilk_ctx_get_body_view(c)` | `csilk_ctx_get_body(c)` |
 
 > [!IMPORTANT]
 > `csilk_view_t` 直接引用底层网络接收缓冲区，零拷贝、零内存分配开销。其生命周期仅在当前请求处理器执行期间有效。若需在上下文重置后持久化持有，请使用标准 `csilk_get_*()` 函数或通过 `csilk_arena_strndup()` 复制到 Arena 中。
@@ -291,22 +291,22 @@ typedef enum {
 
 ```c
 // 显式指定所有权设置响应体
-csilk_set_response_body_ex(c, data, len, CSILK_OWN_HEAP);
+csilk_ctx_set_response_body_ex(c, data, len, CSILK_OWN_HEAP);
 
 // 查询响应体当前所有权模型
-csilk_ownership_t own = csilk_get_response_body_ownership(c);
+csilk_ownership_t own = csilk_ctx_get_response_body_ownership(c);
 ```
 
 ## 自定义存储析构器 (RAII)
 
-对于存放在 `csilk_ctx_t` 中的堆分配对象（例如 cJSON 结构体、数据库连接或第三方句柄），`csilk_set_ex()` 允许注册自动析构函数，在请求结束时由框架自动回收：
+对于存放在 `csilk_ctx_t` 中的堆分配对象（例如 cJSON 结构体、数据库连接或第三方句柄），`csilk_ctx_set_ex()` 允许注册自动析构函数，在请求结束时由框架自动回收：
 
 ```c
 typedef void (*csilk_destructor_t)(void* value);
 
 // 存储堆对象并绑定自动析构器
 cJSON* payload = jwt_verify_internal(...);
-csilk_set_ex(c, "jwt_payload", payload, (csilk_destructor_t)csilk_json_free);
+csilk_ctx_set_ex(c, "jwt_payload", payload, (csilk_destructor_t)csilk_json_free);
 ```
 
 
@@ -379,7 +379,7 @@ flowchart TB
 在 keep-alive 请求之间 (`csilk_ctx_cleanup`)，高效重置状态：
 
 1. **延迟回调 (LIFO)** — `csilk_ctx_defer_free()` 执行所有注册的清理函数。
-2. **Storage 析构函数** — 执行 `csilk_set_ex()` 注册的自定义析构函数和驱动清理。
+2. **Storage 析构函数** — 执行 `csilk_ctx_set_ex()` 注册的自定义析构函数和驱动清理。
 3. **零拷贝文件响应** — 如果打开了 `file_fd` 则关闭，重置 `file_offset` 和 `file_size`。
 4. **请求体** — 仅在 managed 时释放（`CSILK_OWN_HEAP`、`CSILK_OWN_TRANSFER` 或 `body_is_managed`）。尺寸类缓存的缓冲区归还到 TLS 池。
 5. **响应体** — 相同的拥有权逻辑；同时重置 `status = 0`。

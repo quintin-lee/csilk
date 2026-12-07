@@ -148,11 +148,28 @@ int csilk_app_use_wasm(csilk_app_t* app, csilk_wasm_plugin_t* plugin, const char
  * config struct that outlives the server).
  *
  * @note Must be called before csilk_app_run().
+ * @note This variant silently drops the middleware when the thunk slot limit
+ *       (CSILK_MAX_MW_THUNKS) is reached. Use csilk_app_use_mw_ex() if you
+ *       need to detect and handle slot exhaustion.
  *
  * @param app Application handle.
  * @param mw  Dual-parameter middleware handler.
  * @param user_data Config pointer forwarded to @p mw on every request. */
 void csilk_app_use_mw(csilk_app_t* app, csilk_middleware_t mw, void* user_data);
+
+/** @brief Register a dual-parameter middleware with a config pointer (csilk#9c).
+ *
+ * Same as csilk_app_use_mw(), but reports failure via the return value instead
+ * of silently dropping the middleware when the thunk slot limit is reached.
+ *
+ * @note Must be called before csilk_app_run().
+ *
+ * @param app      Application handle.
+ * @param mw       Dual-parameter middleware handler.
+ * @param user_data Config pointer forwarded to @p mw on every request.
+ * @return 0 on success, -1 if arguments are invalid or the thunk slot limit
+ *         (CSILK_MAX_MW_THUNKS, overridable at compile time) is reached. */
+int csilk_app_use_mw_ex(csilk_app_t* app, csilk_middleware_t mw, void* user_data);
 
 /** @brief Register a middleware that runs only on a specific prefix group.
  *

@@ -133,14 +133,55 @@ _cached_lib = None
 
 if sys.platform.startswith("win"):
     _TEST_SUPPORT_SUFFIX = ".dll"
+    _TEST_SUPPORT_NAMES = (
+        "csilk_test_support_shared.dll",
+        "libcsilk_test_support_shared.dll",
+        "libcsilk-test-support.dll",
+    )
 elif sys.platform == "darwin":
     _TEST_SUPPORT_SUFFIX = ".dylib"
+    _TEST_SUPPORT_NAMES = (
+        "libcsilk_test_support_shared" + _TEST_SUPPORT_SUFFIX,
+        "libcsilk-test-support" + _TEST_SUPPORT_SUFFIX,
+    )
 else:
     _TEST_SUPPORT_SUFFIX = ".so"
-_TEST_SUPPORT_NAMES = (
-    "libcsilk_test_support_shared" + _TEST_SUPPORT_SUFFIX,
-    "libcsilk-test-support" + _TEST_SUPPORT_SUFFIX,
-)
+    _TEST_SUPPORT_NAMES = (
+        "libcsilk_test_support_shared" + _TEST_SUPPORT_SUFFIX,
+        "libcsilk-test-support" + _TEST_SUPPORT_SUFFIX,
+    )
+
+_WIN_DLL_DIR_HANDLES = []
+
+
+def _register_win_dll_dir(path: str) -> None:
+    if not sys.platform.startswith("win") or not path:
+        return
+    if not os.path.isdir(path):
+        return
+    add_dir = getattr(os, "add_dll_directory", None)
+    if add_dir is None:
+        return
+    try:
+        _WIN_DLL_DIR_HANDLES.append(add_dir(os.path.abspath(path)))
+    except OSError:
+        pass
+
+
+def _load_cdll(path: str, *, global_scope: bool = False):
+    if sys.platform.startswith("win"):
+        _register_win_dll_dir(os.path.dirname(path))
+        extra_dirs = os.environ.get("CSILK_DLL_DIRS", "")
+        if extra_dirs:
+            for d in extra_dirs.split(os.pathsep):
+                _register_win_dll_dir(d)
+        mingw_prefix = os.environ.get("MINGW_PREFIX")
+        if mingw_prefix:
+            _register_win_dll_dir(os.path.join(mingw_prefix, "bin"))
+        return ctypes.CDLL(path)
+    if global_scope:
+        return ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
+    return ctypes.CDLL(path)
 
 def _attach_test_support(lib, search_dirs):
     """Bind csilk_test_ctx_* from a test-support library, when one is present.
@@ -164,7 +205,7 @@ def _attach_test_support(lib, search_dirs):
         if not cand or cand.endswith(".a") or not os.path.exists(cand):
             continue
         try:
-            support = ctypes.CDLL(cand, mode=ctypes.RTLD_GLOBAL)
+            support = _load_cdll(cand, global_scope=True)
         except OSError:
             continue
         lib.csilk_test_ctx_new = support.csilk_test_ctx_new
@@ -182,35 +223,44 @@ def load_lib():
     lib = None
     search_dirs = []
     if env_path:
-        lib = ctypes.CDLL(env_path)
+        lib = _load_cdll(env_path)
         search_dirs.append(os.path.dirname(env_path))
     else:
         if sys.platform.startswith("win"):
-            lib_name = "csilk.dll"
+            lib_names = ("csilk.dll", "libcsilk.dll")
         elif sys.platform == "darwin":
-            lib_name = "libcsilk.dylib"
+            lib_names = ("libcsilk.dylib",)
         else:
-            lib_name = "libcsilk.so"
+            lib_names = ("libcsilk.so",)
 
         # 1. Look inside the current package directory (for wheels)
         pkg_dir = os.path.dirname(os.path.abspath(__file__))
-        pkg_path = os.path.join(pkg_dir, lib_name)
-        if os.path.exists(pkg_path):
-            lib = ctypes.CDLL(pkg_path)
-            search_dirs.append(pkg_dir)
-        else:
+        for lib_name in lib_names:
+            pkg_path = os.path.join(pkg_dir, lib_name)
+            if os.path.exists(pkg_path):
+                lib = _load_cdll(pkg_path)
+                search_dirs.append(pkg_dir)
+                break
+        if lib is None:
             # 2. Look in the build directory (for local dev)
             base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-            build_path = os.path.join(base_dir, "build", lib_name)
-            if os.path.exists(build_path):
-                lib = ctypes.CDLL(build_path)
-                search_dirs.append(os.path.dirname(build_path))
-            else:
-                # 3. Fallback to system paths
+            for lib_name in lib_names:
+                build_path = os.path.join(base_dir, "build", lib_name)
+                if os.path.exists(build_path):
+                    lib = _load_cdll(build_path)
+                    search_dirs.append(os.path.dirname(build_path))
+                    break
+        if lib is None:
+            # 3. Fallback to system paths
+            last_err = None
+            for lib_name in lib_names:
                 try:
-                    lib = ctypes.CDLL(lib_name)
+                    lib = _load_cdll(lib_name)
+                    break
                 except OSError as e:
-                    raise OSError(f"Could not load {lib_name}. Please compile csilk as shared library and configure LIBCSILK_PATH.") from e
+                    last_err = e
+            if lib is None:
+                raise OSError(f"Could not load {'/'.join(lib_names)}. Please compile csilk as shared library and configure LIBCSILK_PATH.") from last_err
 
     _attach_test_support(lib, search_dirs)
     return lib
@@ -436,11 +486,10 @@ _CORE_SYMBOL_SPECS = (
     ("csilk_ctx_cleanup_jwt_payload", None, [CsilkCtxPtr]),
     ("csilk_jwt_generate_json", ctypes.c_void_p, [CsilkCtxPtr, ctypes.c_char_p, ctypes.c_char_p]),
     # Session Management
-    ("csilk_session_init", None, []),
-    ("csilk_session_start", None, [CsilkCtxPtr]),
+    ("csilk_session_new", ctypes.c_void_p, [CsilkCtxPtr, ctypes.c_void_p]),
+    ("csilk_session_free", None, [CsilkCtxPtr, ctypes.c_void_p]),
     ("csilk_session_set", None, [CsilkCtxPtr, ctypes.c_char_p, ctypes.c_void_p]),
     ("csilk_session_get", ctypes.c_void_p, [CsilkCtxPtr, ctypes.c_char_p]),
-    ("csilk_session_destroy", None, [CsilkCtxPtr]),
     ("csilk_session_get_id", ctypes.c_char_p, [CsilkCtxPtr]),
     # Utilities (heap/string)
     ("csilk_malloc", ctypes.c_void_p, [ctypes.c_size_t]),

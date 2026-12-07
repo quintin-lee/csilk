@@ -53,7 +53,7 @@ TCP/SSL accept → worker loop receives event (libuv/io_uring)
 - `csilk_arena_alloc()` — zero-overhead, uninitialized. For zeroed memory use `csilk_arena_calloc()`.
 - Multi-tier chunk free list: 4 KB / 16 KB / 64 KB tiers with a `max_total_bytes` cap.
 - Reset cost ≤ 5 ns. Free-list flushed on worker exit via `_csilk_arena_flush_free_list()`.
-- Heap objects bound to arena lifetime via `csilk_set_ex(c, key, ptr, destructor)`.
+- Heap objects bound to arena lifetime via `csilk_ctx_set_ex(c, key, ptr, destructor)`.
 
 ## Middleware chain & ordering
 

@@ -29,8 +29,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 
+#include "csilk/core/platform.h"
 #include "csilk/csilk.h"
 #include "csilk/core/sync.h"
 #include "csilk/openapi/openapi.h"

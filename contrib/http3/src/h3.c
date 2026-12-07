@@ -213,5 +213,5 @@ csilk_h3_inject_alt_svc_header(csilk_ctx_t* c, int h3_port)
     int  port = h3_port > 0 ? h3_port : 443;
     char alt_svc[64];
     snprintf(alt_svc, sizeof(alt_svc), "h3=\":%d\"; ma=86400", port);
-    csilk_set_header(c, "Alt-Svc", alt_svc);
+    csilk_ctx_set_header(c, "Alt-Svc", alt_svc);
 }
