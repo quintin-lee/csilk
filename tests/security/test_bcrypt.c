@@ -15,7 +15,7 @@ test_bcrypt_hash_format(void)
     printf("Testing bcrypt hash format...\n");
 
     char hash[CSILK_BCRYPT_HASH_LEN];
-    csilk_bcrypt_hash("test", 4, CSILK_BCRYPT_MIN_COST, hash);
+    _csilk_bcrypt_hash_impl("test", 4, CSILK_BCRYPT_MIN_COST, hash);
 
     assert(strlen(hash) == CSILK_BCRYPT_HASH_LEN - 1);
     assert(hash[0] == '$' && hash[1] == '2' && hash[2] == 'a' && hash[3] == '$');
@@ -33,9 +33,9 @@ test_bcrypt_verify_correct(void)
     printf("Testing bcrypt verify (correct password)...\n");
 
     char hash[CSILK_BCRYPT_HASH_LEN];
-    csilk_bcrypt_hash("hello world", 11, CSILK_BCRYPT_MIN_COST, hash);
+    _csilk_bcrypt_hash_impl("hello world", 11, CSILK_BCRYPT_MIN_COST, hash);
 
-    int result = csilk_bcrypt_verify("hello world", 11, hash);
+    int result = _csilk_bcrypt_verify_impl("hello world", 11, hash);
     assert(result == 0);
 
     printf("  passed\n");
@@ -47,9 +47,9 @@ test_bcrypt_verify_incorrect(void)
     printf("Testing bcrypt verify (wrong password)...\n");
 
     char hash[CSILK_BCRYPT_HASH_LEN];
-    csilk_bcrypt_hash("hello world", 11, CSILK_BCRYPT_MIN_COST, hash);
+    _csilk_bcrypt_hash_impl("hello world", 11, CSILK_BCRYPT_MIN_COST, hash);
 
-    int result = csilk_bcrypt_verify("wrong password", 14, hash);
+    int result = _csilk_bcrypt_verify_impl("wrong password", 14, hash);
     assert(result == -1);
 
     printf("  passed\n");
@@ -64,8 +64,8 @@ test_bcrypt_deterministic(void)
     char hash1[CSILK_BCRYPT_HASH_LEN];
     char hash2[CSILK_BCRYPT_HASH_LEN];
 
-    csilk_bcrypt_hash("deterministic", 13, CSILK_BCRYPT_MIN_COST, hash1);
-    csilk_bcrypt_hash("deterministic", 13, CSILK_BCRYPT_MIN_COST, hash2);
+    _csilk_bcrypt_hash_impl("deterministic", 13, CSILK_BCRYPT_MIN_COST, hash1);
+    _csilk_bcrypt_hash_impl("deterministic", 13, CSILK_BCRYPT_MIN_COST, hash2);
 
     assert(strcmp(hash1, hash2) == 0);
     printf("  hash: %s\n", hash1);
@@ -84,8 +84,9 @@ test_bcrypt_cost_clamping(void)
     char hash_high[CSILK_BCRYPT_HASH_LEN];
 
     /* Avoid exercising the intentionally impractical maximum cost in a unit test. */
-    csilk_bcrypt_hash("test", 4, CSILK_BCRYPT_MIN_COST - 1, hash_low);  /* below min */
-    csilk_bcrypt_hash("test", 4, CSILK_BCRYPT_MIN_COST + 1, hash_high); /* above the test cost */
+    _csilk_bcrypt_hash_impl("test", 4, CSILK_BCRYPT_MIN_COST - 1, hash_low); /* below min */
+    _csilk_bcrypt_hash_impl(
+        "test", 4, CSILK_BCRYPT_MIN_COST + 1, hash_high); /* above the test cost */
 
     int cost_low = (hash_low[4] - '0') * 10 + (hash_low[5] - '0');
     int cost_high = (hash_high[4] - '0') * 10 + (hash_high[5] - '0');
@@ -109,8 +110,8 @@ test_bcrypt_password_truncation(void)
     char hash1[CSILK_BCRYPT_HASH_LEN];
     char hash2[CSILK_BCRYPT_HASH_LEN];
 
-    csilk_bcrypt_hash(long_pwd, sizeof(long_pwd) - 1, CSILK_BCRYPT_MIN_COST, hash1);
-    csilk_bcrypt_hash(long_pwd, 72, CSILK_BCRYPT_MIN_COST, hash2);
+    _csilk_bcrypt_hash_impl(long_pwd, sizeof(long_pwd) - 1, CSILK_BCRYPT_MIN_COST, hash1);
+    _csilk_bcrypt_hash_impl(long_pwd, 72, CSILK_BCRYPT_MIN_COST, hash2);
 
 #ifdef TEST_OOM
     assert(strcmp(hash1, hash2) == 0);
@@ -124,18 +125,18 @@ test_bcrypt_verify_edge_cases(void)
     printf("Testing bcrypt verify edge cases...\n");
 
     char hash[CSILK_BCRYPT_HASH_LEN];
-    csilk_bcrypt_hash("", 0, CSILK_BCRYPT_MIN_COST, hash);
+    _csilk_bcrypt_hash_impl("", 0, CSILK_BCRYPT_MIN_COST, hash);
 
-    int r1 = csilk_bcrypt_verify("", 0, hash);
+    int r1 = _csilk_bcrypt_verify_impl("", 0, hash);
     assert(r1 == 0);
 
-    int r2 = csilk_bcrypt_verify("notempty", 8, hash);
+    int r2 = _csilk_bcrypt_verify_impl("notempty", 8, hash);
     assert(r2 == -1);
 
-    int r3 = csilk_bcrypt_verify("test", 4, NULL);
+    int r3 = _csilk_bcrypt_verify_impl("test", 4, NULL);
     assert(r3 == -1);
 
-    int r4 = csilk_bcrypt_verify("test", 4, "invalid");
+    int r4 = _csilk_bcrypt_verify_impl("test", 4, "invalid");
     assert(r4 == -1);
 
     printf("  passed\n");
@@ -151,11 +152,11 @@ test_bcrypt_known_vector(void)
     const char* password = "Hello!";
 
     char hash[CSILK_BCRYPT_HASH_LEN];
-    csilk_bcrypt_hash(password, strlen(password), 6, hash);
+    _csilk_bcrypt_hash_impl(password, strlen(password), 6, hash);
 
     /* Note: This test may fail if salt is random.
        We only check that verification works with our own hash. */
-    int result = csilk_bcrypt_verify(password, strlen(password), hash);
+    int result = _csilk_bcrypt_verify_impl(password, strlen(password), hash);
     assert(result == 0);
 
     printf("  generated: %s\n", hash);
@@ -197,9 +198,9 @@ test_bcrypt_openbsd_vectors(void)
     };
 
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-        assert(csilk_bcrypt_verify(cases[i].password, strlen(cases[i].password), cases[i].hash) ==
-               0);
-        assert(csilk_bcrypt_verify("wrong", 5, cases[i].hash) == -1);
+        assert(_csilk_bcrypt_verify_impl(
+                   cases[i].password, strlen(cases[i].password), cases[i].hash) == 0);
+        assert(_csilk_bcrypt_verify_impl("wrong", 5, cases[i].hash) == -1);
     }
 
     printf("  passed\n");
@@ -214,19 +215,19 @@ test_bcrypt_cost_scaling(void)
     struct timespec t0, t1, t2;
 
     clock_gettime(CLOCK_MONOTONIC, &t0);
-    csilk_bcrypt_hash("cost-scale", 10, 4, hash);
+    _csilk_bcrypt_hash_impl("cost-scale", 10, 4, hash);
     clock_gettime(CLOCK_MONOTONIC, &t1);
     double low_ms =
         (double)(t1.tv_sec - t0.tv_sec) * 1000.0 + (double)(t1.tv_nsec - t0.tv_nsec) / 1e6;
 
     clock_gettime(CLOCK_MONOTONIC, &t1);
-    csilk_bcrypt_hash("cost-scale", 10, 8, hash);
+    _csilk_bcrypt_hash_impl("cost-scale", 10, 8, hash);
     clock_gettime(CLOCK_MONOTONIC, &t2);
     double high_ms =
         (double)(t2.tv_sec - t1.tv_sec) * 1000.0 + (double)(t2.tv_nsec - t1.tv_nsec) / 1e6;
 
     assert(high_ms > low_ms * 4.0);
-    assert(csilk_bcrypt_verify("cost-scale", 10, hash) == 0);
+    assert(_csilk_bcrypt_verify_impl("cost-scale", 10, hash) == 0);
 
     printf("  cost 4: %.2f ms, cost 8: %.2f ms\n", low_ms, high_ms);
     printf("  passed\n");

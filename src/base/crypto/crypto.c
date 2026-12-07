@@ -258,7 +258,7 @@ _csilk_sha1_with(const csilk_crypto_driver_t* d, const uint8_t* data, size_t len
  * @brief Context-aware bcrypt password hashing dispatcher.
  *
  * Delegates to the context's crypto driver when one is installed, otherwise
- * falls back to the built-in bcrypt implementation (csilk_bcrypt_hash).
+ * falls back to the built-in bcrypt implementation (_csilk_bcrypt_hash_impl).
  *
  * @param d       Crypto driver (may be NULL — uses built-in bcrypt).
  * @param password Null-terminated password bytes (truncated to 72 bytes).
@@ -276,7 +276,7 @@ _csilk_bcrypt_hash_with(const csilk_crypto_driver_t* d,
     if (d && d->bcrypt_hash) {
         d->bcrypt_hash(password, len, cost, hash);
     } else {
-        csilk_bcrypt_hash(password, len, cost, hash);
+        _csilk_bcrypt_hash_impl(password, len, cost, hash);
     }
 }
 

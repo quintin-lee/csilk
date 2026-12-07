@@ -40,6 +40,11 @@ CSILK_INTERNAL void
 _csilk_sha1_with(const csilk_crypto_driver_t* d, const uint8_t* data, size_t len, uint8_t out[20]);
 CSILK_INTERNAL void _csilk_bcrypt_hash_with(
     const csilk_crypto_driver_t* d, const char* password, size_t len, int cost, char hash[62]);
+/* Built-in bcrypt implementation (T1 fallback; former public csilk_bcrypt_*
+ * exports internalized at SOVERSION 5). */
+CSILK_INTERNAL void
+_csilk_bcrypt_hash_impl(const char* password, size_t len, int cost, char hash[62]);
+CSILK_INTERNAL int _csilk_bcrypt_verify_impl(const char* password, size_t len, const char* hash);
 
 CSILK_INTERNAL int _csilk_symmetric_encrypt_with(csilk_cipher_driver_t* d,
                                                  const uint8_t*         key,

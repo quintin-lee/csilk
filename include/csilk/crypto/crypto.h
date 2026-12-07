@@ -13,8 +13,17 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "csilk/crypto/bcrypt.h"
 #include "csilk/core/primitives/hash.h"
+
+/* Bcrypt constants (former include/csilk/crypto/bcrypt.h; internalized at
+ * SOVERSION 5 - the implementation is no longer a public surface, but the
+ * VFT bcrypt_hash slot signature still needs the hash length). */
+enum { CSILK_BCRYPT_MAX_COST = 31 };
+enum { CSILK_BCRYPT_MIN_COST = 4 };
+enum { CSILK_BCRYPT_DEFAULT_COST = 12 };
+enum { CSILK_BCRYPT_SALT_BYTES = 16 };
+enum { CSILK_BCRYPT_CIPHER_OUT = 24 };
+enum { CSILK_BCRYPT_HASH_LEN = 62 };
 
 #ifdef __cplusplus
 extern "C" {

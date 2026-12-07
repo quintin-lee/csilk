@@ -36,7 +36,6 @@
 #include "internal/crypto_dispatch.h"
 #include "csilk/core/primitives/bounded_buf.h"
 #include "csilk/core/trace_hooks.h"
-#include "csilk/crypto/bcrypt.h"
 
 /* ================================================================
  * Portable secure memory zeroing

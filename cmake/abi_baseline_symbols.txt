@@ -48,8 +48,6 @@ csilk_auth_middleware
 csilk_base64_encode
 csilk_base64url_decode
 csilk_base64url_encode
-csilk_bcrypt_hash
-csilk_bcrypt_verify
 csilk_bind_json
 csilk_bind_json_err
 csilk_bind_reflect

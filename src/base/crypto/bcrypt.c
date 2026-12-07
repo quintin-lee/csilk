@@ -16,7 +16,7 @@
  *
  * OpenSSL Security Foundation:
  *   - RAND_bytes() / RAND_priv_bytes() for cryptographically secure random salt generation.
- *   - CRYPTO_memcmp() for constant-time comparison in csilk_bcrypt_verify.
+ *   - CRYPTO_memcmp() for constant-time comparison in _csilk_bcrypt_verify_impl.
  *   - OPENSSL_cleanse() to wipe passwords, salts, and expanded keys from the stack.
  *   - Fully re-entrant and thread-safe per-invocation cipher state.
  *
@@ -24,7 +24,7 @@
  * @copyright MIT License
  */
 
-#include "csilk/crypto/bcrypt.h"
+#include "csilk/crypto/crypto.h"
 
 #include <stdint.h>
 #include <string.h>
@@ -326,7 +326,10 @@ decode_b64(const char* in, size_t len, uint8_t* out)
  * ================================================================ */
 
 void
-csilk_bcrypt_hash(const char* password, size_t len, int cost, char hash[CSILK_BCRYPT_HASH_LEN])
+_csilk_bcrypt_hash_impl(const char* password,
+                        size_t      len,
+                        int         cost,
+                        char        hash[CSILK_BCRYPT_HASH_LEN])
 {
     /* Clamp cost to valid range. */
     if (cost < CSILK_BCRYPT_MIN_COST) {
@@ -380,7 +383,7 @@ csilk_bcrypt_hash(const char* password, size_t len, int cost, char hash[CSILK_BC
 }
 
 int
-csilk_bcrypt_verify(const char* password, size_t len, const char* hash)
+_csilk_bcrypt_verify_impl(const char* password, size_t len, const char* hash)
 {
     if (!password || !hash) {
         return -1;
