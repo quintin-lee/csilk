@@ -43,15 +43,18 @@ PASS=0
 
 run() {
   local name="$1"; shift
+  # 将空格和 / 替换为 _，避免测试名称中的特殊字符破坏日志文件路径
+  local safe_name="${name// /_}"
+  safe_name="${safe_name//\//_}"
   printf '[pre-commit] %s … ' "$name"
-  if "$@" >/tmp/precommit_${name// /_}.log 2>&1; then
+  if "$@" >/tmp/precommit_${safe_name}.log 2>&1; then
     echo "✅ PASS"
     PASS=$((PASS + 1))
   else
     echo "❌ FAIL"
     FAIL=$((FAIL + 1))
     echo "   log tail:"
-    tail -5 "/tmp/precommit_${name// /_}.log" | sed 's/^/   /'
+    tail -5 "/tmp/precommit_${safe_name}.log" | sed 's/^/   /'
   fi
 }
 
