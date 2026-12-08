@@ -167,6 +167,7 @@ _csilk_udp_close(csilk_io_udp_t* handle, uv_close_cb cb)
 #define csilk_io_udp_open(handle, sock) _csilk_udp_open(handle, sock)
 #define csilk_io_udp_bind(handle, addr) _csilk_udp_bind(handle, addr)
 #define csilk_io_udp_recv_stop(handle) _csilk_udp_recv_stop(handle)
+#define csilk_io_udp_close(handle) _csilk_udp_close((handle), 0)
 #define csilk_io_udp_recv_start_raw(handle, alloc_cb, recv_cb)                                     \
     uv_udp_recv_start((handle), (alloc_cb), (recv_cb))
 

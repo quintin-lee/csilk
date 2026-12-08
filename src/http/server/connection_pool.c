@@ -163,6 +163,8 @@ reset_hot_state(csilk_client_t* client)
     client->close_after_write = 0;
     client->pending_writes = 0;
     client->pending_write_bytes = 0;
+    client->wq_ring_head = 0;
+    client->wq_ring_count = 0;
     free(client->pipeline_buf);
     client->pipeline_buf = NULL;
     client->pipeline_len = 0;

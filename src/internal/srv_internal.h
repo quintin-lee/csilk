@@ -347,6 +347,9 @@ typedef struct csilk_h2_stream_map_s {
     uint32_t      pool_max;   /**< Maximum number of pooled contexts. */
 } csilk_h2_stream_map_t;
 
+/** Max concurrent in-flight write lengths tracked per client (drain accounting). */
+#define CSILK_WQ_LEN_RING 32
+
 /** @brief Client connection structure — represents a single TCP connection.
  *
  * Holds the I/O stream handle (libuv or io_uring), HTTP parser state, timers for keep-alive
@@ -383,14 +386,18 @@ struct csilk_client_s {
     int              pending_writes;              /**< Active async write requests in flight */
     csilk_io_write_t primary_write_req;           /**< Pre-allocated inline primary write handle */
     void*            read_buf;                    /**< Pre-allocated read buffer for io_uring */
-    size_t   pending_write_bytes; /**< In-flight outbound write bytes for io_uring/backpressure. */
-    char*    pipeline_buf;        /**< Buffered tail of a pipelined request awaiting dispatch. */
-    size_t   pipeline_len;        /**< Bytes valid in pipeline_buf. */
-    unsigned in_read_execute : 1; /**< Inside llhttp_execute; defer read-buffer release. */
-    unsigned msg_active : 1;      /**< HTTP/1 message active (on_message_begin .. ctx cleanup). */
-    unsigned pipeline_draining : 1;        /**< Re-entrancy guard for the pipeline drain loop. */
+    size_t   pending_write_bytes; /**< In-flight outbound write bytes (both I/O backends; used by
+                                    * backpressure/drain and the public write-queue-size API). */
+    size_t   wq_lens[CSILK_WQ_LEN_RING]; /**< FIFO of in-flight write lengths, backend-neutral */
+    int      wq_ring_head;               /**< Next write slot in wq_lens */
+    int      wq_ring_count;              /**< In-flight entries currently tracked in wq_lens */
+    char*    pipeline_buf;          /**< Buffered tail of a pipelined request awaiting dispatch. */
+    size_t   pipeline_len;          /**< Bytes valid in pipeline_buf. */
+    unsigned in_read_execute : 1;   /**< Inside llhttp_execute; defer read-buffer release. */
+    unsigned msg_active : 1;        /**< HTTP/1 message active (on_message_begin .. ctx cleanup). */
+    unsigned pipeline_draining : 1; /**< Re-entrancy guard for the pipeline drain loop. */
 
-    csilk_protocol_t protocol;             /**< Protocol negotiated for this connection. */
+    csilk_protocol_t protocol;      /**< Protocol negotiated for this connection. */
 
     struct nghttp2_session* h2_session;    /**< HTTP/2 session state (if HTTP/2). */
     csilk_h2_stream_map_t   h2_stream_map; /**< Adaptive hash table for active HTTP/2 streams. */

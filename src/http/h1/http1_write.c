@@ -20,6 +20,10 @@
 #include "http/h1/http1_internal.h"
 #include "internal/srv_impl.h"
 
+/* Forward declaration: in-flight write-length ring push (defined below in
+ * "Send data helpers"; used earlier by the write submit paths). */
+static void _csilk_wq_push(csilk_client_t* client, size_t len);
+
 /* --- Sendfile completion --- */
 
 #ifndef _WIN32
@@ -178,6 +182,18 @@ on_write(csilk_io_write_t* req, int status)
         if (client) {
             if (client->pending_writes > 0) {
                 client->pending_writes--;
+            }
+            /* Pop the oldest in-flight write length (FIFO: both backends
+             * complete writes in submission order) and release those bytes
+             * from the backend-neutral drain accounting. */
+            if (client->wq_ring_count > 0) {
+                size_t head = (client->wq_ring_head - client->wq_ring_count + CSILK_WQ_LEN_RING) %
+                              CSILK_WQ_LEN_RING;
+                size_t l = client->wq_lens[head];
+                client->wq_lens[head] = 0;
+                client->wq_ring_count--;
+                client->pending_write_bytes =
+                    (client->pending_write_bytes >= l) ? client->pending_write_bytes - l : 0;
             }
             csilk_io_timer_stop(&client->write_timer);
         }
@@ -385,6 +401,9 @@ _csilk_client_write(csilk_client_t* client, const uint8_t* data, size_t len)
     _csilk_client_pending_io_inc(client);
     client->pending_writes++;
     int r = csilk_io_write(req, (csilk_io_stream_t*)&client->handle, &buf, 1, on_write);
+    if (r >= 0) {
+        _csilk_wq_push(client, len);
+    }
     if (r < 0) {
         if (client->pending_writes > 0) {
             client->pending_writes--;
@@ -402,17 +421,32 @@ _csilk_client_write(csilk_client_t* client, const uint8_t* data, size_t len)
 
 /* --- Send data helpers --- */
 
+/* Backend-neutral in-flight write accounting: lengths are pushed on submit
+ * and popped on completion via the per-client FIFO ring, so the accessor
+ * below works identically on the libuv and io_uring backends.  If more than
+ * CSILK_WQ_LEN_RING writes are in flight at once the ring overflows and the
+ * counter is conservatively reset to 0 (drain may fire early, matching the
+ * historical io_uring behavior). */
+static void
+_csilk_wq_push(csilk_client_t* client, size_t len)
+{
+    if (client->wq_ring_count == CSILK_WQ_LEN_RING) {
+        client->pending_write_bytes = 0;
+        client->wq_ring_count = 0;
+        client->wq_ring_head = 0;
+    }
+    client->wq_lens[client->wq_ring_head] = len;
+    client->wq_ring_head = (client->wq_ring_head + 1) % CSILK_WQ_LEN_RING;
+    client->wq_ring_count++;
+    client->pending_write_bytes += len;
+}
 CSILK_INTERNAL size_t
 _csilk_client_get_write_queue_size(csilk_client_t* client)
 {
     if (!client) {
         return 0;
     }
-#ifndef CSILK_USE_URING
-    return ((csilk_io_stream_t*)&client->handle)->write_queue_size;
-#else
     return client->pending_write_bytes;
-#endif
 }
 
 CSILK_INTERNAL void
@@ -492,6 +526,9 @@ _csilk_send_data_owned(csilk_ctx_t* c, char* data, size_t len)
     _csilk_client_pending_io_inc(client);
     client->pending_writes++;
     int r = csilk_io_write(req, (csilk_io_stream_t*)&client->handle, &buf, 1, on_write);
+    if (r >= 0) {
+        _csilk_wq_push(client, len);
+    }
     if (r < 0) {
         if (client->pending_writes > 0) {
             client->pending_writes--;
