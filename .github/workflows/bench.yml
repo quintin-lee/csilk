@@ -36,7 +36,7 @@ jobs:
 
       - name: Configure & Build
         run: |
-          cmake -B build_release -S . -DCMAKE_BUILD_TYPE=Release -DCSILK_BUILD_SHARED=ON -DCSILK_ENABLE_NATIVE_ARCH=ON
+          cmake -B build_release -S . -DCMAKE_BUILD_TYPE=Release -DCSILK_BUILD_SHARED=ON -DCSILK_ENABLE_NATIVE_ARCH=ON -DCSILK_ENABLE_OPENAPI=ON
           cmake --build build_release --target example_server example_app -j$(nproc)
 
 
