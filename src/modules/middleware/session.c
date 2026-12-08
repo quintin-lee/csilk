@@ -642,6 +642,12 @@ csilk_session_new(csilk_ctx_t* c, const csilk_session_opts_t* opts)
         session = find_session_locked(store, sid);
     }
 
+    /* Idempotency: if this context already holds a live session, resume it
+     * rather than minting a duplicate that would outlive the first one. */
+    if (!session) {
+        session = (csilk_session_t*)csilk_get(c, "_session");
+    }
+
     if (session && bind_client && session->has_client_fp) {
         uint8_t req_fp[32];
         session_compute_client_fp(c, req_fp);
@@ -679,9 +685,6 @@ csilk_session_new(csilk_ctx_t* c, const csilk_session_opts_t* opts)
         CSILK_LOG_D("Session: Resumed existing session '%s' for request %p", session->id, (void*)c);
     }
 
-    session_ref(session); /* Context slot ref: _session_ctx_release unrefs this
-                            * when the "_session" ctx item is cleared or the
-                            * context is torn down. */
     csilk_ctx_set_ex(c, "_session", session, _session_ctx_release);
     return session;
 }
@@ -705,10 +708,25 @@ csilk_session_free(csilk_ctx_t* c, csilk_session_t* s)
         return;
     }
 
+    /* Idempotent double-free guard: when the context no longer maps to this
+     * handle (it was already released), touching `s` — even to hash its id
+     * for store removal — would be a use-after-free, so bail out safely. */
+    if (c && csilk_get(c, "_session") != s) {
+        CSILK_LOG_W("Session: free() called for a session this context no longer holds; ignored");
+        return;
+    }
+
     session_store_t* store = c ? session_store_for_ctx(c) : NULL;
     if (store) {
         remove_session_locked(store, s);
     }
+
+    /* Capture the id before the ctx clear: _session_ctx_release() may drop
+     * the last reference and free the session, so s->id is not readable
+     * afterwards.  No final session_unref() here — this request's reference
+     * is the "_session" ctx slot, released by the clear below. */
+    char freed_id[CSILK_MW_UUID_BUF_SIZE];
+    memcpy(freed_id, s->id, sizeof(freed_id));
 
     if (c) {
         /* Clears "_session" and invokes _session_ctx_release() to drop context ref. */
@@ -716,10 +734,7 @@ csilk_session_free(csilk_ctx_t* c, csilk_session_t* s)
         csilk_ctx_set_cookie(c, SESSION_COOKIE, "", -1, "/", NULL, 0, 1);
     }
 
-    /* Log before dropping the last reference — the session may be freed by
-     * the unref and its id[] is not readable afterwards. */
-    CSILK_LOG_I("Session: Freed session '%s'", s->id);
-    session_unref(s);
+    CSILK_LOG_I("Session: Freed session '%s'", freed_id);
 }
 
 /**
