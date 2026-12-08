@@ -14,9 +14,97 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include "csilk/messaging/mq.h"
 #include "csilk/core/sys_io.h"
 #include "csilk/core/sync.h"
+
+/**
+ * @brief Portable fnmatch() for MQ topic pattern matching.
+ *
+ * POSIX exposes <fnmatch.h>; Windows has no equivalent.  On Windows we
+ * implement the standard glob grammar (*, ?, [...] with leading ! negation)
+ * that the project's topic patterns rely on (e.g. "a.*", "system.*.error").
+ * Returns 0 on match, non-zero otherwise, matching fnmatch() with flags 0.
+ */
+#if defined(_WIN32)
+static int
+_csilk_mq_glob_match(const char* pat, const char* str)
+{
+    for (;;) {
+        if (*pat == '\0') {
+            return *str == '\0';
+        }
+        if (*pat == '*') {
+            pat++;
+            /* Collapse runs of '*' into one. */
+            while (*pat == '*') {
+                pat++;
+            }
+            if (*pat == '\0') {
+                return 1; /* trailing * matches everything */
+            }
+            while (*str) {
+                if (_csilk_mq_glob_match(pat, str)) {
+                    return 1;
+                }
+                str++;
+            }
+            /* str is empty: the star may have consumed nothing, so the
+             * remaining pattern must itself match the empty string. */
+            return _csilk_mq_glob_match(pat, "");
+        }
+        if (*pat == '?') {
+            if (*str == '\0') {
+                return 0;
+            }
+        } else if (*pat == '[') {
+            const char* p = pat + 1;
+            int         neg = 0;
+            if (*p == '!' || *p == '^') {
+                neg = 1;
+                p++;
+            }
+            int matched = 0;
+            if (*str && *p != ']') {
+                do {
+                    char lo = *p++;
+                    if (*p == '-' && p[1] != ']') {
+                        char hi = *++p;
+                        p++;
+                        if (*str >= lo && *str <= hi) {
+                            matched = 1;
+                        }
+                    } else if (*str == lo) {
+                        matched = 1;
+                    }
+                } while (*p && *p != ']');
+                p++; /* step past ']' */
+                if (matched != neg) {
+                    /* Class matched this char; consume it and recurse. */
+                    return _csilk_mq_glob_match(p, str + 1);
+                }
+            }
+            return 0; /* bracket class did not match */
+        } else {
+            if (*pat != *str) {
+                return 0;
+            }
+        }
+        pat++, str++;
+    }
+}
+
+static int
+_csilk_mq_fnmatch(const char* pattern, const char* string, int flags)
+{
+    (void)flags;
+    return _csilk_mq_glob_match(pattern, string) ? 0 : 1;
+}
+#else
+#include <fnmatch.h>
+#define _csilk_mq_fnmatch fnmatch
+#endif
 
 /**
  * @brief Internal: A single message in the MQ linked-list queue.

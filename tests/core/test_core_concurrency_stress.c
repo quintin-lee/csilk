@@ -49,6 +49,17 @@
 #include <time.h>
 #include <unistd.h>
 
+/* Portable microsecond sleep (usleep is POSIX-only; use Sleep on Windows). */
+static void
+_test_sleep_us(unsigned long us)
+{
+#if defined(_WIN32)
+    Sleep(us >= ULONG_MAX ? ULONG_MAX : (DWORD)(us + 999u) / 1000u);
+#else
+    usleep(us);
+#endif
+}
+
 #define LOG_FAIL(scenario, msg)                                                                    \
     do {                                                                                           \
         fprintf(stderr,                                                                            \
@@ -416,7 +427,7 @@ router_writer_thread(void* raw)
 
         csilk_server_set_router(s, new_router);
         count++;
-        usleep(500); /* 500 us between swaps */
+        _test_sleep_us(500); /* 500 us between swaps */
     }
     arg->swaps = count;
     return NULL;
@@ -454,7 +465,7 @@ test_scenario_hot_reload_router_stress(void)
         pthread_create(&writers[i], NULL, router_writer_thread, &w_args[i]);
     }
 
-    usleep(150000); /* 150 ms stress */
+    _test_sleep_us(150000); /* 150 ms stress */
 
     for (int i = 0; i < NUM_ROUTER_WRITERS; i++) {
         atomic_store_explicit(&w_args[i].running, false, memory_order_relaxed);

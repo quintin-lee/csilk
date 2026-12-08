@@ -73,7 +73,7 @@ test_distributed_lock_lease_expiry(csilk_db_pool_t* pool)
 
     /* Simulate the holder crashing: it never releases.  Wait ~1.2s so
      * the 1-second lease expires. */
-    usleep(1200000);
+    csilk_sleep_ms(1200);
 
     /* A second instance should now be able to acquire, because the
      * expired lease makes the lock re-acquirable. */

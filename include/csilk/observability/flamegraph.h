@@ -14,6 +14,14 @@
 #include <stdint.h>
 #include <sys/types.h>
 
+/* useconds_t (a POSIX microsecond type from <sys/types.h>) is absent from the
+ * MSVC frontend (clang-cl / cl).  Provide a portable fallback (uint32_t
+ * covers the full usable microsecond interval range) so this header compiles
+ * on Windows.  MinGW UCRT64 and all POSIX toolchains define it natively. */
+#if defined(_MSC_VER) && !defined(__MINGW32__)
+typedef uint32_t useconds_t;
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif

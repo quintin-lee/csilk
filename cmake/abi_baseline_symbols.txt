@@ -351,6 +351,7 @@ csilk_log_close
 csilk_log_flush
 csilk_log_init
 csilk_log_is_json
+csilk_log_level_enabled
 csilk_log_make_kv
 csilk_log_set_request_id
 csilk_logger_handler

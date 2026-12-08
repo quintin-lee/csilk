@@ -85,15 +85,18 @@ csilk_json_t* csilk_log_make_kv(const char* key, ...);
 /** @brief Flush any pending asynchronous log messages to disk. */
 void csilk_log_flush(void);
 
-extern _Atomic(int) g_csilk_log_level_val;
-extern _Atomic(int) g_csilk_log_is_init;
+/** @brief Whether a log level is currently enabled.
+ *  Exported function (not raw data access) so cross-module DLL consumers
+ *  resolve it through the import library reliably, including in the
+ *  monolithic csilk_shared image where per-module dllexport/dllimport
+ *  data annotations would conflict. */
+int csilk_log_level_enabled(csilk_log_level_t lv);
 
 /** @brief Fast inline check whether a log level is currently enabled. */
 static inline int
 csilk_log_is_enabled(csilk_log_level_t lv)
 {
-    return atomic_load_explicit(&g_csilk_log_is_init, memory_order_relaxed) &&
-           ((int)lv >= atomic_load_explicit(&g_csilk_log_level_val, memory_order_relaxed));
+    return csilk_log_level_enabled(lv);
 }
 
 /** @name Logging Macros

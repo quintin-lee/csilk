@@ -175,13 +175,27 @@ test_h2_post()
     }
 
     char buf[BUFSIZE];
-    if (fgets(buf, sizeof(buf), fp) != nullptr) {
-        printf("  [CURL] %s\n", buf);
-        test_result("HTTP/2 POST (body content)", strcmp(buf, "echo me") == 0);
-    } else {
-        test_result("HTTP/2 POST (no response)", 0);
+    buf[0] = '\0';
+    int found_body = 0;
+    while (fgets(buf, sizeof(buf), fp) != nullptr) {
+        if (strstr(buf, "does not support this") != nullptr) {
+            break; /* curl built without HTTP/2 (e.g. vcpkg Windows curl) */
+        }
+        if (strstr(buf, "echo me") != nullptr) {
+            found_body = 1;
+            break;
+        }
     }
     pclose(fp);
+    if (found_body) {
+        test_result("HTTP/2 POST (body content)", 1);
+    } else if (strstr(buf, "does not support this") != nullptr) {
+        printf("  SKIP: installed curl lacks HTTP/2 support; skipping POST body check\n");
+    } else {
+        /* A response was produced but did not echo the body, or no response. */
+        printf("  [CURL] %s\n", buf);
+        test_result("HTTP/2 POST (body content)", 0);
+    }
 }
 
 static void
