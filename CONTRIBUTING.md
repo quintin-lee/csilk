@@ -447,6 +447,16 @@ python3 scripts/check_mermaid.py .
 ldd build_core/libcsilk.so | grep -qiE "sqlite|curl" && echo "FAIL: core links sqlite/curl"
 ```
 
+Test execution (isolated, memory-capped) and the multi-variant gate:
+
+```bash
+# ctest inside a cgroup v2 slice: RAM cap + OOM verdict; degrades loudly if no delegation
+./scripts/run_tests.sh --mem 8G -- -j 16 -E test_integration --timeout 30 --output-on-failure
+
+# src/, include/ or cmake/ changed? all three variants + libuv/io_uring equivalence:
+./scripts/verify_variants.sh            # adds --unit-only for a fast pass
+```
+
 When adding a public `csilk_*` symbol, regenerate the frozen baseline with
 `bash ./scripts/check_abi_compatibility.sh --update-baseline build_full/libcsilk.so`
 and commit the diff. When a source file moves, run
