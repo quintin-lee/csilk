@@ -10,7 +10,7 @@ Experimental HTTP/3 (RFC 9114) and QUIC transport package extracted from `csilk`
 
 ## Dependencies
 
-- **csilk**: `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base` (`>= 1.5.0`)
+- **csilk**: `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base` (`>= 2.0.0`)
 - **OpenSSL**: `>= 1.1.1` (TLS 1.3 QUIC requires OpenSSL `>= 3.5` + `ngtcp2` + `nghttp3`)
 
 ## Build & Test

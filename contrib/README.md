@@ -111,9 +111,9 @@ Or build, test, and install all contrib packages automatically:
 cmake_minimum_required(VERSION 3.16)
 project(my_service LANGUAGES C)
 
-find_package(csilk 1.5.0 REQUIRED)
-find_package(csilk_ai 1.5.0 REQUIRED)
-find_package(csilk_workflow 1.5.0 REQUIRED)
+find_package(csilk 2.0.0 REQUIRED)
+find_package(csilk_ai 2.0.0 REQUIRED)
+find_package(csilk_workflow 2.0.0 REQUIRED)
 
 add_executable(my_service main.c)
 target_link_libraries(my_service PRIVATE csilk::app csilk_ai::ai csilk_workflow::workflow)

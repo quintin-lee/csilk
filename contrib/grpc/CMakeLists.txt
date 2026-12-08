@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(csilk_grpc VERSION 1.5.0 LANGUAGES C)
+project(csilk_grpc VERSION 2.0.0 LANGUAGES C)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -7,7 +7,7 @@ include(CMakePackageConfigHelpers)
 option(CSILK_BUILD_SHARED "Build shared csilk_grpc library" OFF)
 option(CSILK_BUILD_TESTS "Build csilk_grpc unit tests" ON)
 
-find_package(csilk 1.5.0 REQUIRED)
+find_package(csilk 2.0.0 REQUIRED)
 
 set(CSILK_GRPC_SOURCES
     src/grpc.c

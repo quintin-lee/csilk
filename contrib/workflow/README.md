@@ -10,7 +10,7 @@ Standalone AI Workflow DAG engine, YAML DSL loader, distributed Grid scheduler, 
 
 ## Dependencies
 
-- **csilk**: `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base`, `csilk::mq` (`>= 1.5.0`)
+- **csilk**: `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base`, `csilk::mq` (`>= 2.0.0`)
 - **contrib packages (must be installed first)**:
   - `csilk_ai` (`csilk_ai::ai`)
   - `csilk_vector` (`csilk_vector::vector`)

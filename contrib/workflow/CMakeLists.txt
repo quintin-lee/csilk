@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(csilk_workflow VERSION 1.5.0 LANGUAGES C)
+project(csilk_workflow VERSION 2.0.0 LANGUAGES C)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -10,15 +10,15 @@ option(CSILK_BUILD_EXAMPLES "Build csilk_workflow examples" OFF)
 set(CSILK_WF_CLUSTER_MAX_BINDINGS "128" CACHE STRING
     "Default maximum active task bindings tracked in csilk_wf_cluster_sm_t (<=65536)")
 
-find_package(csilk 1.5.0 REQUIRED)
+find_package(csilk 2.0.0 REQUIRED)
 if(NOT TARGET csilk::mq)
   message(FATAL_ERROR "csilk_workflow requires csilk built with -DCSILK_ENABLE_MQ=ON (or -DCSILK_BUILD_STABLE=ON)")
 endif()
-find_package(csilk_ai 1.5.0 REQUIRED)
-find_package(csilk_vector 1.5.0 REQUIRED)
-find_package(csilk_raft 1.5.0 REQUIRED)
+find_package(csilk_ai 2.0.0 REQUIRED)
+find_package(csilk_vector 2.0.0 REQUIRED)
+find_package(csilk_raft 2.0.0 REQUIRED)
 find_package(Threads REQUIRED)
-find_package(csilk_wasm 1.5.0 QUIET)
+find_package(csilk_wasm 2.0.0 QUIET)
 
 # Locate libyaml if csilk::yaml was not exported by the installed csilk package
 if(NOT TARGET csilk::yaml)

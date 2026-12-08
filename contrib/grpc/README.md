@@ -10,7 +10,7 @@ Standalone gRPC wire framing codec, metadata/trailer parser, streaming reader, a
 
 ## Dependencies
 
-- **csilk**: `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base` (`>= 1.5.0`)
+- **csilk**: `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base` (`>= 2.0.0`)
 
 ## Build & Test
 

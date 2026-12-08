@@ -10,7 +10,7 @@ Standalone embedded HNSW vector index, SIMD distance kernels, and Milvus/Qdrant 
 
 ## Dependencies
 
-- **csilk**: `csilk::runtime`, `csilk::base` (`>= 1.5.0`)
+- **csilk**: `csilk::runtime`, `csilk::base` (`>= 2.0.0`)
 - **System**: `libcurl` (`CURL::libcurl`), `libm`
 
 ## Build & Test

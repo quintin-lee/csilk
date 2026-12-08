@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(csilk_wasm VERSION 1.5.0 LANGUAGES C)
+project(csilk_wasm VERSION 2.0.0 LANGUAGES C)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -9,9 +9,9 @@ option(CSILK_BUILD_SHARED "Build shared csilk_wasm library" OFF)
 option(CSILK_BUILD_TESTS "Build csilk_wasm unit tests" ON)
 option(CSILK_BUILD_FUZZERS "Build csilk_wasm libFuzzer targets (Clang)" OFF)
 
-find_package(csilk 1.5.0 REQUIRED)
+find_package(csilk 2.0.0 REQUIRED)
 find_package(Threads REQUIRED)
-find_package(csilk_workflow 1.5.0 QUIET)
+find_package(csilk_workflow 2.0.0 QUIET)
 
 # ── WAMR (WebAssembly Micro Runtime) ─────────────────────────────────────
 set(WAMR_BUILD_INTERP 1 CACHE STRING "" FORCE)

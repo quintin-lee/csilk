@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(csilk_raft VERSION 1.5.0 LANGUAGES C)
+project(csilk_raft VERSION 2.0.0 LANGUAGES C)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -8,7 +8,7 @@ option(CSILK_BUILD_SHARED "Build shared csilk_raft library" OFF)
 option(CSILK_BUILD_TESTS "Build csilk_raft unit tests" ON)
 option(CSILK_BUILD_FUZZERS "Build csilk_raft libFuzzer targets (Clang)" OFF)
 
-find_package(csilk 1.5.0 REQUIRED)
+find_package(csilk 2.0.0 REQUIRED)
 find_package(Threads REQUIRED)
 
 set(CSILK_RAFT_SOURCES

@@ -10,7 +10,7 @@ Standalone Raft consensus engine (leader election, log replication, WAL + io_uri
 
 ## Dependencies
 
-- **csilk**: `csilk::runtime`, `csilk::base` (`>= 1.5.0`)
+- **csilk**: `csilk::runtime`, `csilk::base` (`>= 2.0.0`)
 - **System**: `Threads::Threads`, `libm`
 
 ## Build & Test

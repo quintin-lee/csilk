@@ -10,7 +10,7 @@ Standalone pluggable RBAC permission facade, route-metadata auto-middleware, and
 
 ## Dependencies
 
-- **csilk**: `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base` (`>= 1.5.0`)
+- **csilk**: `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base` (`>= 2.0.0`)
 
 ## Build & Test
 
