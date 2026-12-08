@@ -18,7 +18,6 @@
 #include "csilk/crypto/crypto.h"
 #include "csilk/drivers/cipher.h"
 #include <openssl/crypto.h>
-#include "internal/internal.h" /* portable explicit_bzero shim */
 
 static void
 _csilk_jwt_json_free(void* value)
@@ -146,7 +145,7 @@ jwt_generate_internal(csilk_ctx_t*    c,
         csilk_ctx_hmac_sha256(
             c, (const uint8_t*)key, key_len, (const uint8_t*)sign_input, strlen(sign_input), sig);
         csilk_base64url_encode(sig, 32, sig_b64);
-        explicit_bzero(sig, sizeof(sig));
+        OPENSSL_cleanse(sig, sizeof(sig));
     } else {
         size_t sig_len =
             (algorithm == CSILK_JWT_ES256) ? CSILK_ES256_SIGNATURE_SIZE : CSILK_RSA_SIGNATURE_SIZE;
@@ -166,7 +165,7 @@ jwt_generate_internal(csilk_ctx_t*    c,
             return NULL;
         }
         csilk_base64url_encode(sig, sig_len, sig_b64);
-        explicit_bzero(sig, sizeof(sig));
+        OPENSSL_cleanse(sig, sizeof(sig));
     }
 
     /* Step 5: Assemble final token */
@@ -176,7 +175,7 @@ jwt_generate_internal(csilk_ctx_t*    c,
         free(header_b64);
         free(payload_b64);
         free(sign_input);
-        explicit_bzero(sig_b64, sizeof(sig_b64));
+        OPENSSL_cleanse(sig_b64, sizeof(sig_b64));
         return NULL;
     }
     token = malloc(si_len + 1 + sb_len + 1);
@@ -187,7 +186,7 @@ jwt_generate_internal(csilk_ctx_t*    c,
     free(header_b64);
     free(payload_b64);
     free(sign_input);
-    explicit_bzero(sig_b64, sizeof(sig_b64));
+    OPENSSL_cleanse(sig_b64, sizeof(sig_b64));
     return token;
 }
 
@@ -338,7 +337,7 @@ jwt_verify_internal(csilk_ctx_t*               c,
             c, (const uint8_t*)key, key_len, (const uint8_t*)token, sign_input_len, sig_actual);
         char sig_expected_b64[45];
         csilk_base64url_encode(sig_actual, 32, sig_expected_b64);
-        explicit_bzero(sig_actual, sizeof(sig_actual));
+        OPENSSL_cleanse(sig_actual, sizeof(sig_actual));
         /* Constant-time comparison using a bounded 45-byte copy so short
          * signature tokens cannot cause heap over-reads past sig_ptr's NUL. */
         size_t  sig_len = strnlen(sig_ptr, 45);
@@ -361,7 +360,7 @@ jwt_verify_internal(csilk_ctx_t*               c,
                                            (size_t)dec_len,
                                            algorithm) == 0);
         }
-        explicit_bzero(sig_decoded, sizeof(sig_decoded));
+        OPENSSL_cleanse(sig_decoded, sizeof(sig_decoded));
     }
 
     if (!sig_ok) {
