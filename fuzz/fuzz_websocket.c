@@ -27,14 +27,14 @@ LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 
     csilk_ctx_t ctx;
     _csilk_ctx_init(&ctx, nullptr, nullptr);
-    csilk_set_on_ws_message(&ctx, _fuzz_ws_on_message);
+    csilk_ctx_set_on_ws_message(&ctx, _fuzz_ws_on_message);
 
     /* Exercise WebSocket upgrade handshake with fuzzed Sec-WebSocket-Key */
     size_t key_len = size < 255 ? size : 255;
     char   key_buf[256];
     memcpy(key_buf, data, key_len);
     key_buf[key_len] = '\0';
-    csilk_set_request_header(&ctx, "Sec-WebSocket-Key", key_buf);
+    csilk_ctx_set_request_header(&ctx, "Sec-WebSocket-Key", key_buf);
     csilk_ws_handshake(&ctx);
 
     /* Feed raw WebSocket frames in two chunks to exercise incremental buffering */

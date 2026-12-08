@@ -37,7 +37,7 @@ LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     csilk_parse_form_urlencoded(&ctx);
 
     // 2. Fuzz header operations
-    csilk_set_header(&ctx, "X-Fuzz-Header", input);
+    csilk_add_header(&ctx, "X-Fuzz-Header", input);
 
     // 3. Fuzz query string parsing
     csilk_parse_query(&ctx, input);
