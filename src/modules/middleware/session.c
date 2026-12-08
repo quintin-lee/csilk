@@ -574,9 +574,6 @@ cleanup_expired(session_store_t* store)
  * @param max  Maximum session count (0 = unlimited).
  */
 /**
- * @brief Set the maximum number of active sessions.
- *
-/**
  * @brief Start or resume a session for the current request.
  *
  * Looks for an existing session cookie named "csilk_session". If a valid
@@ -682,6 +679,9 @@ csilk_session_new(csilk_ctx_t* c, const csilk_session_opts_t* opts)
         CSILK_LOG_D("Session: Resumed existing session '%s' for request %p", session->id, (void*)c);
     }
 
+    session_ref(session); /* Context slot ref: _session_ctx_release unrefs this
+                            * when the "_session" ctx item is cleared or the
+                            * context is torn down. */
     csilk_ctx_set_ex(c, "_session", session, _session_ctx_release);
     return session;
 }
@@ -716,8 +716,10 @@ csilk_session_free(csilk_ctx_t* c, csilk_session_t* s)
         csilk_ctx_set_cookie(c, SESSION_COOKIE, "", -1, "/", NULL, 0, 1);
     }
 
-    session_unref(s);
+    /* Log before dropping the last reference — the session may be freed by
+     * the unref and its id[] is not readable afterwards. */
     CSILK_LOG_I("Session: Freed session '%s'", s->id);
+    session_unref(s);
 }
 
 /**
