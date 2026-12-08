@@ -300,6 +300,12 @@ messaging, observability, and the integration family (`test_integration`,
 `test_multi_worker`/`test_mq_concurrent` 30s;
 `test_ws_concurrent`/`test_sse_concurrent` 15s;
 `test_cmake_package_target_split` 180s. Always pass an explicit `--timeout`.
+The stress family (`test_rcu_lifecycle_stress`, `test_hot_reload_stress`,
+`test_hot_reload_10k_stress`, `test_core_concurrency_stress`,
+`test_lfqueue_stress`, `test_uring_stale_stress`) carries a per-test 60s
+`TIMEOUT` property (they spawn 512 threads / 10k iterations and exceed the
+30s default under parallel `ctest -j` load); per-test properties take
+precedence over a global `ctest --timeout`.
 
 ### Isolated (memory-capped) test runs
 

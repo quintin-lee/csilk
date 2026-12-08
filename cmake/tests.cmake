@@ -75,6 +75,11 @@ function(add_csilk_test name source)
     set_tests_properties(${name} PROPERTIES
         TIMEOUT 300
         LABELS "performance")
+  elseif(name MATCHES "^(test_rcu_lifecycle_stress|test_hot_reload_stress|test_hot_reload_10k_stress|test_core_concurrency_stress|test_lfqueue_stress|test_uring_stale_stress)$")
+    # Stress family: 512-thread / 10k-iteration suites exceed the 30s default
+    # under parallel ctest load; 60s budget (per-test, takes precedence over
+    # a global `ctest --timeout`).
+    set_tests_properties(${name} PROPERTIES TIMEOUT 60)
   endif()
 endfunction()
 
