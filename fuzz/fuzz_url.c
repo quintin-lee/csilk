@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "csilk.h"
+#include "csilk/csilk.h"
 
 // Fuzz test for URL decoding logic
 

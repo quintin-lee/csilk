@@ -66,9 +66,10 @@ fi
 
 mkdir -p "$RESULTS_DIR"
 
-# Build
-echo "=== Building csilk (release with native arch) ==="
-cmake -B "$BUILD_DIR" -S "$PROJECT_DIR" -DCMAKE_BUILD_TYPE=Release -DCSILK_ENABLE_NATIVE_ARCH=ON 2>/dev/null
+# Build (example_server needs the T2 openapi module since sv5 C6d —
+# reflection API moved out of T1 Web Core)
+echo "=== Building csilk (release with native arch + stable modules) ==="
+cmake -B "$BUILD_DIR" -S "$PROJECT_DIR" -DCMAKE_BUILD_TYPE=Release -DCSILK_ENABLE_NATIVE_ARCH=ON -DCSILK_BUILD_STABLE=ON -DCSILK_ENABLE_OPENAPI=ON 2>/dev/null
 cmake --build "$BUILD_DIR" --target example_server -j"$CORES" 2>/dev/null
 
 

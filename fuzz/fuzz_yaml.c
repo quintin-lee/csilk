@@ -8,7 +8,7 @@
 #include <unistd.h>
 #include <stdio.h>
 
-#include "csilk.h"
+#include "csilk/csilk.h"
 
 // Fuzz test for YAML configuration loader
 

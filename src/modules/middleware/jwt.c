@@ -18,6 +18,7 @@
 #include "csilk/crypto/crypto.h"
 #include "csilk/drivers/cipher.h"
 #include <openssl/crypto.h>
+#include "internal/internal.h" /* portable explicit_bzero shim */
 
 static void
 _csilk_jwt_json_free(void* value)

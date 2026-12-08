@@ -54,6 +54,8 @@ if [[ ! -f "${BUILD_DIR}/example_server" ]]; then
     cmake -B "$BUILD_DIR" -S "$ROOT_DIR" \
         -DCMAKE_BUILD_TYPE=Release \
         -DCSILK_ENABLE_NATIVE_ARCH=ON \
+        -DCSILK_BUILD_STABLE=ON \
+        -DCSILK_ENABLE_OPENAPI=ON \
         -DCMAKE_C_FLAGS="-fno-omit-frame-pointer" \
         -DENABLE_OOM_TEST=OFF
 
