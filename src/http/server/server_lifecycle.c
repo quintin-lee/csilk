@@ -315,9 +315,6 @@ csilk_server_new(csilk_router_t* router)
     /* Centralized initialization of all server atomics and runtime configs */
     _csilk_server_atomics_init(s, router);
 
-    /* Per-server loop ownership: the io_uring backend gives each server its
-     * own ring (freed by csilk_server_free via loop_owned); the libuv
-     * backend shares the process-wide default loop. */
 #if defined(CSILK_USE_URING) && CSILK_USE_URING
     s->loop = calloc(1, sizeof(csilk_io_loop_t));
     if (!s->loop || csilk_io_loop_init(s->loop) != 0) {
