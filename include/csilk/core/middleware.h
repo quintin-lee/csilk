@@ -9,7 +9,7 @@
  * CSRF, token auth and circuit breaker live in the
  * optional csilk_middleware module (csilk/middleware/middleware.h).
  *
- * @version 1.6.0
+ * @version 2.0.0
  * @copyright MIT License
  */
 

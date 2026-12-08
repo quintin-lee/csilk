@@ -3,7 +3,7 @@
  * @file swar_http.h
  * @brief SWAR (SIMD Within A Register) branchless HTTP/1.1 header scanner.
  *
- * @version 1.6.0
+ * @version 2.0.0
  * @copyright MIT License
  */
 
