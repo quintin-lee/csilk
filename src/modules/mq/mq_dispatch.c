@@ -230,8 +230,24 @@ _mq_enqueue(csilk_mq_t* mq, const char* topic, const void* payload, size_t len)
     _mq_broadcast(mq, "mq_published", topic, len);
     csilk_io_async_send(&mq->async_handle);
 
-    /* The async handle dispatches on the event loop automatically. */
-    (void)0;
+    /* Backend seam: in the io_uring backend a publish with no running event
+     * loop would never be drained (csilk_io_async_send only arms the async
+     * handle), so queue processing is driven synchronously here. */
+#ifndef CSILK_USE_URING
+    (void)0; /* the async handle dispatches on the event loop automatically */
+#else
+    {
+        csilk_mutex_lock(&mq->queue_mutex);
+        int has_messages = (mq->queue_head != NULL);
+        csilk_mutex_unlock(&mq->queue_mutex);
+        if (has_messages) {
+            /* Simulate async wake by processing the queue directly */
+            csilk_io_async_t fake_async = {0};
+            fake_async.data = mq;
+            on_mq_async((csilk_io_async_t*)&fake_async);
+        }
+    }
+#endif
     return 0;
 }
 
