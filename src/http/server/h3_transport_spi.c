@@ -177,6 +177,7 @@ _spi_worker_udp_active(void* wp_arg)
     return (wp && wp->h3_udp_active) ? 1 : 0;
 }
 
+#ifndef CSILK_USE_URING
 static void
 _spi_on_h3_uv_alloc(csilk_io_handle_t* handle, size_t suggested_size, csilk_io_buf_t* buf)
 {
@@ -205,6 +206,25 @@ _spi_on_h3_uv_recv(csilk_io_udp_t*        handle,
         (addr->sa_family == AF_INET6) ? sizeof(struct sockaddr_in6) : sizeof(struct sockaddr_in);
     cb(handle->data, (const uint8_t*)buf->base, (size_t)nread, addr, addrlen);
 }
+#else
+static void
+_spi_on_h3_uring_recv(csilk_io_udp_t*        handle,
+                      size_t                 nread,
+                      const csilk_io_buf_t*  buf,
+                      const struct sockaddr* addr)
+{
+    if (nread == 0 || !addr || !buf || !buf->base) {
+        return;
+    }
+    csilk_h3_datagram_fn cb = atomic_load_explicit(&g_h3_dgram_cb, memory_order_acquire);
+    if (!cb || !handle->data) {
+        return;
+    }
+    socklen_t addrlen =
+        (addr->sa_family == AF_INET6) ? sizeof(struct sockaddr_in6) : sizeof(struct sockaddr_in);
+    cb(handle->data, (const uint8_t*)buf->base, nread, addr, addrlen);
+}
+#endif
 
 static int
 _spi_worker_udp_start(void* wp_arg, csilk_io_loop_t* loop, int fd, csilk_h3_datagram_fn on_dgram)
@@ -214,10 +234,17 @@ _spi_worker_udp_start(void* wp_arg, csilk_io_loop_t* loop, int fd, csilk_h3_data
         return -1;
     }
     atomic_store_explicit(&g_h3_dgram_cb, on_dgram, memory_order_release);
+#ifdef CSILK_USE_URING
+    csilk_io_udp_init(loop, &wp->h3_udp_handle);
+    wp->h3_udp_handle.data = wp;
+    csilk_io_udp_open(&wp->h3_udp_handle, fd);
+    csilk_io_udp_recv_start(&wp->h3_udp_handle, _spi_on_h3_uring_recv);
+#else
     csilk_io_udp_init(loop, &wp->h3_udp_handle);
     wp->h3_udp_handle.data = wp;
     csilk_io_udp_open(&wp->h3_udp_handle, (csilk_io_os_sock_t)fd);
     csilk_io_udp_recv_start_raw(&wp->h3_udp_handle, _spi_on_h3_uv_alloc, _spi_on_h3_uv_recv);
+#endif
     wp->h3_udp_active = true;
     return 0;
 }
@@ -229,8 +256,13 @@ _spi_worker_udp_stop(void* wp_arg)
     if (!wp || !wp->h3_udp_active) {
         return;
     }
+#ifdef CSILK_USE_URING
+    csilk_io_udp_recv_stop(&wp->h3_udp_handle);
+    csilk_io_udp_close(&wp->h3_udp_handle);
+#else
     csilk_io_udp_recv_stop(&wp->h3_udp_handle);
     csilk_io_close((csilk_io_handle_t*)&wp->h3_udp_handle, nullptr);
+#endif
     wp->h3_udp_active = false;
 }
 
