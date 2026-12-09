@@ -8,7 +8,7 @@ source of truth and update this file when the design changes.
 ## Request lifecycle
 
 ```
-TCP/SSL accept → worker loop receives event (libuv/io_uring)
+TCP/SSL accept → worker loop receives event (libuv)
   → csilk_client_t allocated from per-worker lock-free pool
   → SSL read into arena-allocated buffer (zero-copy string views)
   → llhttp parser fills csilk_str_view_t for URL/headers/body
@@ -42,7 +42,7 @@ TCP/SSL accept → worker loop receives event (libuv/io_uring)
 
 ## Concurrency model
 
-- **Worker threads** (one per CPU core by default) each own a libuv/io_uring event loop.
+- **Worker threads** (one per CPU core by default) each own a libuv event loop.
 - `wp->active_clients` is strictly single-thread-confined to the owning worker. Cross-worker operations must use `csilk_dispatch(ctx, cb, arg)`.
 - Client recycling uses generation tags (`_csilk_client_recycle_dispatch_cb`); destruction verifies `client->generation == gen && client->state == CSILK_CONN_CLOSING` to prevent ABA/UAF.
 - Teardown of `csilk_mq_t` and per-server optional subsystems (`session`, `ws_room`, `otlp_trace`, `h3`, etc.) runs via registered `_csilk_server_register_teardown()` LIFO hooks **after** all worker threads are joined.
@@ -107,8 +107,8 @@ Arrows point from dependent → dependency (`A ──→ B` means A links agains
 # Web Core (T1 core — always built; 4 physical layer libraries)
 app           ──→ { http, runtime, base }
 http          ──→ { runtime, base, llhttp, nghttp2, openssl, zlib }
-runtime       ──→ { base, openssl, yaml, {libuv|liburing}, threads, m }
-base          ──→ { yyjson, openssl, threads, {libuv|liburing}, m }
+runtime       ──→ { base, openssl, yaml, libuv, threads, m }
+base          ──→ { yyjson, openssl, threads, libuv, m }
 
 # Optional domain modules (T2 "supported"; OFF by default, ON via CSILK_BUILD_STABLE=ON)
 observability  ──→ { app, http, runtime, base, threads }
@@ -152,7 +152,7 @@ Optional-module options in `cmake/options.cmake`: `CSILK_ENABLE_DB`, `CSILK_ENAB
 | Path | Contents |
 |---|---|
 | `src/base/` | `csilk_base`: arena, bounded buffer, KV, header_map, url, ssrf, ext_registry, logger, JSON, crypto, reflection |
-| `src/runtime/` | `csilk_runtime`: YAML config & secret provider, router trie & SIMD, server RCU/conn state, plugin loader, optional io_uring |
+| `src/runtime/` | `csilk_runtime`: YAML config, router trie & SIMD, server RCU/conn state, plugin loader |
 | `src/http/` | `csilk_http`: worker/connection/server lifecycle, H3 transport SPI, ctx/query/recovery/response, h1, h2, tls, ws |
 | `src/app/` | `csilk_app`: app builder, groups, routes, core middleware (cors, gzip, jwt, logger, metrics, multipart, request_id, security_headers, sse, static, validate) |
 | `src/internal/` | Private headers (`*_internal.h`, `ext_registry.h`, `obs_registry.h`) — never exposed in `include/` |

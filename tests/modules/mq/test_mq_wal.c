@@ -58,10 +58,8 @@ test_mq_wal_persistence_recovery()
         csilk_server_free(server);
         csilk_router_free(router);
 
-        /* Ensure all libuv handles are closed and loop finishes (libuv only) */
-#ifndef CSILK_USE_URING
+        /* Ensure all libuv handles are closed and loop finishes */
         csilk_io_run(csilk_io_default_loop(), CSILK_IO_RUN_DEFAULT);
-#endif
     }
 
     /* Phase 2: Re-init and verify recovery */
@@ -79,8 +77,7 @@ test_mq_wal_persistence_recovery()
         int rc = csilk_mq_set_persistence(mq, wal_path);
         assert(rc == 0);
 
-        /* Run loop to process recovered messages (libuv only) */
-#ifndef CSILK_USE_URING
+        /* Run loop to process recovered messages */
         csilk_io_loop_t* loop = csilk_io_default_loop();
 
         /* We expect 3 messages. Recovery usually queues them via uv_async or
@@ -93,7 +90,6 @@ test_mq_wal_persistence_recovery()
             csilk_sleep_ms(10);
             retries++;
         }
-#endif /* CSILK_USE_URING */
 
         if (received_count != 3) {
             printf("Error: received_count is %d, expected 3\n", received_count);
@@ -117,9 +113,7 @@ test_mq_wal_persistence_recovery()
 
         csilk_server_free(server);
         csilk_router_free(router);
-#ifndef CSILK_USE_URING
         csilk_io_run(loop, CSILK_IO_RUN_DEFAULT);
-#endif
     }
 
     csilk_unlink(wal_path);

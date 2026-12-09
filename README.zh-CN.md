@@ -6,12 +6,12 @@
 ![CI](https://github.com/quintin-lee/csilk/actions/workflows/ci.yml/badge.svg)
 ![Release](https://github.com/quintin-lee/csilk/actions/workflows/release.yml/badge.svg)
 
-一个轻量级（静态二进制文件约 150KB，10K 长连接时 RSS 小于 2 MB）的 HTTP Web 框架，用 C23 语言编写，在普通硬件上 **10K QPS 下 P99 延迟 ≤ 5ms**。灵感来自 Gin（Golang），构建于 **libuv（默认）或 io_uring（可选，仅 Linux）**、llhttp、nghttp2 和 yyjson 之上。
+一个轻量级（静态二进制文件约 150KB，10K 长连接时 RSS 小于 2 MB）的 HTTP Web 框架，用 C23 语言编写，在普通硬件上 **10K QPS 下 P99 延迟 ≤ 5ms**。灵感来自 Gin（Golang），构建于 **libuv（Linux 下支持 `UV_USE_IO_URING=1`）**、llhttp、nghttp2 和 yyjson 之上。
 
 
 ## 特性
 
-- 🚀 **10K QPS 下 P99 延迟 ≤ 5ms** — 使用 libuv（默认）或 io_uring（可选，仅 Linux）进行异步 I/O
+- 🚀 **10K QPS 下 P99 延迟 ≤ 5ms** — 使用 libuv（Linux 支持 `UV_USE_IO_URING=1`）进行异步 I/O
 - **零拷贝 HTTP 解析** — 直接引用 TCP/SSL 接收缓冲区（使用 `csilk_str_view_t`），避免 HTTP URL、请求头和请求体的堆内存 `malloc`/`free` 开销
 - **零拷贝静态文件服务** — 通过 `sendfile` 集成实现
 - **SIMD 加速路由** — AVX2（x86_64）：约 50ns/路由，NEON（aarch64）：约 80ns/路由
@@ -126,7 +126,7 @@ graph TB
     end
 
     subgraph infra["fa:fa-hdd Infrastructure"]
-        UV["fa:fa-sync-alt libuv / io_uring (Async I/O)"]
+        UV["fa:fa-sync-alt libuv (Async I/O)"]
         LL["fa:fa-file-code llhttp (HTTP/1.1)"]
         CJ["fa:fa-file-code yyjson"]
         YM["fa:fa-file-text libyaml"]
@@ -165,7 +165,7 @@ graph TB
 
 ## 依赖
 
-- [libuv](https://github.com/libuv/libuv) 或 [liburing](https://github.com/axboe/liburing) — 异步 I/O 库
+- [libuv](https://github.com/libuv/libuv) — 异步 I/O 库（Linux 下支持 `UV_USE_IO_URING=1`）
 - [llhttp](https://github.com/nodejs/llhttp) — HTTP/1.1 解析器
 - [nghttp2](https://github.com/nghttp2/nghttp2) — HTTP/2 库
 - [yyjson](https://github.com/ibireme/yyjson) — 高性能 JSON 解析与序列化引擎
@@ -174,7 +174,7 @@ graph TB
 - [zlib](https://www.zlib.net/) — Gzip 压缩
 - [sqlite3](https://www.sqlite.org/) — 嵌入式 SQL 数据库 *（仅可选 DB 模块需要）*
 
-yyjson（以及 `-DCSILK_USE_URING=ON` 时的 liburing，或系统未安装时的 llhttp/nghttp2）会在构建时通过 CMake 的 FetchContent 自动获取。Web Core 默认构建仅需 libuv（默认 I/O 后端）、libyaml、OpenSSL、zlib、llhttp 与 nghttp2；仅在开启 `-DCSILK_BUILD_STABLE=ON` 或 `-DCSILK_ENABLE_DB=ON` 时才需要 sqlite3（如需编译 [`contrib/`](contrib/README.md) 中的 `ai`/`vector`/`mcp` 扩展包，再按需安装 `libcurl`）。
+yyjson（以及系统未安装时的 llhttp/nghttp2）会在构建时通过 CMake 的 FetchContent 自动获取。Web Core 默认构建仅需 libuv、libyaml、OpenSSL、zlib、llhttp 与 nghttp2；仅在开启 `-DCSILK_BUILD_STABLE=ON` 或 `-DCSILK_ENABLE_DB=ON` 时才需要 sqlite3（如需编译 [`contrib/`](contrib/README.md) 中的 `ai`/`vector`/`mcp` 扩展包，再按需安装 `libcurl`）。
 
 在 C/C++ 依赖管理中，`csilk` 已提供主流的全球包管理生态支持：
 
@@ -255,9 +255,8 @@ cmake ..
 # 构建
 make
 
-# 默认情况下，csilk 同时构建静态库 (.a) 与动态共享库 (.so)，默认使用 libuv 后端。
-# 要构建 io_uring 后端（仅 Linux），使用：
-# cmake .. -DCSILK_USE_URING=ON
+# 默认情况下，csilk 同时构建静态库 (.a) 与动态共享库 (.so)，统一使用 libuv 后端。
+# 在 Linux 上可在运行时设置 UV_USE_IO_URING=1 将 libuv I/O 委托给 io_uring。
 
 # 可用 CMake 选项：
 #   -DCSILK_BUILD_STABLE=OFF              仅构建 T1 轻量 Web Core（默认 OFF）或开启全部 T2 受支持领域模块（ON）
@@ -267,7 +266,6 @@ make
 #   -DCSILK_ENABLE_MIDDLEWARE=OFF         可选中间件套件：会话、限流、WAF、CSRF、令牌认证、熔断器
 #   -DCSILK_ENABLE_OPENAPI=OFF            可选 OpenAPI 3.0 文档生成与 Swagger UI 端点
 #   -DCSILK_BUILD_SHARED=ON               同时构建动态共享库与静态库（默认 ON）
-#   -DCSILK_USE_URING=ON                  使用 io_uring 后端替代 libuv（仅 Linux，默认 OFF）
 #   -DUSE_ASAN=ON                         启用 AddressSanitizer（默认 OFF）
 #   -DUSE_TSAN=ON                         启用 ThreadSanitizer（默认 OFF）
 #   -DUSE_FUZZER=ON                       启用 libFuzzer（默认 OFF）
@@ -285,7 +283,7 @@ csilk 由 4 个始终构建的分层 Web Core 库、5 个主仓可选领域模�
 | 模块 Target | 动态库 Target | 静态库归档 | 动态共享库 | 说明 |
 |:---|:---|:---|:---|:---|
 | `csilk::base` | `csilk::base_shared` | `libcsilk-base.a` | `libcsilk-base.so` | *（核心）* 基础原语（Arena、HeaderMap、KV 存储、URL/SSRF）+ JSON、crypto |
-| `csilk::runtime` | `csilk::runtime_shared` | `libcsilk-runtime.a` | `libcsilk-runtime.so` | *（核心）* Context、路由、多 Worker 服务、RCU 热重载、配置、TLS 引擎、io_uring 后端 |
+| `csilk::runtime` | `csilk::runtime_shared` | `libcsilk-runtime.a` | `libcsilk-runtime.so` | *（核心）* Context、路由、多 Worker 服务、RCU 热重载、配置、TLS 引擎 |
 | `csilk::http` | `csilk::http_shared` | `libcsilk-http.a` | `libcsilk-http.so` | *（核心）* HTTP/1.1、HTTP/2、WebSocket/房间、SSE |
 | `csilk::app` | `csilk::app_shared` | `libcsilk-app.a` | `libcsilk-app.so` | *（核心）* 高层 `csilk_app_t` 构建器、路由组与核心中间件（recovery、logger、request-id、CORS、gzip、static、multipart、validation） |
 | `csilk::observability` | `csilk::observability_shared` | `libcsilk-observability.a` | `libcsilk-observability.so` | *（可选 `-DCSILK_ENABLE_OBSERVABILITY`）* 指标中间件、OTLP 追踪与导出、CPU 火焰图、Admin 管理后台 |
@@ -330,8 +328,7 @@ docker run -p 8080:8080 -v $(pwd)/custom_config.yaml:/etc/csilk/config.yaml csil
 
 ```
 src/
-   ├── core/           # 内核（libuv/io_uring TCP、Router、Arena、Logger、Config）
-   │   └── uring/      # io_uring 后端（仅 Linux，可选）
+   ├── core/           # 内核（libuv TCP、Router、Arena、Logger、Config）
    ├── crypto/         # base64、sha1、url、uuid、加密原语、bcrypt
    ├── app/            # 应用层（app、admin dashboard、workflow engine）
    ├── drivers/        # 驱动实现
@@ -365,7 +362,7 @@ examples/               # 功能示例（Server、App、AI、WS/TLS/MQ 等）
 
 | 模块 | 文档 | 涵盖内容 |
 |--------|----------|--------|
-| 服务端内核 | [server.md](docs/zh-CN/module-design/server.md) | libuv/io_uring 事件循环、TLS/ALPN、Worker 线程池、优雅停机 |
+| 服务端内核 | [server.md](docs/zh-CN/module-design/server.md) | libuv 事件循环、TLS/ALPN、Worker 线程池、优雅停机 |
 | 应用层 | [app.md](docs/zh-CN/module-design/app.md) | csilk_app_t 门面、启动流程、路由组匹配、静态文件分发 |
 | 路由系统 | [router.md](docs/zh-CN/module-design/router.md) | 分段前缀树、SIMD 加速匹配、参数提取 |
 | 上下文 Context | [context.md](docs/zh-CN/module-design/context.md) | 请求/响应生命周期、Arena 分配器、延迟清理、异步操作生命周期 |

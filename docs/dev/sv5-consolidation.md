@@ -4,7 +4,7 @@ Execution plan for the SOVERSION 4 → 5 major convergence. Inputs: the SOVERSIO
 removal list in [gates.md](gates.md). Target: public export count 616 → ~500, T2
 budgets re-measured, one canonical naming per API concept.
 
-**Status: C1–C7 executed and shipped in `v2.0.0` / `SOVERSION 5` (C4 Option A selected: zero export changes, VFTs kept; C6d moved `reflection` into T2 `openapi` — `openapi` budget 4 → 15 and floor 0.90 → 0.60; C7a/C7b moved `metrics` → `observability` and `jwt` → `middleware`). Only C8 remains deferred for future major evaluation.**
+**Status: C1–C7 executed and shipped in `v2.0.0` / `SOVERSION 5` (C4 Option A selected: zero export changes, VFTs kept; C6d moved `reflection` into T2 `openapi` — `openapi` budget 4 → 15 and floor 0.90 → 0.60; C7a/C7b moved `metrics` → `observability` and `jwt` → `middleware`). C8 `src/runtime/uring/` removal executed post-2.0.1 (0 ABI impact; converged on `libuv`). Only C8 T2 `db`/`mq` extraction and `contrib/` Maintenance split remain deferred for future major evaluation.**
 
 ## 1. Branch & cycle strategy
 
@@ -173,10 +173,7 @@ their matching T2 domain modules:
   - High-concurrency `wrk -t4 -c128 -d6s --latency`:
     - 4 workers: `libuv` 73.0k RPS / P99 8.68 ms vs `UV_USE_IO_URING=1` 70.3k / 8.69 ms vs native `io_uring` 46.7k (−36%) / 11.98 ms (+38%).
     - 8 workers: `libuv` 58.2k RPS / P99 11.67 ms vs `UV_USE_IO_URING=1` 52.0k / 11.57 ms vs native `io_uring` 56.7k / 14.74 ms (+26%).
-  - **Recommendation:** drop custom `src/runtime/uring/` at SOVERSION 5 and
-    converge on single-backend `libuv` (which wins across both throughput and
-    P99 while eliminating dual-backend maintenance, `uring_fs`, and `uring_udp`
-    emulation).
+  - **Status (executed post-2.0.1):** removed `src/runtime/uring/`, `CSILK_USE_URING`, `uring_buf.h` (removed), 8 uring-only tests, and `check_uring_equivalence.sh` (0 ABI impact; `csilk_server_config_t.enable_uring_sqpoll` retained as a reserved no-op field for SOVERSION 5 struct layout parity). Converged onto single-backend `libuv` (`UV_USE_IO_URING=1` remains available on Linux).
 - **`contrib/` Maintenance split (~42,014 LOC):** move the 5 Maintenance packages
   (`workflow` 16,123 + `ai` 8,016 + `raft` 7,773 + `vector` 5,134 + `mcp` 4,968)
   to a separate repository, leaving only Active Web extensions (`http3`, `grpc`,

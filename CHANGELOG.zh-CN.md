@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+### 移除
+
+- **自研 `io_uring` 后端（`src/runtime/uring/`）**：移除 `src/runtime/uring/`（11 个文件）、`include/csilk/core/uring/uring_buf.h`、`CSILK_USE_URING` CMake 选项（含 Conan `with_uring`）、8 个 uring 专项测试与 `scripts/check_uring_equivalence.sh`，全面收敛至单后端 `libuv`。本次移除对 SOVERSION 5 ABI 零影响（592 个稳定导出符号不变；`csilk_server_config_t.enable_uring_sqpoll` 保留为占位保留字段），Linux 用户仍可在运行时设置 `UV_USE_IO_URING=1` 由 `libuv` 调度 io_uring。
+
 ## [2.0.1] - 2026-12-09
 
 ### 变更

@@ -1,6 +1,6 @@
 # Repository Guidelines — csilk
 
-A lightweight HTTP web framework written in C23, delivering **P99 latency ≤ 5 ms under 10K QPS** on commodity hardware. Built on libuv (default) or io_uring (Linux-only opt-in), llhttp, nghttp2, and yyjson.
+A lightweight HTTP web framework written in C23, delivering **P99 latency ≤ 5 ms under 10K QPS** on commodity hardware. Built on libuv (with Linux `UV_USE_IO_URING=1` runtime support), llhttp, nghttp2, and yyjson.
 
 ## Toolchain
 
@@ -21,8 +21,8 @@ ctest --test-dir build -R test_integration --output-on-failure                  
 
 - Configure once per variant — do not re-configure an existing build dir.
 - Memory-isolated runs (caps a runaway test so it cannot freeze the host): `scripts/run_tests.sh --mem 8G -- [ctest args]` — cgroup v2 slice isolation on Linux; details: CONTRIBUTING.md → Isolated (memory-capped) test runs.
-- Changes touching `cmake/`, `src/{base,runtime,http,app}/`, or `include/` must compile and pass `ctest` in **both** Core-Only and Stable builds, plus `contrib/build_all.sh` when SPI contracts change. Any change to I/O backend seams (`csilk_io_*` surface, `sys_io_backend.h`) must additionally pass `scripts/verify_variants.sh` (builds+tests the `CSILK_USE_URING=ON` variant and runs the libuv↔io_uring equivalence gate).
-- Test timeout budgets: `test_timeout` 10s; `test_multi_worker`/`test_mq_concurrent` 30s; `test_ws_concurrent`/`test_sse_concurrent` 15s; `test_cmake_package_target_split` 180s; stress family (`test_rcu_lifecycle_stress`, `test_hot_reload_stress`/`test_hot_reload_10k_stress`, `test_core_concurrency_stress`, `test_lfqueue_stress`, `test_uring_stale_stress`) 60s (per-test ctest properties — they take precedence over a global `--timeout`).
+- Changes touching `cmake/`, `src/{base,runtime,http,app}/`, or `include/` must compile and pass `ctest` in **both** Core-Only and Stable builds, plus `contrib/build_all.sh` when SPI contracts change. Any change to I/O backend seams (`csilk_io_*` surface, `sys_io_backend.h`) must additionally pass `scripts/verify_variants.sh`.
+- Test timeout budgets: `test_timeout` 10s; `test_multi_worker`/`test_mq_concurrent` 30s; `test_ws_concurrent`/`test_sse_concurrent` 15s; `test_cmake_package_target_split` 180s; stress family (`test_rcu_lifecycle_stress`, `test_hot_reload_stress`/`test_hot_reload_10k_stress`, `test_core_concurrency_stress`, `test_lfqueue_stress`) 60s (per-test ctest properties — they take precedence over a global `--timeout`).
 
 ## Sanitizers, io_uring, fuzzing (full recipes: CONTRIBUTING.md → Sanitizers / io_uring backends / Fuzzing)
 
@@ -30,7 +30,7 @@ ctest --test-dir build -R test_integration --output-on-failure                  
 cmake -B build -S . -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang -DUSE_ASAN=ON -DENABLE_OOM_TEST=ON
 cmake -B build -S . -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang -DUSE_TSAN=ON -DENABLE_OOM_TEST=ON   # TSAN and ASAN are mutually exclusive
 cmake -B build -S . -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Debug -DUSE_COVERAGE=ON -DENABLE_OOM_TEST=OFF # coverage needs gcc
-# io_uring: (a) -DCSILK_USE_URING=ON native loop, or (b) Release build + UV_USE_IO_URING=1 ctest (libuv→io_uring)
+# io_uring (Linux): Release build + UV_USE_IO_URING=1 ctest (libuv→io_uring)
 # fuzz: clang-19 + -DUSE_ASAN=ON -DUSE_FUZZER=ON, run ./fuzz_<name> -max_total_time=120 -dict=fuzz/fuzz.dict fuzz/corpus/<name>
 ```
 

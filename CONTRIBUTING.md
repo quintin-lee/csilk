@@ -113,7 +113,7 @@ csilk/
 │   ├── reflection/    # Runtime reflection
 │   └── test/          # Test helpers
 ├── src/               # Implementation (not installed)
-│   ├── core/          # Engine: server, router, context, arena, config, http, uring, ...
+│   ├── core/          # Engine: server, router, context, arena, config, http, ...
 │   │   └── internal/  # Private server headers (srv_impl.h, srv_internal.h)
 │   ├── app/           # High-level API: app, admin dashboard, workflow engine
 │   ├── middleware/    # Built-in middleware (15 modules)
@@ -302,7 +302,7 @@ messaging, observability, and the integration family (`test_integration`,
 `test_cmake_package_target_split` 180s. Always pass an explicit `--timeout`.
 The stress family (`test_rcu_lifecycle_stress`, `test_hot_reload_stress`,
 `test_hot_reload_10k_stress`, `test_core_concurrency_stress`,
-`test_lfqueue_stress`, `test_uring_stale_stress`) carries a per-test 60s
+`test_lfqueue_stress`) carries a per-test 60s
 `TIMEOUT` property (they spawn 512 threads / 10k iterations and exceed the
 30s default under parallel `ctest -j` load); per-test properties take
 precedence over a global `ctest --timeout`.
@@ -364,14 +364,9 @@ TSAN_OPTIONS="halt_on_error=1:print_suppressions=0:suppressions=$PWD/cmake/.tsan
 gcovr -r build --filter src/   # excludes flamegraph.c, redis_storage.c, workflow_debug.c
 ```
 
-### io_uring backends (Linux)
+### io_uring runtime delegation (Linux)
 
 ```bash
-# Native io_uring event loop
-cmake -B build_uring -S . -DCMAKE_BUILD_TYPE=Debug -DCSILK_USE_URING=ON
-cmake --build build_uring -j$(nproc)
-ctest --test-dir build_uring --timeout 30 --output-on-failure
-
 # libuv backend delegating to io_uring
 cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCSILK_BUILD_SHARED=ON
 UV_USE_IO_URING=1 ctest --test-dir build --output-on-failure
@@ -453,7 +448,7 @@ Test execution (isolated, memory-capped) and the multi-variant gate:
 # ctest inside a cgroup v2 slice: RAM cap + OOM verdict; degrades loudly if no delegation
 ./scripts/run_tests.sh --mem 8G -- -j 16 -E test_integration --timeout 30 --output-on-failure
 
-# src/, include/ or cmake/ changed? all three variants + libuv/io_uring equivalence:
+# src/, include/ or cmake/ changed? Core-Only + Stable isolated gate:
 ./scripts/verify_variants.sh            # adds --unit-only for a fast pass
 ```
 
@@ -470,7 +465,7 @@ The workflows live in `.github/workflows/ci.yml` (plus `coverage.yml`). Jobs:
 - **lint**: `check-format`, `check_version_sync.sh`, `check_sync_primitives.sh`, `check_abi_compatibility.sh` (SOVERSION 5, bidirectional), `check-layer-deps`, `check_module_manifest.sh`, `check_tier_gates.sh`, `check_docs_paths.py`, `check_mermaid.py`, `tidy`.
 - **fuzz**: clang + ASAN + libFuzzer (`-DCSILK_BUILD_STABLE=ON`); core harnesses + `fuzz_sql_rewrite` with corpus replay.
 - **arm64**: cross-compile via `aarch64-linux-gnu-gcc` (`-DCSILK_BUILD_STABLE=ON`).
-- **io_uring**: libuv + `UV_USE_IO_URING=1` and native `CSILK_USE_URING=ON`.
+- **io_uring**: libuv + `UV_USE_IO_URING=1`.
 - **tsan**: dedicated TSAN job with `halt_on_error=1`.
 - **examples**: build examples and smoke-test `example_server` and `example_app`.
 - **db_integration**: SQLite/PostgreSQL/MySQL/Redis/MongoDB against live service containers.

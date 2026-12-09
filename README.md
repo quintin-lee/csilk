@@ -6,12 +6,12 @@
 ![CI](https://github.com/quintin-lee/csilk/actions/workflows/ci.yml/badge.svg)
 ![Release](https://github.com/quintin-lee/csilk/actions/workflows/release.yml/badge.svg)
 
-A lightweight (~150KB static binary, < 2 MB RSS per 10K keep-alive connections) HTTP web framework written in C23, delivering **P99 latency ≤ 5ms under 10K QPS** on commodity hardware. Inspired by Gin (Golang) and built on top of **libuv (default) or io_uring (optional, Linux-only)**, llhttp, nghttp2, and yyjson.
+A lightweight (~150KB static binary, < 2 MB RSS per 10K keep-alive connections) HTTP web framework written in C23, delivering **P99 latency ≤ 5ms under 10K QPS** on commodity hardware. Inspired by Gin (Golang) and built on top of **libuv (with Linux `UV_USE_IO_URING=1` support)**, llhttp, nghttp2, and yyjson.
 
 
 ## Features
 
-- 🚀 **P99 latency ≤ 5ms under 10K QPS** using libuv (default) or io_uring (optional, Linux-only) for asynchronous I/O
+- 🚀 **P99 latency ≤ 5ms under 10K QPS** using libuv (with `UV_USE_IO_URING=1` on Linux) for asynchronous I/O
 - **Zero-copy HTTP Parsing** — Directly references TCP/SSL receive buffers using string views (`csilk_str_view_t`), avoiding heap `malloc`/`free` churn for HTTP URLs, headers, and bodies.
 - **Zero-copy Static File Serving** via `sendfile` integration
 - **SIMD-accelerated routing** — AVX2 (x86_64): ~50ns/route, NEON (aarch64): ~80ns/route
@@ -126,7 +126,7 @@ graph TB
     end
 
     subgraph infra["fa:fa-hdd Infrastructure"]
-        UV["fa:fa-sync-alt libuv / io_uring (Async I/O)"]
+        UV["fa:fa-sync-alt libuv (Async I/O)"]
         LL["fa:fa-file-code llhttp (HTTP/1.1)"]
         CJ["fa:fa-file-code yyjson"]
         YM["fa:fa-file-text libyaml"]
@@ -165,7 +165,7 @@ graph TB
 
 ## Dependencies
 
-- [libuv](https://github.com/libuv/libuv) or [liburing](https://github.com/axboe/liburing) - Asynchronous I/O library
+- [libuv](https://github.com/libuv/libuv) - Asynchronous I/O library (supports `UV_USE_IO_URING=1` on Linux)
 - [llhttp](https://github.com/nodejs/llhttp) - HTTP/1.1 parser
 - [nghttp2](https://github.com/nghttp2/nghttp2) - HTTP/2 library
 - [yyjson](https://github.com/ibireme/yyjson) - High-performance JSON parser and serializer
@@ -174,7 +174,7 @@ graph TB
 - [zlib](https://www.zlib.net/) - Gzip compression
 - [sqlite3](https://www.sqlite.org/) - Embedded SQL database *(optional: DB module only)*
 
-yyjson (and liburing when `-DCSILK_USE_URING=ON`, or llhttp/nghttp2 when not installed on the system) are automatically fetched during build via CMake's FetchContent. Web Core requires only libuv (default I/O backend), libyaml, OpenSSL, zlib, llhttp, and nghttp2; sqlite3 is only required when enabling `-DCSILK_BUILD_STABLE=ON` or `-DCSILK_ENABLE_DB=ON` (standalone packages under [`contrib/`](contrib/README.md) such as `ai`, `vector`, and `mcp` require `libcurl`).
+yyjson (and llhttp/nghttp2 when not installed on the system) are automatically fetched during build via CMake's FetchContent. Web Core requires only libuv, libyaml, OpenSSL, zlib, llhttp, and nghttp2; sqlite3 is only required when enabling `-DCSILK_BUILD_STABLE=ON` or `-DCSILK_ENABLE_DB=ON` (standalone packages under [`contrib/`](contrib/README.md) such as `ai`, `vector`, and `mcp` require `libcurl`).
 
 For global package management support, `csilk` has been integrated with major C/C++ dependency managers:
 
@@ -256,8 +256,7 @@ cmake ..
 make
 
 # By default, csilk builds both static (.a) and shared (.so) modular libraries with libuv.
-# To build with io_uring backend (Linux-only), use:
-# cmake .. -DCSILK_USE_URING=ON
+# On Linux, set UV_USE_IO_URING=1 at runtime to delegate libuv I/O to io_uring.
 
 # Available CMake options:
 #   -DCSILK_BUILD_STABLE=OFF             Build T1 Web Core only (OFF) or enable all T2 supported modules (ON)
@@ -267,7 +266,6 @@ make
 #   -DCSILK_ENABLE_MIDDLEWARE=OFF        Optional middleware suite: sessions, rate limiting, WAF, CSRF, token auth, circuit breaker
 #   -DCSILK_ENABLE_OPENAPI=OFF           Optional OpenAPI 3.0 spec generator & Swagger UI endpoints
 #   -DCSILK_BUILD_SHARED=ON              Build dynamic libraries in addition to static (default ON)
-#   -DCSILK_USE_URING=ON                 Use io_uring backend instead of libuv (Linux-only, default OFF)
 #   -DUSE_ASAN=ON                        Enable AddressSanitizer (default OFF)
 #   -DUSE_TSAN=ON                        Enable ThreadSanitizer (default OFF)
 #   -DUSE_FUZZER=ON                      Enable libFuzzer (default OFF)
@@ -291,7 +289,7 @@ csilk is decomposed into 4 layered Web Core libraries plus 5 optional domain mod
 | Module Target | Shared Target | Static Archive | Dynamic Library | Description |
 |:---|:---|:---|:---|:---|
 | `csilk::base` | `csilk::base_shared` | `libcsilk-base.a` | `libcsilk-base.so` | *(Core)* Foundation primitives (arena, header map, KV store, URL/SSRF) + JSON and crypto |
-| `csilk::runtime` | `csilk::runtime_shared` | `libcsilk-runtime.a` | `libcsilk-runtime.so` | *(Core)* Context, router, multi-worker server, RCU hot reload, config, TLS engine, io_uring backend |
+| `csilk::runtime` | `csilk::runtime_shared` | `libcsilk-runtime.a` | `libcsilk-runtime.so` | *(Core)* Context, router, multi-worker server, RCU hot reload, config, TLS engine |
 | `csilk::http` | `csilk::http_shared` | `libcsilk-http.a` | `libcsilk-http.so` | *(Core)* HTTP/1.1, HTTP/2, WebSocket/rooms, SSE |
 | `csilk::app` | `csilk::app_shared` | `libcsilk-app.a` | `libcsilk-app.so` | *(Core)* High-level `csilk_app_t` builder, route groups and core middleware (recovery, logger, request-id, CORS, gzip, static, multipart, validation) |
 | `csilk::observability` | `csilk::observability_shared` | `libcsilk-observability.a` | `libcsilk-observability.so` | *(Optional `-DCSILK_ENABLE_OBSERVABILITY`)* Metrics middleware, OTLP tracing/exporter, CPU flamegraph, Admin Dashboard |
@@ -510,8 +508,7 @@ int main() {
 
 ```
 src/
-   ├── core/           # Kernel (libuv/io_uring TCP, Router, Arena, Logger, Config)
-   │   └── uring/      # io_uring backend (Linux-only, optional)
+   ├── core/           # Kernel (libuv TCP, Router, Arena, Logger, Config)
    ├── crypto/         # base64, sha1, url, uuid, crypto primitives, bcrypt
    ├── app/            # Application Layer (app, admin dashboard, workflow engine)
    ├── drivers/        # Driver implementations
