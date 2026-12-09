@@ -40,7 +40,8 @@ while [ $# -gt 0 ]; do
       ;;
     -h|--help)
       echo "Usage: $0 [--web-only] [--with-wasm] [--shared] [--tidy] [--fuzzers] [--fuzz-time N] [PREFIX]"
-      echo "  --web-only   Build only active Web/Protocol extensions (grpc, permission, http3)"
+      echo "  --web-only   Kept for compatibility (grpc, permission, http3 are now the default;"
+      echo "               AI/Vector/Raft/Workflow/MCP packages moved to csilk-dev/csilk-ai)"
       echo "  --with-wasm  Also build experimental WAMR package"
       echo "  --shared     Build shared libraries"
       echo "  --tidy       Run clang-tidy (repo .clang-tidy) over each package's C sources"
@@ -64,11 +65,10 @@ mkdir -p "$PREFIX" "$BUILD_ROOT"
 
 NPROC="$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
 
-if [ "$WEB_ONLY" -eq 1 ]; then
-  PACKAGES=(grpc permission http3)
-else
-  PACKAGES=(vector raft grpc permission http3 ai workflow mcp)
-fi
+# Active Web & Protocol extensions (grpc, permission, http3).
+# Retained --web-only flag as a backward-compatible no-op.
+PACKAGES=(grpc permission http3)
+: "$WEB_ONLY"
 if [ "$WITH_WASM" -eq 1 ]; then
   PACKAGES+=(wasm)
 fi

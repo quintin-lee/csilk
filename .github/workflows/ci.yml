@@ -798,8 +798,8 @@ jobs:
       uses: ./.github/actions/setup-apt
       with:
         packages: >-
-          cmake clang clang-tidy libyaml-dev zlib1g-dev libcurl4-openssl-dev
-          libpq-dev libsqlite3-dev libuv1-dev pkg-config
+          cmake clang clang-tidy libyaml-dev zlib1g-dev libssl-dev
+          libuv1-dev pkg-config
 
     - name: Build and install core csilk
       run: |
@@ -807,7 +807,6 @@ jobs:
           -DCMAKE_BUILD_TYPE=Release \
           -DCMAKE_C_COMPILER=clang \
           -DCSILK_BUILD_STABLE=OFF \
-          -DCSILK_ENABLE_MQ=ON \
           -DCSILK_BUILD_SHARED=ON \
           -DCSILK_BUILD_TESTS=OFF
         cmake --build build -j$(nproc)
