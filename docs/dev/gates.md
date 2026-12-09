@@ -126,7 +126,7 @@ intentional, reviewed change.
 | `cmake/options.cmake` | Version SSOT (`CSILK_VERSION_*`) + build options |
 | `cmake/modules.manifest` | Module-set SSOT (parsed by `cmake/manifest.cmake`) |
 | `cmake/libcsilk.map` | Export whitelist — only `csilk_*` may be exported |
-| `cmake/abi_baseline_symbols.txt` | Frozen SOVERSION 5 export baseline (592 symbols) |
+| `cmake/abi_baseline_symbols.txt` | Frozen SOVERSION 5 export baseline (595 symbols; 592 at v2.0.0 + 3 additive TLS APIs in v2.0.2) |
 | `cmake/abi_t2/<module>_frozen_symbols.txt` | Per-module T2 frozen export baseline (enforced by `check_tier_gates.sh --t2-frozen-check`) |
 | `cmake/abi_variant_symbols.txt` | Environment-conditional exports exempt from every bidirectional baseline check: build-variant hooks (e.g. `TEST_OOM`) and conditionally-compiled driver symbols (e.g. the PostgreSQL driver exports present only when libpq is available) |
 | `cmake/.lsan-suppressions`, `cmake/.tsan-suppressions` | Sanitizer suppressions used by CI |

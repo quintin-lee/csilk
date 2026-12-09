@@ -1,7 +1,7 @@
 # ABI Stability Assessment Report
 
 > Updated: 2026-12-09 | Assessment of csilk 3-Tier ABI Architecture & Opaque Type Conversion
-> Current baseline: v2.0.x / SOVERSION 5 — 592 stable exported symbols (+ variant hooks in `cmake/abi_variant_symbols.txt`).
+> Current baseline: v2.0.x / SOVERSION 5 — 595 stable exported symbols (592 at v2.0.0 + 3 additive TLS APIs in v2.0.2; + variant hooks in `cmake/abi_variant_symbols.txt`).
 > See [Public Symbol Review](ABI_SYMBOL_REVIEW.md) and the canonical [Roadmap](ROADMAP.md) for the convergence plan.
 
 ## Summary

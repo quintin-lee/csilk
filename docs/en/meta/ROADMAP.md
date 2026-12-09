@@ -20,8 +20,8 @@ by `scripts/check_version_sync.sh` and `scripts/check_module_manifest.sh`.
 | Default build | `CSILK_BUILD_STABLE=OFF` — T1 Web Core only, zero `sqlite3` / `libcurl` linkage |
 | Stable tier | `CSILK_BUILD_STABLE=ON` enables all 5 T2 `supported` modules (`db`, `mq`, `observability`, `middleware`, `openapi`) |
 | Platforms | Linux (glibc & Alpine musl CI), macOS (single-worker), Windows (`MSYS2 UCRT64` & `clang-cl` + `vcpkg`, single-worker libuv IOCP) |
-| Tests | Core-Only + Stable + `contrib/` 10-package CI matrix (`ctest`, 100% pass; enforced per tier via `scripts/check_tier_gates.sh`) |
-| ABI | SOVERSION 5, 592 stable exported symbols + `cmake/abi_variant_symbols.txt` variant hooks (see [Public Symbol Review](ABI_SYMBOL_REVIEW.md)) |
+| Tests | Core-Only + Stable + in-repo `contrib/` 5-package (`http3`/`grpc`/`permission`/`db-drivers`/`wasm`) CI matrix (`ctest`, 100% pass; enforced per tier via `scripts/check_tier_gates.sh`; 5 Maintenance packages extracted to `csilk-dev/csilk-ai`) |
+| ABI | SOVERSION 5, 595 stable exported symbols (`592` at `v2.0.0` + 3 additive TLS operational APIs in `v2.0.2`) + `cmake/abi_variant_symbols.txt` variant hooks (see [Public Symbol Review](ABI_SYMBOL_REVIEW.md)) |
 | Implementation policy | fail-closed (`ENOTSUP`) on missing runtimes; no simulated stubs |
 
 ---
@@ -41,6 +41,8 @@ by `scripts/check_version_sync.sh` and `scripts/check_module_manifest.sh`.
 | **v1.5.0** | **SOVERSION 3 final convergence & guardrail release**: public Plugin SPI (`plugin_spi.h`, +11 symbols → 845), zero `src/internal/` in extraction candidates + `wasm`, out-of-tree package smoke tests (`vector`/`ai`/`raft`/`workflow`/`mcp`), v2.0 deprecation notices, T1/T2 file splits, automated `<= 845` ABI/LOC gates, and macOS `@rpath` / `csilk::shared` packaging fixes |
 | **v1.6.0** | **Web Core convergence & module governance closeout**: `contrib/csv` retirement + `contrib/` metadata gate, T2 per-module API freeze (`cmake/abi_t2/` + `--t2-frozen-check`), `csilk_middleware` / `csilk_openapi` extraction (T1 core symbols 505 → 457), DB driver convergence to `contrib/db-drivers`, `WAL async` promoted to public SPI, `mq` test ratio ratcheted 0.47 → **0.50** |
 | **v2.0.0** | **SOVERSION 5 API consolidation (C1–C7) & Windows portability**: removed `totp`/`secret`/JSON-RPC deprecated APIs, consolidated `csilk_session_*` and unified 50 `csilk_ctx_get/set_*` accessors, moved `reflection`→`openapi`, `metrics`→`observability`, `jwt`→`middleware` (ABI 611 → **592**), added full Windows single-worker CI (`MSYS2 UCRT64` + `clang-cl`), `verify_variants.sh`, cgroup v2 test isolation, and migrated `ai` providers onto `csilk-dev/cmod` (later extracted into `csilk-dev/csilk-ai`) |
+| **v2.0.1** | **SOVERSION 5 alignment & hardening**: bumped shared-library `SOVERSION` to `5` and tightened ABI ceilings (`595` / `450`), migrated `contrib/ai` onto `cmod`, hardened session double-free and JWT signature cleansing, fixed `contrib/http3` path stack-use-after-return |
+| **v2.0.2** | **Web Core focus, zero-downtime TLS & 1M+ QPS scaling**: removed custom `io_uring` backend and converged on `libuv`, extracted 5 Maintenance `contrib/` packages to `csilk-dev/csilk-ai`, added zero-downtime TLS reload / SNI routing / mTLS peer CN (+3 exports → **595**), Alpine musl CI & `Dockerfile`, 4 high-risk libFuzzer harnesses, and multi-worker / HTTP/1.1 / HTTP/2 hot-path optimizations (1.30M QPS HTTP/1.1 and 1.76M QPS TLS HTTP/2 at 8 workers) |
 
 ### v1.4.0 architectural convergence (released)
 

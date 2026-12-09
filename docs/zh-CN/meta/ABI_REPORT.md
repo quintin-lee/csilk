@@ -1,7 +1,7 @@
 # ABI 稳定性与架构边界评估报告
 
 > **更新日期**: 2026-12-09 | 评估 csilk 3 层 ABI 架构与不透明句柄封装
-> 当前基线：v2.0.x / SOVERSION 5 — 592 个稳定导出符号（另有变体钩子记录于 `cmake/abi_variant_symbols.txt`）。
+> 当前基线：v2.0.x / SOVERSION 5 — 595 个稳定导出符号（`v2.0.0` 基线 592 + `v2.0.2` 新增 3 个 TLS 运维 API；另有变体钩子记录于 `cmake/abi_variant_symbols.txt`）。
 > 详见 [公开符号审查与外移清单](ABI_SYMBOL_REVIEW.md) 与权威 [演进路线图](ROADMAP.md)。
 
 ## 概述

@@ -20,8 +20,8 @@
 | 默认构建 | `CSILK_BUILD_STABLE=OFF` — 仅 T1 Web Core，对 `sqlite3` / `libcurl` 零依赖 |
 | Stable 分级 | `CSILK_BUILD_STABLE=ON` 启用全部 5 个 T2 `supported` 模块（`db`、`mq`、`observability`、`middleware`、`openapi`） |
 | 支持平台 | Linux（glibc 主 CI 与 Alpine musl CI）、macOS（单 Worker）、Windows（`MSYS2 UCRT64` 与 `clang-cl` + `vcpkg`，单 Worker libuv IOCP） |
-| 测试 | Core-Only + Stable + `contrib/` 10 包 CI 矩阵（`ctest` 100% 通过；由 `scripts/check_tier_gates.sh` 分层校验） |
-| ABI | SOVERSION 5，592 个稳定导出符号 + `cmake/abi_variant_symbols.txt` 变体钩子（见 [公开符号审查](ABI_SYMBOL_REVIEW.md)） |
+| 测试 | Core-Only + Stable + 仓内 `contrib/` 5 包（`http3`/`grpc`/`permission`/`db-drivers`/`wasm`）CI 矩阵（`ctest` 100% 通过；由 `scripts/check_tier_gates.sh` 分层校验；原 5 个维护态包已迁入 `csilk-dev/csilk-ai`） |
+| ABI | SOVERSION 5，595 个稳定导出符号（`v2.0.0` 基线 592 + `v2.0.2` 新增 3 个 TLS 运维 API）+ `cmake/abi_variant_symbols.txt` 变体钩子（见 [公开符号审查](ABI_SYMBOL_REVIEW.md)） |
 | 实现纪律 | 运行时缺失时 fail-closed（`ENOTSUP`）；无模拟 stub |
 
 ---
@@ -41,6 +41,8 @@
 | **v1.5.0** | **SOVERSION 3 收口与护栏发布**：公开插件 SPI（`plugin_spi.h`，+11 符号至 845）、外移候选模块与 `wasm` 实现 `src/internal/` 零引用、仓外独立编译验证（`vector`/`ai`/`raft`/`workflow`/`mcp`）、v2.0 弃用公告、T1/T2 超大单文件拆分与自动化门禁（`<= 845` ABI 上限/LOC/allowlist），以及 macOS `@rpath` 与 `csilk::shared` 打包修复 |
 | **v1.6.0** | **Web Core 收敛与模块治理收口**：`contrib/csv` 退役与 `contrib/` 元数据门禁、T2 模块 API 冻结（`cmake/abi_t2/` 基线 + `--t2-frozen-check` 双向校验）、T2 `csilk_middleware` 与 `csilk_openapi` 提取、OTLP API 收敛至 `csilk_observability`、数据库驱动收敛至 `contrib/db-drivers`、`WAL SPI` 提升为公开能力、T1 核心符号 505→457，全局基线 613 冻结 |
 | **v2.0.0** | **SOVERSION 5 API 大收敛（C1–C7）与 Windows 全平台支持**：移除 `totp`/`secret`/JSON-RPC 弃用接口、合并 `csilk_session_*` 并统一 50 个 `csilk_ctx_get/set_*` 访问器、`reflection`→`openapi`、`metrics`→`observability`、`jwt`→`middleware`（ABI 611 → **592**）、启用完整 Windows 单 Worker CI（`MSYS2 UCRT64` + `clang-cl`）、`verify_variants.sh`、cgroup v2 测试隔离，并将 `ai` 驱动迁至 `csilk-dev/cmod`（后续随 Maintenance 包拆入 `csilk-dev/csilk-ai`） |
+| **v2.0.1** | **SOVERSION 5 对齐与加固**：共享库 `SOVERSION` 升至 `5` 并收紧 ABI 上限（`595` / `450`）、`contrib/ai` 迁移至 `cmod`、session 双重释放与 JWT 签名清零加固、`contrib/http3` 路径栈悬垂修复 |
+| **v2.0.2** | **聚焦 Web Core 收口、TLS 零停机与百万级 QPS 优化**：移除自研 `io_uring` 后端并全面收敛至 `libuv`、将 5 个维护态 `contrib/` 包拆出至 `csilk-dev/csilk-ai`、新增零停机 TLS 重载/SNI 路由/mTLS 客户端 CN 提取（+3 符号至 **595**）、Alpine musl CI 与 `Dockerfile`、补齐 4 个高危 libFuzzer，以及多 Worker/HTTP/1.1/HTTP/2 热路径优化（8 Worker HTTP/1.1 达 1.30M QPS、TLS HTTP/2 达 1.76M QPS） |
 
 ### v1.4.0 架构收敛（已发布）
 
