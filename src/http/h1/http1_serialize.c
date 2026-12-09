@@ -213,6 +213,9 @@ fast_serialize_status_and_control(char*       buf,
 static inline size_t
 append_custom_headers_fast(csilk_header_map_t* headers, char* buf, size_t pos)
 {
+    if (!headers->used) {
+        return pos;
+    }
     for (int i = 0; i < CSILK_HEADER_BUCKETS; i++) {
         for (csilk_header_t* h = headers->buckets[i]; h; h = h->next) {
             memcpy(buf + pos, h->key, h->key_len);
@@ -246,9 +249,11 @@ _csilk_serialize_http1_response(csilk_ctx_t* c, char* buf, size_t capacity)
     const char*     body = c->response.body ? c->response.body : "";
     int             is_head = c->request.method && strcmp(c->request.method, "HEAD") == 0;
     size_t          custom_headers_len = 0;
-    for (int i = 0; i < CSILK_HEADER_BUCKETS; i++) {
-        for (csilk_header_t* h = c->response.headers.buckets[i]; h; h = h->next) {
-            custom_headers_len += h->key_len + 4 + h->value_len;
+    if (c->response.headers.used) {
+        for (int i = 0; i < CSILK_HEADER_BUCKETS; i++) {
+            for (csilk_header_t* h = c->response.headers.buckets[i]; h; h = h->next) {
+                custom_headers_len += h->key_len + 4 + h->value_len;
+            }
         }
     }
     size_t bound = 128 + strlen(status_text) + custom_headers_len + body_len + 32;
@@ -335,9 +340,11 @@ _csilk_send_response(csilk_ctx_t* c)
     int         is_head = (c->request.method && strcmp(c->request.method, "HEAD") == 0);
 
     size_t custom_headers_len = 0;
-    for (int i = 0; i < CSILK_HEADER_BUCKETS; i++) {
-        for (csilk_header_t* h = client->ctx.response.headers.buckets[i]; h; h = h->next) {
-            custom_headers_len += h->key_len + 2 + h->value_len + 2;
+    if (client->ctx.response.headers.used) {
+        for (int i = 0; i < CSILK_HEADER_BUCKETS; i++) {
+            for (csilk_header_t* h = client->ctx.response.headers.buckets[i]; h; h = h->next) {
+                custom_headers_len += h->key_len + 2 + h->value_len + 2;
+            }
         }
     }
 
@@ -351,25 +358,39 @@ _csilk_send_response(csilk_ctx_t* c)
     /* Maximum upper bound estimation for response header buffer */
     size_t max_header_bound =
         128 + strlen(status_text) + strlen(transfer_encoding) + custom_headers_len + 32;
-    size_t total_alloc_len = max_header_bound + 4 + (use_chunked || is_file ? 0 : body_len);
+    size_t emit_body_len = (use_chunked || is_file || is_head) ? 0 : body_len;
+    size_t total_alloc_len = max_header_bound + 4 + emit_body_len;
 
-    char* write_base = malloc(total_alloc_len + 1);
+    char  stack_buf[CSILK_PRIMARY_WRITE_BUF_SIZE];
+    char* write_base = NULL;
+    int   use_inline = 0;
+    int   use_stack = 0;
+    if (!client->ssl && !client->primary_write_in_flight &&
+        total_alloc_len < CSILK_PRIMARY_WRITE_BUF_SIZE) {
+        write_base = client->primary_write_buf;
+        use_inline = 1;
+    } else if (client->ssl && total_alloc_len < CSILK_PRIMARY_WRITE_BUF_SIZE) {
+        write_base = stack_buf;
+        use_stack = 1;
+    } else {
+        write_base = malloc(total_alloc_len + 1);
+    }
+
     if (write_base) {
         /* Single-pass vectorized serialization */
-        size_t pos;
-        if (use_chunked || is_file) {
-            pos = fast_serialize_status_and_control(write_base,
-                                                    status,
-                                                    status_text,
-                                                    use_chunked,
-                                                    transfer_encoding,
-                                                    body_len,
-                                                    connection_val);
-            pos = append_custom_headers_fast(&client->ctx.response.headers, write_base, pos);
-            write_base[pos++] = '\r';
-            write_base[pos++] = '\n';
-        } else {
-            pos = _csilk_serialize_http1_response(&client->ctx, write_base, total_alloc_len + 1);
+        size_t pos = fast_serialize_status_and_control(write_base,
+                                                       status,
+                                                       status_text,
+                                                       use_chunked,
+                                                       transfer_encoding,
+                                                       body_len,
+                                                       connection_val);
+        pos = append_custom_headers_fast(&client->ctx.response.headers, write_base, pos);
+        write_base[pos++] = '\r';
+        write_base[pos++] = '\n';
+        if (emit_body_len > 0) {
+            memcpy(write_base + pos, body, emit_body_len);
+            pos += emit_body_len;
         }
         write_base[pos] = '\0';
 
@@ -381,7 +402,13 @@ _csilk_send_response(csilk_ctx_t* c)
             c->file_fd = -1;
         }
 
-        _csilk_send_data_owned(c, write_base, pos);
+        if (use_inline) {
+            _csilk_send_data_inline(c, pos);
+        } else if (use_stack) {
+            _csilk_send_data(c, (const uint8_t*)write_base, pos);
+        } else {
+            _csilk_send_data_owned(c, write_base, pos);
+        }
     }
 
     if (is_head) {

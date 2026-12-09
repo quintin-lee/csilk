@@ -346,7 +346,9 @@ _csilk_tls_write_all(csilk_client_t* client, const uint8_t* data, size_t len)
         }
         break;
     }
-    flush_tls_write(client);
+    if (!client->tls_defer_flush || BIO_ctrl_pending(client->write_bio) >= 16384) {
+        flush_tls_write(client);
+    }
 
     if (off < len) {
         CSILK_LOG_E("TLS: write truncated (%zu/%zu bytes); closing connection", off, len);
@@ -481,6 +483,42 @@ _csilk_send_data(csilk_ctx_t* c, const uint8_t* data, size_t len)
         return;
     }
     _csilk_client_write(client, data, len);
+}
+
+CSILK_INTERNAL void
+_csilk_send_data_inline(csilk_ctx_t* c, size_t len)
+{
+    if (!c || c->conn_closed || !c->_internal_client) {
+        return;
+    }
+    csilk_client_t* client = (csilk_client_t*)c->_internal_client;
+    if (_csilk_conn_get_state(client) == CSILK_CONN_CLOSING ||
+        _csilk_conn_get_state(client) == CSILK_CONN_CLOSED) {
+        return;
+    }
+    if (client->primary_write_in_flight || len > CSILK_PRIMARY_WRITE_BUF_SIZE) {
+        _csilk_send_data(c, (const uint8_t*)client->primary_write_buf, len);
+        return;
+    }
+
+    client->primary_write_in_flight = 1;
+    csilk_io_write_t* req = &client->primary_write_req;
+    req->data = NULL;
+    csilk_io_buf_t buf = csilk_io_buf_init(client->primary_write_buf, (unsigned int)len);
+    _csilk_client_ref(client);
+    _csilk_client_pending_io_inc(client);
+    client->pending_writes++;
+    int r = csilk_io_write(req, (csilk_io_stream_t*)&client->handle, &buf, 1, on_write);
+    if (r >= 0) {
+        _csilk_wq_push(client, len);
+    } else {
+        if (client->pending_writes > 0) {
+            client->pending_writes--;
+        }
+        _csilk_client_pending_io_dec(client);
+        _csilk_client_unref(client);
+        client->primary_write_in_flight = 0;
+    }
 }
 
 CSILK_INTERNAL void
