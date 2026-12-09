@@ -6,9 +6,6 @@
 #include <assert.h>
 #include <inttypes.h>
 #include <math.h>
-#include <nghttp2/nghttp2.h>
-#include <openssl/err.h>
-#include <openssl/ssl.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -23,6 +20,11 @@
 #include "csilk/core/sync.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
+
+/* Must follow test_compat.h / platform.h so ssize_t is defined on MSVC/clang-cl. */
+#include <nghttp2/nghttp2.h>
+#include <openssl/err.h>
+#include <openssl/ssl.h>
 
 #if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
 #define H2_E2E_IS_SANITIZER 1
