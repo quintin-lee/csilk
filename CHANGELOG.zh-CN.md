@@ -7,7 +7,38 @@
 
 ## [Unreleased]
 
+### 变更
+
+- **对齐 `SOVERSION 4 → 5` 并收紧 ABI 上限**：在 `cmake/targets.cmake` 中将共享库 `SOVERSION` 由 `"4"` 升至 `"5"` 以匹配 `v2.0.0` 引入的 C1–C7 破坏性 ABI 变更；收紧 `MAX_ABI_SYMBOLS`（`617` → `595`，当前基线 592）与 `MAX_CORE_ABI_SYMBOLS`（`463` → `450`，当前 418 `nm` / 446 前缀差值）；同步更新 T2 冻结基线头注释与 CI ABI 门禁标签。
+- **`contrib/ai` 迁移至 `cmod`**：将 `contrib/ai` 的 LLM 驱动（`openai`、`anthropic`、`ollama`）统一迁移至 `quintin-lee/cmod`（`cmodel::cmodel_static`），移除重复的 `curl_common.h` 与各供应商样板代码；将 `contrib/` 最低 `csilk` 版本约束从 `1.5.0` 升至 `2.0.0`。
+- **文档与安全审计状态同步**：同步 `ROADMAP.md`、`README.md`、`README.zh-CN.md`、`python/README.md`、`AGENTS.md`、`CONTRIBUTING.md`、`docs/dev/{gates,sv5-consolidation}.md`、`docs/*/meta/ABI_*.md` 及 `SECURITY_ANALYSIS.md` 至 `v2.0.1 / SOVERSION 5`。
+
+### 修复
+
+- **中间件与加密加固**：为 `csilk_session_free()` 增加幂等恢复与 double-free 保护，修复 session 引用计数与释放后日志 UAF；使用 `OPENSSL_cleanse()` 清零 JWT 签名并移除 `internal.h` 兼容包含。
+- **`io_uring` 生命周期与 MQ 排空**：恢复 `CSILK_USE_URING=ON` 下 per-server `io_uring` 事件循环分配与 MQ 发布同步队列排空逻辑。
+- **Fuzzer、Windows 与 CI 修复**：将 fuzz 目标适配至重命名后的 `csilk_ctx_*` API 与 Windows 内存清零路径；在 benchmark CI 配置中启用 `CSILK_ENABLE_OPENAPI=ON` 以保障示例目标正常构建。
+
 ## [2.0.0] - 2026-12-08
+
+> 主题：**主线 API 大收敛（C1–C7）与 Windows 全平台支持** —— 完成 Web Core 与 T2 公开 API 面收敛、移除已弃用符号，并将 Core/Stable `ctest` 与 Python 测试套件扩展至 Windows（`MSYS2 UCRT64` 与 `clang-cl` + `vcpkg`）。
+
+### 破坏性变更 — API 收敛（C1–C7）
+
+- **C1（移除已弃用接口）**：从 `libcsilk-http` 移除 `csilk_respond_jsonrpc_result` / `csilk_respond_jsonrpc_error`（迁移至 `contrib/mcp` `csilk_mcp_jsonrpc_*` 或 `csilk_json_*` + `csilk_respond_ok`），并移除根级转发头垫片。
+- **C2（`csilk_middleware` 会话 API 合并）**：将两代 session 接口收敛为不透明句柄 `csilk_session_t` 与 `csilk_session_new(c, &opts)` / `csilk_session_free()` + `csilk_session_opts_t`；移除旧版 `csilk_session_init*`、`csilk_session_start`、`csilk_session_destroy`、`csilk_session_get_ex` 与 `csilk_session_set_{bind_client,ex,len,max}`。
+- **C3（`libcsilk-http` 请求上下文访问器前缀统一）**：将 50 个裸前缀访问器（36 个 `csilk_get_*` 与 14 个 `csilk_set_*`）统一重命名为 `csilk_ctx_get_*` 与 `csilk_ctx_set_*`（含 `csilk_set_ex` → `csilk_ctx_set_ex`），完整对照见 `docs/dev/sv5-mapping.md`。
+- **C4（加密调度收口）**：保留可插拔加密/密码 VFT（方案 A）作为 `cipher.h` 独立函数的唯一底层调度路径，导出符号零变动。
+- **C6（T1 Web Core 职责瘦身）**：从 T1 Web Core 移除 `totp`（`-6` 导出）与 `secret` / `csilk_env_get`（`-9` 导出）；将 `bcrypt` 内部化（`-2` 公开导出，保留内部实现）；将 `reflection` 引擎（`11` 导出）从 T1 迁入 T2 `csilk_openapi`。
+- **C7（T1/T2 中间件边界统一）**：将 `metrics`（`6` 导出）由 T1 `csilk_app` 迁入 T2 `csilk_observability`，将 `jwt`（`13` 导出）由 T1 `csilk_app` 迁入 T2 `csilk_middleware`。
+- **ABI 基线收敛**：重新生成 `cmake/abi_baseline_symbols.txt`（`611` → `592` 个稳定导出符号；T1 Web Core 由 `457` 降至 `418` 个 `nm` 导出符号）。
+
+### 新增与变更 — 跨平台移植、I/O 统一与质量门禁
+
+- **完整 Windows 单 Worker 支持**：将 T1 Web Core 与全部 5 个 T2 可选模块移植至 Windows（`MSYS2 UCRT64` 与 `clang-cl` + `vcpkg` MSVC ABI），补全 `test_compat.h` 跨平台测试垫片、Win32 DLL 导出规则，并在 CI 中启用完整的 `windows-ucrt64` 与 `windows-clang-cl` 测试任务。
+- **I/O 后端抽象统一**：消除 server、H3 与 MQ 层对 `CSILK_USE_URING` 的特判，将写队列计数与 H3 UDP 统一收敛至 `csilk_io_*` 后端形态。
+- **三变体门禁与内存隔离测试运行器**：新增 `scripts/verify_variants.sh`（Core-Only / Stable / `io_uring` + 等价性门禁）与 `scripts/run_tests.sh`（Linux cgroup v2 slice 内存隔离），并为压力测试家族配置 60s 独立超时预算。
+- **RCU 与中间件健壮性**：新增 `csilk_rcu_token_t` 生命周期运行时断言与可配置中间件 thunk 池（`csilk_app_use_mw_ex`）。
 
 ## [1.6.0] - 2026-12-04
 

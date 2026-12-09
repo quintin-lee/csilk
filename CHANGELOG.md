@@ -7,7 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **SOVERSION 4 → 5 alignment & ABI ceiling tightening**: bumped shared-library `SOVERSION` from `"4"` to `"5"` in `cmake/targets.cmake` to reflect the breaking C1–C7 ABI changes introduced in `v2.0.0`; tightened `MAX_ABI_SYMBOLS` (`617` → `595`, 592 baseline exports) and `MAX_CORE_ABI_SYMBOLS` (`463` → `450`, 418 `nm` / 446 prefix-remainder); updated T2 frozen baseline headers and CI ABI gate labels.
+- **`contrib/ai` migration to `cmod`**: migrated `contrib/ai` LLM providers (`openai`, `anthropic`, `ollama`) onto `quintin-lee/cmod` (`cmodel::cmodel_static`), removing duplicate `curl_common.h` and provider-specific boilerplate; bumped `contrib/` minimum `csilk` pins from `1.5.0` to `2.0.0`.
+- **Documentation & security audit reconciliation**: synced `ROADMAP.md`, `README.md`, `README.zh-CN.md`, `python/README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `docs/dev/{gates,sv5-consolidation}.md`, `docs/*/meta/ABI_*.md`, and `SECURITY_ANALYSIS.md` with `v2.0.1 / SOVERSION 5`.
+
+### Fixed
+
+- **Middleware & crypto hardening**: made `csilk_session_free()` idempotent with a double-free guard and repaired the session refcount / post-free log use-after-free; zeroized JWT signatures via `OPENSSL_cleanse()` and dropped the `internal.h` shim include.
+- **`io_uring` lifecycle & MQ drain**: restored per-server `io_uring` loop allocation and synchronous queue drain on MQ publish under `CSILK_USE_URING=ON`.
+- **Fuzzers, Windows & CI**: updated fuzz targets to match the renamed `csilk_ctx_*` API and Windows zeroize helpers; enabled `CSILK_ENABLE_OPENAPI=ON` in benchmark CI configure so example targets build cleanly.
+
 ## [2.0.0] - 2026-12-08
+
+> Theme: **Major API consolidation (C1–C7) & full Windows portability** — consolidates the Web Core and T2 public API surfaces, removes deprecated symbols, and extends full Core/Stable `ctest` + Python coverage to Windows (`MSYS2 UCRT64` and `clang-cl` + `vcpkg`).
+
+### Breaking Changes — API consolidation (C1–C7)
+
+- **C1 (Deprecated removals)**: removed `csilk_respond_jsonrpc_result` and `csilk_respond_jsonrpc_error` from `libcsilk-http` (migrate to `contrib/mcp` `csilk_mcp_jsonrpc_*` or `csilk_json_*` + `csilk_respond_ok`) and removed the legacy root forwarding shim.
+- **C2 (Session API consolidation in `csilk_middleware`)**: converged two generations of session APIs onto the opaque `csilk_session_t` handle with `csilk_session_new(c, &opts)` / `csilk_session_free()` and `csilk_session_opts_t`; removed legacy `csilk_session_init*`, `csilk_session_start`, `csilk_session_destroy`, `csilk_session_get_ex`, and `csilk_session_set_{bind_client,ex,len,max}`.
+- **C3 (Canonical `csilk_ctx_*` accessor prefix in `libcsilk-http`)**: unified 50 bare `csilk_get_*` (36) and `csilk_set_*` (14) request-context accessors to `csilk_ctx_get_*` and `csilk_ctx_set_*` (including `csilk_set_ex` → `csilk_ctx_set_ex`). See `docs/dev/sv5-mapping.md` for the full symbol table.
+- **C4 (Crypto dispatch)**: retained the pluggable crypto/cipher VFTs (`Option A`) as the single dispatch path for `cipher.h` functions with zero export changes.
+- **C6 (T1 Web Core scope trimming)**: removed `totp` (`-6` exports) and `secret` / `csilk_env_get` (`-9` exports) from T1 Web Core; internalized `bcrypt` (`-2` public exports, implementation retained internally); moved the `reflection` engine (`11` exports) out of T1 Web Core into T2 `csilk_openapi`.
+- **C7 (T1/T2 middleware boundary unification)**: moved `metrics` (`6` exports) from T1 `csilk_app` into T2 `csilk_observability`, and moved `jwt` (`13` exports) from T1 `csilk_app` into T2 `csilk_middleware`.
+- **ABI baseline convergence**: regenerated `cmake/abi_baseline_symbols.txt` (`611` → `592` stable symbols; T1 Web Core `457` → `418` `nm` exports).
+
+### Added & Changed — Portability, I/O unification & QA gates
+
+- **Full Windows single-worker support**: ported T1 Web Core and all 5 T2 optional modules to Windows (`MSYS2 UCRT64` + `clang-cl` + `vcpkg` MSVC ABI), including `test_compat.h` cross-platform test shims, Win32 DLL export rules, and active `windows-ucrt64` / `windows-clang-cl` CI jobs running full Core/Stable `ctest` and Python suites.
+- **Unified I/O backend seams**: dropped `CSILK_USE_URING` special-casing from server, H3, and MQ layers and converged write-queue accounting and H3 UDP onto the unified `csilk_io_*` backend shape.
+- **Three-variant gate & memory-isolated test runner**: added `scripts/verify_variants.sh` (Core-Only, Stable, `io_uring` + equivalence gate) and `scripts/run_tests.sh` (Linux cgroup v2 slice memory isolation), plus 60s per-test timeout budgets for stress tests.
+- **RCU & middleware robustness**: added runtime assertions for `csilk_rcu_token_t` lifecycle and configurable middleware thunk pool with error-reporting variants (`csilk_app_use_mw_ex`).
 
 ## [1.6.0] - 2026-12-04
 
