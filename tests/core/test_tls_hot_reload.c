@@ -19,8 +19,10 @@
 #ifdef _WIN32
 #include <process.h>
 #define getpid _getpid
+#define TEST_PATH_SEP "\\"
 #else
 #include <unistd.h>
+#define TEST_PATH_SEP "/"
 #endif
 
 #include "../test_compat.h"
@@ -32,20 +34,20 @@
 enum { TEST_BUFSIZE = 4096, TEST_STRESS_THREADS = 4, TEST_STRESS_ITERS = 20 };
 
 typedef struct {
-    char ca_cert[256];
-    char ca_key[256];
-    char v1_cert[256];
-    char v1_key[256];
-    char v2_cert[256];
-    char v2_key[256];
-    char api_cert[256];
-    char api_key[256];
-    char wild_cert[256];
-    char wild_key[256];
-    char pre_cert[256];
-    char pre_key[256];
-    char cli_cert[256];
-    char cli_key[256];
+    char ca_cert[512];
+    char ca_key[512];
+    char v1_cert[512];
+    char v1_key[512];
+    char v2_cert[512];
+    char v2_key[512];
+    char api_cert[512];
+    char api_key[512];
+    char wild_cert[512];
+    char wild_key[512];
+    char pre_cert[512];
+    char pre_key[512];
+    char cli_cert[512];
+    char cli_key[512];
 } test_pki_paths_t;
 
 typedef struct {
@@ -86,19 +88,19 @@ gen_ec_key(void)
 static int
 write_pem_pair(const char* cert_path, const char* key_path, X509* cert, EVP_PKEY* key)
 {
-    FILE* fc = fopen(cert_path, "wb");
-    if (!fc) {
+    BIO* bc = BIO_new_file(cert_path, "wb");
+    if (!bc) {
         return -1;
     }
-    int ok1 = PEM_write_X509(fc, cert);
-    fclose(fc);
+    int ok1 = PEM_write_bio_X509(bc, cert);
+    BIO_free(bc);
 
-    FILE* fk = fopen(key_path, "wb");
-    if (!fk) {
+    BIO* bk = BIO_new_file(key_path, "wb");
+    if (!bk) {
         return -1;
     }
-    int ok2 = PEM_write_PrivateKey(fk, key, NULL, NULL, 0, NULL, NULL);
-    fclose(fk);
+    int ok2 = PEM_write_bio_PrivateKey(bk, key, NULL, NULL, 0, NULL, NULL);
+    BIO_free(bk);
 
     return (ok1 == 1 && ok2 == 1) ? 0 : -1;
 }
@@ -203,7 +205,7 @@ pki_cleanup(void)
                            g_pki.cli_key};
     for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
         if (paths[i][0] != '\0') {
-            unlink(paths[i]);
+            csilk_unlink(paths[i]);
         }
     }
 }
@@ -211,21 +213,78 @@ pki_cleanup(void)
 static int
 pki_init(void)
 {
+    const char*   tmpdir = csilk_test_tmpdir();
     unsigned long pid = (unsigned long)getpid();
-    snprintf(g_pki.ca_cert, sizeof(g_pki.ca_cert), "/tmp/csilk_tls_%lu_ca.pem", pid);
-    snprintf(g_pki.ca_key, sizeof(g_pki.ca_key), "/tmp/csilk_tls_%lu_ca_key.pem", pid);
-    snprintf(g_pki.v1_cert, sizeof(g_pki.v1_cert), "/tmp/csilk_tls_%lu_v1.pem", pid);
-    snprintf(g_pki.v1_key, sizeof(g_pki.v1_key), "/tmp/csilk_tls_%lu_v1_key.pem", pid);
-    snprintf(g_pki.v2_cert, sizeof(g_pki.v2_cert), "/tmp/csilk_tls_%lu_v2.pem", pid);
-    snprintf(g_pki.v2_key, sizeof(g_pki.v2_key), "/tmp/csilk_tls_%lu_v2_key.pem", pid);
-    snprintf(g_pki.api_cert, sizeof(g_pki.api_cert), "/tmp/csilk_tls_%lu_api.pem", pid);
-    snprintf(g_pki.api_key, sizeof(g_pki.api_key), "/tmp/csilk_tls_%lu_api_key.pem", pid);
-    snprintf(g_pki.wild_cert, sizeof(g_pki.wild_cert), "/tmp/csilk_tls_%lu_wild.pem", pid);
-    snprintf(g_pki.wild_key, sizeof(g_pki.wild_key), "/tmp/csilk_tls_%lu_wild_key.pem", pid);
-    snprintf(g_pki.pre_cert, sizeof(g_pki.pre_cert), "/tmp/csilk_tls_%lu_pre.pem", pid);
-    snprintf(g_pki.pre_key, sizeof(g_pki.pre_key), "/tmp/csilk_tls_%lu_pre_key.pem", pid);
-    snprintf(g_pki.cli_cert, sizeof(g_pki.cli_cert), "/tmp/csilk_tls_%lu_cli.pem", pid);
-    snprintf(g_pki.cli_key, sizeof(g_pki.cli_key), "/tmp/csilk_tls_%lu_cli_key.pem", pid);
+    snprintf(g_pki.ca_cert,
+             sizeof(g_pki.ca_cert),
+             "%s" TEST_PATH_SEP "csilk_tls_%lu_ca.pem",
+             tmpdir,
+             pid);
+    snprintf(g_pki.ca_key,
+             sizeof(g_pki.ca_key),
+             "%s" TEST_PATH_SEP "csilk_tls_%lu_ca_key.pem",
+             tmpdir,
+             pid);
+    snprintf(g_pki.v1_cert,
+             sizeof(g_pki.v1_cert),
+             "%s" TEST_PATH_SEP "csilk_tls_%lu_v1.pem",
+             tmpdir,
+             pid);
+    snprintf(g_pki.v1_key,
+             sizeof(g_pki.v1_key),
+             "%s" TEST_PATH_SEP "csilk_tls_%lu_v1_key.pem",
+             tmpdir,
+             pid);
+    snprintf(g_pki.v2_cert,
+             sizeof(g_pki.v2_cert),
+             "%s" TEST_PATH_SEP "csilk_tls_%lu_v2.pem",
+             tmpdir,
+             pid);
+    snprintf(g_pki.v2_key,
+             sizeof(g_pki.v2_key),
+             "%s" TEST_PATH_SEP "csilk_tls_%lu_v2_key.pem",
+             tmpdir,
+             pid);
+    snprintf(g_pki.api_cert,
+             sizeof(g_pki.api_cert),
+             "%s" TEST_PATH_SEP "csilk_tls_%lu_api.pem",
+             tmpdir,
+             pid);
+    snprintf(g_pki.api_key,
+             sizeof(g_pki.api_key),
+             "%s" TEST_PATH_SEP "csilk_tls_%lu_api_key.pem",
+             tmpdir,
+             pid);
+    snprintf(g_pki.wild_cert,
+             sizeof(g_pki.wild_cert),
+             "%s" TEST_PATH_SEP "csilk_tls_%lu_wild.pem",
+             tmpdir,
+             pid);
+    snprintf(g_pki.wild_key,
+             sizeof(g_pki.wild_key),
+             "%s" TEST_PATH_SEP "csilk_tls_%lu_wild_key.pem",
+             tmpdir,
+             pid);
+    snprintf(g_pki.pre_cert,
+             sizeof(g_pki.pre_cert),
+             "%s" TEST_PATH_SEP "csilk_tls_%lu_pre.pem",
+             tmpdir,
+             pid);
+    snprintf(g_pki.pre_key,
+             sizeof(g_pki.pre_key),
+             "%s" TEST_PATH_SEP "csilk_tls_%lu_pre_key.pem",
+             tmpdir,
+             pid);
+    snprintf(g_pki.cli_cert,
+             sizeof(g_pki.cli_cert),
+             "%s" TEST_PATH_SEP "csilk_tls_%lu_cli.pem",
+             tmpdir,
+             pid);
+    snprintf(g_pki.cli_key,
+             sizeof(g_pki.cli_key),
+             "%s" TEST_PATH_SEP "csilk_tls_%lu_cli_key.pem",
+             tmpdir,
+             pid);
 
     X509*     ca_cert = NULL;
     EVP_PKEY* ca_key = NULL;
@@ -386,24 +445,29 @@ tls_conn_open(test_tls_conn_t* conn,
         }
     }
 
-    conn->sock = socket(AF_INET, SOCK_STREAM, 0);
-    if (conn->sock == CSILK_INVALID_SOCKET) {
-        SSL_CTX_free(conn->ctx);
-        conn->ctx = NULL;
-        return -1;
-    }
-
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof(addr));
     addr.sin_family = AF_INET;
     addr.sin_port = htons((uint16_t)port);
     inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
 
-    if (connect(conn->sock, (struct sockaddr*)&addr, sizeof(addr)) != 0) {
+    for (int attempt = 0; attempt < 20; attempt++) {
+        conn->sock = socket(AF_INET, SOCK_STREAM, 0);
+        if (conn->sock == CSILK_INVALID_SOCKET) {
+            SSL_CTX_free(conn->ctx);
+            conn->ctx = NULL;
+            return -1;
+        }
+        if (connect(conn->sock, (struct sockaddr*)&addr, sizeof(addr)) == 0) {
+            break;
+        }
         csilk_close_socket(conn->sock);
+        conn->sock = CSILK_INVALID_SOCKET;
+        csilk_sleep_ms(25);
+    }
+    if (conn->sock == CSILK_INVALID_SOCKET) {
         SSL_CTX_free(conn->ctx);
         conn->ctx = NULL;
-        conn->sock = CSILK_INVALID_SOCKET;
         return -1;
     }
 

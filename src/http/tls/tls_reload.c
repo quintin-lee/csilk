@@ -287,6 +287,20 @@ sni_select_cb(SSL* ssl, int* al, void* arg)
     return SSL_TLSEXT_ERR_NOACK;
 }
 
+static void
+log_openssl_error(const char* context)
+{
+    unsigned long err = ERR_get_error();
+    if (err != 0) {
+        char buf[256];
+        ERR_error_string_n(err, buf, sizeof(buf));
+        CSILK_LOG_E("TLS: %s: %s", context, buf);
+        ERR_clear_error();
+    } else {
+        CSILK_LOG_E("TLS: %s", context);
+    }
+}
+
 static SSL_CTX*
 build_single_ssl_ctx(const char* cert_file,
                      const char* key_file,
@@ -300,7 +314,7 @@ build_single_ssl_ctx(const char* cert_file,
     const SSL_METHOD* method = TLS_server_method();
     SSL_CTX*          ctx = SSL_CTX_new(method);
     if (!ctx) {
-        ERR_print_errors_fp(stderr);
+        log_openssl_error("SSL_CTX_new failed");
         return NULL;
     }
 
@@ -315,11 +329,11 @@ build_single_ssl_ctx(const char* cert_file,
     SSL_CTX_set_alpn_select_cb(ctx, _csilk_tls_alpn_select_cb, NULL);
 
     if (SSL_CTX_use_certificate_chain_file(ctx, cert_file) <= 0) {
-        ERR_print_errors_fp(stderr);
+        log_openssl_error("failed to load certificate chain");
         goto fail;
     }
     if (SSL_CTX_use_PrivateKey_file(ctx, key_file, SSL_FILETYPE_PEM) <= 0) {
-        ERR_print_errors_fp(stderr);
+        log_openssl_error("failed to load private key");
         goto fail;
     }
     if (SSL_CTX_check_private_key(ctx) != 1) {
@@ -329,7 +343,7 @@ build_single_ssl_ctx(const char* cert_file,
 
     if (ca_file && ca_file[0] != '\0') {
         if (SSL_CTX_load_verify_locations(ctx, ca_file, NULL) <= 0) {
-            ERR_print_errors_fp(stderr);
+            log_openssl_error("failed to load CA verify locations");
             goto fail;
         }
     }
