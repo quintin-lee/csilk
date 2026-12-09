@@ -143,13 +143,14 @@ typedef struct CSILK_CACHE_ALIGNED {
     /**< Per-tier read buffer pool. */
     _Atomic(int) read_buf_counts[CSILK_READ_BUF_TIER_COUNT];
     /**< Owner-worker counts; read cross-thread during shutdown and diagnostics. */
-    csilk_io_async_t dispatch_async; /**< Cross-thread task dispatch async handle. */
-    csilk_lfqueue_t  dispatch_queue; /**< Lock-free MPSC dispatch queue. */
-    csilk_client_t*  active_clients; /**< Head of worker-local active connections list. */
-    void*            thread_pool;    /**< io_uring thread pool (NULL in libuv mode). */
-    csilk_io_udp_t   h3_udp_handle;  /**< Worker-local UDP listen handle for HTTP/3. */
-    bool             h3_udp_active;  /**< True if h3_udp_handle is bound and receiving. */
-    void*            h3_transport;   /**< Worker-local csilk_h3_transport_t instance. */
+    csilk_io_async_t dispatch_async;  /**< Cross-thread task dispatch async handle. */
+    csilk_lfqueue_t  dispatch_queue;  /**< Lock-free MPSC dispatch queue. */
+    _Atomic(bool)    dispatch_active; /**< True while dispatch_async is initialized and open. */
+    csilk_client_t*  active_clients;  /**< Head of worker-local active connections list. */
+    void*            thread_pool;     /**< io_uring thread pool (NULL in libuv mode). */
+    csilk_io_udp_t   h3_udp_handle;   /**< Worker-local UDP listen handle for HTTP/3. */
+    bool             h3_udp_active;   /**< True if h3_udp_handle is bound and receiving. */
+    void*            h3_transport;    /**< Worker-local csilk_h3_transport_t instance. */
 } worker_pool_t;
 
 #define CSILK_RELOAD_MAX_READERS 256

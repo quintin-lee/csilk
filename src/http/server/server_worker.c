@@ -153,9 +153,12 @@ on_dispatch_async(csilk_io_async_t* handle)
 void
 _csilk_worker_init_dispatch(worker_pool_t* wp, csilk_io_loop_t* loop)
 {
+    atomic_store_explicit(&wp->dispatch_active, false, memory_order_relaxed);
     csilk_lfq_init(&wp->dispatch_queue);
-    csilk_io_async_init(loop, &wp->dispatch_async, on_dispatch_async);
-    wp->dispatch_async.data = wp;
+    if (csilk_io_async_init(loop, &wp->dispatch_async, on_dispatch_async) == 0) {
+        wp->dispatch_async.data = wp;
+        atomic_store_explicit(&wp->dispatch_active, true, memory_order_release);
+    }
 }
 
 /**
@@ -178,10 +181,10 @@ _csilk_dispatch_try(csilk_ctx_t* c, void (*cb)(void* arg), void* arg)
         return -1;
     }
     csilk_client_t* client = (csilk_client_t*)c->_internal_client;
-    if (!client->owner_pool) {
+    worker_pool_t*  wp = client->owner_pool;
+    if (!wp || !atomic_load_explicit(&wp->dispatch_active, memory_order_acquire)) {
         return -1;
     }
-    worker_pool_t* wp = client->owner_pool;
 
     csilk_dispatch_task_t* task = _csilk_dispatch_task_alloc();
     if (!task) {
@@ -193,7 +196,13 @@ _csilk_dispatch_try(csilk_ctx_t* c, void (*cb)(void* arg), void* arg)
     _csilk_client_ref(client);
     csilk_lfq_enqueue(&wp->dispatch_queue, &task->lfq_node);
 
-    csilk_io_async_send(&wp->dispatch_async);
+    if (atomic_load_explicit(&wp->dispatch_active, memory_order_acquire)) {
+        int rc = csilk_io_async_send(&wp->dispatch_async);
+        if (rc < 0) {
+            CSILK_LOG_W("Dispatch: csilk_io_async_send failed (%s); task remains queued for drain",
+                        csilk_io_strerror(rc));
+        }
+    }
     return 0;
 }
 
@@ -541,6 +550,7 @@ worker_thread(void* arg)
         if (barrier) {
             csilk_barrier_wait(barrier);
         }
+        atomic_store_explicit(&wp->dispatch_active, false, memory_order_release);
         csilk_io_close((csilk_io_handle_t*)&wp->dispatch_async, NULL);
         csilk_io_close((csilk_io_handle_t*)&wp->stop_async, NULL);
         for (int i = 0; i < 100 && csilk_io_loop_alive(loop_ptr); i++) {

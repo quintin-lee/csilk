@@ -157,6 +157,7 @@ on_stop_async(csilk_io_async_t* handle)
         csilk_io_close((csilk_io_handle_t*)&server->sig_handle, on_server_handle_close);
     }
 
+    atomic_store_explicit(&server->worker_pools[0].dispatch_active, false, memory_order_release);
     _csilk_worker_drain_dispatch(&server->worker_pools[0]);
     if (!csilk_io_is_closing((csilk_io_handle_t*)&server->worker_pools[0].dispatch_async)) {
         csilk_io_close((csilk_io_handle_t*)&server->worker_pools[0].dispatch_async, NULL);
@@ -219,6 +220,8 @@ on_worker_stop_async(csilk_io_async_t* handle)
     close_active_clients(server, loop);
 
     int worker_idx = sd->worker_index;
+    atomic_store_explicit(
+        &server->worker_pools[worker_idx].dispatch_active, false, memory_order_release);
     _csilk_worker_drain_dispatch(&server->worker_pools[worker_idx]);
     if (!csilk_io_is_closing(
             (csilk_io_handle_t*)&server->worker_pools[worker_idx].dispatch_async)) {

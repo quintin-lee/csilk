@@ -67,6 +67,7 @@ _csilk_worker_pool_atomics_init(worker_pool_t* wp, csilk_server_t* server, int w
     for (int i = 0; i < CSILK_CLIENT_POOL_SIZE; i++) {
         wp->client_pool[i] = NULL;
     }
+    atomic_init(&wp->dispatch_active, false);
     csilk_lfq_init(&wp->dispatch_queue);
 }
 

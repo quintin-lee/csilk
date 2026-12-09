@@ -13,6 +13,7 @@
 #include "csilk/messaging/mq.h"
 #include "modules/mq/mq_internal.h"
 #include "internal/ctx_internal.h"
+#include "internal/srv_internal.h"
 
 static void
 test_async_token_basic(void)
@@ -148,6 +149,28 @@ test_ctx_ref_and_dispatch_try(void)
     printf("✓ test_ctx_ref_and_dispatch_try passed\n");
 }
 
+static void
+test_dispatch_try_inactive_channel_no_ref_leak(void)
+{
+    worker_pool_t wp;
+    memset(&wp, 0, sizeof(wp));
+    atomic_init(&wp.dispatch_active, false);
+    csilk_lfq_init(&wp.dispatch_queue);
+
+    csilk_client_t client;
+    memset(&client, 0, sizeof(client));
+    client.owner_pool = &wp;
+    atomic_init(&client.ref_count, 1);
+    client.ctx._internal_client = &client;
+
+    /* Inactive / closing worker pool must reject dispatch without leaking client ref */
+    assert(csilk_dispatch_try(&client.ctx, noop_dispatch_cb, NULL) == -1);
+    assert(atomic_load_explicit(&client.ref_count, memory_order_acquire) == 1);
+    assert(csilk_lfq_dequeue(&wp.dispatch_queue) == NULL);
+
+    printf("✓ test_dispatch_try_inactive_channel_no_ref_leak passed\n");
+}
+
 int
 main(void)
 {
@@ -158,6 +181,7 @@ main(void)
     test_async_token_null_safety();
     test_mq_monitor_lifecycle();
     test_ctx_ref_and_dispatch_try();
+    test_dispatch_try_inactive_channel_no_ref_leak();
     printf("=== All csilk_ctx_t Async Lifecycle & Ownership Tests PASSED ===\n");
     return 0;
 }

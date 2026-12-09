@@ -429,6 +429,7 @@ csilk_server_free(csilk_server_t* server)
     if (server->worker_pools) {
         for (int w = 0; w < server->worker_pool_count; w++) {
             worker_pool_t* wp = &server->worker_pools[w];
+            atomic_store_explicit(&wp->dispatch_active, false, memory_order_release);
             _csilk_worker_drain_dispatch(wp);
             if (wp->dispatch_async.type != 0 &&
                 !csilk_io_is_closing((csilk_io_handle_t*)&wp->dispatch_async)) {
