@@ -9,7 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Zero-downtime TLS reload, SNI routing & mTLS peer CN**: added 3 additive SOVERSION 5 public APIs — `csilk_server_reload_tls()`, `csilk_server_set_sni_cert()`, and `csilk_ctx_get_tls_peer_cn()` (`592` → `595` stable exports, backward-compatible under SOVERSION 5) — backed by `src/http/tls/tls_reload.c` and `tests/core/test_tls_hot_reload.c`.
+- **Alpine Linux (musl) CI & Docker image**: added an Alpine musl CI job, root `Dockerfile` / `.dockerignore`, and portable PMU header guards in hardware profile tests.
+- **8-worker HTTP/1.1 & TLS HTTP/2 end-to-end benchmarks**: upgraded `test_http1_e2e_bench` scaling runs and added `test_h2_e2e_bench` (TLS 1.3 + ALPN `h2`), updating `benchmarks/BENCHMARK_REPORT.md` (1.30M QPS HTTP/1.1 and 1.76M QPS HTTP/2 at 8 workers).
 - **4 high-risk libFuzzer harnesses**: added `fuzz_multipart` (T1 Web Core) and `fuzz_waf`, `fuzz_jwt`, `fuzz_session` (T2 `CSILK_ENABLE_MIDDLEWARE`), along with seed corpora under `fuzz/corpus/fuzz_{multipart,waf,jwt,session}/`, enriched `fuzz/fuzz.dict` tokens, and CI `fuzz` job coverage.
+
+### Changed
+
+- **Multi-worker, HTTP/1.1 & HTTP/2 hot-path optimizations**: implemented physical-core-first worker pinning with uniform `SO_REUSEPORT` balancing (moving worker-0 affinity helpers into `server_worker.c`), cache-line-isolated 64-byte RCU reader slots and zero-hook fast-path, zero-malloc inline HTTP/1.1 response serialization (`<= 2048` B) with empty header-table skip, and batched multiplexed HTTP/2 + TLS writes without hot-path allocations.
+- **Organization migration & cleanup**: migrated repository, pkg-config, vcpkg/Conan/Homebrew/`csilkskel`, and `cmod` URLs to the `csilk-dev` organization; removed remaining stale `io_uring` references and slimmed `pyproject.toml` runtime dependencies.
+
+### Fixed
+
+- **Windows TLS & MSVC `clang-cl` benchmark portability**: switched `test_tls_hot_reload` to portable temp directories and OpenSSL BIO I/O on Windows; ordered `<nghttp2/nghttp2.h>` after `platform.h` in benchmarks to fix MSVC `clang-cl` builds.
 
 ### Removed
 

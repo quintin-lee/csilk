@@ -9,7 +9,19 @@
 
 ### 新增
 
+- **零停机 TLS 证书重载、SNI 路由与 mTLS 客户端 CN 提取**：新增 3 个 SOVERSION 5 向后兼容增量公开 API —— `csilk_server_reload_tls()`、`csilk_server_set_sni_cert()` 与 `csilk_ctx_get_tls_peer_cn()`（稳定导出符号 `592` → `595`，SOVERSION 5 保持兼容），新增实现 `src/http/tls/tls_reload.c` 与测试 `tests/core/test_tls_hot_reload.c`。
+- **Alpine Linux（musl）CI 与容器镜像**：新增 Alpine musl CI 任务、根目录 `Dockerfile` 与 `.dockerignore`，并为硬件/PMU 性能测试补充平台头文件守卫。
+- **8-Worker HTTP/1.1 与 TLS HTTP/2 端到端基准测试**：升级 `test_http1_e2e_bench` 多 Worker 扩展性基准并新增 TLS 1.3 + ALPN `h2` 端到端基准 `test_h2_e2e_bench`，同步更新 `benchmarks/BENCHMARK_REPORT.md`（8 Worker 下 HTTP/1.1 达 1.30M QPS、HTTP/2 达 1.76M QPS）。
 - **补齐 4 个高危模块 libFuzzer 测试目标**：新增 `fuzz_multipart`（T1 Web Core）与 `fuzz_waf`、`fuzz_jwt`、`fuzz_session`（T2 `CSILK_ENABLE_MIDDLEWARE`），配套 `fuzz/corpus/fuzz_{multipart,waf,jwt,session}/` 种子语料、扩充 `fuzz/fuzz.dict` 字典词条并接入 CI `fuzz` 任务。
+
+### 变更
+
+- **多 Worker 调度与 HTTP/1.1、HTTP/2 热路径优化**：引入物理 P-core 优先亲和绑核与均匀 `SO_REUSEPORT` 连接分发（将 Worker 0 亲和辅助函数整理至 `server_worker.c`）、64 字节缓存行隔离的 RCU 读槽位与无 Hook 快速跳过、HTTP/1.1 小响应（`<= 2048` B）内联零 `malloc` 序列化与空响应头快速跳过，以及 HTTP/2 + TLS 多路复用帧批写与热路径零分配。
+- **组织迁移与依赖清理**：将仓库、pkg-config、vcpkg/Conan/Homebrew/`csilkskel` 与 `cmod` 地址统一迁移至 `csilk-dev` 组织；清理残留 `io_uring` 引用并精简 `pyproject.toml` 运行时依赖。
+
+### 修复
+
+- **Windows TLS 与 MSVC `clang-cl` 基准编译修复**：在 `test_tls_hot_reload` 使用跨平台临时目录并在 Windows 上改用 OpenSSL BIO I/O；将基准测试中的 `nghttp2` 头文件顺序调整至 `platform.h` 之后以修复 MSVC `clang-cl` 构建。
 
 ### 移除
 
