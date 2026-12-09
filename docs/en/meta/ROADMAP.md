@@ -1,6 +1,6 @@
 # csilk Roadmap (v2.0.x / SOVERSION 5)
 
-> **Current version**: `2.0.0` | **SOVERSION**: `5` | **Status**: Core + 5 in-repo optional modules (`db`/`mq`/`observability`/`middleware`/`openapi`); domain extensions extracted to `contrib/` standalone packages
+> **Current version**: `2.0.1` | **SOVERSION**: `5` | **Status**: Core + 5 in-repo optional modules (`db`/`mq`/`observability`/`middleware`/`openapi`); domain extensions extracted to `contrib/` standalone packages
 >
 > [English](ROADMAP.md) | [中文](../../zh-CN/meta/ROADMAP.md)
 

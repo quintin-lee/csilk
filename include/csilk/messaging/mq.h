@@ -8,7 +8,7 @@
  * main event loop.  Supports middleware chains, persistence via WAL, and
  * background offloading.
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @copyright MIT License
  */
 

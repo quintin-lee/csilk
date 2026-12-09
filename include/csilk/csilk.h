@@ -7,7 +7,7 @@
  * enabled optional domain module headers.  For finer-grained compilation,
  * include individual module headers directly.
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @copyright MIT License
  */
 

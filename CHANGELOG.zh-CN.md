@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-09
+
 ### 变更
 
 - **对齐 `SOVERSION 4 → 5` 并收紧 ABI 上限**：在 `cmake/targets.cmake` 中将共享库 `SOVERSION` 由 `"4"` 升至 `"5"` 以匹配 `v2.0.0` 引入的 C1–C7 破坏性 ABI 变更；收紧 `MAX_ABI_SYMBOLS`（`617` → `595`，当前基线 592）与 `MAX_CORE_ABI_SYMBOLS`（`463` → `450`，当前 418 `nm` / 446 前缀差值）；同步更新 T2 冻结基线头注释与 CI ABI 门禁标签。

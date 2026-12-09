@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-09
+
 ### Changed
 
 - **SOVERSION 4 → 5 alignment & ABI ceiling tightening**: bumped shared-library `SOVERSION` from `"4"` to `"5"` in `cmake/targets.cmake` to reflect the breaking C1–C7 ABI changes introduced in `v2.0.0`; tightened `MAX_ABI_SYMBOLS` (`617` → `595`, 592 baseline exports) and `MAX_CORE_ABI_SYMBOLS` (`463` → `450`, 418 `nm` / 446 prefix-remainder); updated T2 frozen baseline headers and CI ABI gate labels.

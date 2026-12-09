@@ -6,7 +6,7 @@
  * Hooks allow users to inject custom logic at well-defined points in the
  * server and request lifecycle without modifying the framework code.
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @copyright MIT License
  */
 
