@@ -1,6 +1,6 @@
 # RCU Hot-Reload Architecture Deep Dive
 
-> **Version**: 2.0.1 | **Last updated**: 2026-12-09
+> **Version**: 2.0.2 | **Last updated**: 2026-12-09
 
 The csilk RCU (Read-Copy-Update) / EBR (Epoch-Based Reclamation) hot-reload subsystem enables zero-downtime, wait-free routing tree swapping at runtime without disrupting active in-flight HTTP requests.
 

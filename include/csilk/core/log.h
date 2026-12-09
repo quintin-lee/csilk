@@ -7,7 +7,7 @@
  * every layer - including csilk_base itself - may log without linking
  * csilk_runtime. csilk/core/server/server.h re-exports this header.
  *
- * @version 2.0.1
+ * @version 2.0.2
  * @copyright MIT License
  */
 

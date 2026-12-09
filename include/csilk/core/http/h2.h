@@ -5,7 +5,7 @@
  *
  * Provides HTTP/2 session management, stream handling, and server push.
  *
- * @version 2.0.1
+ * @version 2.0.2
  * @copyright MIT License
  */
 

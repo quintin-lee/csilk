@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-09
+
 ### Added
 
 - **Zero-downtime TLS reload, SNI routing & mTLS peer CN**: added 3 additive SOVERSION 5 public APIs — `csilk_server_reload_tls()`, `csilk_server_set_sni_cert()`, and `csilk_ctx_get_tls_peer_cn()` (`592` → `595` stable exports, backward-compatible under SOVERSION 5) — backed by `src/http/tls/tls_reload.c` and `tests/core/test_tls_hot_reload.c`.

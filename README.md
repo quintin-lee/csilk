@@ -172,7 +172,7 @@ yyjson (and llhttp/nghttp2 when not installed on the system) are automatically f
 For global package management support, `csilk` has been integrated with major C/C++ dependency managers:
 
 * **vcpkg (CMake)**: `vcpkg install csilk`
-* **Conan 2.0+**: `conan create . --version 2.0.1`
+* **Conan 2.0+**: `conan create . --version 2.0.2`
 * **Homebrew (macOS)**: `brew install csilk-dev/tap/csilk`
 
 ### Installation (Debian/Ubuntu)

@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-09
+
 ### 新增
 
 - **零停机 TLS 证书重载、SNI 路由与 mTLS 客户端 CN 提取**：新增 3 个 SOVERSION 5 向后兼容增量公开 API —— `csilk_server_reload_tls()`、`csilk_server_set_sni_cert()` 与 `csilk_ctx_get_tls_peer_cn()`（稳定导出符号 `592` → `595`，SOVERSION 5 保持兼容），新增实现 `src/http/tls/tls_reload.c` 与测试 `tests/core/test_tls_hot_reload.c`。

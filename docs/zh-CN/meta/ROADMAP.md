@@ -1,6 +1,6 @@
 # csilk 演进路线图 (v2.0.x / SOVERSION 5)
 
-> **当前版本**: `2.0.1` | **SOVERSION**: `5` | **状态**: 主仓保留 Web Core + 5 个可选模块（`db`/`mq`/`observability`/`middleware`/`openapi`）；领域扩展已外移至 `contrib/` 独立子项目
+> **当前版本**: `2.0.2` | **SOVERSION**: `5` | **状态**: 主仓保留 Web Core + 5 个可选模块（`db`/`mq`/`observability`/`middleware`/`openapi`）；领域扩展已外移至 `contrib/` 独立子项目
 >
 > [English](../../en/meta/ROADMAP.md) | [中文](ROADMAP.md)
 

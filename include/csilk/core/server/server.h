@@ -3,7 +3,7 @@
  * @file server.h
  * @brief Server lifecycle: creation, configuration, execution, and shutdown.
  *
- * @version 2.0.1
+ * @version 2.0.2
  * @copyright MIT License
  */
 

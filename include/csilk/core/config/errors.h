@@ -3,7 +3,7 @@
  * @file errors.h
  * @brief Standard HTTP status codes and validation flags for csilk.
  *
- * @version 2.0.1
+ * @version 2.0.2
  * @copyright MIT License
  */
 
