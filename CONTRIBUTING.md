@@ -467,7 +467,7 @@ and commit the diff. When a source file moves, run
 The workflows live in `.github/workflows/ci.yml` (plus `coverage.yml`). Jobs:
 
 - **test**: ubuntu-24.04 + macos × Debug + Release (`-DCSILK_BUILD_STABLE=ON`); ASAN on Linux Debug; Python bindings on Release/Linux Debug.
-- **lint**: `check-format`, `check_version_sync.sh`, `check_sync_primitives.sh`, `check_abi_compatibility.sh` (SOVERSION 4, bidirectional), `check-layer-deps`, `check_module_manifest.sh`, `check_tier_gates.sh`, `check_docs_paths.py`, `check_mermaid.py`, `tidy`.
+- **lint**: `check-format`, `check_version_sync.sh`, `check_sync_primitives.sh`, `check_abi_compatibility.sh` (SOVERSION 5, bidirectional), `check-layer-deps`, `check_module_manifest.sh`, `check_tier_gates.sh`, `check_docs_paths.py`, `check_mermaid.py`, `tidy`.
 - **fuzz**: clang + ASAN + libFuzzer (`-DCSILK_BUILD_STABLE=ON`); core harnesses + `fuzz_sql_rewrite` with corpus replay.
 - **arm64**: cross-compile via `aarch64-linux-gnu-gcc` (`-DCSILK_BUILD_STABLE=ON`).
 - **io_uring**: libuv + `UV_USE_IO_URING=1` and native `CSILK_USE_URING=ON`.

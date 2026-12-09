@@ -1,8 +1,8 @@
 # ABI 稳定性与架构边界评估报告
 
-> **更新日期**: 2026-12-02 | 评估 csilk 3 层 ABI 架构与不透明句柄封装
-> 当前基线：v1.5.0 / SOVERSION 4 — 613 个稳定导出符号（另有 1 个 `TEST_OOM` 变体钩子记录于 `cmake/abi_variant_symbols.txt`）。
-> 详见 [SOVERSION 4 公开符号审查与外移清单](ABI_SYMBOL_REVIEW.md) 与权威 [演进路线图](ROADMAP.md)。
+> **更新日期**: 2026-12-09 | 评估 csilk 3 层 ABI 架构与不透明句柄封装
+> 当前基线：v2.0.x / SOVERSION 5 — 592 个稳定导出符号（另有变体钩子记录于 `cmake/abi_variant_symbols.txt`）。
+> 详见 [公开符号审查与外移清单](ABI_SYMBOL_REVIEW.md) 与权威 [演进路线图](ROADMAP.md)。
 
 ## 概述
 
@@ -72,11 +72,16 @@ src/modules/db/db_internal.h          — csilk_db_pool_s 驱动句柄与连接�
 
 ---
 
+## SOVERSION 5 API 收敛更新（v2.0.x）
+
+- 完成 C1–C7 收敛计划（见 `docs/dev/sv5-consolidation.md`）：移除 `@deprecated` 的 JSON-RPC / `totp` / `secret` 接口、合并 `csilk_session_*` 族、将 50 个裸前缀访问器统一重命名为 `csilk_ctx_get/set_*`、内部化 `bcrypt`，并将 `reflection` → `openapi`、`metrics` → `observability`、`jwt` → `middleware`。
+- 重新生成 `cmake/abi_baseline_symbols.txt`（`611` → `592` 个稳定符号；T1 Web Core 为 `418` 个 `nm` 导出符号），并将共享库 `SOVERSION` 升至 `5`。
+
 ## SOVERSION 4 外移收敛更新
 
 - 将 10 个非核心领域模块（`csv`、`vector`、`raft`、`grpc`、`permission`、`http3`、`ai`、`workflow`、`mcp`、`wasm`）及历史 Python 封装外移至 `contrib/` 独立 CMake 子项目，通过 `include/csilk/core/plugin_spi.h` 与 `include/csilk/core/h3_spi.h` 对接宿主，使 `cmake/abi_baseline_symbols.txt` 由 `845` 收敛至 `613` 个稳定符号。
 - 移除已弃用的 AI OTLP 反向耦合钩子（`csilk_otlp_*_ai_trace`、`CSILK_CAP_AI_TRACE_ATTACH`）；Core 与 Stable 主仓构建均不再链接 `libcurl`。
-- 通过 `scripts/check_abi_compatibility.sh` 强制执行 `SOVERSION 4` 纯 `csilk_*` 导出门禁与基线校验。
+- 在升至 `SOVERSION 5` 前通过 `scripts/check_abi_compatibility.sh` 强制执行 `SOVERSION 4` 纯 `csilk_*` 导出门禁与基线校验。
 
 ## SOVERSION 3 架构收敛更新
 

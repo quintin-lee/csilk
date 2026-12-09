@@ -12,9 +12,8 @@ Before installing the Python package, you must compile the underlying C library:
 
 ```bash
 # From the repository root
-mkdir build && cd build
-cmake .. -DCSIL treating compiler errors as build failures -DCSILK_BUILD_SHARED=ON
-make
+cmake -B build -S . -DCSILK_BUILD_STABLE=ON -DCSILK_BUILD_SHARED=ON
+cmake --build build -j
 ```
 
 Ensure `libcsilk.so` (Linux) or `libcsilk.dylib` (macOS) is in your library path or the root directory.
@@ -66,25 +65,21 @@ if __name__ == "__main__":
 - **`gzip_middleware`** — Gzip response compression.
 - **`request_id_middleware`** — Injects `X-Request-Id` for tracing.
 
-### Data & AI
+### Data, Security & ASGI
 
-- **`DBPool`** — Database connection pool management (SQLite, MySQL, PostgreSQL, MongoDB, Redis).
-- **`AI`** — Unified AI interface for Chat, Embeddings, and Tool Calling (OpenAI, Ollama).
-- **`VectorDB`** — Vector database interface (Qdrant, Milvus).
-- **`Perm`** — Permission system for role-based access control.
+- **`DBPool`** — Database connection pool management (SQLite, PostgreSQL).
 - **`Crypto`** — Cryptographic utilities (hashing, UUID generation).
-- **`Workflow`** — AI workflow orchestration engine with nodes, context, and data flow.
-- **`MQ`** — Message queue for asynchronous event bus communication.
+- **`ASGIAdapter`** — ASGI 3.0 adapter (`app.mount_asgi("/*path", fastapi_app)`) supporting HTTP and WebSocket applications alongside native `async def` handlers and `Depends` injection.
 
 ## Running Tests
 
 To run the Python unit test suite:
 
 ```bash
-python3 -m unittest discover -s tests
+python3 -m unittest discover -s python/tests
 ```
 
 ## Resources
 
-- [User Manual](../docs/user-manual/python.md) — Detailed Python API reference and workflow guides.
+- [User Manual](../docs/en/user-manual/python.md) — Detailed Python API reference and ASGI/async guides.
 - [Main README](../README.md) — Framework overview and C API documentation.

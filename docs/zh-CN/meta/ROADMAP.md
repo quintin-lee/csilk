@@ -1,6 +1,6 @@
-# csilk 演进路线图 (v1.6.0 / SOVERSION 4)
+# csilk 演进路线图 (v2.0.x / SOVERSION 5)
 
-> **当前版本**: `1.6.0` | **SOVERSION**: `4` | **状态**: 主仓保留 Web Core + 5 个可选模块（`db`/`mq`/`observability`/`middleware`/`openapi`）；领域扩展已外移至 `contrib/` 独立子项目
+> **当前版本**: `2.0.0` | **SOVERSION**: `5` | **状态**: 主仓保留 Web Core + 5 个可选模块（`db`/`mq`/`observability`/`middleware`/`openapi`）；领域扩展已外移至 `contrib/` 独立子项目
 >
 > [English](../../en/meta/ROADMAP.md) | [中文](ROADMAP.md)
 
@@ -18,9 +18,10 @@
 | 构建布局 | 4 层 Web Core（`base`、`runtime`、`http`、`app`）+ 5 个主仓可选模块（另有 `contrib/` 独立子项目） |
 | 模块单源清单 | `cmake/modules.manifest`（由 `cmake/manifest.cmake` 解析） |
 | 默认构建 | `CSILK_BUILD_STABLE=OFF` — 仅 T1 Web Core，对 `sqlite3` / `libcurl` 零依赖 |
-| Stable 分级 | `CSILK_BUILD_STABLE=ON` 启用全部 5 个 T2 `supported` 模块（`db`、`mq`、`observability`、`middleware`、`openapi`）（`CSILK_BUILD_FULL` 别名已在 SOVERSION 4 收敛期移除） |
-| 测试 | Core-Only + Stable + `contrib/` 9 包 CI 矩阵（`ctest` 100% 通过；由 `scripts/check_tier_gates.sh` 分层校验） |
-| ABI | SOVERSION 4，613 个稳定导出符号 + 1 个 `TEST_OOM` 变体钩子（见 [公开符号审查](ABI_SYMBOL_REVIEW.md)） |
+| Stable 分级 | `CSILK_BUILD_STABLE=ON` 启用全部 5 个 T2 `supported` 模块（`db`、`mq`、`observability`、`middleware`、`openapi`） |
+| 支持平台 | Linux（主 CI）、macOS（单 Worker）、Windows（`MSYS2 UCRT64` 与 `clang-cl` + `vcpkg`，单 Worker libuv IOCP） |
+| 测试 | Core-Only + Stable + `contrib/` 10 包 CI 矩阵（`ctest` 100% 通过；由 `scripts/check_tier_gates.sh` 分层校验） |
+| ABI | SOVERSION 5，592 个稳定导出符号 + `cmake/abi_variant_symbols.txt` 变体钩子（见 [公开符号审查](ABI_SYMBOL_REVIEW.md)） |
 | 实现纪律 | 运行时缺失时 fail-closed（`ENOTSUP`）；无模拟 stub |
 
 ---
@@ -39,6 +40,7 @@
 | **v1.4.0** | **架构收敛发布**：SOVERSION 3 ABI 冻结（834 个稳定符号）、模块清单分层、分层覆盖率门禁、T2 DB 测试加固，以及 MCP SSE 栈 UAF、HTTP/3 OpenSSL 兼容性与 MySQL 8.0 事务修复 |
 | **v1.5.0** | **SOVERSION 3 收口与护栏发布**：公开插件 SPI（`plugin_spi.h`，+11 符号至 845）、外移候选模块与 `wasm` 实现 `src/internal/` 零引用、仓外独立编译验证（`vector`/`ai`/`raft`/`workflow`/`mcp`）、v2.0 弃用公告、T1/T2 超大单文件拆分与自动化门禁（`<= 845` ABI 上限/LOC/allowlist），以及 macOS `@rpath` 与 `csilk::shared` 打包修复 |
 | **v1.6.0** | **Web Core 收敛与模块治理收口**：`contrib/csv` 退役与 `contrib/` 元数据门禁、T2 模块 API 冻结（`cmake/abi_t2/` 基线 + `--t2-frozen-check` 双向校验）、T2 `csilk_middleware` 与 `csilk_openapi` 提取、OTLP API 收敛至 `csilk_observability`、数据库驱动收敛至 `contrib/db-drivers`、`WAL SPI` 提升为公开能力、T1 核心符号 505→457，全局基线 613 冻结 |
+| **v2.0.0** | **SOVERSION 5 API 大收敛（C1–C7）与 Windows 全平台支持**：移除 `totp`/`secret`/JSON-RPC 弃用接口、合并 `csilk_session_*` 并统一 50 个 `csilk_ctx_get/set_*` 访问器、`reflection`→`openapi`、`metrics`→`observability`、`jwt`→`middleware`（ABI 611 → **592**）、启用完整 Windows 单 Worker CI（`MSYS2 UCRT64` + `clang-cl`）、`verify_variants.sh`、cgroup v2 测试隔离，并将 `contrib/ai` 驱动迁至 `quintin-lee/cmod` |
 
 ### v1.4.0 架构收敛（已发布）
 
@@ -112,9 +114,9 @@ MQ/Raft 6k）数倍于 HTTP/1.1 核心（2.9k），且部分模块测试覆盖�
 
 ## 4. 不在范围内
 
-- **Windows**：需 IOCP（替代 io_uring）、NDIS/WFP（替代 AF_XDP）与 pthread barrier shim，暂不规划。
+- **Windows 多 Worker / Linux 专属 I/O**：Windows 已支持基于 libuv IOCP 的单 Worker 运行与全套测试（`MSYS2 UCRT64` 与 `clang-cl` + `vcpkg`）；Windows 多 Worker `SO_REUSEPORT`、`io_uring` 与 `AF_XDP` 不在规划内。
 - **musl/Alpine**：未测试。
-- **Apple Clang / MSVC**：不支持（缺少 C23 `constexpr` 与 POSIX API）。
+- **Apple Clang / 纯 MSVC cl.exe**：不支持（C23 支持需 Clang 19+ / `clang-cl` 或 GCC 13+）。
 
 ---
 

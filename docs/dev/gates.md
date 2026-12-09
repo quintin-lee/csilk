@@ -23,7 +23,7 @@ intentional, reviewed change.
   `srv_internal.h`) rather than hardcoding subsystem fields or teardown calls in
   `server_lifecycle.c`.
 
-## ABI & public API (SOVERSION 4)
+## ABI & public API (SOVERSION 5)
 
 - **Export whitelist**: `cmake/libcsilk.map` restricts dynamic exports strictly to
   `csilk_*` (`global: csilk_*; local: *;`). Never invent non-`csilk_` public symbols;
@@ -33,14 +33,14 @@ intentional, reviewed change.
   internal headers under `src/internal/` must never leak into public headers.
 - **ABI baseline gate**: `bash ./scripts/check_abi_compatibility.sh
   build_full/libcsilk.so` checks exports against `cmake/abi_baseline_symbols.txt`
-  (SOVERSION 4). Never remove or break existing baseline symbols within a major
+  (SOVERSION 5). Never remove or break existing baseline symbols within a major
   SOVERSION; intentionally adding/removing exported API in Stable mode requires
   regenerating `cmake/abi_baseline_symbols.txt` (commit the diff with the API change).
 - **Python struct layout parity**: any edit to public structs mirrored by `ctypes` in
   `python/csilk/` must also update `tests/core/test_python_abi.c` and pass
   `test_abi_layout.py` with `CSILK_REQUIRE_ABI_PROBE=1`.
 
-## API convergence ratchet (SOVERSION 4)
+## API convergence ratchet (SOVERSION 5)
 
 - **T2 module symbol freeze**: in-repo optional modules (`db`, `mq`, `observability`,
   `middleware`, `openapi`) are API-frozen at the symbol level. Every `csilk_*` symbol a
@@ -53,10 +53,9 @@ intentional, reviewed change.
 - **Manifest ratchet**: `test_ratio_floor` only moves up and `api_budget` only moves down
   for existing T2 modules; `scripts/check_module_manifest.sh` enforces this against the
   last-committed manifest. New T2 modules must start with `test_ratio_floor >= 0.50`. As
-  of the SOVERSION 4 convergence cycle, all existing T2 floors and budgets are pinned to
-  their currently measured values (`db` 0.59/64, `mq` 0.47/15, `observability` 0.50/27,
-  `middleware` 0.72/44, `openapi` 0.90/4) — `mq` stops one hundredth below its measured
-  0.4754 ratio because the floor must remain a strict passing bound. Do not re-tighten
+  of the SOVERSION 5 convergence cycle, all existing T2 floors and budgets are pinned to
+  their manifest bounds (`db` 0.59/64, `mq` 0.50/15, `observability` 0.50/33,
+  `middleware` 0.73/50, `openapi` 0.60/15). Do not re-tighten
   these values without a new measurement pass; any further floor increase or budget
   decrease will immediately fail the gate until the underlying test count or symbol set
   actually changes.
@@ -129,7 +128,7 @@ intentional, reviewed change.
 | `cmake/options.cmake` | Version SSOT (`CSILK_VERSION_*`) + build options |
 | `cmake/modules.manifest` | Module-set SSOT (parsed by `cmake/manifest.cmake`) |
 | `cmake/libcsilk.map` | Export whitelist — only `csilk_*` may be exported |
-| `cmake/abi_baseline_symbols.txt` | Frozen SOVERSION 4 export baseline |
+| `cmake/abi_baseline_symbols.txt` | Frozen SOVERSION 5 export baseline (592 symbols) |
 | `cmake/abi_t2/<module>_frozen_symbols.txt` | Per-module T2 frozen export baseline (enforced by `check_tier_gates.sh --t2-frozen-check`) |
 | `cmake/abi_variant_symbols.txt` | Environment-conditional exports exempt from every bidirectional baseline check: build-variant hooks (e.g. `TEST_OOM`) and conditionally-compiled driver symbols (e.g. the PostgreSQL driver exports present only when libpq is available) |
 | `cmake/.lsan-suppressions`, `cmake/.tsan-suppressions` | Sanitizer suppressions used by CI |
@@ -144,7 +143,7 @@ CI gates and their exact invocations are catalogued under
   **ccache** auto-detected as compiler launcher.
 - **Compiler**: Clang 19+ default; GCC 13+ for coverage. Apple Clang and MSVC are
   rejected.
-- **Shared libs**: `.so` on Linux (SOVERSION 4), `.dylib` on macOS; always built
+- **Shared libs**: `.so` on Linux (SOVERSION 5), `.dylib` on macOS; always built
   alongside `.a` when `CSILK_BUILD_SHARED=ON`.
 - **pkg-config**: `pkg-config --cflags --libs csilk` works after install (reflecting
   enabled modules).
@@ -169,17 +168,17 @@ Built with `-DCSILK_BUILD_STABLE=ON -DUSE_COVERAGE=ON -DENABLE_OOM_TEST=OFF` und
 `redis_storage.c`, `workflow_debug.c`. The full CI job matrix lives in
 [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
 
-## SOVERSION 5 convergence plan (removal list)
+## SOVERSION 5 & next-major convergence plan
 
 Detailed execution design (per-candidate API shapes, budget targets, gate-safe
 ordering, exit checklist): [sv5-consolidation.md](sv5-consolidation.md).
 
-Nothing on this list may be executed while SOVERSION is 4 — removals only happen
-in a major release cycle, then regenerate `cmake/abi_baseline_symbols.txt` +
-`cmake/abi_t2/*_frozen_symbols.txt` (via `--update-baseline` /
-`--update-t2-baseline`) and ratchet the manifest budgets down in the same cycle.
+**C1–C7 shipped in `v2.0.0` (SOVERSION 5).** Only **C8** (T2 `db`/`mq` extraction,
+`src/runtime/uring/` convergence, and `contrib/` Maintenance split) remains deferred
+for evaluation ahead of the next major SOVERSION bump; nothing under C8 may break the
+frozen SOVERSION 5 ABI while `SOVERSION` is 5.
 
-### Marked `@deprecated` (executed at SOVERSION 5)
+### Executed in `v2.0.0` / SOVERSION 5 (C1–C7 summary)
 
 | Symbol | Replacement | Status |
 |---|---|---|

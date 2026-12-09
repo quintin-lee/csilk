@@ -1,8 +1,8 @@
 # ABI Stability Assessment Report
 
-> Updated: 2026-12-02 | Assessment of csilk 3-Tier ABI Architecture & Opaque Type Conversion
-> Current baseline: v1.5.0 / SOVERSION 4 — 613 stable exported symbols (+ 1 `TEST_OOM` variant hook in `cmake/abi_variant_symbols.txt`).
-> See [SOVERSION 4 Public Symbol Review](ABI_SYMBOL_REVIEW.md) and the canonical [Roadmap](ROADMAP.md) for the convergence plan.
+> Updated: 2026-12-09 | Assessment of csilk 3-Tier ABI Architecture & Opaque Type Conversion
+> Current baseline: v2.0.x / SOVERSION 5 — 592 stable exported symbols (+ variant hooks in `cmake/abi_variant_symbols.txt`).
+> See [Public Symbol Review](ABI_SYMBOL_REVIEW.md) and the canonical [Roadmap](ROADMAP.md) for the convergence plan.
 
 ## Summary
 
@@ -72,11 +72,16 @@ src/modules/db/db_internal.h          — csilk_db_pool_s backend connections
 
 ---
 
+## SOVERSION 5 Consolidation (v2.0.x)
+
+- Executed C1–C7 consolidation (`docs/dev/sv5-consolidation.md`): removed `@deprecated` JSON-RPC / `totp` / `secret` APIs, consolidated `csilk_session_*`, unified 50 bare `csilk_get/set_*` accessors onto `csilk_ctx_get/set_*`, internalized `bcrypt`, and moved `reflection` → `openapi`, `metrics` → `observability`, `jwt` → `middleware`.
+- Regenerated `cmake/abi_baseline_symbols.txt` (`611` → `592` stable symbols; T1 Web Core `457` → `418` `nm` exports) and bumped shared-library `SOVERSION` to `5`.
+
 ## SOVERSION 4 Consolidation
 
 - Extracted 10 non-core domain modules (`csv`, `vector`, `raft`, `grpc`, `permission`, `http3`, `ai`, `workflow`, `mcp`, `wasm`) and deprecated Python wrappers into standalone CMake packages under `contrib/`, linked through `include/csilk/core/plugin_spi.h` and `include/csilk/core/h3_spi.h`, reducing `cmake/abi_baseline_symbols.txt` from `845` to `613` stable symbols.
 - Removed deprecated AI OTLP reverse hooks (`csilk_otlp_*_ai_trace`, `CSILK_CAP_AI_TRACE_ATTACH`); `libcurl` is no longer linked by Core or Stable in-repo targets.
-- Enforced `SOVERSION 4` symbol exports and baseline verification via `scripts/check_abi_compatibility.sh`.
+- Enforced `SOVERSION 4` symbol exports and baseline verification via `scripts/check_abi_compatibility.sh` before bumping to `SOVERSION 5`.
 
 ## SOVERSION 3 Consolidation
 

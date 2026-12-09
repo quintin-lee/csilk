@@ -65,7 +65,7 @@ cmake -B build -S . -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Debug -DUSE_COVERA
 
 ## Gates & governance (details: docs/dev/gates.md)
 
-- Export whitelist `cmake/libcsilk.map` (only `csilk_*`); frozen baseline `cmake/abi_baseline_symbols.txt` (SOVERSION 4); T2 per-module frozen baselines in `cmake/abi_t2/` enforced **bidirectionally** by `check_tier_gates.sh --t2-frozen-check`.
+- Export whitelist `cmake/libcsilk.map` (only `csilk_*`); frozen baseline `cmake/abi_baseline_symbols.txt` (SOVERSION 5); T2 per-module frozen baselines in `cmake/abi_t2/` enforced **bidirectionally** by `check_tier_gates.sh --t2-frozen-check`.
 - No stubs/fake drivers; missing optional runtimes fail closed with `ENOTSUP`/`-1`.
 - Version SSOT: `cmake/options.cmake`; bump only via `scripts/tag-release.sh`; verify `./scripts/check_version_sync.sh`.
 - Full pre-commit gate list: CONTRIBUTING.md → Pre-commit gates.

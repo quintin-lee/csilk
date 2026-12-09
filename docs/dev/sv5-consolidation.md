@@ -4,12 +4,7 @@ Execution plan for the SOVERSION 4 → 5 major convergence. Inputs: the SOVERSIO
 removal list in [gates.md](gates.md). Target: public export count 616 → ~500, T2
 budgets re-measured, one canonical naming per API concept.
 
-**Status: C1–C5 executed on `release/sv5`; C6 executed (C6d moved reflection
-   into the T2 openapi module — openapi budget 4 → 15 and floor 0.90 → 0.60
-   re-pinned per section 4, an intentional ratchet exception documented here
-   and in the C6d commit). C7–C8 pending; exit checklist pending. C4 Option A
-   was selected (zero export changes; VFTs kept, standalone API routes through
-   them).
+**Status: C1–C7 executed and shipped in `v2.0.0` / `SOVERSION 5` (C4 Option A selected: zero export changes, VFTs kept; C6d moved `reflection` into T2 `openapi` — `openapi` budget 4 → 15 and floor 0.90 → 0.60; C7a/C7b moved `metrics` → `observability` and `jwt` → `middleware`). Only C8 remains deferred for future major evaluation.**
 
 ## 1. Branch & cycle strategy
 
@@ -212,14 +207,14 @@ From sv5 onward, every new public `csilk_*` export must carry either
 (gates.md "New-API rule"). Review enforces it; the ABI gate cannot detect the
 absence mechanically.
 
-## 6. Exit checklist
+## 6. Exit checklist (C1–C7 shipped)
 
-- [ ] `ldd build_core/libcsilk.so | grep -qiE "sqlite|curl"` still non-zero
-- [ ] `check_abi_compatibility.sh` green on regenerated baseline
-- [ ] `check_tier_gates.sh --t2-frozen-check` green on regenerated T2 baselines
-- [ ] `check_module_manifest.sh` green with ratcheted budgets
-- [ ] `test_python_abi` + `CSILK_REQUIRE_ABI_PROBE=1 test_abi_layout.py` green
-- [ ] both variants full `ctest` green; 6 core fuzzers clean at 30 s
-- [ ] CHANGELOG.md + CHANGELOG.zh-CN.md sv5 entry lists every removed/renamed
-      symbol with its migration path
-- [ ] `tag-release.sh 2.0.0` + `check_version_sync.sh --expected 2.0.0`
+- [x] `ldd build_core/libcsilk.so | grep -qiE "sqlite|curl"` still non-zero
+- [x] `check_abi_compatibility.sh` green on regenerated baseline (592 symbols)
+- [x] `check_tier_gates.sh --t2-frozen-check` green on regenerated T2 baselines
+- [x] `check_module_manifest.sh` green with ratcheted budgets
+- [x] `test_python_abi` + `CSILK_REQUIRE_ABI_PROBE=1 test_abi_layout.py` green
+- [x] both variants full `ctest` green; 6 core fuzzers clean at 30 s
+- [x] CHANGELOG.md + CHANGELOG.zh-CN.md v2.0.0 entry lists removed/renamed
+      symbols with migration paths
+- [x] `SOVERSION "5"` + `tag-release.sh 2.0.x` + `check_version_sync.sh` green
