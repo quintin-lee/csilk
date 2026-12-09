@@ -1,6 +1,6 @@
 # csilk Security Vulnerability Analysis Report
 
-**Date**: 2026-08-25 (Status synced: 2026-12-02 against v1.5.0 / SOVERSION 3)
+**Date**: 2026-08-25 (Status synced: 2026-12-09 against v2.0.x / SOVERSION 5)
 **Scope**: Full source code audit across cryptographic, memory safety, input validation, and concurrency subsystems
 **Method**: Static analysis of 40+ source files across 6 vulnerability categories
 **Severity Distribution**: 1 Critical, 7 High, 9 Medium, 5 Low, 11 Informational
@@ -19,7 +19,7 @@
 | **CRITICAL** | 1 | ~~JWT signature OOB read~~ ✅ **Fixed** |
 | **HIGH** | 7 | ~~Zero-salt bcrypt~~ ✅ **Fixed**, ~~predictable CSRF tokens~~ ✅ **Fixed**, ~~weak nonce fallback~~ ✅ **Fixed**, ~~Redis injection~~ ✅ **Fixed**, ~~SQL injection (prepared stmts added)~~ ✅ **Mitigated**, ~~WebSocket key truncation~~ ✅ **Fixed**, ~~static path traversal~~ ✅ **Fixed** |
 | **MEDIUM** | 9 | ~~Rate-limit saturation~~ ✅ **Fixed**, ~~session binding~~ ✅ **Mitigated**, ~~session value lifetime APIs~~ ✅ **Mitigated**, ~~CORS credential leak~~ ✅ **Fixed**, ~~gzip expansion / bounds~~ ✅ **Fixed**, ~~URL invalid `%XX` escaping~~ ✅ **Fixed**, ~~config validation~~ ✅ **Fixed**, ~~reflection mass assignment~~ ✅ **Mitigated**, ~~hot-reload temp file TOCTOU~~ ✅ **Fixed** |
-| **LOW** | 5 | `constant_time_compare` vs `CRYPTO_memcmp`, key buffer cleansing, ~~JWT unknown alg label~~ ✅ **Fixed**, HMAC NULL acceptance, ~~nonce fallback~~ ✅ **Fixed** |
+| **LOW** | 5 | ~~`constant_time_compare` vs `CRYPTO_memcmp`~~ ✅ **Fixed**, ~~key buffer cleansing~~ ✅ **Fixed**, ~~JWT unknown alg label~~ ✅ **Fixed**, ~~HMAC NULL acceptance~~ ✅ **Fixed**, ~~nonce fallback~~ ✅ **Fixed** |
 | **INFO** | 11 | ~~I1 DB pool timeout~~, ~~I2 streaming body limit~~, ~~I3 CRLF sanitization~~, ~~I5 base_url SSRF check~~, ~~I7 `volatile` removal~~, ~~I10 RCU swap order~~, ~~I11 `g_dist_mutex`~~ ✅ **Fixed**; ~~I6/I9~~ 📝 **Verified Safe / By Design**; ~~I8 admin auth~~, I4 📝 **By Design** |
 
 > **Update 2026-11-16**: Several findings have been fixed in the current codebase:
@@ -386,7 +386,7 @@ ctest --test-dir build_full --timeout 180 --output-on-failure
 TSAN_OPTIONS="halt_on_error=1:suppressions=$PWD/cmake/.tsan-suppressions" \
 ctest --test-dir build_tsan -E test_integration --timeout 180 --output-on-failure
 
-# Fuzz test coverage (configure with -DCMAKE_C_COMPILER=clang -DCSILK_BUILD_FULL=ON -DUSE_ASAN=ON -DUSE_FUZZER=ON)
+# Fuzz test coverage (configure with -DCMAKE_C_COMPILER=clang -DCSILK_BUILD_STABLE=ON -DUSE_ASAN=ON -DUSE_FUZZER=ON)
 ./build_fuzz/fuzz_test -max_total_time=120 -dict=fuzz/fuzz.dict fuzz/corpus/fuzz_test
 ./build_fuzz/fuzz_url -max_total_time=60 -dict=fuzz/fuzz.dict fuzz/corpus/fuzz_url
 ```
