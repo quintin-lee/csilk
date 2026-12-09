@@ -127,8 +127,7 @@ test_oom_http_parser()
      * csilk_string) and _csilk_dispatch_request.
      */
     for (int i = 0; i < 20; i++) {
-        g_oom_fail_after = i;
-        g_oom_count = 0;
+        csilk_test_oom_enable(i);
 
         /* Reset the llhttp parser state machine for a fresh parse. */
         llhttp_init(_csilk_client_parser(&client), HTTP_REQUEST, _csilk_server_h1_settings(s));
@@ -186,7 +185,7 @@ test_oom_http_parser()
         }
     }
 
-    g_oom_fail_after = -1;
+    csilk_test_oom_reset();
 
     /*
      * Close libuv timer handles before the stack frame goes away.
@@ -235,8 +234,7 @@ test_oom_static_file()
         c->request.path = strdup("/test_oom.c");
         c->request.method = "GET";
 
-        g_oom_fail_after = i;
-        g_oom_count = 0;
+        csilk_test_oom_enable(i);
 
         /*
          * Invoke the static-file middleware.  Under the hood this
@@ -258,7 +256,7 @@ test_oom_static_file()
          */
         csilk_io_run(csilk_io_default_loop(), CSILK_IO_RUN_DEFAULT);
 
-        g_oom_fail_after = -1;
+        csilk_test_oom_reset();
         csilk_test_ctx_free(c);
     }
 }

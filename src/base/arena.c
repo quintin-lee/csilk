@@ -126,10 +126,9 @@ static void*
 arena_aligned_alloc(size_t size)
 {
 #ifdef TEST_OOM
-    if (g_oom_fail_after >= 0 && g_oom_count >= g_oom_fail_after) {
+    if (csilk_test_oom_should_fail()) {
         return NULL;
     }
-    g_oom_count++;
 #endif
 
     void* ptr = NULL;

@@ -26,6 +26,8 @@
 
 #ifdef TEST_OOM
 
+#include <stdatomic.h>
+
 /**
  * @brief Global: trigger allocation failure after this many calls.
  *
@@ -35,12 +37,51 @@
 extern _Atomic int g_oom_fail_after;
 
 /**
- * @brief Global: number of allocations attempted so far.
+ * @brief Global: number of allocations attempted so far while OOM injection is enabled.
  *
- * Incremented on every call to the mock allocation functions.
- * Reset to 0 at the start of each test case.
+ * Incremented on every call to the mock allocation functions only when
+ * g_oom_fail_after >= 0, preventing cross-test counter pollution when disabled.
  */
 extern _Atomic int g_oom_count;
+
+/**
+ * @brief Atomically check and advance the OOM simulation counter.
+ *
+ * When g_oom_fail_after < 0 (disabled), returns 0 immediately without touching
+ * g_oom_count. When enabled, caps g_oom_count at g_oom_fail_after.
+ */
+static inline int
+csilk_test_oom_should_fail(void)
+{
+    int fail_after = atomic_load_explicit(&g_oom_fail_after, memory_order_acquire);
+    if (fail_after < 0) {
+        return 0;
+    }
+    int cur = atomic_load_explicit(&g_oom_count, memory_order_relaxed);
+    while (cur < fail_after) {
+        if (atomic_compare_exchange_weak_explicit(
+                &g_oom_count, &cur, cur + 1, memory_order_acq_rel, memory_order_relaxed)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/** @brief Reset OOM counter and enable failure after @p fail_after allocations. */
+static inline void
+csilk_test_oom_enable(int fail_after)
+{
+    atomic_store_explicit(&g_oom_count, 0, memory_order_relaxed);
+    atomic_store_explicit(&g_oom_fail_after, fail_after, memory_order_release);
+}
+
+/** @brief Disable OOM injection and reset the allocation counter to 0. */
+static inline void
+csilk_test_oom_reset(void)
+{
+    atomic_store_explicit(&g_oom_fail_after, -1, memory_order_release);
+    atomic_store_explicit(&g_oom_count, 0, memory_order_relaxed);
+}
 
 /**
  * @brief Mock malloc that fails after g_oom_fail_after calls.
@@ -52,10 +93,9 @@ extern _Atomic int g_oom_count;
 static inline void*
 csilk_test_malloc(size_t size)
 {
-    if (g_oom_fail_after >= 0 && g_oom_count >= g_oom_fail_after) {
+    if (csilk_test_oom_should_fail()) {
         return NULL;
     }
-    g_oom_count++;
     return malloc(size); // NOLINT(clang-analyzer-unix.Errno)
 }
 
@@ -70,10 +110,9 @@ csilk_test_malloc(size_t size)
 static inline void*
 csilk_test_calloc(size_t nmemb, size_t size)
 {
-    if (g_oom_fail_after >= 0 && g_oom_count >= g_oom_fail_after) {
+    if (csilk_test_oom_should_fail()) {
         return NULL;
     }
-    g_oom_count++;
     return calloc(nmemb, size); // NOLINT(clang-analyzer-unix.Errno)
 }
 
@@ -88,10 +127,9 @@ csilk_test_calloc(size_t nmemb, size_t size)
 static inline void*
 csilk_test_realloc(void* ptr, size_t size)
 {
-    if (g_oom_fail_after >= 0 && g_oom_count >= g_oom_fail_after) {
+    if (csilk_test_oom_should_fail()) {
         return NULL;
     }
-    g_oom_count++;
     return realloc(ptr, size); // NOLINT(clang-analyzer-unix.Errno)
 }
 

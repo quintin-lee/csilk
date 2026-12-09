@@ -107,8 +107,7 @@ main()
     // Reset server connection limit to something larger
     csilk_server_set_max_connections(global_server, 10);
 
-    g_oom_fail_after = 0; // Fail next allocation
-    g_oom_count = 0;
+    csilk_test_oom_enable(0); // Fail next allocation
 
     csilk_socket_t sock3 = connect_server();
     if (sock3 != CSILK_INVALID_SOCKET) {
@@ -119,7 +118,7 @@ main()
         csilk_close_socket(sock3);
     }
 
-    g_oom_fail_after = -1;
+    csilk_test_oom_reset();
 #endif
 
     printf("Stopping server...\n");
