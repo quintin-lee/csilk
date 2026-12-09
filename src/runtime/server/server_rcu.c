@@ -12,6 +12,7 @@
 
 #include <limits.h>
 #include <stdatomic.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -126,6 +127,19 @@ tls_rcu_capacity(void)
     return g_tls_rcu.entries ? g_tls_rcu.capacity : CSILK_TLS_RCU_INLINE_SLOTS;
 }
 
+static inline void
+tls_rcu_cache_shrink_if_empty(void)
+{
+    if (g_tls_rcu.count == 0 && g_tls_rcu.entries != NULL) {
+        free(g_tls_rcu.entries);
+        g_tls_rcu.entries = NULL;
+        g_tls_rcu.capacity = 0;
+        g_tls_rcu.last_idx = 0;
+    } else if (g_tls_rcu.last_idx >= g_tls_rcu.count) {
+        g_tls_rcu.last_idx = 0;
+    }
+}
+
 static void
 tls_rcu_cache_prune_dead(void)
 {
@@ -147,14 +161,7 @@ tls_rcu_cache_prune_dead(void)
     }
     csilk_mutex_unlock(&g_rcu_registry_mutex);
 
-    if (g_tls_rcu.count == 0 && g_tls_rcu.entries != NULL) {
-        free(g_tls_rcu.entries);
-        g_tls_rcu.entries = NULL;
-        g_tls_rcu.capacity = 0;
-        g_tls_rcu.last_idx = 0;
-    } else if (g_tls_rcu.last_idx >= g_tls_rcu.count) {
-        g_tls_rcu.last_idx = 0;
-    }
+    tls_rcu_cache_shrink_if_empty();
 }
 
 static void
@@ -176,19 +183,14 @@ tls_rcu_cache_put(csilk_reload_mgr_t* mgr, uint64_t gen, csilk_rcu_slot_t* slot)
     if (g_tls_rcu.count >= tls_rcu_capacity()) {
         tls_rcu_cache_prune_dead();
         entries = tls_rcu_entries();
-        for (size_t i = 0; i < g_tls_rcu.count; i++) {
-            if (entries[i].mgr == mgr) {
-                entries[i].slot = slot;
-                entries[i].server_gen = gen;
-                g_tls_rcu.last_idx = i;
-                return;
-            }
-        }
     }
 
     if (g_tls_rcu.count >= tls_rcu_capacity()) {
-        size_t                 cap = tls_rcu_capacity();
-        size_t                 new_cap = cap * 2;
+        size_t cap = tls_rcu_capacity();
+        size_t new_cap = cap > 0 ? cap * 2 : (size_t)CSILK_TLS_RCU_INLINE_SLOTS * 2;
+        if (new_cap <= cap || new_cap > SIZE_MAX / sizeof(csilk_tls_rcu_entry_t)) {
+            return;
+        }
         csilk_tls_rcu_entry_t* new_entries = NULL;
         if (g_tls_rcu.entries == NULL) {
             new_entries = malloc(sizeof(csilk_tls_rcu_entry_t) * new_cap);
@@ -231,14 +233,7 @@ tls_rcu_cache_remove(csilk_reload_mgr_t* mgr)
         }
         i++;
     }
-    if (g_tls_rcu.count == 0 && g_tls_rcu.entries != NULL) {
-        free(g_tls_rcu.entries);
-        g_tls_rcu.entries = NULL;
-        g_tls_rcu.capacity = 0;
-        g_tls_rcu.last_idx = 0;
-    } else if (g_tls_rcu.last_idx >= g_tls_rcu.count) {
-        g_tls_rcu.last_idx = 0;
-    }
+    tls_rcu_cache_shrink_if_empty();
 }
 
 static void
@@ -321,6 +316,26 @@ _csilk_reload_mgr_init(csilk_server_t* server)
     csilk_mutex_unlock(&g_rcu_registry_mutex);
 }
 
+static inline csilk_rcu_slot_t*
+rcu_bind_slot(csilk_reload_mgr_t* mgr, uint64_t gen, csilk_rcu_slot_t* slot, bool is_dynamic)
+{
+    slot->owner_mgr = mgr;
+    slot->server_gen = gen;
+    slot->is_dynamic = is_dynamic;
+    tls_rcu_cache_put(mgr, gen, slot);
+    return slot;
+}
+
+static inline void
+rcu_reset_token(csilk_rcu_token_t* token)
+{
+    if (token) {
+        token->active = 0;
+        token->slot = NULL;
+        token->epoch = 0;
+    }
+}
+
 static csilk_rcu_slot_t*
 acquire_rcu_slot_slow(csilk_reload_mgr_t* mgr)
 {
@@ -350,12 +365,7 @@ acquire_rcu_slot_slow(csilk_reload_mgr_t* mgr)
         size_t idx = (start + i * 3) & (CSILK_RELOAD_MAX_READERS - 1);
         if (atomic_load_explicit(&mgr->reader_slots[idx].owner_tid, memory_order_relaxed) ==
             my_tid) {
-            csilk_rcu_slot_t* s = &mgr->reader_slots[idx];
-            s->owner_mgr = mgr;
-            s->server_gen = mgr_gen;
-            s->is_dynamic = false;
-            tls_rcu_cache_put(mgr, mgr_gen, s);
-            return s;
+            return rcu_bind_slot(mgr, mgr_gen, &mgr->reader_slots[idx], false);
         }
     }
 
@@ -371,11 +381,7 @@ acquire_rcu_slot_slow(csilk_reload_mgr_t* mgr)
             csilk_rcu_slot_t* s = &mgr->reader_slots[idx];
             atomic_store_explicit(&s->active_epoch, 0, memory_order_relaxed);
             atomic_store_explicit(&s->nesting_depth, 0, memory_order_relaxed);
-            s->owner_mgr = mgr;
-            s->server_gen = mgr_gen;
-            s->is_dynamic = false;
-            tls_rcu_cache_put(mgr, mgr_gen, s);
-            return s;
+            return rcu_bind_slot(mgr, mgr_gen, s, false);
         }
     }
 
@@ -383,20 +389,14 @@ acquire_rcu_slot_slow(csilk_reload_mgr_t* mgr)
     csilk_rcu_slot_t* cur_ov = atomic_load_explicit(&mgr->overflow_head, memory_order_acquire);
     while (cur_ov) {
         if (atomic_load_explicit(&cur_ov->owner_tid, memory_order_relaxed) == my_tid) {
-            cur_ov->owner_mgr = mgr;
-            cur_ov->server_gen = mgr_gen;
-            tls_rcu_cache_put(mgr, mgr_gen, cur_ov);
-            return cur_ov;
+            return rcu_bind_slot(mgr, mgr_gen, cur_ov, cur_ov->is_dynamic);
         }
         uintptr_t exp = 0;
         if (atomic_compare_exchange_strong_explicit(
                 &cur_ov->owner_tid, &exp, my_tid, memory_order_acq_rel, memory_order_relaxed)) {
             atomic_store_explicit(&cur_ov->active_epoch, 0, memory_order_relaxed);
             atomic_store_explicit(&cur_ov->nesting_depth, 0, memory_order_relaxed);
-            cur_ov->owner_mgr = mgr;
-            cur_ov->server_gen = mgr_gen;
-            tls_rcu_cache_put(mgr, mgr_gen, cur_ov);
-            return cur_ov;
+            return rcu_bind_slot(mgr, mgr_gen, cur_ov, cur_ov->is_dynamic);
         }
         cur_ov = atomic_load_explicit(&cur_ov->next_overflow, memory_order_acquire);
     }
@@ -410,9 +410,6 @@ acquire_rcu_slot_slow(csilk_reload_mgr_t* mgr)
     atomic_init(&new_slot->owner_tid, my_tid);
     atomic_init(&new_slot->nesting_depth, 0);
     atomic_init(&new_slot->next_overflow, NULL);
-    new_slot->owner_mgr = mgr;
-    new_slot->server_gen = mgr_gen;
-    new_slot->is_dynamic = true;
 
     csilk_rcu_slot_t* old_head = atomic_load_explicit(&mgr->overflow_head, memory_order_relaxed);
     do {
@@ -420,8 +417,7 @@ acquire_rcu_slot_slow(csilk_reload_mgr_t* mgr)
     } while (!atomic_compare_exchange_weak_explicit(
         &mgr->overflow_head, &old_head, new_slot, memory_order_release, memory_order_relaxed));
 
-    tls_rcu_cache_put(mgr, mgr_gen, new_slot);
-    return new_slot;
+    return rcu_bind_slot(mgr, mgr_gen, new_slot, true);
 }
 
 static inline csilk_rcu_slot_t*
@@ -453,22 +449,14 @@ csilk_router_t*
 csilk_server_router_acquire(csilk_server_t* server, csilk_rcu_token_t* token)
 {
     if (!server) {
-        if (token) {
-            token->active = 0;
-            token->slot = NULL;
-            token->epoch = 0;
-        }
+        rcu_reset_token(token);
         return NULL;
     }
 
     csilk_reload_mgr_t* mgr = &server->reload_mgr;
     csilk_rcu_slot_t*   slot = acquire_rcu_slot(mgr);
     if (!slot) {
-        if (token) {
-            token->active = 0;
-            token->slot = NULL;
-            token->epoch = 0;
-        }
+        rcu_reset_token(token);
         return atomic_load_explicit(&server->router, memory_order_acquire);
     }
 
@@ -510,16 +498,12 @@ csilk_server_router_release(csilk_server_t* server, csilk_rcu_token_t* token)
         CSILK_LOG_E("RCU: csilk_server_router_release() called on a token that is not active "
                     "— possible release without a matching acquire()");
 #endif
-        /* Still clear the slot to avoid leaving it stuck. */
-        token->slot = NULL;
-        token->epoch = 0;
+        rcu_reset_token(token);
         return;
     }
     (void)server;
     csilk_rcu_slot_t* slot = (csilk_rcu_slot_t*)token->slot;
-    token->active = 0;
-    token->slot = NULL;
-    token->epoch = 0;
+    rcu_reset_token(token);
 
     uint32_t depth = atomic_load_explicit(&slot->nesting_depth, memory_order_relaxed);
     if (depth > 0) {
@@ -528,6 +512,50 @@ csilk_server_router_release(csilk_server_t* server, csilk_rcu_token_t* token)
     if (depth <= 1) {
         atomic_store_explicit(&slot->active_epoch, 0, memory_order_release);
     }
+}
+
+static void
+rcu_free_retired_record(csilk_retired_router_t* rec)
+{
+    if (rec->router) {
+        csilk_router_free(rec->router);
+    }
+    if (rec->dl_handle) {
+        csilk_dlclose(rec->dl_handle);
+    }
+    if (rec->tmp_path) {
+        csilk_unlink(rec->tmp_path);
+        free(rec->tmp_path);
+    }
+    free(rec);
+}
+
+static uint64_t
+rcu_min_active_epoch(csilk_reload_mgr_t* mgr, uint64_t early_stop_le)
+{
+    uint64_t min_epoch = UINT64_MAX;
+    for (size_t i = 0; i < CSILK_RELOAD_MAX_READERS; i++) {
+        uint64_t r_epoch =
+            atomic_load_explicit(&mgr->reader_slots[i].active_epoch, memory_order_acquire);
+        if (r_epoch != 0 && r_epoch < min_epoch) {
+            min_epoch = r_epoch;
+            if (min_epoch <= early_stop_le) {
+                return min_epoch;
+            }
+        }
+    }
+    csilk_rcu_slot_t* ov = atomic_load_explicit(&mgr->overflow_head, memory_order_acquire);
+    while (ov) {
+        uint64_t r_epoch = atomic_load_explicit(&ov->active_epoch, memory_order_acquire);
+        if (r_epoch != 0 && r_epoch < min_epoch) {
+            min_epoch = r_epoch;
+            if (min_epoch <= early_stop_le) {
+                return min_epoch;
+            }
+        }
+        ov = atomic_load_explicit(&ov->next_overflow, memory_order_acquire);
+    }
+    return min_epoch;
 }
 
 CSILK_INTERNAL void
@@ -545,35 +573,8 @@ _csilk_reload_try_reclaim(csilk_server_t* server)
     }
 
     uint64_t current_epoch = atomic_load_explicit(&mgr->global_epoch, memory_order_acquire);
-    uint64_t min_active_epoch = UINT64_MAX;
-    bool     has_active_readers = false;
-
-    /* Scan static reader slots */
-    for (size_t i = 0; i < CSILK_RELOAD_MAX_READERS; i++) {
-        uint64_t r_epoch =
-            atomic_load_explicit(&mgr->reader_slots[i].active_epoch, memory_order_acquire);
-        if (r_epoch != 0) {
-            has_active_readers = true;
-            if (r_epoch < min_active_epoch) {
-                min_active_epoch = r_epoch;
-            }
-        }
-    }
-
-    /* Scan dynamic overflow slots */
-    csilk_rcu_slot_t* ov = atomic_load_explicit(&mgr->overflow_head, memory_order_acquire);
-    while (ov) {
-        uint64_t r_epoch = atomic_load_explicit(&ov->active_epoch, memory_order_acquire);
-        if (r_epoch != 0) {
-            has_active_readers = true;
-            if (r_epoch < min_active_epoch) {
-                min_active_epoch = r_epoch;
-            }
-        }
-        ov = atomic_load_explicit(&ov->next_overflow, memory_order_acquire);
-    }
-
-    if (!has_active_readers) {
+    uint64_t min_active_epoch = rcu_min_active_epoch(mgr, 0);
+    if (min_active_epoch == UINT64_MAX) {
         min_active_epoch = current_epoch + 2;
     }
 
@@ -586,17 +587,7 @@ _csilk_reload_try_reclaim(csilk_server_t* server)
             atomic_load_explicit(&list->retired_next, memory_order_relaxed);
         if (list->retired_epoch < min_active_epoch) {
             /* Safe to free: no active reader can reach this router or dynamic library */
-            if (list->router) {
-                csilk_router_free(list->router);
-            }
-            if (list->dl_handle) {
-                csilk_dlclose(list->dl_handle);
-            }
-            if (list->tmp_path) {
-                csilk_unlink(list->tmp_path);
-                free(list->tmp_path);
-            }
-            free(list);
+            rcu_free_retired_record(list);
             /* Publishers increment retired_count without taking the reclaim
              * lock, so track reclamation by decrementing rather than storing
              * an absolute count (which would clobber concurrent increments). */
@@ -707,6 +698,14 @@ csilk_server_set_router(csilk_server_t* server, csilk_router_t* router)
     csilk_server_set_router_full(server, router, NULL, NULL);
 }
 
+static inline void
+rcu_store_pos_u32(_Atomic(unsigned int)* dst, unsigned int val)
+{
+    if (val > 0) {
+        atomic_store_explicit(dst, val, memory_order_relaxed);
+    }
+}
+
 int
 csilk_hot_update(csilk_server_t* server, const csilk_hot_update_bundle_t* bundle)
 {
@@ -737,26 +736,12 @@ csilk_hot_update(csilk_server_t* server, const csilk_hot_update_bundle_t* bundle
 
     if (bundle->config) {
         server->config = *bundle->config;
-        if (server->config.idle_timeout_ms > 0) {
-            atomic_store_explicit(&server->runtime_config.idle_timeout_ms,
-                                  server->config.idle_timeout_ms,
-                                  memory_order_relaxed);
-        }
-        if (server->config.read_timeout_ms > 0) {
-            atomic_store_explicit(&server->runtime_config.read_timeout_ms,
-                                  server->config.read_timeout_ms,
-                                  memory_order_relaxed);
-        }
-        if (server->config.write_timeout_ms > 0) {
-            atomic_store_explicit(&server->runtime_config.write_timeout_ms,
-                                  server->config.write_timeout_ms,
-                                  memory_order_relaxed);
-        }
-        if (server->config.request_timeout_ms > 0) {
-            atomic_store_explicit(&server->runtime_config.request_timeout_ms,
-                                  server->config.request_timeout_ms,
-                                  memory_order_relaxed);
-        }
+        rcu_store_pos_u32(&server->runtime_config.idle_timeout_ms, server->config.idle_timeout_ms);
+        rcu_store_pos_u32(&server->runtime_config.read_timeout_ms, server->config.read_timeout_ms);
+        rcu_store_pos_u32(&server->runtime_config.write_timeout_ms,
+                          server->config.write_timeout_ms);
+        rcu_store_pos_u32(&server->runtime_config.request_timeout_ms,
+                          server->config.request_timeout_ms);
         if (server->config.max_connections > 0) {
             atomic_store_explicit(
                 &server->max_connections, server->config.max_connections, memory_order_relaxed);
@@ -779,27 +764,8 @@ csilk_server_wait_grace_period(csilk_server_t* server)
     uint64_t target_epoch = atomic_load_explicit(&mgr->global_epoch, memory_order_acquire);
 
     while (1) {
-        bool all_done = true;
-        for (size_t i = 0; i < CSILK_RELOAD_MAX_READERS; i++) {
-            uint64_t r_epoch =
-                atomic_load_explicit(&mgr->reader_slots[i].active_epoch, memory_order_acquire);
-            if (r_epoch != 0 && r_epoch <= target_epoch) {
-                all_done = false;
-                break;
-            }
-        }
-        if (all_done) {
-            csilk_rcu_slot_t* ov = atomic_load_explicit(&mgr->overflow_head, memory_order_acquire);
-            while (ov) {
-                uint64_t r_epoch = atomic_load_explicit(&ov->active_epoch, memory_order_acquire);
-                if (r_epoch != 0 && r_epoch <= target_epoch) {
-                    all_done = false;
-                    break;
-                }
-                ov = atomic_load_explicit(&ov->next_overflow, memory_order_acquire);
-            }
-        }
-        if (all_done) {
+        uint64_t min_ep = rcu_min_active_epoch(mgr, target_epoch);
+        if (min_ep == UINT64_MAX || min_ep > target_epoch) {
             break;
         }
         csilk_thread_yield();
@@ -844,6 +810,16 @@ rcu_wait_slot_idle(csilk_rcu_slot_t* slot)
                 "possible missing csilk_server_router_release()",
                 (unsigned long long)stuck_epoch);
     return false;
+}
+
+static inline void
+rcu_record_stuck_slot(csilk_rcu_slot_t* slot, bool* any_stuck, uint64_t* min_stuck_epoch)
+{
+    *any_stuck = true;
+    uint64_t ep = atomic_load_explicit(&slot->active_epoch, memory_order_acquire);
+    if (ep != 0 && ep < *min_stuck_epoch) {
+        *min_stuck_epoch = ep;
+    }
 }
 
 /*
@@ -898,18 +874,11 @@ _csilk_reload_mgr_free(csilk_server_t* server)
         if (rcu_wait_slot_idle(&mgr->reader_slots[i])) {
             atomic_store_explicit(&mgr->reader_slots[i].owner_tid, 0, memory_order_relaxed);
         } else {
-            any_stuck = true;
-            uint64_t ep =
-                atomic_load_explicit(&mgr->reader_slots[i].active_epoch, memory_order_acquire);
-            if (ep != 0 && ep < min_stuck_epoch) {
-                min_stuck_epoch = ep;
-            }
+            rcu_record_stuck_slot(&mgr->reader_slots[i], &any_stuck, &min_stuck_epoch);
         }
     }
 
-    /* Wait for all overflow dynamic readers to exit. Any stuck dynamic slot is
-     * linked back onto mgr->overflow_head and intentionally leaked permanently
-     * on server teardown (no second pass) rather than freed under an active token. */
+    /* Wait for overflow dynamic readers; any stuck slot is retained permanently (leak-over-UAF). */
     csilk_rcu_slot_t* ov =
         atomic_exchange_explicit(&mgr->overflow_head, NULL, memory_order_acq_rel);
     csilk_rcu_slot_t* stuck_ov_head = NULL;
@@ -919,11 +888,7 @@ _csilk_reload_mgr_free(csilk_server_t* server)
             atomic_store_explicit(&ov->owner_tid, 0, memory_order_relaxed);
             free(ov);
         } else {
-            any_stuck = true;
-            uint64_t ep = atomic_load_explicit(&ov->active_epoch, memory_order_acquire);
-            if (ep != 0 && ep < min_stuck_epoch) {
-                min_stuck_epoch = ep;
-            }
+            rcu_record_stuck_slot(ov, &any_stuck, &min_stuck_epoch);
             atomic_store_explicit(&ov->next_overflow, stuck_ov_head, memory_order_relaxed);
             stuck_ov_head = ov;
         }
@@ -939,10 +904,7 @@ _csilk_reload_mgr_free(csilk_server_t* server)
                     (unsigned long long)min_stuck_epoch);
     }
 
-    /* Reclaim retired entries only when safe; skip entries >= min_stuck_epoch on
-     * timeout. Re-attached entries on retain_head receive NO second reclaim pass
-     * during csilk_server_free() — they are intentionally leaked permanently
-     * (router, dl_handle, tmp_path, and node) rather than risking UAF. */
+    /* Reclaim safe retired entries; skip >= min_stuck_epoch on timeout (leak-over-UAF). */
     csilk_retired_router_t* list =
         atomic_exchange_explicit(&mgr->retired_head, NULL, memory_order_acq_rel);
     csilk_retired_router_t* retain_head = NULL;
@@ -950,21 +912,10 @@ _csilk_reload_mgr_free(csilk_server_t* server)
         csilk_retired_router_t* next =
             atomic_load_explicit(&list->retired_next, memory_order_relaxed);
         if (!any_stuck || list->retired_epoch < min_stuck_epoch) {
-            if (list->router) {
-                csilk_router_free(list->router);
-            }
-            if (list->dl_handle) {
-                csilk_dlclose(list->dl_handle);
-            }
-            if (list->tmp_path) {
-                csilk_unlink(list->tmp_path);
-                free(list->tmp_path);
-            }
-            free(list);
+            rcu_free_retired_record(list);
             atomic_fetch_sub_explicit(&mgr->retired_count, 1, memory_order_relaxed);
         } else {
-            /* Intentionally retained (permanently leaked at server free) to
-             * avoid freeing a router/dl_handle still pinned by a stuck reader. */
+            /* Retain pinned entry across server free to prevent UAF. */
             atomic_store_explicit(&list->retired_next, retain_head, memory_order_relaxed);
             retain_head = list;
         }

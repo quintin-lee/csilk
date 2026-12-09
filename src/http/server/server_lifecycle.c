@@ -850,15 +850,13 @@ csilk_server_run(csilk_server_t* server, int port)
     size_t worker_pool_size = (size_t)workers * sizeof(worker_pool_t);
     size_t alloc_size = (worker_pool_size + 63) & ~(size_t)63;
     server->worker_pools = csilk_aligned_alloc(64, alloc_size);
-    if (server->worker_pools) {
-        memset(server->worker_pools, 0, alloc_size);
-    }
     if (!server->worker_pools) {
         CSILK_LOG_E("Server: failed to allocate memory for worker pools");
         csilk_io_close((csilk_io_handle_t*)&server->async_handle, NULL);
         csilk_io_close((csilk_io_handle_t*)&server->server_handle, NULL);
         return -1;
     }
+    memset(server->worker_pools, 0, alloc_size);
     for (int w = 0; w < workers; w++) {
         _csilk_worker_pool_atomics_init(&server->worker_pools[w], server, w);
     }
@@ -930,7 +928,3 @@ csilk_server_run(csilk_server_t* server, int port)
     _csilk_worker0_pin_restore(saved_affinity, saved_affinity_sz);
     return ret;
 }
-
-/* --- Accessors & RCU Router Management --- */
-
-/** @brief Get the internal message queue instance for the server. */
