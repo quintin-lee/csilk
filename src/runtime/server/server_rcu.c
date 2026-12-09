@@ -47,9 +47,9 @@ typedef struct {
     size_t                 last_idx;
 } csilk_tls_rcu_cache_t;
 
-static _Thread_local csilk_tls_rcu_cache_t g_tls_rcu = {0};
-static csilk_key_t                         g_rcu_tls_key;
-static csilk_once_t                        g_rcu_tls_once = CSILK_ONCE_INIT;
+static _Thread_local csilk_tls_rcu_cache_t* g_tls_rcu = NULL;
+static csilk_key_t                          g_rcu_tls_key;
+static csilk_once_t                         g_rcu_tls_once = CSILK_ONCE_INIT;
 enum { CSILK_RCU_DEFAULT_TEARDOWN_TIMEOUT_MS = 5000 };
 static _Atomic(uint32_t) g_rcu_teardown_timeout_ms = CSILK_RCU_DEFAULT_TEARDOWN_TIMEOUT_MS;
 
@@ -116,151 +116,160 @@ rcu_registry_contains_locked(csilk_reload_mgr_t* mgr, uint64_t gen)
 }
 
 static inline csilk_tls_rcu_entry_t*
-tls_rcu_entries(void)
+tls_rcu_entries(csilk_tls_rcu_cache_t* c)
 {
-    return g_tls_rcu.entries ? g_tls_rcu.entries : g_tls_rcu.inline_entries;
+    return c->entries ? c->entries : c->inline_entries;
 }
 
 static inline size_t
-tls_rcu_capacity(void)
+tls_rcu_capacity(const csilk_tls_rcu_cache_t* c)
 {
-    return g_tls_rcu.entries ? g_tls_rcu.capacity : CSILK_TLS_RCU_INLINE_SLOTS;
-}
-
-static inline void
-tls_rcu_cache_shrink_if_empty(void)
-{
-    if (g_tls_rcu.count == 0 && g_tls_rcu.entries != NULL) {
-        free(g_tls_rcu.entries);
-        g_tls_rcu.entries = NULL;
-        g_tls_rcu.capacity = 0;
-        g_tls_rcu.last_idx = 0;
-    } else if (g_tls_rcu.last_idx >= g_tls_rcu.count) {
-        g_tls_rcu.last_idx = 0;
-    }
+    return c->entries ? c->capacity : CSILK_TLS_RCU_INLINE_SLOTS;
 }
 
 static void
-tls_rcu_cache_prune_dead(void)
+tls_rcu_cache_prune_dead(csilk_tls_rcu_cache_t* c)
 {
-    if (g_tls_rcu.count == 0) {
+    if (!c || c->count == 0) {
         return;
     }
     ensure_rcu_registry_init();
     csilk_mutex_lock(&g_rcu_registry_mutex);
-    csilk_tls_rcu_entry_t* entries = tls_rcu_entries();
+    csilk_tls_rcu_entry_t* entries = tls_rcu_entries(c);
     size_t                 i = 0;
-    while (i < g_tls_rcu.count) {
+    while (i < c->count) {
         csilk_tls_rcu_entry_t* e = &entries[i];
         if (e->server_gen == 0 || e->mgr == NULL || e->slot == NULL ||
             !rcu_registry_contains_locked(e->mgr, e->server_gen)) {
-            entries[i] = entries[--g_tls_rcu.count];
+            entries[i] = entries[--c->count];
             continue;
         }
         i++;
     }
     csilk_mutex_unlock(&g_rcu_registry_mutex);
 
-    tls_rcu_cache_shrink_if_empty();
+    if (c->count == 0 && c->entries != NULL) {
+        free(c->entries);
+        c->entries = NULL;
+        c->capacity = 0;
+        c->last_idx = 0;
+    } else if (c->last_idx >= c->count) {
+        c->last_idx = 0;
+    }
 }
 
 static void
-tls_rcu_cache_put(csilk_reload_mgr_t* mgr, uint64_t gen, csilk_rcu_slot_t* slot)
+tls_rcu_cache_put(csilk_tls_rcu_cache_t* c,
+                  csilk_reload_mgr_t*    mgr,
+                  uint64_t               gen,
+                  csilk_rcu_slot_t*      slot)
 {
-    if (!mgr || gen == 0 || !slot) {
+    if (!c || !mgr || gen == 0 || !slot) {
         return;
     }
-    csilk_tls_rcu_entry_t* entries = tls_rcu_entries();
-    for (size_t i = 0; i < g_tls_rcu.count; i++) {
+    csilk_tls_rcu_entry_t* entries = tls_rcu_entries(c);
+    for (size_t i = 0; i < c->count; i++) {
         if (entries[i].mgr == mgr) {
             entries[i].slot = slot;
             entries[i].server_gen = gen;
-            g_tls_rcu.last_idx = i;
+            c->last_idx = i;
             return;
         }
     }
 
-    if (g_tls_rcu.count >= tls_rcu_capacity()) {
-        tls_rcu_cache_prune_dead();
-        entries = tls_rcu_entries();
+    if (c->count >= tls_rcu_capacity(c)) {
+        tls_rcu_cache_prune_dead(c);
+        entries = tls_rcu_entries(c);
     }
 
-    if (g_tls_rcu.count >= tls_rcu_capacity()) {
-        size_t cap = tls_rcu_capacity();
+    if (c->count >= tls_rcu_capacity(c)) {
+        size_t cap = tls_rcu_capacity(c);
         size_t new_cap = cap > 0 ? cap * 2 : (size_t)CSILK_TLS_RCU_INLINE_SLOTS * 2;
         if (new_cap <= cap || new_cap > SIZE_MAX / sizeof(csilk_tls_rcu_entry_t)) {
             return;
         }
         csilk_tls_rcu_entry_t* new_entries = NULL;
-        if (g_tls_rcu.entries == NULL) {
+        if (c->entries == NULL) {
             new_entries = malloc(sizeof(csilk_tls_rcu_entry_t) * new_cap);
             if (!new_entries) {
                 return;
             }
-            memcpy(new_entries,
-                   g_tls_rcu.inline_entries,
-                   sizeof(csilk_tls_rcu_entry_t) * g_tls_rcu.count);
+            memcpy(new_entries, c->inline_entries, sizeof(csilk_tls_rcu_entry_t) * c->count);
         } else {
-            new_entries = realloc(g_tls_rcu.entries, sizeof(csilk_tls_rcu_entry_t) * new_cap);
+            new_entries = realloc(c->entries, sizeof(csilk_tls_rcu_entry_t) * new_cap);
             if (!new_entries) {
                 return;
             }
         }
-        g_tls_rcu.entries = new_entries;
-        g_tls_rcu.capacity = new_cap;
+        c->entries = new_entries;
+        c->capacity = new_cap;
         entries = new_entries;
     }
 
-    size_t idx = g_tls_rcu.count++;
+    size_t idx = c->count++;
     entries[idx].slot = slot;
     entries[idx].mgr = mgr;
     entries[idx].server_gen = gen;
-    g_tls_rcu.last_idx = idx;
+    c->last_idx = idx;
 }
 
 static void
 tls_rcu_cache_remove(csilk_reload_mgr_t* mgr)
 {
-    if (!mgr || g_tls_rcu.count == 0) {
+    csilk_tls_rcu_cache_t* c = g_tls_rcu;
+    if (!mgr || !c || c->count == 0) {
         return;
     }
-    csilk_tls_rcu_entry_t* entries = tls_rcu_entries();
+    csilk_tls_rcu_entry_t* entries = tls_rcu_entries(c);
     size_t                 i = 0;
-    while (i < g_tls_rcu.count) {
+    while (i < c->count) {
         if (entries[i].mgr == mgr) {
-            entries[i] = entries[--g_tls_rcu.count];
+            entries[i] = entries[--c->count];
             continue;
         }
         i++;
     }
-    tls_rcu_cache_shrink_if_empty();
+    if (c->count == 0) {
+        free(c->entries);
+        csilk_key_set(g_rcu_tls_key, NULL);
+        g_tls_rcu = NULL;
+        free(c);
+        return;
+    }
+    if (c->last_idx >= c->count) {
+        c->last_idx = 0;
+    }
 }
 
 static void
 rcu_thread_exit_destructor(void* val)
 {
-    (void)val;
-
+    csilk_tls_rcu_cache_t* c = (csilk_tls_rcu_cache_t*)val;
+    if (!c) {
+        return;
+    }
+#ifndef __APPLE__
+    g_tls_rcu = NULL;
+#endif
     /* Hold registry mutex across lookup and slot cleanup so _csilk_reload_mgr_free()
      * cannot unregister and free `server` while we touch `slot` (prevents TOCTOU UAF). */
-    if (g_tls_rcu.count > 0) {
+    if (c->count > 0) {
         ensure_rcu_registry_init();
         csilk_mutex_lock(&g_rcu_registry_mutex);
-        csilk_tls_rcu_entry_t* entries = tls_rcu_entries();
-        for (size_t i = 0; i < g_tls_rcu.count; i++) {
-            uint64_t            gen = entries[i].server_gen;
-            csilk_reload_mgr_t* mgr = entries[i].mgr;
-            csilk_rcu_slot_t*   slot = entries[i].slot;
-            if (gen != 0 && mgr != NULL && slot != NULL && rcu_registry_contains_locked(mgr, gen)) {
-                atomic_store_explicit(&slot->active_epoch, 0, memory_order_release);
-                atomic_store_explicit(&slot->nesting_depth, 0, memory_order_relaxed);
-                atomic_store_explicit(&slot->owner_tid, 0, memory_order_release);
+        csilk_tls_rcu_entry_t* entries = tls_rcu_entries(c);
+        for (size_t i = 0; i < c->count; i++) {
+            csilk_tls_rcu_entry_t* e = &entries[i];
+            if (e->server_gen != 0 && e->mgr != NULL && e->slot != NULL &&
+                rcu_registry_contains_locked(e->mgr, e->server_gen)) {
+                atomic_store_explicit(&e->slot->active_epoch, 0, memory_order_release);
+                atomic_store_explicit(&e->slot->nesting_depth, 0, memory_order_relaxed);
+                atomic_store_explicit(&e->slot->owner_tid, 0, memory_order_release);
             }
         }
         csilk_mutex_unlock(&g_rcu_registry_mutex);
     }
-    free(g_tls_rcu.entries);
-    memset(&g_tls_rcu, 0, sizeof(g_tls_rcu));
+    free(c->entries);
+    free(c);
 }
 
 static void
@@ -269,13 +278,23 @@ rcu_init_tls_key(void)
     csilk_key_create(&g_rcu_tls_key, rcu_thread_exit_destructor);
 }
 
-static inline void
-ensure_rcu_tls_registered(void)
+static csilk_tls_rcu_cache_t*
+ensure_rcu_tls_cache(void)
 {
     csilk_once(&g_rcu_tls_once, rcu_init_tls_key);
-    if (!csilk_key_get(g_rcu_tls_key)) {
-        csilk_key_set(g_rcu_tls_key, (void*)1);
+    if (g_tls_rcu) {
+        return g_tls_rcu;
     }
+    csilk_tls_rcu_cache_t* c = (csilk_tls_rcu_cache_t*)csilk_key_get(g_rcu_tls_key);
+    if (!c) {
+        c = calloc(1, sizeof(*c));
+        if (!c || csilk_key_set(g_rcu_tls_key, c) != 0) {
+            free(c);
+            return NULL;
+        }
+    }
+    g_tls_rcu = c;
+    return c;
 }
 
 CSILK_INTERNAL void
@@ -317,12 +336,14 @@ _csilk_reload_mgr_init(csilk_server_t* server)
 }
 
 static inline csilk_rcu_slot_t*
-rcu_bind_slot(csilk_reload_mgr_t* mgr, uint64_t gen, csilk_rcu_slot_t* slot, bool is_dynamic)
+rcu_bind_slot(csilk_tls_rcu_cache_t* c,
+              csilk_reload_mgr_t*    mgr,
+              uint64_t               gen,
+              csilk_rcu_slot_t*      slot)
 {
     slot->owner_mgr = mgr;
     slot->server_gen = gen;
-    slot->is_dynamic = is_dynamic;
-    tls_rcu_cache_put(mgr, gen, slot);
+    tls_rcu_cache_put(c, mgr, gen, slot);
     return slot;
 }
 
@@ -339,7 +360,10 @@ rcu_reset_token(csilk_rcu_token_t* token)
 static csilk_rcu_slot_t*
 acquire_rcu_slot_slow(csilk_reload_mgr_t* mgr)
 {
-    ensure_rcu_tls_registered();
+    csilk_tls_rcu_cache_t* cache = ensure_rcu_tls_cache();
+    if (!cache) {
+        return NULL;
+    }
 
     uintptr_t my_tid = (uintptr_t)csilk_thread_self();
     if (my_tid == 0) {
@@ -348,9 +372,7 @@ acquire_rcu_slot_slow(csilk_reload_mgr_t* mgr)
 
     static_assert((CSILK_RELOAD_MAX_READERS & (CSILK_RELOAD_MAX_READERS - 1)) == 0,
                   "CSILK_RELOAD_MAX_READERS must be a power of 2");
-    /* Mix tid bits (OS thread handles are often page-aligned) and step by
-     * coprime stride 3 (192 B apart) to avoid L1/L2 false sharing and spatial
-     * adjacent-line prefetcher contention across worker cores. */
+    /* Mix tid bits and stride by 3 (192B) to avoid false sharing and prefetcher contention. */
     uint64_t mixed = (uint64_t)my_tid;
     mixed = ((mixed >> 4) ^ (mixed >> 12)) * 2654435761ULL;
     size_t start = (size_t)mixed & (CSILK_RELOAD_MAX_READERS - 1);
@@ -365,7 +387,7 @@ acquire_rcu_slot_slow(csilk_reload_mgr_t* mgr)
         size_t idx = (start + i * 3) & (CSILK_RELOAD_MAX_READERS - 1);
         if (atomic_load_explicit(&mgr->reader_slots[idx].owner_tid, memory_order_relaxed) ==
             my_tid) {
-            return rcu_bind_slot(mgr, mgr_gen, &mgr->reader_slots[idx], false);
+            return rcu_bind_slot(cache, mgr, mgr_gen, &mgr->reader_slots[idx]);
         }
     }
 
@@ -381,7 +403,7 @@ acquire_rcu_slot_slow(csilk_reload_mgr_t* mgr)
             csilk_rcu_slot_t* s = &mgr->reader_slots[idx];
             atomic_store_explicit(&s->active_epoch, 0, memory_order_relaxed);
             atomic_store_explicit(&s->nesting_depth, 0, memory_order_relaxed);
-            return rcu_bind_slot(mgr, mgr_gen, s, false);
+            return rcu_bind_slot(cache, mgr, mgr_gen, s);
         }
     }
 
@@ -389,14 +411,14 @@ acquire_rcu_slot_slow(csilk_reload_mgr_t* mgr)
     csilk_rcu_slot_t* cur_ov = atomic_load_explicit(&mgr->overflow_head, memory_order_acquire);
     while (cur_ov) {
         if (atomic_load_explicit(&cur_ov->owner_tid, memory_order_relaxed) == my_tid) {
-            return rcu_bind_slot(mgr, mgr_gen, cur_ov, cur_ov->is_dynamic);
+            return rcu_bind_slot(cache, mgr, mgr_gen, cur_ov);
         }
         uintptr_t exp = 0;
         if (atomic_compare_exchange_strong_explicit(
                 &cur_ov->owner_tid, &exp, my_tid, memory_order_acq_rel, memory_order_relaxed)) {
             atomic_store_explicit(&cur_ov->active_epoch, 0, memory_order_relaxed);
             atomic_store_explicit(&cur_ov->nesting_depth, 0, memory_order_relaxed);
-            return rcu_bind_slot(mgr, mgr_gen, cur_ov, cur_ov->is_dynamic);
+            return rcu_bind_slot(cache, mgr, mgr_gen, cur_ov);
         }
         cur_ov = atomic_load_explicit(&cur_ov->next_overflow, memory_order_acquire);
     }
@@ -410,6 +432,9 @@ acquire_rcu_slot_slow(csilk_reload_mgr_t* mgr)
     atomic_init(&new_slot->owner_tid, my_tid);
     atomic_init(&new_slot->nesting_depth, 0);
     atomic_init(&new_slot->next_overflow, NULL);
+    new_slot->owner_mgr = mgr;
+    new_slot->server_gen = mgr_gen;
+    new_slot->is_dynamic = true;
 
     csilk_rcu_slot_t* old_head = atomic_load_explicit(&mgr->overflow_head, memory_order_relaxed);
     do {
@@ -417,7 +442,8 @@ acquire_rcu_slot_slow(csilk_reload_mgr_t* mgr)
     } while (!atomic_compare_exchange_weak_explicit(
         &mgr->overflow_head, &old_head, new_slot, memory_order_release, memory_order_relaxed));
 
-    return rcu_bind_slot(mgr, mgr_gen, new_slot, true);
+    tls_rcu_cache_put(cache, mgr, mgr_gen, new_slot);
+    return new_slot;
 }
 
 static inline csilk_rcu_slot_t*
@@ -427,17 +453,18 @@ acquire_rcu_slot(csilk_reload_mgr_t* mgr)
     if (__builtin_expect(mgr_gen == 0, 0)) {
         return NULL;
     }
-    if (__builtin_expect(g_tls_rcu.count > 0, 1)) {
-        csilk_tls_rcu_entry_t* entries = tls_rcu_entries();
-        csilk_tls_rcu_entry_t* mru = &entries[g_tls_rcu.last_idx];
+    csilk_tls_rcu_cache_t* c = g_tls_rcu;
+    if (__builtin_expect(c != NULL && c->count > 0, 1)) {
+        csilk_tls_rcu_entry_t* entries = tls_rcu_entries(c);
+        csilk_tls_rcu_entry_t* mru = &entries[c->last_idx];
         if (__builtin_expect(mru->mgr == mgr && mru->server_gen == mgr_gen && mru->slot != NULL,
                              1)) {
             return mru->slot;
         }
-        for (size_t i = 0; i < g_tls_rcu.count; i++) {
+        for (size_t i = 0; i < c->count; i++) {
             if (entries[i].mgr == mgr && entries[i].server_gen == mgr_gen &&
                 entries[i].slot != NULL) {
-                g_tls_rcu.last_idx = i;
+                c->last_idx = i;
                 return entries[i].slot;
             }
         }
@@ -588,9 +615,7 @@ _csilk_reload_try_reclaim(csilk_server_t* server)
         if (list->retired_epoch < min_active_epoch) {
             /* Safe to free: no active reader can reach this router or dynamic library */
             rcu_free_retired_record(list);
-            /* Publishers increment retired_count without taking the reclaim
-             * lock, so track reclamation by decrementing rather than storing
-             * an absolute count (which would clobber concurrent increments). */
+            /* Decrement atomically so concurrent publisher increments are preserved. */
             atomic_fetch_sub_explicit(&mgr->retired_count, 1, memory_order_relaxed);
         } else {
             atomic_store_explicit(&list->retired_next, retain_head, memory_order_relaxed);
@@ -618,8 +643,7 @@ _csilk_reload_try_reclaim(csilk_server_t* server)
     atomic_store_explicit(&mgr->reclaim_lock, 0, memory_order_release);
 }
 
-/* Shared core: advance epoch, enqueue a retired record, trigger reclaim.
- * Caller must hold server->config_mutex. */
+/* Shared core: advance epoch, enqueue retired record, reclaim (caller holds config_mutex). */
 static void
 _csilk_publish_retired(csilk_server_t* server,
                        csilk_router_t* old_router,
@@ -773,8 +797,7 @@ csilk_server_wait_grace_period(csilk_server_t* server)
     }
 
     _csilk_reload_try_reclaim(server);
-    /* All reader slots are idle past target_epoch: arrays retired by hook
-     * CoW updates can now be freed without an inline grace wait. */
+    /* All reader slots idle past target_epoch: reclaim retired hook CoW arrays directly. */
     _csilk_hooks_reclaim_retired(server);
 }
 
@@ -823,24 +846,9 @@ rcu_record_stuck_slot(csilk_rcu_slot_t* slot, bool* any_stuck, uint64_t* min_stu
 }
 
 /*
- * Teardown RCU/EBR reclamation for server->reload_mgr.
- *
- * Precondition: no caller (worker or external thread) may hold an active
- * csilk_rcu_token_t across csilk_server_free(), because static reader_slots[]
- * are embedded directly inside server->reload_mgr and are freed with `server`.
- * Normal shutdown joins all worker threads beforehand (clearing their slots via
- * rcu_thread_exit_destructor).
- *
- * Leak-over-UAF trade-off: if any reader slot remains active after the bounded
- * wait (e.g. a leaked token or stalled external reader), any stuck dynamic
- * overflow slots and retired entries with retired_epoch >= min_stuck_epoch
- * (router, dl_handle, tmp_path, and the record itself) are linked back onto
- * mgr->overflow_head / mgr->retired_head and skipped. When called from
- * csilk_server_free(), there is NO second reclamation pass before free(server)
- * — those pinned entries are intentionally leaked permanently rather than
- * risking UAF or dlclose()-ing code still referenced by a stuck reader.
- * Linking them back keeps the retained state intact when unit tests invoke
- * _csilk_reload_mgr_free() directly before freeing the server.
+ * Teardown RCU/EBR reclamation for server->reload_mgr. Precondition: no active tokens remain
+ * across csilk_server_free() (shutdown joins workers so rcu_thread_exit_destructor clears slots).
+ * Leak-over-UAF: timed-out overflow slots and retired entries >= min_stuck_epoch stay retained.
  */
 CSILK_INTERNAL void
 _csilk_reload_mgr_free(csilk_server_t* server)
@@ -857,8 +865,7 @@ _csilk_reload_mgr_free(csilk_server_t* server)
             rcu_registry_remove_locked(mgr, gen);
             mgr->server_gen_active = false;
         }
-        /* Invalidate server_gen before draining/freeing slots so new readers
-         * cannot attach to this teardown-in-progress manager. */
+        /* Invalidate server_gen before draining so new readers cannot attach. */
         atomic_store_explicit(&mgr->server_gen, 0, memory_order_release);
         csilk_mutex_unlock(&g_rcu_registry_mutex);
     }
