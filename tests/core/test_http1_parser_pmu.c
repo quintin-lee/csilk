@@ -5,7 +5,7 @@
  * Linux-only: requires perf_event_open. On other platforms, prints skip.
  */
 
-#ifndef __linux__
+#if !defined(__linux__) || !__has_include(<linux/perf_event.h>)
 #include <stdio.h>
 int
 main(void)

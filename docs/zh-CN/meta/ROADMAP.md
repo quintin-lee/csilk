@@ -19,7 +19,7 @@
 | 模块单源清单 | `cmake/modules.manifest`（由 `cmake/manifest.cmake` 解析） |
 | 默认构建 | `CSILK_BUILD_STABLE=OFF` — 仅 T1 Web Core，对 `sqlite3` / `libcurl` 零依赖 |
 | Stable 分级 | `CSILK_BUILD_STABLE=ON` 启用全部 5 个 T2 `supported` 模块（`db`、`mq`、`observability`、`middleware`、`openapi`） |
-| 支持平台 | Linux（主 CI）、macOS（单 Worker）、Windows（`MSYS2 UCRT64` 与 `clang-cl` + `vcpkg`，单 Worker libuv IOCP） |
+| 支持平台 | Linux（glibc 主 CI 与 Alpine musl CI）、macOS（单 Worker）、Windows（`MSYS2 UCRT64` 与 `clang-cl` + `vcpkg`，单 Worker libuv IOCP） |
 | 测试 | Core-Only + Stable + `contrib/` 10 包 CI 矩阵（`ctest` 100% 通过；由 `scripts/check_tier_gates.sh` 分层校验） |
 | ABI | SOVERSION 5，592 个稳定导出符号 + `cmake/abi_variant_symbols.txt` 变体钩子（见 [公开符号审查](ABI_SYMBOL_REVIEW.md)） |
 | 实现纪律 | 运行时缺失时 fail-closed（`ENOTSUP`）；无模拟 stub |
@@ -115,7 +115,6 @@ MQ/Raft 6k）数倍于 HTTP/1.1 核心（2.9k），且部分模块测试覆盖�
 ## 4. 不在范围内
 
 - **Windows 多 Worker / Linux 专属 I/O**：Windows 已支持基于 libuv IOCP 的单 Worker 运行与全套测试（`MSYS2 UCRT64` 与 `clang-cl` + `vcpkg`）；Windows 多 Worker `SO_REUSEPORT`、`io_uring` 与 `AF_XDP` 不在规划内。
-- **musl/Alpine**：未测试。
 - **Apple Clang / 纯 MSVC cl.exe**：不支持（C23 支持需 Clang 19+ / `clang-cl` 或 GCC 13+）。
 
 ---

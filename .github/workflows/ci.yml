@@ -817,3 +817,43 @@ jobs:
         CC=clang bash ./contrib/build_all.sh --tidy --fuzzers /tmp/csilk-prefix
         CC=clang bash ./contrib/build_all.sh --shared /tmp/csilk-prefix
 
+  alpine-musl:
+    name: Alpine Linux (musl)
+    runs-on: ubuntu-24.04
+    container:
+      image: alpine:3.21
+    steps:
+    - name: Install build dependencies
+      run: |
+        apk add --no-cache \
+          build-base cmake ninja pkgconf clang \
+          libuv-dev yaml-dev zlib-dev openssl-dev nghttp2-dev \
+          sqlite-dev libpq-dev linux-headers curl git ca-certificates
+
+    - uses: actions/checkout@v5
+
+    - name: Build and test Core-Only (musl)
+      run: |
+        cmake -G Ninja -B build_core -S . \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_C_COMPILER=clang \
+          -DCSILK_BUILD_STABLE=OFF \
+          -DCSILK_BUILD_SHARED=ON
+        cmake --build build_core -j$(nproc)
+        ldd build_core/libcsilk.so
+        if ldd build_core/libcsilk.so | grep -qiE "sqlite|curl"; then
+          echo "ERROR: Web Core unexpectedly linked SQLite or CURL"
+          exit 1
+        fi
+        ctest --test-dir build_core -E "test_integration|test_performance_model|test_logger_async_bench" -LE performance --timeout 60 --output-on-failure
+
+    - name: Build and test Stable (musl)
+      run: |
+        cmake -G Ninja -B build_full -S . \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_C_COMPILER=clang \
+          -DCSILK_BUILD_STABLE=ON \
+          -DCSILK_BUILD_SHARED=ON
+        cmake --build build_full -j$(nproc)
+        ctest --test-dir build_full -E "test_integration|test_performance_model|test_logger_async_bench|test_cmake_package_target_split" -LE performance --timeout 60 --output-on-failure
+

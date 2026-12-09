@@ -19,7 +19,7 @@ by `scripts/check_version_sync.sh` and `scripts/check_module_manifest.sh`.
 | Module single source of truth | `cmake/modules.manifest` (parsed by `cmake/manifest.cmake`) |
 | Default build | `CSILK_BUILD_STABLE=OFF` — T1 Web Core only, zero `sqlite3` / `libcurl` linkage |
 | Stable tier | `CSILK_BUILD_STABLE=ON` enables all 5 T2 `supported` modules (`db`, `mq`, `observability`, `middleware`, `openapi`) |
-| Platforms | Linux (primary CI), macOS (single-worker), Windows (`MSYS2 UCRT64` & `clang-cl` + `vcpkg`, single-worker libuv IOCP) |
+| Platforms | Linux (glibc & Alpine musl CI), macOS (single-worker), Windows (`MSYS2 UCRT64` & `clang-cl` + `vcpkg`, single-worker libuv IOCP) |
 | Tests | Core-Only + Stable + `contrib/` 10-package CI matrix (`ctest`, 100% pass; enforced per tier via `scripts/check_tier_gates.sh`) |
 | ABI | SOVERSION 5, 592 stable exported symbols + `cmake/abi_variant_symbols.txt` variant hooks (see [Public Symbol Review](ABI_SYMBOL_REVIEW.md)) |
 | Implementation policy | fail-closed (`ENOTSUP`) on missing runtimes; no simulated stubs |
@@ -116,7 +116,6 @@ than the HTTP/1.1 core (2.9k), and several modules have very thin test coverage.
 ## 4. Out of Scope
 
 - **Windows multi-worker / Linux-only I/O**: Windows single-worker via libuv IOCP (`MSYS2 UCRT64` and `clang-cl` + `vcpkg`) is supported; multi-worker SO_REUSEPORT, `io_uring`, and `AF_XDP` on Windows are not planned.
-- **musl/Alpine**: untested.
 - **Apple Clang / pure MSVC cl.exe**: unsupported (use Clang 19+ / `clang-cl` or GCC 13+ for C23 support).
 
 ---

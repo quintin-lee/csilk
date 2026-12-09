@@ -28,7 +28,7 @@
  * @copyright MIT License
  */
 
-#ifndef __linux__
+#if !defined(__linux__) || !__has_include(<linux/perf_event.h>)
 #include <stdio.h>
 int
 main(void)
@@ -38,7 +38,9 @@ main(void)
 }
 #else
 
+#ifndef _GNU_SOURCE
 #define _GNU_SOURCE
+#endif
 #include <errno.h>
 #include <inttypes.h>
 #include <linux/perf_event.h>
