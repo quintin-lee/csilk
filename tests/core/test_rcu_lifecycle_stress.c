@@ -613,6 +613,153 @@ test_rcu_no_generation_collision(void)
 }
 
 /* ------------------------------------------------------------------ */
+/* Test 9: Multi-Server TLS RCU Slot Isolation & Safe Teardown        */
+/* ------------------------------------------------------------------ */
+
+typedef struct {
+    csilk_server_t* server_a;
+    csilk_server_t* server_b;
+} multi_srv_pair_t;
+
+static void*
+multi_srv_pair_worker(void* raw_arg)
+{
+    multi_srv_pair_t* pair = (multi_srv_pair_t*)raw_arg;
+    csilk_rcu_token_t tok_a = {0};
+    csilk_rcu_token_t tok_b = {0};
+
+    csilk_router_t* ra = csilk_server_router_acquire(pair->server_a, &tok_a);
+    assert(ra != NULL && tok_a.active == 1);
+    csilk_server_router_release(pair->server_a, &tok_a);
+
+    csilk_router_t* rb = csilk_server_router_acquire(pair->server_b, &tok_b);
+    assert(rb != NULL && tok_b.active == 1);
+    csilk_server_router_release(pair->server_b, &tok_b);
+
+    /* Nested cross-server acquisition before thread exit */
+    ra = csilk_server_router_acquire(pair->server_a, &tok_a);
+    rb = csilk_server_router_acquire(pair->server_b, &tok_b);
+    assert(ra != NULL && rb != NULL);
+    csilk_server_router_release(pair->server_b, &tok_b);
+    csilk_server_router_release(pair->server_a, &tok_a);
+    return NULL;
+}
+
+#define MULTI_SRV_HEAP_COUNT 12
+
+typedef struct {
+    csilk_server_t* servers[MULTI_SRV_HEAP_COUNT];
+    atomic_bool     acquired_gate;
+    atomic_bool     freed_gate;
+} multi_srv_teardown_ctx_t;
+
+static void*
+multi_srv_teardown_worker(void* raw_arg)
+{
+    multi_srv_teardown_ctx_t* ctx = (multi_srv_teardown_ctx_t*)raw_arg;
+
+    for (int i = 0; i < MULTI_SRV_HEAP_COUNT; i++) {
+        csilk_rcu_token_t tok = {0};
+        csilk_router_t*   r = csilk_server_router_acquire(ctx->servers[i], &tok);
+        assert(r != NULL && tok.active == 1);
+        csilk_server_router_release(ctx->servers[i], &tok);
+    }
+
+    atomic_store_explicit(&ctx->acquired_gate, true, memory_order_release);
+    while (!atomic_load_explicit(&ctx->freed_gate, memory_order_acquire)) {
+        csilk_thread_yield();
+    }
+
+    /* Exercise surviving servers (6..11) while 0..5 are already freed. */
+    for (int i = 6; i < MULTI_SRV_HEAP_COUNT; i++) {
+        csilk_rcu_token_t tok = {0};
+        csilk_router_t*   r = csilk_server_router_acquire(ctx->servers[i], &tok);
+        assert(r != NULL && tok.active == 1);
+        csilk_server_router_release(ctx->servers[i], &tok);
+    }
+    return NULL;
+}
+
+static void
+test_rcu_multi_server_tls_isolation_and_teardown(void)
+{
+    printf("Running Test 9: Multi-Server TLS RCU Slot Isolation & Safe Teardown...\n");
+
+    csilk_handler_t h = dummy_route_handler;
+    csilk_router_t* ra = csilk_router_new();
+    csilk_router_t* rb = csilk_router_new();
+    assert(ra != NULL && rb != NULL);
+    csilk_router_add(ra, "GET", "/a", &h, 1);
+    csilk_router_add(rb, "GET", "/b", &h, 1);
+
+    csilk_server_t* server_a = csilk_server_new(ra);
+    csilk_server_t* server_b = csilk_server_new(rb);
+    assert(server_a != NULL && server_b != NULL);
+
+    /* Part A: 512 short-lived threads alternating Server A & B (previously leaked Server A slots). */
+    multi_srv_pair_t pair = {.server_a = server_a, .server_b = server_b};
+    for (int b = 0; b < 8; b++) {
+        pthread_t tids[64];
+        for (int i = 0; i < 64; i++) {
+            assert(pthread_create(&tids[i], NULL, multi_srv_pair_worker, &pair) == 0);
+        }
+        for (int i = 0; i < 64; i++) {
+            pthread_join(tids[i], NULL);
+        }
+    }
+    assert(atomic_load_explicit(&server_a->reload_mgr.overflow_head, memory_order_acquire) == NULL);
+    assert(atomic_load_explicit(&server_b->reload_mgr.overflow_head, memory_order_acquire) == NULL);
+
+    csilk_server_free(server_b);
+    csilk_router_free(rb);
+    csilk_server_free(server_a);
+    csilk_router_free(ra);
+
+    /* Part B: >8 simultaneous live servers; free half while worker still caches them in TLS. */
+    csilk_router_t*          routers[MULTI_SRV_HEAP_COUNT] = {0};
+    multi_srv_teardown_ctx_t td_ctx;
+    memset(&td_ctx, 0, sizeof(td_ctx));
+    atomic_init(&td_ctx.acquired_gate, false);
+    atomic_init(&td_ctx.freed_gate, false);
+
+    for (int i = 0; i < MULTI_SRV_HEAP_COUNT; i++) {
+        routers[i] = csilk_router_new();
+        assert(routers[i] != NULL);
+        csilk_router_add(routers[i], "GET", "/multi", &h, 1);
+        td_ctx.servers[i] = csilk_server_new(routers[i]);
+        assert(td_ctx.servers[i] != NULL);
+    }
+
+    pthread_t worker;
+    assert(pthread_create(&worker, NULL, multi_srv_teardown_worker, &td_ctx) == 0);
+    while (!atomic_load_explicit(&td_ctx.acquired_gate, memory_order_acquire)) {
+        csilk_thread_yield();
+    }
+
+    for (int i = 0; i < 6; i++) {
+        csilk_server_free(td_ctx.servers[i]);
+        csilk_router_free(routers[i]);
+        td_ctx.servers[i] = NULL;
+        routers[i] = NULL;
+    }
+    atomic_store_explicit(&td_ctx.freed_gate, true, memory_order_release);
+    pthread_join(worker, NULL);
+
+    for (int i = 6; i < MULTI_SRV_HEAP_COUNT; i++) {
+        assert(atomic_load_explicit(&td_ctx.servers[i]->reload_mgr.overflow_head,
+                                    memory_order_acquire) == NULL);
+        for (size_t s = 0; s < CSILK_RELOAD_MAX_READERS; s++) {
+            assert(atomic_load_explicit(&td_ctx.servers[i]->reload_mgr.reader_slots[s].owner_tid,
+                                        memory_order_acquire) == 0);
+        }
+        csilk_server_free(td_ctx.servers[i]);
+        csilk_router_free(routers[i]);
+    }
+
+    printf("  -> Passed (multi-server TLS slots isolated, freed servers skipped without UAF).\n");
+}
+
+/* ------------------------------------------------------------------ */
 /* Main Runner                                                        */
 /* ------------------------------------------------------------------ */
 
@@ -629,7 +776,8 @@ main(void)
     test_reader_storm();
     test_rcu_teardown_skips_reclaim_on_stuck_reader();
     test_rcu_no_generation_collision();
+    test_rcu_multi_server_tls_isolation_and_teardown();
 
-    printf("\n=== All 8 Formal RCU / EBR Tests Passed 100%% Successfully! ===\n");
+    printf("\n=== All 9 Formal RCU / EBR Tests Passed 100%% Successfully! ===\n");
     return 0;
 }
