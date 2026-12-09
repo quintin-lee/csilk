@@ -349,8 +349,8 @@ resolve_worker_cpu(int worker_index)
 }
 #endif
 
-CSILK_INTERNAL int
-_csilk_pin_worker_thread(int worker_index, char* oldmask_out, int oldmask_sz)
+static int
+pin_worker_thread(int worker_index, char* oldmask_out, int oldmask_sz)
 {
 #ifndef _WIN32
     int mask_sz = csilk_thread_cpumask_size();
@@ -382,23 +382,50 @@ _csilk_pin_worker_thread(int worker_index, char* oldmask_out, int oldmask_sz)
 #endif
 }
 
-CSILK_INTERNAL void
-_csilk_restore_thread_affinity(char* oldmask, int oldmask_sz)
+CSILK_INTERNAL char*
+_csilk_worker0_pin_save(int* out_mask_sz)
 {
+    if (out_mask_sz) {
+        *out_mask_sz = 0;
+    }
 #ifndef _WIN32
-    if (!oldmask || oldmask_sz <= 0) {
-        return;
-    }
     int mask_sz = csilk_thread_cpumask_size();
-    if (mask_sz <= 0 || oldmask_sz < mask_sz) {
+    if (mask_sz <= 0) {
+        return NULL;
+    }
+    char* saved = calloc((size_t)mask_sz, 1);
+    if (!saved) {
+        return NULL;
+    }
+    if (pin_worker_thread(0, saved, mask_sz) != 0) {
+        free(saved);
+        return NULL;
+    }
+    if (out_mask_sz) {
+        *out_mask_sz = mask_sz;
+    }
+    return saved;
+#else
+    return NULL;
+#endif
+}
+
+CSILK_INTERNAL void
+_csilk_worker0_pin_restore(char* oldmask, int mask_sz)
+{
+    if (!oldmask) {
         return;
     }
-    csilk_thread_t tid = csilk_thread_self();
-    (void)csilk_thread_setaffinity(&tid, oldmask, NULL, mask_sz);
+#ifndef _WIN32
+    int expected = csilk_thread_cpumask_size();
+    if (expected > 0 && mask_sz >= expected) {
+        csilk_thread_t tid = csilk_thread_self();
+        (void)csilk_thread_setaffinity(&tid, oldmask, NULL, expected);
+    }
 #else
-    (void)oldmask;
-    (void)oldmask_sz;
+    (void)mask_sz;
 #endif
+    free(oldmask);
 }
 
 /* --- Bind and listen --- */
@@ -485,7 +512,7 @@ worker_thread(void* arg)
     csilk_barrier_t* barrier = data->barrier;
 
     _csilk_worker_set_current_pool(wp);
-    (void)_csilk_pin_worker_thread(wp->worker_index, NULL, 0);
+    (void)pin_worker_thread(wp->worker_index, NULL, 0);
 
     csilk_io_loop_t* loop_ptr = &wp->loop;
 

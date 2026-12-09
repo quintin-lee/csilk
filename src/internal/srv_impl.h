@@ -288,21 +288,21 @@ CSILK_INTERNAL void on_stop_async(csilk_io_async_t* handle);
 CSILK_INTERNAL void on_worker_stop_async(csilk_io_async_t* handle);
 
 /* server_worker.c */
-CSILK_INTERNAL int  _csilk_pin_worker_thread(int worker_index, char* oldmask_out, int oldmask_sz);
-CSILK_INTERNAL void _csilk_restore_thread_affinity(char* oldmask, int oldmask_sz);
-CSILK_INTERNAL int  bind_and_listen(csilk_io_loop_t* loop,
-                                    csilk_io_tcp_t*  out_handle,
-                                    int              port,
-                                    int              backlog,
-                                    bool             reuseport,
-                                    int              worker_index);
-CSILK_INTERNAL void worker_thread(void* arg);
-CSILK_INTERNAL int  _csilk_spawn_workers(csilk_server_t* server, int workers, int port);
-CSILK_INTERNAL void _csilk_worker_init_dispatch(worker_pool_t* wp, csilk_io_loop_t* loop);
-CSILK_INTERNAL void _csilk_worker_cleanup_leftover_clients(csilk_server_t*  server,
-                                                           worker_pool_t*   wp,
-                                                           csilk_io_loop_t* loop);
-CSILK_INTERNAL void _csilk_plugin_cleanup_server(csilk_server_t* server);
+CSILK_INTERNAL char* _csilk_worker0_pin_save(int* out_mask_sz);
+CSILK_INTERNAL void  _csilk_worker0_pin_restore(char* oldmask, int mask_sz);
+CSILK_INTERNAL int   bind_and_listen(csilk_io_loop_t* loop,
+                                     csilk_io_tcp_t*  out_handle,
+                                     int              port,
+                                     int              backlog,
+                                     bool             reuseport,
+                                     int              worker_index);
+CSILK_INTERNAL void  worker_thread(void* arg);
+CSILK_INTERNAL int   _csilk_spawn_workers(csilk_server_t* server, int workers, int port);
+CSILK_INTERNAL void  _csilk_worker_init_dispatch(worker_pool_t* wp, csilk_io_loop_t* loop);
+CSILK_INTERNAL void  _csilk_worker_cleanup_leftover_clients(csilk_server_t*  server,
+                                                            worker_pool_t*   wp,
+                                                            csilk_io_loop_t* loop);
+CSILK_INTERNAL void  _csilk_plugin_cleanup_server(csilk_server_t* server);
 CSILK_INTERNAL int
 _csilk_spa_read_index_file(const char* doc_root, char** out_buf, size_t* out_len);
 

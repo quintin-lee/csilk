@@ -889,22 +889,10 @@ csilk_server_run(csilk_server_t* server, int port)
     char* saved_affinity = NULL;
     int   saved_affinity_sz = 0;
     if (workers > 1) {
-        int mask_sz = csilk_thread_cpumask_size();
-        if (mask_sz > 0) {
-            saved_affinity = calloc((size_t)mask_sz, 1);
-            if (saved_affinity) {
-                saved_affinity_sz = mask_sz;
-                if (_csilk_pin_worker_thread(0, saved_affinity, saved_affinity_sz) != 0) {
-                    free(saved_affinity);
-                    saved_affinity = NULL;
-                    saved_affinity_sz = 0;
-                }
-            }
-        }
+        saved_affinity = _csilk_worker0_pin_save(&saved_affinity_sz);
         CSILK_LOG_I("Server: spawning %d worker threads...", workers - 1);
         if (_csilk_spawn_workers(server, workers, port) != 0) {
-            _csilk_restore_thread_affinity(saved_affinity, saved_affinity_sz);
-            free(saved_affinity);
+            _csilk_worker0_pin_restore(saved_affinity, saved_affinity_sz);
             csilk_io_close((csilk_io_handle_t*)&server->sig_handle, NULL);
             csilk_io_close((csilk_io_handle_t*)&server->async_handle, NULL);
             csilk_io_close((csilk_io_handle_t*)&server->server_handle, NULL);
@@ -930,8 +918,7 @@ csilk_server_run(csilk_server_t* server, int port)
         _csilk_worker_cleanup_leftover_clients(server, wp0, server->loop);
         _csilk_worker_drain_dispatch(wp0);
     }
-    _csilk_restore_thread_affinity(saved_affinity, saved_affinity_sz);
-    free(saved_affinity);
+    _csilk_worker0_pin_restore(saved_affinity, saved_affinity_sz);
     return ret;
 }
 
