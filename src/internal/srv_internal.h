@@ -162,17 +162,17 @@ typedef struct CSILK_CACHE_ALIGNED {
  * alignof(csilk_server_t) above max_align_t for calloc-allocated servers.
  */
 #define CSILK_RCU_SLOT_FIELDS_SIZE                                                                 \
-    (sizeof(_Atomic(uint64_t)) + sizeof(_Atomic(uintptr_t)) +                                      \
+    (sizeof(_Atomic(uint64_t)) + sizeof(uint64_t) + sizeof(_Atomic(uintptr_t)) +                   \
      sizeof(_Atomic(struct csilk_rcu_slot_s*)) + sizeof(struct csilk_reload_mgr_s*) +              \
-     sizeof(_Atomic(uint32_t)) + sizeof(uint32_t) + sizeof(bool))
+     sizeof(_Atomic(uint32_t)) + sizeof(bool))
 
 typedef struct csilk_rcu_slot_s {
     _Atomic(uint64_t)                 active_epoch;  /**< 0 = inactive, >0 = epoch when entered */
+    uint64_t                          server_gen;    /**< Unique server generation stamp */
     _Atomic(uintptr_t)                owner_tid;     /**< Owner thread ID (0 = unowned/free) */
     _Atomic(struct csilk_rcu_slot_s*) next_overflow; /**< Next dynamic overflow slot link */
     struct csilk_reload_mgr_s*        owner_mgr;     /**< Owning reload manager pointer */
     _Atomic(uint32_t)                 nesting_depth; /**< Reentrant depth */
-    uint32_t                          server_gen;    /**< Unique server generation stamp */
     bool                              is_dynamic;    /**< True if allocated on heap for overflow */
     char _pad[64 - CSILK_RCU_SLOT_FIELDS_SIZE];      /**< Pad to 64-byte cache line */
 } csilk_rcu_slot_t;
@@ -198,8 +198,10 @@ typedef struct csilk_reload_mgr_s {
     _Atomic(uint32_t) reclaim_lock;  /**< Lock-free reclamation mutual exclusion lock. */
     _Atomic(uint32_t) retired_count; /**< Count of retired routers. */
     _Atomic(csilk_retired_router_t*) retired_head; /**< Singly-linked list of retired routers. */
-    uint32_t                         server_gen;   /**< Unique process-wide server generation ID. */
-    bool server_gen_active; /**< True while server_gen is registered in g_active_server_gens. */
+    _Atomic(uint64_t)                server_gen;   /**< Unique process-wide server generation ID. */
+    bool server_gen_active; /**< True while server_gen is registered in g_rcu_active_buckets. */
+    struct csilk_reload_mgr_s* reg_prev; /**< Intrusive registry bucket previous link. */
+    struct csilk_reload_mgr_s* reg_next; /**< Intrusive registry bucket next link. */
     _Atomic(csilk_rcu_slot_t*)
                      overflow_head; /**< Lock-free linked list of dynamic overflow slots (>256). */
     char             _pad_rcu_hdr[64]; /**< Isolate epoch/lock metadata from reader_slots[0]. */

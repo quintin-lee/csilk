@@ -543,6 +543,76 @@ test_rcu_teardown_skips_reclaim_on_stuck_reader(void)
 }
 
 /* ------------------------------------------------------------------ */
+/* Test 8: No Generation Table Collision Across >1024 Servers         */
+/* ------------------------------------------------------------------ */
+
+static void
+test_rcu_no_generation_collision(void)
+{
+    printf("Running Test 8: RCU Generation Registry (no collision across >1024 servers)...\n");
+
+    csilk_handler_t h = dummy_route_handler;
+    csilk_router_t* r_a = csilk_router_new();
+    assert(r_a != NULL);
+    csilk_router_add(r_a, "GET", "/gen_a", &h, 1);
+    csilk_server_t* server_a = csilk_server_new(r_a);
+    assert(server_a != NULL);
+
+    uint64_t gen_a = atomic_load_explicit(&server_a->reload_mgr.server_gen, memory_order_acquire);
+    assert(gen_a != 0);
+
+    /* Advance global generation by 1023 ephemeral servers so the next live server
+     * (server_b) has gen_b == gen_a + 1024 (colliding mod 256 and mod 1024). */
+    for (int i = 0; i < 1023; i++) {
+        csilk_router_t* r_tmp = csilk_router_new();
+        assert(r_tmp != NULL);
+        csilk_server_t* s_tmp = csilk_server_new(r_tmp);
+        assert(s_tmp != NULL);
+        csilk_server_free(s_tmp);
+        csilk_router_free(r_tmp);
+    }
+
+    csilk_router_t* r_b = csilk_router_new();
+    assert(r_b != NULL);
+    csilk_router_add(r_b, "GET", "/gen_b", &h, 1);
+    csilk_server_t* server_b = csilk_server_new(r_b);
+    assert(server_b != NULL);
+
+    uint64_t gen_b = atomic_load_explicit(&server_b->reload_mgr.server_gen, memory_order_acquire);
+    assert(gen_b == gen_a + 1024);
+
+    /* Run 512 short-lived threads in batches of 64 against server_a while server_b
+     * is alive.  Without a collision-free registry, server_b would overwrite
+     * server_a's slot and server_a's static slots would leak into overflow_head. */
+    for (int b = 0; b < 8; b++) {
+        pthread_t tids[64];
+        for (int i = 0; i < 64; i++) {
+            assert(pthread_create(&tids[i], NULL, short_lived_thread_worker, server_a) == 0);
+        }
+        for (int i = 0; i < 64; i++) {
+            pthread_join(tids[i], NULL);
+        }
+    }
+    assert(atomic_load_explicit(&server_a->reload_mgr.overflow_head, memory_order_acquire) == NULL);
+
+    /* Also exercise server_b with short-lived reader threads. */
+    pthread_t tids_b[64];
+    for (int i = 0; i < 64; i++) {
+        assert(pthread_create(&tids_b[i], NULL, short_lived_thread_worker, server_b) == 0);
+    }
+    for (int i = 0; i < 64; i++) {
+        pthread_join(tids_b[i], NULL);
+    }
+    assert(atomic_load_explicit(&server_b->reload_mgr.overflow_head, memory_order_acquire) == NULL);
+
+    csilk_server_free(server_b);
+    csilk_router_free(r_b);
+    csilk_server_free(server_a);
+    csilk_router_free(r_a);
+    printf("  -> Passed (both colliding generations reclaimed static reader slots cleanly).\n");
+}
+
+/* ------------------------------------------------------------------ */
 /* Main Runner                                                        */
 /* ------------------------------------------------------------------ */
 
@@ -558,7 +628,8 @@ main(void)
     test_reload_and_shutdown();
     test_reader_storm();
     test_rcu_teardown_skips_reclaim_on_stuck_reader();
+    test_rcu_no_generation_collision();
 
-    printf("\n=== All 7 Formal RCU / EBR Tests Passed 100%% Successfully! ===\n");
+    printf("\n=== All 8 Formal RCU / EBR Tests Passed 100%% Successfully! ===\n");
     return 0;
 }
