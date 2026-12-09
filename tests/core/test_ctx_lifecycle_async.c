@@ -171,6 +171,23 @@ test_dispatch_try_inactive_channel_no_ref_leak(void)
     printf("✓ test_dispatch_try_inactive_channel_no_ref_leak passed\n");
 }
 
+static void
+test_async_token_invalid_after_abort(void)
+{
+    csilk_ctx_t* c = csilk_test_ctx_new();
+    assert(c != NULL);
+
+    csilk_async_token_t token = csilk_ctx_acquire_async(c);
+    assert(csilk_async_token_validate(&token) == 1);
+
+    csilk_abort(c);
+    assert(csilk_async_token_validate(&token) == 0);
+
+    csilk_ctx_release_async(&token);
+    csilk_test_ctx_free(c);
+    printf("✓ test_async_token_invalid_after_abort passed\n");
+}
+
 int
 main(void)
 {
@@ -182,6 +199,7 @@ main(void)
     test_mq_monitor_lifecycle();
     test_ctx_ref_and_dispatch_try();
     test_dispatch_try_inactive_channel_no_ref_leak();
+    test_async_token_invalid_after_abort();
     printf("=== All csilk_ctx_t Async Lifecycle & Ownership Tests PASSED ===\n");
     return 0;
 }

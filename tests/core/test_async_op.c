@@ -266,6 +266,100 @@ test_async_op_timeout_then_late_complete(void)
     printf("✓ test_async_op_timeout_then_late_complete passed\n");
 }
 
+static void
+test_async_op_cancelled_by_csilk_abort(void)
+{
+    /* NULL safety */
+    csilk_abort(NULL);
+
+    csilk_ctx_t* c = csilk_test_ctx_new();
+    assert(c != NULL);
+
+    g_async_completed = 0;
+    g_async_timeout = 0;
+
+    csilk_async_op_t* op_no_timer =
+        csilk_async_op_begin(c, 0, _test_complete_cb, _test_timeout_cb, NULL);
+    csilk_async_op_t* op_with_timer =
+        csilk_async_op_begin(c, 5000, _test_complete_cb, _test_timeout_cb, NULL);
+    assert(op_no_timer != NULL);
+    assert(op_with_timer != NULL);
+    assert(c->is_async == 1);
+    assert(op_with_timer->timer_armed == 1);
+
+    /* Abort context: must cancel both ops, disarm timer, and clear is_async */
+    csilk_abort(c);
+    assert(csilk_is_aborted(c) == 1);
+    assert(c->is_async == 0);
+    assert(op_with_timer->timer_armed == 0);
+    assert(csilk_async_op_is_alive(op_no_timer) == 0);
+    assert(csilk_async_op_is_alive(op_with_timer) == 0);
+
+    /* Starting new async ops on an aborted context must fail closed */
+    assert(csilk_async_op_begin(c, 0, _test_complete_cb, _test_timeout_cb, NULL) == NULL);
+
+    /* Run loop ticks so timer close callback runs before releasing caller refs */
+    for (int i = 0; i < 5; i++) {
+        csilk_io_run(csilk_io_default_loop(), CSILK_IO_RUN_NOWAIT);
+    }
+
+    int result = 42;
+    assert(csilk_async_op_complete(op_no_timer, &result) == -1);
+    assert(csilk_async_op_cancel(op_with_timer) == -1);
+    assert(g_async_completed == 0);
+    assert(g_async_timeout == 0);
+
+    csilk_test_ctx_free(c);
+    printf("✓ test_async_op_cancelled_by_csilk_abort passed\n");
+}
+
+static void
+test_async_op_cancelled_by_ctx_cleanup(void)
+{
+    csilk_ctx_t* c = csilk_test_ctx_new();
+    assert(c != NULL);
+
+    g_async_completed = 0;
+    csilk_async_op_t* op = csilk_async_op_begin(c, 5000, _test_complete_cb, _test_timeout_cb, NULL);
+    assert(op != NULL);
+    assert(op->timer_armed == 1);
+
+    csilk_ctx_cleanup(c);
+    assert(op->timer_armed == 0);
+    assert(csilk_async_op_is_alive(op) == 0);
+
+    for (int i = 0; i < 5; i++) {
+        csilk_io_run(csilk_io_default_loop(), CSILK_IO_RUN_NOWAIT);
+    }
+
+    int result = 42;
+    assert(csilk_async_op_complete(op, &result) == -1);
+    assert(g_async_completed == 0);
+
+    csilk_test_ctx_free(c);
+    printf("✓ test_async_op_cancelled_by_ctx_cleanup passed\n");
+}
+
+static void
+test_async_op_abort_preserves_streaming_is_async(void)
+{
+    csilk_ctx_t* c = csilk_test_ctx_new();
+    assert(c != NULL);
+
+    csilk_async_op_t* op = csilk_async_op_begin(c, 0, _test_complete_cb, _test_timeout_cb, NULL);
+    assert(op != NULL);
+    c->response_started = 1;
+
+    csilk_abort(c);
+    assert(c->is_async == 1);
+    assert(csilk_async_op_is_alive(op) == 0);
+
+    int result = 42;
+    assert(csilk_async_op_complete(op, &result) == -1);
+    csilk_test_ctx_free(c);
+    printf("✓ test_async_op_abort_preserves_streaming_is_async passed\n");
+}
+
 int
 main(void)
 {
@@ -279,6 +373,9 @@ main(void)
     test_async_op_timeout_then_late_complete();
     test_async_op_h2_aba_protection();
     test_async_op_is_alive_checks();
+    test_async_op_cancelled_by_csilk_abort();
+    test_async_op_cancelled_by_ctx_cleanup();
+    test_async_op_abort_preserves_streaming_is_async();
     printf("All csilk_async_op_t tests passed successfully!\n");
     return 0;
 }

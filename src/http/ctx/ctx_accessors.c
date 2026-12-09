@@ -434,7 +434,9 @@ csilk_async_token_validate(const csilk_async_token_t* token)
         return 0;
     }
     csilk_ctx_t* c = token->ctx;
-    if (atomic_load_explicit(&c->conn_closed, memory_order_acquire)) {
+    if (atomic_load_explicit(&c->aborted, memory_order_acquire) ||
+        atomic_load_explicit(&c->conn_closed, memory_order_acquire) ||
+        atomic_load_explicit(&c->stream_closed, memory_order_acquire)) {
         return 0;
     }
     if (c->request_seq != token->request_seq) {
@@ -591,7 +593,7 @@ csilk_ctx_get_handler_perm_resource(csilk_ctx_t* c)
 int
 csilk_is_aborted(csilk_ctx_t* c)
 {
-    return c ? c->aborted : 0;
+    return c ? atomic_load_explicit(&c->aborted, memory_order_acquire) : 0;
 }
 
 /**

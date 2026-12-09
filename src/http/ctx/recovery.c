@@ -56,5 +56,5 @@ csilk_panic(csilk_ctx_t* c)
     }
     CSILK_LOG_W("Recovery: triggering panic (safe error propagation)");
     c->panicked = 1;
-    c->aborted = 1;
+    csilk_abort(c);
 }

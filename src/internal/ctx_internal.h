@@ -244,7 +244,7 @@ typedef struct csilk_defer_item_s {
  */
 typedef struct csilk_request_scope_s {
     int                 handler_index;
-    int                 aborted;
+    _Atomic int         aborted;
     int                 panicked;
     int                 params_count;
     csilk_handler_t*    handlers;
@@ -264,6 +264,9 @@ typedef struct csilk_request_scope_s {
     csilk_method_handler_t* current_handler;
     char                    request_id[CSILK_UUID_BUF_SIZE];
     uint64_t                request_seq;
+    void*                   async_ops_head;
+    _Atomic uint32_t        async_ops_count;
+    _Atomic uint8_t         async_ops_lock;
 } csilk_request_scope_t;
 
 /**
@@ -339,7 +342,7 @@ struct csilk_ctx_s {
         csilk_request_scope_t request_scope;
         struct {
             int                 handler_index;
-            int                 aborted;
+            _Atomic int         aborted;
             int                 panicked;
             int                 params_count;
             csilk_handler_t*    handlers;
@@ -365,6 +368,9 @@ struct csilk_ctx_s {
             csilk_method_handler_t* current_handler;
             char                    request_id[CSILK_UUID_BUF_SIZE];
             uint64_t                request_seq;
+            void*                   async_ops_head;
+            _Atomic uint32_t        async_ops_count;
+            _Atomic uint8_t         async_ops_lock;
         };
     };
 
@@ -456,5 +462,8 @@ CSILK_INTERNAL csilk_io_loop_t* _csilk_ctx_loop(csilk_ctx_t* c);
 CSILK_INTERNAL void             _csilk_ctx_async_ref_incr(csilk_ctx_t* c);
 CSILK_INTERNAL void             _csilk_ctx_async_ref_decr(csilk_ctx_t* c);
 CSILK_INTERNAL csilk_io_work_t* _csilk_get_work_req(csilk_ctx_t* c);
+
+/** @brief Cancel all pending csilk_async_op_t operations attached to a context. */
+CSILK_INTERNAL void _csilk_ctx_cancel_async_ops(csilk_ctx_t* c);
 
 #endif /* CSILK_CONTEXT_INTERNAL_H */

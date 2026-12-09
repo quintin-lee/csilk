@@ -20,6 +20,7 @@
  */
 
 #include <ctype.h>
+#include <stdatomic.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -46,7 +47,8 @@
 void
 csilk_next(csilk_ctx_t* c)
 {
-    if (__builtin_expect(!c || c->aborted || c->panicked, 0)) {
+    if (__builtin_expect(
+            !c || atomic_load_explicit(&c->aborted, memory_order_acquire) || c->panicked, 0)) {
         return;
     }
     csilk_handler_t* handlers = c->handlers;
@@ -63,18 +65,28 @@ csilk_next(csilk_ctx_t* c)
     }
 }
 
-/** @brief Abort the handler chain immediately.
+/** @brief Abort the handler chain immediately and cancel pending async operations.
  *
- * Sets the aborted flag on the context. Subsequent calls to csilk_next()
- * are ignored. The response is still sent once the current handler returns.
+ * Sets the aborted flag on the context, cancels any pending managed async
+ * operations attached to @p c (disarming their timeout timers and marking
+ * them cancelled), and clears `is_async` if no streaming/response output has
+ * begun so the abort response can be sent immediately. Subsequent calls to
+ * csilk_next() are ignored.
  *
- * @param c The request context.
+ * @param c The request context (no-op if NULL).
  * @note This does NOT close the connection — it only prevents further
- *       handlers from executing. */
+ *       handlers from executing and cancels in-flight async operations. */
 void
 csilk_abort(csilk_ctx_t* c)
 {
-    c->aborted = 1;
+    if (!c) {
+        return;
+    }
+    atomic_store_explicit(&c->aborted, 1, memory_order_release);
+    _csilk_ctx_cancel_async_ops(c);
+    if (!c->response_started && !c->is_websocket && !c->is_sse) {
+        c->is_async = 0;
+    }
 }
 
 /** @brief Dispatch the fully parsed request to the router and middleware chain.
@@ -161,6 +173,9 @@ csilk_ctx_cleanup(csilk_ctx_t* c)
     if (c->router_token.active && c->server) {
         csilk_server_router_release(c->server, &c->router_token);
     }
+
+    /* Cancel any pending managed async operations attached to this request. */
+    _csilk_ctx_cancel_async_ops(c);
 
     /* 1. Deferred callbacks (LIFO) — may release heap memory / fds. */
     csilk_ctx_defer_free(c);
@@ -260,7 +275,7 @@ csilk_ctx_cleanup(csilk_ctx_t* c)
     }
 
     /* 9. Mutable per-request flags + handler chain state. */
-    c->aborted = 0;
+    atomic_store_explicit(&c->aborted, 0, memory_order_release);
     c->panicked = 0;
     c->is_websocket = 0;
     c->is_sse = 0;
@@ -341,6 +356,10 @@ _csilk_ctx_init(csilk_ctx_t* c, struct csilk_server_s* s, void* client)
     uint64_t old_seq = c->request_seq;
     memset(c, 0, sizeof(csilk_ctx_t));
     c->request_seq = old_seq ? old_seq + 1 : 1;
+    atomic_init(&c->aborted, 0);
+    c->async_ops_head = NULL;
+    atomic_init(&c->async_ops_count, 0);
+    atomic_init(&c->async_ops_lock, 0);
     atomic_init(&c->conn_closed, 0);
     atomic_init(&c->stream_closed, 0);
     c->handler_index = -1;
@@ -386,6 +405,10 @@ _csilk_stream_ctx_init(csilk_ctx_t* c, csilk_client_t* client, int32_t stream_id
     c->server = client->server;
     c->stream_id = stream_id;
     c->h2_stream_owner = client;
+    atomic_init(&c->aborted, 0);
+    c->async_ops_head = NULL;
+    atomic_init(&c->async_ops_count, 0);
+    atomic_init(&c->async_ops_lock, 0);
     atomic_init(&c->conn_closed, 0);
     atomic_init(&c->stream_ref, 1);
     atomic_init(&c->stream_closed, 0);
