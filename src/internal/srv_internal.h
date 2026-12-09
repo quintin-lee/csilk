@@ -307,10 +307,14 @@ struct csilk_server_s {
     char*                   spa_doc_root;      /**< SPA fallback doc root (NULL = disabled). */
     char*                   spa_index_buf; /**< Pre-read SPA index.html cache (NULL if uncached). */
     size_t                  spa_index_len; /**< Byte length of spa_index_buf. */
-    csilk_storage_driver_t* storage_driver;               /**< Context storage driver. */
-    csilk_crypto_driver_t*  crypto_driver;                /**< Crypto algorithm driver. */
-    csilk_cipher_driver_t*  cipher_driver;                /**< Cipher algorithm driver. */
-    SSL_CTX*                ssl_ctx;                      /**< OpenSSL context. */
+    csilk_storage_driver_t* storage_driver;   /**< Context storage driver. */
+    csilk_crypto_driver_t*  crypto_driver;    /**< Crypto algorithm driver. */
+    csilk_cipher_driver_t*  cipher_driver;    /**< Cipher algorithm driver. */
+    SSL_CTX*                ssl_ctx;          /**< OpenSSL context. */
+    _Atomic int             tls_enabled;      /**< Non-zero while TLS context is active. */
+    csilk_mutex_t           tls_mutex;        /**< Guards ssl_ctx ref-acquire & atomic swap. */
+    csilk_mutex_t           tls_reload_mutex; /**< Serializes TLS reload & SNI mutations. */
+    void*                   tls_state;        /**< Owned TLS paths & SNI registry (tls_reload.c). */
     _Atomic(csilk_hook_array_t*) hooks[CSILK_HOOK_COUNT]; /**< Registered immutable hook arrays. */
     csilk_mutex_t                hook_mutex;  /**< Protects hook registration/removal CoW. */
     csilk_hook_array_t** retired_hook_arrays; /**< Unpublished arrays awaiting a safe free. */

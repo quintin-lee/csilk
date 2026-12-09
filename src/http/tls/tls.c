@@ -1,34 +1,34 @@
 /**
  * @file tls.c
- * @brief TLS/SSL handshake, BIO-pair encryption/decryption, and ALPN.
+ * @brief TLS/SSL handshake, BIO-pair encryption/decryption, ALPN, and peer CN extraction.
  *
- * Implements OpenSSL integration: SSL_CTX creation, per-client TLS session
- * setup, memory-BIO encrypted I/O, and ALPN protocol negotiation (HTTP/1.1
- * vs HTTP/2).
+ * Implements per-client OpenSSL session setup, memory-BIO encrypted I/O,
+ * ALPN protocol negotiation (HTTP/1.1 vs HTTP/2), and verified mTLS client
+ * certificate Subject CN extraction.
  * @copyright MIT License
  */
 
 #include <openssl/err.h>
 #include <openssl/ssl.h>
+#include <openssl/x509.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "http/h1/http1_internal.h"
-#include "internal/internal.h"
-#include "internal/srv_internal.h"
 #include "csilk/core/http/h2.h"
+#include "http/h1/http1_internal.h"
+#include "http/tls/tls_internal.h"
+#include "internal/internal.h"
 #include "internal/srv_impl.h"
+#include "internal/srv_internal.h"
 
 /* --- ALPN Selection --- */
 
 /** @brief OpenSSL ALPN selection callback.
  *
  * Negotiates the application-layer protocol during a TLS handshake.
- * Currently advertises both HTTP/2 ("h2") and HTTP/1.1 ("http/1.1")
- * and lets the client decide via SSL_select_next_proto().  The
- * advertised list order gives preference to h2 for future-proofing;
- * at present the server fully supports only HTTP/1.1.
+ * Advertises both HTTP/2 ("h2") and HTTP/1.1 ("http/1.1") and lets the
+ * client decide via SSL_select_next_proto(), preferring h2 when offered.
  *
  * @param ssl    The SSL session (unused).
  * @param out    On success, set to point at the selected protocol string.
@@ -38,13 +38,13 @@
  * @param arg    User-supplied argument (unused).
  * @return SSL_TLSEXT_ERR_OK on successful negotiation,
  *         SSL_TLSEXT_ERR_NOACK if no common protocol was found. */
-static int
-alpn_select_cb(SSL*                  ssl,
-               const unsigned char** out,
-               unsigned char*        outlen,
-               const unsigned char*  in,
-               unsigned int          inlen,
-               void*                 arg)
+int
+_csilk_tls_alpn_select_cb(SSL*                  ssl,
+                          const unsigned char** out,
+                          unsigned char*        outlen,
+                          const unsigned char*  in,
+                          unsigned int          inlen,
+                          void*                 arg)
 {
     (void)ssl;
     (void)arg;
@@ -59,103 +59,30 @@ alpn_select_cb(SSL*                  ssl,
     return SSL_TLSEXT_ERR_OK;
 }
 
-/* --- TLS Init / Cleanup --- */
-
-/** @brief Initialize the server's TLS/SSL context using OpenSSL.
- *
- * Loads error strings, initializes SSL algorithms, creates a TLS server
- * method context, loads the certificate chain and private key from the
- * configured file paths, optionally loads a CA file, and optionally enables
- * peer verification. On any failure, the SSL context is freed and set to
- * NULL (TLS is effectively disabled).
- *
- * @param s The server instance (config must have tls_cert_file and
- *          tls_key_file set if enable_tls is true). */
-void
-init_tls(csilk_server_t* s)
-{
-    SSL_load_error_strings();
-    OpenSSL_add_ssl_algorithms();
-
-    const SSL_METHOD* method = TLS_server_method();
-    s->ssl_ctx = SSL_CTX_new(method);
-    if (!s->ssl_ctx) {
-        ERR_print_errors_fp(stderr);
-        return;
-    }
-
-    /* Restrict to TLS 1.2+ and configure strong cipher suites */
-    SSL_CTX_set_min_proto_version(s->ssl_ctx, TLS1_2_VERSION);
-    SSL_CTX_set_max_proto_version(s->ssl_ctx, TLS1_3_VERSION);
-    SSL_CTX_set_cipher_list(s->ssl_ctx,
-                            "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:"
-                            "ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:"
-                            "ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:"
-                            "DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384");
-
-    SSL_CTX_set_alpn_select_cb(s->ssl_ctx, alpn_select_cb, NULL);
-
-    if (s->config.tls_cert_file && s->config.tls_key_file) {
-        if (SSL_CTX_use_certificate_chain_file(s->ssl_ctx, s->config.tls_cert_file) <= 0) {
-            ERR_print_errors_fp(stderr);
-            goto fail;
-        }
-        if (SSL_CTX_use_PrivateKey_file(s->ssl_ctx, s->config.tls_key_file, SSL_FILETYPE_PEM) <=
-            0) {
-            ERR_print_errors_fp(stderr);
-            goto fail;
-        }
-    } else {
-        CSILK_LOG_E("TLS: TLS enabled but cert/key files missing");
-        goto fail;
-    }
-
-    if (s->config.tls_ca_file) {
-        if (SSL_CTX_load_verify_locations(s->ssl_ctx, s->config.tls_ca_file, NULL) <= 0) {
-            ERR_print_errors_fp(stderr);
-        }
-    }
-
-    if (s->config.tls_verify_peer) {
-        SSL_CTX_set_verify(s->ssl_ctx, SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT, NULL);
-    }
-
-    return;
-
-fail:
-    SSL_CTX_free(s->ssl_ctx);
-    s->ssl_ctx = NULL;
-}
-
-/** @brief Clean up the server's TLS/SSL context and global SSL state.
- *
- * Frees the SSL_CTX and calls EVP_cleanup() for OpenSSL global cleanup.
- *
- * @param s The server instance (may have ssl_ctx == NULL). */
-void
-cleanup_tls(csilk_server_t* s)
-{
-    if (s->ssl_ctx) {
-        SSL_CTX_free(s->ssl_ctx);
-        s->ssl_ctx = NULL;
-    }
-    EVP_cleanup();
-}
-
 /* --- Per-client TLS --- */
 
 /** @brief Set up TLS for an individual client connection.
  *
- * Creates a new SSL session from the server's SSL_CTX, initializes memory
- * BIOs for reading and writing encrypted data, and starts the TLS handshake
- * by calling process_tls_read().
+ * Acquires a reference-counted SSL_CTX from the server, creates a new SSL
+ * session, initializes memory BIOs for reading and writing encrypted data,
+ * and starts the TLS handshake by calling process_tls_read().
  *
  * @param client The client connection to set up TLS on.
- * @return 0 on success, -1 if SSL session creation or BIO setup fails. */
+ * @return 0 on success, -1 if SSL_CTX/SSL creation or BIO setup fails. */
 int
 setup_client_tls(csilk_client_t* client)
 {
-    client->ssl = SSL_new(client->server->ssl_ctx);
+    if (!client || !client->server) {
+        return -1;
+    }
+
+    SSL_CTX* ctx = _csilk_tls_acquire_ctx(client->server);
+    if (!ctx) {
+        return -1;
+    }
+
+    client->ssl = SSL_new(ctx);
+    SSL_CTX_free(ctx);
     if (!client->ssl) {
         return -1;
     }
@@ -357,4 +284,62 @@ flush_tls_write(csilk_client_t* client)
             break;
         }
     }
+}
+
+/* --- mTLS Peer Certificate Introspection --- */
+
+const char*
+csilk_ctx_get_tls_peer_cn(csilk_ctx_t* c)
+{
+    if (!c) {
+        return NULL;
+    }
+
+    csilk_client_t* client = (csilk_client_t*)c->_internal_client;
+    if (!client) {
+        client = c->h2_stream_owner;
+    }
+    if (!client || !client->ssl) {
+        return NULL;
+    }
+    if ((SSL_get_verify_mode(client->ssl) & SSL_VERIFY_PEER) == 0) {
+        return NULL;
+    }
+    if (SSL_get_verify_result(client->ssl) != X509_V_OK) {
+        return NULL;
+    }
+
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+    X509* peer = SSL_get1_peer_certificate(client->ssl);
+#else
+    X509* peer = SSL_get_peer_certificate(client->ssl);
+#endif
+    if (!peer) {
+        return NULL;
+    }
+
+    char*                  out = NULL;
+    const X509_NAME*       subj = X509_get_subject_name(peer);
+    int                    idx = subj ? X509_NAME_get_index_by_NID(subj, NID_commonName, -1) : -1;
+    const X509_NAME_ENTRY* entry = (idx >= 0) ? X509_NAME_get_entry(subj, idx) : NULL;
+    const ASN1_STRING*     asn1 = entry ? X509_NAME_ENTRY_get_data(entry) : NULL;
+    unsigned char*         utf8 = NULL;
+    int                    len = asn1 ? ASN1_STRING_to_UTF8(&utf8, asn1) : -1;
+
+    if (len > 0 && utf8 && memchr(utf8, '\0', (size_t)len) == NULL) {
+        csilk_arena_t* arena = csilk_ctx_get_arena(c);
+        if (arena) {
+            out = csilk_arena_alloc(arena, (size_t)len + 1U);
+            if (out) {
+                memcpy(out, utf8, (size_t)len);
+                out[len] = '\0';
+            }
+        }
+    }
+
+    if (utf8) {
+        OPENSSL_free(utf8);
+    }
+    X509_free(peer);
+    return out;
 }

@@ -150,7 +150,8 @@ on_new_connection(csilk_io_stream_t* server_stream, int status)
         csilk_io_timer_init(server_stream->loop, &client->request_timer);
         client->request_timer.data = client;
 
-        if (server->ssl_ctx) {
+        int tls_on = atomic_load_explicit(&server->tls_enabled, memory_order_acquire);
+        if (tls_on) {
             CSILK_LOG_D("Connection: setting up TLS for connection: %p", (void*)client);
             _csilk_conn_set_state(client, CSILK_CONN_TLS);
             if (setup_client_tls(client) < 0) {
@@ -169,7 +170,7 @@ on_new_connection(csilk_io_stream_t* server_stream, int status)
             csilk_io_timer_start(&client->request_timer, on_read_timeout, req_timeout, 0);
         }
 
-        if (!server->ssl_ctx) {
+        if (!tls_on) {
             _csilk_conn_set_state(client, CSILK_CONN_READING);
         }
 

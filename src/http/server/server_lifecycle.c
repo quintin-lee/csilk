@@ -337,6 +337,7 @@ csilk_server_new(csilk_router_t* router)
 
     csilk_mutex_init(&s->hook_mutex);
     csilk_mutex_init(&s->config_mutex);
+    _csilk_tls_init_locks(s);
 
     return s;
 }
@@ -462,6 +463,7 @@ csilk_server_free(csilk_server_t* server)
     }
 
     cleanup_tls(server);
+    _csilk_tls_destroy_locks(server);
 
     /* Workers are joined, so no reader can still hold an unpublished array. */
     _csilk_hooks_reclaim_retired(server);
@@ -799,7 +801,7 @@ csilk_server_run(csilk_server_t* server, int port)
 
     if (server->config.enable_tls) {
         init_tls(server);
-        if (!server->ssl_ctx) {
+        if (!atomic_load_explicit(&server->tls_enabled, memory_order_acquire)) {
             CSILK_LOG_E("Server: failed to initialize TLS context");
             return -1;
         }

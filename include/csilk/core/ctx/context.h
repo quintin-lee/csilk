@@ -461,7 +461,7 @@ int csilk_ctx_is_closed(csilk_ctx_t* c);
  * @brief Dispatch a callback to be executed on the event loop thread owning this context.
  *
  * This allows background threads (e.g., worker pools or Python asyncio threads)
- * to safely execute code on the owning I/O event loop (libuv or io_uring) to
+ * to safely execute code on the owning I/O event loop (libuv) to
  * send responses without blocking the event loop during heavy computation or
  * blocking I/O. Acquire a lease with csilk_ctx_acquire_async() (or use
  * csilk_async_op_begin() / csilk_async_op_complete()) to keep the context alive
@@ -984,6 +984,21 @@ int csilk_ctx_defer(csilk_ctx_t* c, void (*fn)(void*), void* arg);
  * @param c  The request context.
  */
 void csilk_ctx_defer_free(csilk_ctx_t* c);
+
+/**
+ * @brief Get the verified TLS client certificate Subject Common Name (CN) on mTLS connections.
+ *
+ * Extracts the UTF-8 Subject CN from a verified client certificate presented during the
+ * TLS handshake (HTTP/1.1 or HTTP/2). Returns NULL for plaintext connections, when peer
+ * verification is disabled or failed, when the certificate has no CN, or if the CN contains
+ * embedded NUL bytes. The returned string is arena-allocated and valid until csilk_ctx_cleanup().
+ *
+ * Convergence: SOVERSION 5 additive TLS operational API.
+ *
+ * @param c The request context.
+ * @return Arena-allocated NUL-terminated UTF-8 Subject CN, or NULL if unavailable.
+ */
+const char* csilk_ctx_get_tls_peer_cn(csilk_ctx_t* c);
 
 /**
  * @brief Split a URL into path and query-string components.

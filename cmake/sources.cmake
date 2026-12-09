@@ -94,6 +94,7 @@ set(CSILK_HTTP_SOURCES
 # ── TLS Module (OpenSSL TLS engine & cipher drivers) ─────────────────────
 set(CSILK_TLS_SOURCES
     src/http/tls/tls.c
+    src/http/tls/tls_reload.c
 )
 
 # ── HTTP/2 Module (nghttp2 protocol adapter) ──────────────────────────────

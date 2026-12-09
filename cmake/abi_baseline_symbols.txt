@@ -151,6 +151,7 @@ csilk_ctx_get_span_id
 csilk_ctx_get_status
 csilk_ctx_get_storage_driver
 csilk_ctx_get_string
+csilk_ctx_get_tls_peer_cn
 csilk_ctx_get_trace_id
 csilk_ctx_hmac_sha256
 csilk_ctx_is_closed
@@ -493,6 +494,7 @@ csilk_server_get_mq
 csilk_server_get_router
 csilk_server_get_stats
 csilk_server_new
+csilk_server_reload_tls
 csilk_server_remove_hook
 csilk_server_router_acquire
 csilk_server_router_release
@@ -506,6 +508,7 @@ csilk_server_set_not_found_handler
 csilk_server_set_router
 csilk_server_set_router_ex
 csilk_server_set_router_full
+csilk_server_set_sni_cert
 csilk_server_set_spa_fallback
 csilk_server_set_storage_driver
 csilk_server_set_trust_proxy_headers

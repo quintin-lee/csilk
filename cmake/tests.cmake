@@ -114,6 +114,7 @@ set(CSILK_CORE_TESTS
     test_get_param
     test_headers
     test_https
+    test_tls_hot_reload
     test_ip
     test_json
     test_json_as

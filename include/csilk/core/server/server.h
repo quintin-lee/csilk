@@ -207,7 +207,7 @@ void csilk_server_set_cipher_driver(csilk_server_t* server, csilk_cipher_driver_
 void csilk_server_set_storage_driver(csilk_server_t* server, csilk_storage_driver_t* driver);
 
 /**
- * @brief Start the server and enter the I/O event loop (libuv or io_uring).
+ * @brief Start the server and enter the I/O event loop (libuv; supports UV_USE_IO_URING=1 on Linux).
  *
  * This call blocks until the server is stopped (csilk_server_stop) or a
  * fatal error occurs.
@@ -306,6 +306,49 @@ void csilk_server_set_router_full(csilk_server_t* server,
  * @param server Pointer to server instance.
  */
 void csilk_server_wait_grace_period(csilk_server_t* server);
+
+/**
+ * @brief Atomically reload the server's default TLS certificate, private key, and optional CA bundle.
+ *
+ * Loads and validates @p cert_file and @p key_file (plus @p ca_file when non-NULL; if NULL,
+ * retains the currently configured CA bundle), rebuilds active SNI contexts against the
+ * updated CA/verification policy, and atomically swaps the live OpenSSL context without
+ * dropping existing connections. On any validation or load error, preserves the active
+ * TLS configuration untouched and returns -1.
+ *
+ * Convergence: SOVERSION 5 additive TLS operational API.
+ *
+ * @param server    Server instance.
+ * @param cert_file Path to the new PEM certificate chain file (must not be NULL).
+ * @param key_file  Path to the new PEM private key file (must not be NULL).
+ * @param ca_file   Optional path to a new CA bundle file, or NULL to keep current CA settings.
+ * @return 0 on success, -1 on invalid arguments, load failure, or key/cert mismatch.
+ */
+int csilk_server_reload_tls(csilk_server_t* server,
+                            const char*     cert_file,
+                            const char*     key_file,
+                            const char*     ca_file);
+
+/**
+ * @brief Register, update, or remove a per-hostname SNI TLS certificate.
+ *
+ * Supports exact hostnames and RFC 6125 single-label wildcard patterns (e.g., `*.example.com`),
+ * matched ASCII case-insensitively with optional trailing dot stripped. Safe to call both
+ * before csilk_server_run() and concurrently at runtime. Passing both @p cert_file and
+ * @p key_file as NULL removes the SNI entry for @p hostname.
+ *
+ * Convergence: SOVERSION 5 additive TLS operational API.
+ *
+ * @param server    Server instance.
+ * @param hostname  Exact hostname or `*.domain` wildcard pattern (must not be NULL or empty).
+ * @param cert_file Path to PEM certificate chain file, or NULL (with @p key_file NULL) to remove.
+ * @param key_file  Path to PEM private key file, or NULL (with @p cert_file NULL) to remove.
+ * @return 0 on success, -1 on invalid hostname/arguments, load failure, or key/cert mismatch.
+ */
+int csilk_server_set_sni_cert(csilk_server_t* server,
+                              const char*     hostname,
+                              const char*     cert_file,
+                              const char*     key_file);
 
 /**
  * @brief Get the client's IP address.

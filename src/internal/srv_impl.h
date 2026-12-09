@@ -253,13 +253,16 @@ CSILK_INTERNAL void        _csilk_handle_post_response(csilk_client_t* client, i
 CSILK_INTERNAL size_t      _csilk_client_get_write_queue_size(csilk_client_t* client);
 CSILK_INTERNAL void        _csilk_check_and_trigger_drain(csilk_client_t* client);
 
-/* --- TLS (tls.c) --- */
+/* --- TLS (tls.c / tls_reload.c) --- */
 
-CSILK_INTERNAL void init_tls(csilk_server_t* s);
-CSILK_INTERNAL void cleanup_tls(csilk_server_t* s);
-CSILK_INTERNAL int  setup_client_tls(csilk_client_t* client);
-CSILK_INTERNAL void process_tls_read(csilk_client_t* client);
-CSILK_INTERNAL void flush_tls_write(csilk_client_t* client);
+CSILK_INTERNAL void     _csilk_tls_init_locks(csilk_server_t* s);
+CSILK_INTERNAL void     _csilk_tls_destroy_locks(csilk_server_t* s);
+CSILK_INTERNAL SSL_CTX* _csilk_tls_acquire_ctx(csilk_server_t* s);
+CSILK_INTERNAL void     init_tls(csilk_server_t* s);
+CSILK_INTERNAL void     cleanup_tls(csilk_server_t* s);
+CSILK_INTERNAL int      setup_client_tls(csilk_client_t* client);
+CSILK_INTERNAL void     process_tls_read(csilk_client_t* client);
+CSILK_INTERNAL void     flush_tls_write(csilk_client_t* client);
 
 /* --- Hooks (hooks.c) --- */
 
