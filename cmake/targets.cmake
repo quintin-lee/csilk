@@ -107,7 +107,7 @@ function(csilk_target_setup TARGET VISIBILITY TYPE)
 
   set_target_properties(${TARGET} PROPERTIES
       VERSION "${CSILK_VERSION}"
-      SOVERSION "4"
+      SOVERSION "5"
       INTERFACE_COMPILE_FEATURES c_std_23
       POSITION_INDEPENDENT_CODE ON
   )

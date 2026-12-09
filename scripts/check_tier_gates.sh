@@ -23,8 +23,8 @@
 #   --max-db-c-lines N         Max lines in src/modules/db/db.c (default: 294)
 #   --max-core-c-lines N       Max lines for any single T1 Core .c file (default: 933)
 #   --max-t2-c-lines N         Max lines for any single T2 supported .c file (default: 1094)
-#   --max-abi-symbols N        Max frozen ABI baseline exported symbols (default: 615)
-#   --max-core-abi-symbols N   Max T1 Web Core exported symbols (default: 461)
+#   --max-abi-symbols N        Max frozen ABI baseline exported symbols (default: 595)
+#   --max-core-abi-symbols N   Max T1 Web Core exported symbols (default: 450)
 #   --t2-frozen-check          Run the T2 frozen-symbol gate: every csilk_* symbol a T2
 #                              module archive exports must already appear in
 #                              cmake/abi_t2/<short>_frozen_symbols.txt. Requires
@@ -57,8 +57,8 @@ MAX_SYS_IO_INLINE=20
 MAX_DB_C_LINES=294
 MAX_CORE_C_LINES=933
 MAX_T2_C_LINES=1094
-MAX_ABI_SYMBOLS=617
-MAX_CORE_ABI_SYMBOLS=463
+MAX_ABI_SYMBOLS=595
+MAX_CORE_ABI_SYMBOLS=450
 BUILD_DIR=""
 COVERAGE_XML=""
 EXCLUDE_LIVE_DB=0
@@ -635,7 +635,7 @@ if contrib_root.is_dir():
         for prob in problems:
             fail(f"contrib/{name}: {prob}")
 
-# T2 frozen-symbol gate (SOVERSION 4 convergence ratchet).
+# T2 frozen-symbol gate (SOVERSION 5 convergence ratchet).
 # Every csilk_* symbol a T2 module archive defines must already appear in
 # cmake/abi_t2/<short>_frozen_symbols.txt. New symbols fail unless the baseline
 # is deliberately regenerated via --update-t2-baseline and committed.
@@ -664,7 +664,7 @@ if update_t2_baseline:
         symbols = sorted(s for s in nm_defined.get(short, set()) if s.startswith("csilk_") and s not in variant_exempt)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         with out_path.open("w") as fh:
-            fh.write(f"# Frozen exported-symbol baseline for the {short} T2 module (SOVERSION 4 convergence).\n")
+            fh.write(f"# Frozen exported-symbol baseline for the {short} T2 module (SOVERSION 5 convergence).\n")
             fh.write(f"# Source: nm -g on build/libcsilk-{short}.a (CMake target csilk_{short}).\n")
             fh.write("# Any NEW csilk_* exported symbol not in this list fails check_tier_gates.sh --t2-frozen-check.\n")
             fh.write("# To regenerate after an intentional API addition, run the gate with --update-t2-baseline and commit the diff.\n")

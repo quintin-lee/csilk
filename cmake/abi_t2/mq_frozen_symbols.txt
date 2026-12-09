@@ -1,4 +1,4 @@
-# Frozen exported-symbol baseline for the mq T2 module (SOVERSION 4 convergence).
+# Frozen exported-symbol baseline for the mq T2 module (SOVERSION 5 convergence).
 # Source: nm -g on build/libcsilk-mq.a (CMake target csilk_mq).
 # Any NEW csilk_* exported symbol not in this list fails check_tier_gates.sh --t2-frozen-check.
 # To regenerate after an intentional API addition, run the gate with --update-t2-baseline and commit the diff.

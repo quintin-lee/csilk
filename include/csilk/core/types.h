@@ -42,7 +42,7 @@ typedef struct csilk_json_s csilk_json_t;
 #define CSILK_CACHE_ALIGNED
 #endif
 
-/** @brief Marks an API scheduled for external plugin extraction or retirement in SOVERSION 4 (v2.0).
+/** @brief Marks an API scheduled for external plugin extraction or retirement in a future major SOVERSION.
  *  Define CSILK_SUPPRESS_DEPRECATION_WARNINGS before including csilk headers to silence notices. */
 #if defined(CSILK_SUPPRESS_DEPRECATION_WARNINGS)
 #define CSILK_DEPRECATED(msg)
