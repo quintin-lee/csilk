@@ -11,6 +11,10 @@ if(CSILK_ENABLE_OPENAPI)
   target_link_libraries(example_app csilk)
 endif()
 
+# Minimal Hello World example — always built, core API only.
+add_executable(example_hello examples/basic/example_hello.c)
+target_link_libraries(example_hello csilk)
+
 if(CSILK_ENABLE_DB)
   add_executable(example_db examples/database/example_db.c)
   target_link_libraries(example_db csilk)
@@ -53,6 +57,10 @@ target_link_libraries(example_hooks_request_id csilk)
 
 add_executable(example_form_security examples/middleware/example_form_security.c)
 target_link_libraries(example_form_security csilk)
+
+# Custom middleware example — demonstrates csilk_next(), csilk_is_aborted().
+add_executable(example_custom_mw examples/middleware/example_custom_mw.c)
+target_link_libraries(example_custom_mw csilk)
 
 # File I/O example
 add_executable(example_file_io examples/advanced/example_file_io.c)

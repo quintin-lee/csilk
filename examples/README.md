@@ -32,6 +32,7 @@ cd build && cmake .. && make -j$(nproc)
 
 | Example | Path | Build Target | Demonstrates |
 |---------|------|-------------|--------------|
+| [example_hello.c](basic/example_hello.c) | `basic/example_hello.c` | `example_hello` | **Minimal "Hello World"**: router, server, single route — the recommended starting point |
 | [example_server.c](basic/example_server.c) | `basic/example_server.c` | `example_server` | Low-level core API: router, groups, middleware, WebSocket, SSE, multipart upload, cookies, gzip, YAML config loading |
 | [example_app.c](basic/example_app.c) | `basic/example_app.c` | `example_app` | High-level `csilk_app_t` API: reflection binding, nested structs, route groups, SSE, gzip, Swagger UI |
 
@@ -39,6 +40,7 @@ cd build && cmake .. && make -j$(nproc)
 
 | Example | Path | Build Target | Demonstrates |
 |---------|------|-------------|--------------|
+| [example_custom_mw.c](middleware/example_custom_mw.c) | `middleware/example_custom_mw.c` | `example_custom_mw` | **Writing custom middleware**: `csilk_next()`, `csilk_is_aborted()`, global registration via `csilk_app_use_mw` |
 | [example_sse.c](middleware/example_sse.c) | `middleware/example_sse.c` | `example_sse` | Standalone Server-Sent Events streaming via libuv timer |
 | [example_admin_dashboard.c](middleware/example_admin_dashboard.c) | `middleware/example_admin_dashboard.c` | — (commented out) | Admin dashboard: real-time HTTP metrics, multi-worker stats, MQ monitoring |
 
@@ -71,18 +73,26 @@ cd build && cmake .. && make -j$(nproc)
 | [advanced_server.c](advanced/advanced_server.c) | `advanced/advanced_server.c` | — (manual build) | Route groups with auth middleware, WebSocket integration |
 | [config_multi.yaml](advanced/config_multi.yaml) | `advanced/config_multi.yaml` | N/A | Multi-environment configuration example |
 
+### External Project Integration
+
+| Example | Path | Build Target | Demonstrates |
+|---------|------|-------------|--------------|
+| [main.c](external-project/main.c) + [CMakeLists.txt](external-project/CMakeLists.txt) | `external-project/` | `my_service` | **Integrating csilk as an external dependency**: `find_package(csilk)`, link `csilk::http` + `csilk::tls` |
+
 ## Running Examples
 
 ```bash
 # C examples (after build)
 cd build
-./examples/basic/example_server          # Listen on :8080
-./examples/basic/example_app             # Listen on :8080
-./examples/database/example_db           # SQLite demo
-./examples/middleware/example_sse        # SSE streaming on :8080
-./examples/advanced/example_tls          # HTTPS on :8443 (requires cert files)
-./examples/websocket/example_websocket   # WebSocket on :8080/ws
-./examples/websocket/example_ws_tls_mq   # WSS + MQ on :8443
+./examples/basic/example_hello          # Minimal Hello World on :8080
+./examples/basic/example_server         # Full-featured low-level API on :8080
+./examples/basic/example_app            # High-level app API on :8080
+./examples/database/example_db          # SQLite demo
+./examples/middleware/example_custom_mw # Custom middleware demo on :8080
+./examples/middleware/example_sse       # SSE streaming on :8080
+./examples/advanced/example_tls         # HTTPS on :8443 (requires cert files)
+./examples/websocket/example_websocket  # WebSocket on :8080/ws
+./examples/websocket/example_ws_tls_mq  # WSS + MQ on :8443
 ```
 
 > **Note**: TLS examples require certificate files. See [advanced/example_tls.c](advanced/example_tls.c) for details.
