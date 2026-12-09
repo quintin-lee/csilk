@@ -15,7 +15,7 @@
  *      subsystems (DB, AI, logger).
  *   2. csilk_app_use / csilk_app_get / csilk_app_post — register middleware and
  *      routes.
- *   3. csilk_app_run — starts the I/O event loop (libuv or io_uring, blocks).
+ *   3. csilk_app_run — starts the I/O event loop (libuv, blocks).
  *   4. csilk_app_free — cleans up all resources.
  *
  * ## Thread Safety

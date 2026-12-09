@@ -50,7 +50,7 @@ A lightweight (~150KB static binary, < 2 MB RSS per 10K keep-alive connections) 
 - **Opaque Context API** for ABI stability
 - **Built-in Health Check** handler (/healthz)
 - **Request ID middleware** for end-to-end tracing (X-Request-Id)
-- 📊 **OpenTelemetry W3C Tracing & OTLP Exporter** — Parse/propagate `traceparent` & `X-Trace-Id` headers with OTLP JSON batch exporter (`csilk_otlp_exporter_export_json`) for Jaeger/Zipkin
+- 📊 **OpenTelemetry W3C Tracing & OTLP Exporter** — Parse/propagate `traceparent` & `X-Trace-Id` headers with OTLP JSON/gRPC batch exporter (`csilk_otlp_exporter_new`, `csilk_otlp_exporter_record_span`) for Jaeger/Zipkin
 - ⚡ **Circuit Breaker Middleware** — CLOSED, OPEN, HALF_OPEN fault-tolerant protection (`csilk_circuit_breaker_middleware`)
 - ⏳ **Sliding Window Rate Limiter** — Boundary-burst protection via weighted log/counter sliding windows (`csilk_sliding_rate_limit_middleware`)
 - 🌐 **HTTP/JSON <-> gRPC Transcoding Gateway** — Zero-copy 5-byte frame encoder (`csilk_grpc_frame_encode`) and HTTP/JSON to gRPC transcoding (`csilk_grpc_gateway_middleware`)
@@ -173,7 +173,7 @@ For global package management support, `csilk` has been integrated with major C/
 
 * **vcpkg (CMake)**: `vcpkg install csilk`
 * **Conan 2.0+**: `conan create . --version 2.0.1`
-* **Homebrew (macOS)**: `brew install quintin-lee/tap/csilk`
+* **Homebrew (macOS)**: `brew install csilk-dev/tap/csilk`
 
 ### Installation (Debian/Ubuntu)
 ```bash

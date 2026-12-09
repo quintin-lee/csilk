@@ -52,12 +52,6 @@
 # Built-in Release + -march=native benchmark suite (produces benchmarks/results/builtin-latest.json)
 ./scripts/run_benchmarks.sh --builtin
 
-# Or compare both libuv and native io_uring Release builds directly:
-python3 scripts/run_microbenchmarks.py \
-  --uv-build-dir /tmp/bench_uv \
-  --uring-build-dir /tmp/bench_uring \
-  --output benchmarks/results/builtin-latest.json
-
 # External wrk load test suite (requires wrk installed):
 ./scripts/run_benchmarks.sh --save
 ```
