@@ -137,11 +137,18 @@ acquire_rcu_slot_slow(csilk_reload_mgr_t* mgr)
         my_tid = 1;
     }
 
-    size_t start = (size_t)(my_tid % CSILK_RELOAD_MAX_READERS);
+    static_assert((CSILK_RELOAD_MAX_READERS & (CSILK_RELOAD_MAX_READERS - 1)) == 0,
+                  "CSILK_RELOAD_MAX_READERS must be a power of 2");
+    /* Mix tid bits (OS thread handles are often page-aligned) and step by
+     * coprime stride 3 (192 B apart) to avoid L1/L2 false sharing and spatial
+     * adjacent-line prefetcher contention across worker cores. */
+    uint64_t mixed = (uint64_t)my_tid;
+    mixed = ((mixed >> 4) ^ (mixed >> 12)) * 2654435761ULL;
+    size_t start = (size_t)mixed & (CSILK_RELOAD_MAX_READERS - 1);
 
     /* 1. Fast path: check if this thread already owns a static slot */
     for (size_t i = 0; i < CSILK_RELOAD_MAX_READERS; i++) {
-        size_t idx = (start + i) % CSILK_RELOAD_MAX_READERS;
+        size_t idx = (start + i * 3) & (CSILK_RELOAD_MAX_READERS - 1);
         if (atomic_load_explicit(&mgr->reader_slots[idx].owner_tid, memory_order_relaxed) ==
             my_tid) {
             csilk_rcu_slot_t* s = &mgr->reader_slots[idx];
@@ -157,7 +164,7 @@ acquire_rcu_slot_slow(csilk_reload_mgr_t* mgr)
 
     /* 2. Slow path: claim an unused static slot */
     for (size_t i = 0; i < CSILK_RELOAD_MAX_READERS; i++) {
-        size_t    idx = (start + i) % CSILK_RELOAD_MAX_READERS;
+        size_t    idx = (start + i * 3) & (CSILK_RELOAD_MAX_READERS - 1);
         uintptr_t expected = 0;
         if (atomic_compare_exchange_strong_explicit(&mgr->reader_slots[idx].owner_tid,
                                                     &expected,

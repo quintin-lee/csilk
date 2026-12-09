@@ -209,42 +209,195 @@ csilk_dispatch(csilk_ctx_t* c, void (*cb)(void* arg), void* arg)
     (void)_csilk_dispatch_try(c, cb, arg);
 }
 
-/* --- CPU pinning --- */
+/* --- CPU pinning (topology-aware, physical cores first) --- */
 
-/**
- * @brief Pin the calling thread to a CPU core via thread affinity.
- * @param[in] core_id Desired core index (wrapped modulo online core count).
- * @note No-op on Windows or when the wrapped core index is out of range.
- *       Logs the resulting pin via CSILK_LOG_I.
- */
+#ifndef _WIN32
+enum { CSILK_MAX_TOPOLOGY_CPUS = 1024 };
+
+typedef struct {
+    int cpu_id;
+    int package_id;
+    int core_id;
+    int max_freq_khz;
+} csilk_cpu_info_t;
+
+static int          g_cpu_order[CSILK_MAX_TOPOLOGY_CPUS];
+static int          g_cpu_order_count = 0;
+static csilk_once_t g_cpu_order_once = CSILK_ONCE_INIT;
+
+#ifdef __linux__
+static int
+read_sysfs_int(const char* path, int fallback)
+{
+    FILE* fp = fopen(path, "r");
+    if (!fp) {
+        return fallback;
+    }
+    int val = fallback;
+    if (fscanf(fp, "%d", &val) != 1) {
+        val = fallback;
+    }
+    fclose(fp);
+    return val;
+}
+
+static int
+cmp_cpu_info_desc_freq(const void* a, const void* b)
+{
+    const csilk_cpu_info_t* ca = (const csilk_cpu_info_t*)a;
+    const csilk_cpu_info_t* cb = (const csilk_cpu_info_t*)b;
+    if (ca->max_freq_khz != cb->max_freq_khz) {
+        return (cb->max_freq_khz > ca->max_freq_khz) ? 1 : -1;
+    }
+    return (ca->cpu_id > cb->cpu_id) - (ca->cpu_id < cb->cpu_id);
+}
+#endif
+
 static void
-pin_thread_to_core(int core_id)
+init_cpu_order_once(void)
+{
+    long online_cores = sysconf(_SC_NPROCESSORS_ONLN);
+    if (online_cores <= 0) {
+        g_cpu_order_count = 0;
+        return;
+    }
+
+#ifdef __linux__
+    long conf_cores = sysconf(_SC_NPROCESSORS_CONF);
+    if (conf_cores < online_cores) {
+        conf_cores = online_cores;
+    }
+    if (conf_cores > CSILK_MAX_TOPOLOGY_CPUS) {
+        conf_cores = CSILK_MAX_TOPOLOGY_CPUS;
+    }
+
+    csilk_cpu_info_t primary[CSILK_MAX_TOPOLOGY_CPUS];
+    csilk_cpu_info_t siblings[CSILK_MAX_TOPOLOGY_CPUS];
+    int              primary_count = 0;
+    int              sibling_count = 0;
+
+    for (int cpu = 0; cpu < (int)conf_cores; cpu++) {
+        char path[128];
+        snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu%d/online", cpu);
+        if (read_sysfs_int(path, 1) == 0) {
+            continue;
+        }
+
+        snprintf(
+            path, sizeof(path), "/sys/devices/system/cpu/cpu%d/topology/physical_package_id", cpu);
+        int pkg = read_sysfs_int(path, 0);
+
+        snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu%d/topology/core_id", cpu);
+        int core = read_sysfs_int(path, cpu);
+
+        snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", cpu);
+        int freq = read_sysfs_int(path, 0);
+
+        csilk_cpu_info_t info = {
+            .cpu_id = cpu,
+            .package_id = pkg,
+            .core_id = core,
+            .max_freq_khz = freq,
+        };
+
+        bool seen_core = false;
+        for (int i = 0; i < primary_count; i++) {
+            if (primary[i].package_id == pkg && primary[i].core_id == core) {
+                seen_core = true;
+                break;
+            }
+        }
+        if (!seen_core) {
+            primary[primary_count++] = info;
+        } else {
+            siblings[sibling_count++] = info;
+        }
+    }
+
+    if (primary_count > 0) {
+        qsort(primary, (size_t)primary_count, sizeof(primary[0]), cmp_cpu_info_desc_freq);
+        qsort(siblings, (size_t)sibling_count, sizeof(siblings[0]), cmp_cpu_info_desc_freq);
+        int out = 0;
+        for (int i = 0; i < primary_count && out < CSILK_MAX_TOPOLOGY_CPUS; i++) {
+            g_cpu_order[out++] = primary[i].cpu_id;
+        }
+        for (int i = 0; i < sibling_count && out < CSILK_MAX_TOPOLOGY_CPUS; i++) {
+            g_cpu_order[out++] = siblings[i].cpu_id;
+        }
+        g_cpu_order_count = out;
+        return;
+    }
+#endif
+
+    int fallback_count =
+        online_cores > CSILK_MAX_TOPOLOGY_CPUS ? CSILK_MAX_TOPOLOGY_CPUS : (int)online_cores;
+    for (int i = 0; i < fallback_count; i++) {
+        g_cpu_order[i] = i;
+    }
+    g_cpu_order_count = fallback_count;
+}
+
+static int
+resolve_worker_cpu(int worker_index)
+{
+    csilk_once(&g_cpu_order_once, init_cpu_order_once);
+    if (g_cpu_order_count <= 0) {
+        return -1;
+    }
+    int idx = worker_index >= 0 ? (worker_index % g_cpu_order_count) : 0;
+    return g_cpu_order[idx];
+}
+#endif
+
+CSILK_INTERNAL int
+_csilk_pin_worker_thread(int worker_index, char* oldmask_out, int oldmask_sz)
 {
 #ifndef _WIN32
-    long num_cores = sysconf(_SC_NPROCESSORS_ONLN);
-    if (num_cores <= 0) {
+    int mask_sz = csilk_thread_cpumask_size();
+    if (mask_sz <= 0) {
+        return -1;
+    }
+    int target_core = resolve_worker_cpu(worker_index);
+    if (target_core < 0 || target_core >= mask_sz) {
+        return -1;
+    }
+    char* cpuset = calloc((size_t)mask_sz, 1);
+    if (!cpuset) {
+        return -1;
+    }
+    cpuset[target_core] = 1;
+    csilk_thread_t tid = csilk_thread_self();
+    char*          old_ptr = (oldmask_out && oldmask_sz >= mask_sz) ? oldmask_out : NULL;
+    int            rc = csilk_thread_setaffinity(&tid, cpuset, old_ptr, mask_sz);
+    free(cpuset);
+    if (rc == 0) {
+        CSILK_LOG_I("Server: Pinned worker thread %d to CPU core %d", worker_index, target_core);
+    }
+    return rc;
+#else
+    (void)worker_index;
+    (void)oldmask_out;
+    (void)oldmask_sz;
+    return 0;
+#endif
+}
+
+CSILK_INTERNAL void
+_csilk_restore_thread_affinity(char* oldmask, int oldmask_sz)
+{
+#ifndef _WIN32
+    if (!oldmask || oldmask_sz <= 0) {
         return;
     }
     int mask_sz = csilk_thread_cpumask_size();
-    if (mask_sz <= 0) {
+    if (mask_sz <= 0 || oldmask_sz < mask_sz) {
         return;
     }
-    int target_core = (int)(core_id % num_cores);
-    if (target_core >= 0 && target_core < mask_sz) {
-        char* cpuset = calloc((size_t)mask_sz, 1);
-        if (!cpuset) {
-            return;
-        }
-        cpuset[target_core] = 1;
-        csilk_thread_t tid = csilk_thread_self();
-        int            rc = csilk_thread_setaffinity(&tid, cpuset, NULL, mask_sz);
-        free(cpuset);
-        if (rc == 0) {
-            CSILK_LOG_I("Server: Pinned worker thread %d to CPU core %d", core_id, target_core);
-        }
-    }
+    csilk_thread_t tid = csilk_thread_self();
+    (void)csilk_thread_setaffinity(&tid, oldmask, NULL, mask_sz);
 #else
-    (void)core_id;
+    (void)oldmask;
+    (void)oldmask_sz;
 #endif
 }
 
@@ -277,16 +430,7 @@ bind_and_listen(csilk_io_loop_t* loop,
         int on = 1;
         setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on));
         setsockopt(fd, SOL_SOCKET, SO_REUSEPORT, &on, sizeof(on));
-
-#if defined(__linux__) && defined(SO_INCOMING_CPU)
-        if (worker_index >= 0) {
-            long num_cores = sysconf(_SC_NPROCESSORS_ONLN);
-            if (num_cores > 0) {
-                int cpu = (int)(worker_index % num_cores);
-                setsockopt(fd, SOL_SOCKET, SO_INCOMING_CPU, &cpu, sizeof(cpu));
-            }
-        }
-#endif
+        (void)worker_index;
         struct sockaddr_in addr;
         csilk_io_ip4_addr("0.0.0.0", port, &addr);
         if (bind(fd, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
@@ -341,7 +485,7 @@ worker_thread(void* arg)
     csilk_barrier_t* barrier = data->barrier;
 
     _csilk_worker_set_current_pool(wp);
-    pin_thread_to_core(wp->worker_index);
+    (void)_csilk_pin_worker_thread(wp->worker_index, NULL, 0);
 
     csilk_io_loop_t* loop_ptr = &wp->loop;
 

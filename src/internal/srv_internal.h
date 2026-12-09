@@ -155,18 +155,29 @@ typedef struct CSILK_CACHE_ALIGNED {
 #define CSILK_RELOAD_MAX_READERS 256
 
 /**
- * @brief Per-reader epoch tracking slot aligned to 64-byte cache line.
+ * @brief Per-reader epoch tracking slot sized to a 64-byte cache line.
+ *
+ * Fields are ordered strictly by descending alignment (8B -> 4B -> 1B) so
+ * there is zero internal padding and no alignas(64) that would raise
+ * alignof(csilk_server_t) above max_align_t for calloc-allocated servers.
  */
+#define CSILK_RCU_SLOT_FIELDS_SIZE                                                                 \
+    (sizeof(_Atomic(uint64_t)) + sizeof(_Atomic(uintptr_t)) +                                      \
+     sizeof(_Atomic(struct csilk_rcu_slot_s*)) + sizeof(struct csilk_reload_mgr_s*) +              \
+     sizeof(_Atomic(uint32_t)) + sizeof(uint32_t) + sizeof(bool))
+
 typedef struct csilk_rcu_slot_s {
     _Atomic(uint64_t)                 active_epoch;  /**< 0 = inactive, >0 = epoch when entered */
     _Atomic(uintptr_t)                owner_tid;     /**< Owner thread ID (0 = unowned/free) */
-    _Atomic(uint32_t)                 nesting_depth; /**< Reentrant depth */
     _Atomic(struct csilk_rcu_slot_s*) next_overflow; /**< Next dynamic overflow slot link */
     struct csilk_reload_mgr_s*        owner_mgr;     /**< Owning reload manager pointer */
+    _Atomic(uint32_t)                 nesting_depth; /**< Reentrant depth */
     uint32_t                          server_gen;    /**< Unique server generation stamp */
     bool                              is_dynamic;    /**< True if allocated on heap for overflow */
-    char                              _pad[23];      /**< Pad to 64-byte cache line */
+    char _pad[64 - CSILK_RCU_SLOT_FIELDS_SIZE];      /**< Pad to 64-byte cache line */
 } csilk_rcu_slot_t;
+
+static_assert(sizeof(csilk_rcu_slot_t) == 64, "csilk_rcu_slot_t must be 64 bytes");
 
 /**
  * @brief Node in the retired router list awaiting grace period completion.
@@ -191,6 +202,7 @@ typedef struct csilk_reload_mgr_s {
     bool server_gen_active; /**< True while server_gen is registered in g_active_server_gens. */
     _Atomic(csilk_rcu_slot_t*)
                      overflow_head; /**< Lock-free linked list of dynamic overflow slots (>256). */
+    char             _pad_rcu_hdr[64]; /**< Isolate epoch/lock metadata from reader_slots[0]. */
     csilk_rcu_slot_t reader_slots[CSILK_RELOAD_MAX_READERS]; /**< Epoch slots. */
 } csilk_reload_mgr_t;
 
@@ -296,10 +308,12 @@ struct csilk_server_s {
     csilk_handler_t        middlewares[32];     /**< Global middlewares. */
     int                    middleware_count;    /**< Number of global middlewares. */
     atomic_int             max_connections;     /**< Max concurrent connections (0=unlimited). */
-    atomic_int             active_connections;  /**< Current connection count (atomic). */
-    csilk_thread_t*        worker_tids;         /**< Worker thread IDs (NULL if single-thread). */
-    int                    worker_count;        /**< Number of worker threads created. */
-    csilk_barrier_t*       worker_barrier;      /**< Barrier for worker thread startup sync. */
+    char             _pad_active_conn_pre[64];  /**< Isolate hot atomic from read-mostly fields. */
+    atomic_int       active_connections;        /**< Current connection count (atomic). */
+    char             _pad_active_conn_post[64]; /**< Isolate hot atomic from worker_tids. */
+    csilk_thread_t*  worker_tids;               /**< Worker thread IDs (NULL if single-thread). */
+    int              worker_count;              /**< Number of worker threads created. */
+    csilk_barrier_t* worker_barrier;            /**< Barrier for worker thread startup sync. */
     worker_pool_t*
         worker_pools;      /**< Per-worker pools (size = worker_threads, index 0 = main loop). */
     int worker_pool_count; /**< Number of worker pools (= worker_threads). */
@@ -353,6 +367,8 @@ typedef struct csilk_h2_stream_map_s {
 
 /** Max concurrent in-flight write lengths tracked per client (drain accounting). */
 #define CSILK_WQ_LEN_RING 32
+/** Inline fast-path outbound write buffer size (covers typical HTTP/1.1 & small TLS responses). */
+enum { CSILK_PRIMARY_WRITE_BUF_SIZE = 2048 };
 
 /** @brief Client connection structure — represents a single TCP connection.
  *
@@ -389,7 +405,8 @@ struct csilk_client_s {
     unsigned         close_after_write : 1;       /**< Defer close until pending writes complete */
     int              pending_writes;              /**< Active async write requests in flight */
     csilk_io_write_t primary_write_req;           /**< Pre-allocated inline primary write handle */
-    void*            read_buf;                    /**< Pre-allocated read buffer for io_uring */
+    char     primary_write_buf[CSILK_PRIMARY_WRITE_BUF_SIZE]; /**< Inline primary write buffer */
+    void*    read_buf;            /**< Pre-allocated read buffer for io_uring */
     size_t   pending_write_bytes; /**< In-flight outbound write bytes (both I/O backends; used by
                                     * backpressure/drain and the public write-queue-size API). */
     size_t   wq_lens[CSILK_WQ_LEN_RING]; /**< FIFO of in-flight write lengths, backend-neutral */
@@ -400,6 +417,8 @@ struct csilk_client_s {
     unsigned in_read_execute : 1;   /**< Inside llhttp_execute; defer read-buffer release. */
     unsigned msg_active : 1;        /**< HTTP/1 message active (on_message_begin .. ctx cleanup). */
     unsigned pipeline_draining : 1; /**< Re-entrancy guard for the pipeline drain loop. */
+    unsigned h2_in_recv : 1;        /**< Inside nghttp2_session_mem_recv; defer session_send. */
+    unsigned tls_defer_flush : 1;   /**< Batch write BIO flushes across nghttp2 frames. */
 
     csilk_protocol_t protocol;      /**< Protocol negotiated for this connection. */
 

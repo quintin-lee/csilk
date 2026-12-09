@@ -225,6 +225,11 @@ _csilk_trigger_hooks(csilk_server_t* s, csilk_ctx_t* c, csilk_hook_type_t type)
         return;
     }
 
+    /* Fast path: avoid RCU read-side fence/store overhead when no hook is registered. */
+    if (__builtin_expect(atomic_load_explicit(&s->hooks[type], memory_order_relaxed) == NULL, 1)) {
+        return;
+    }
+
     csilk_rcu_token_t rcu_tok;
     (void)csilk_server_router_acquire(s, &rcu_tok);
 
