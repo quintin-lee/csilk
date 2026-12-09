@@ -28,6 +28,47 @@ on_begin_headers_callback(nghttp2_session* session, const nghttp2_frame* frame, 
     return 0;
 }
 
+static inline char*
+h2_static_method(const uint8_t* val, size_t len)
+{
+    switch (len) {
+    case 3:
+        if (memcmp(val, "GET", 3) == 0) {
+            return "GET";
+        }
+        if (memcmp(val, "PUT", 3) == 0) {
+            return "PUT";
+        }
+        break;
+    case 4:
+        if (memcmp(val, "POST", 4) == 0) {
+            return "POST";
+        }
+        if (memcmp(val, "HEAD", 4) == 0) {
+            return "HEAD";
+        }
+        break;
+    case 5:
+        if (memcmp(val, "PATCH", 5) == 0) {
+            return "PATCH";
+        }
+        break;
+    case 6:
+        if (memcmp(val, "DELETE", 6) == 0) {
+            return "DELETE";
+        }
+        break;
+    case 7:
+        if (memcmp(val, "OPTIONS", 7) == 0) {
+            return "OPTIONS";
+        }
+        break;
+    default:
+        break;
+    }
+    return NULL;
+}
+
 /** @brief Called by nghttp2 for each header name/value pair in a HEADERS frame. */
 int
 on_header_callback(nghttp2_session*     session,
@@ -77,21 +118,48 @@ on_header_callback(nghttp2_session*     session,
         c->headers_received = 1;
         if (namelen > 0 && name[0] == ':') {
             if (namelen == 7 && memcmp(name, ":method", 7) == 0) {
-                c->request.method = csilk_arena_strndup(c->arena, (const char*)value, valuelen);
+                char* static_m = h2_static_method(value, valuelen);
+                c->request.method =
+                    static_m ? static_m
+                             : csilk_arena_strndup(c->arena, (const char*)value, valuelen);
             } else if (namelen == 5 && memcmp(name, ":path", 5) == 0) {
                 if (c->request.path &&
                     (!c->arena || !csilk_arena_contains(c->arena, c->request.path))) {
                     free(c->request.path);
                     c->request.path = NULL;
                 }
-                char* full_path = csilk_arena_strndup(c->arena, (const char*)value, valuelen);
-                char* path = NULL;
-                char* query = NULL;
-                csilk_split_url(full_path, &path, &query);
-                c->request.path = path;
-                if (query) {
-                    csilk_parse_query(c, query);
-                    free(query);
+                const char* raw_path = (const char*)value;
+                const char* qmark = valuelen > 0 ? memchr(raw_path, '?', valuelen) : NULL;
+                if (__builtin_expect(!qmark, 1)) {
+                    char* path = csilk_arena_alloc(c->arena, valuelen * 3 + 1);
+                    if (path) {
+                        if (valuelen > 0) {
+                            memcpy(path, raw_path, valuelen);
+                        }
+                        path[valuelen] = '\0';
+                        csilk_url_decode(path, valuelen * 3 + 1);
+                        c->request.path = path;
+                    }
+                } else {
+                    size_t path_len = (size_t)(qmark - raw_path);
+                    char*  path = csilk_arena_alloc(c->arena, path_len * 3 + 1);
+                    if (path) {
+                        if (path_len > 0) {
+                            memcpy(path, raw_path, path_len);
+                        }
+                        path[path_len] = '\0';
+                        csilk_url_decode(path, path_len * 3 + 1);
+                        c->request.path = path;
+                    }
+                    size_t query_len = valuelen - path_len - 1;
+                    char*  query = csilk_arena_alloc(c->arena, query_len * 3 + 1);
+                    if (query) {
+                        if (query_len > 0) {
+                            memcpy(query, qmark + 1, query_len);
+                        }
+                        query[query_len] = '\0';
+                        csilk_parse_query(c, query);
+                    }
                 }
             } else if (namelen == 10 && memcmp(name, ":authority", 10) == 0) {
                 csilk_str_view_t host_k = {.data = "Host", .len = 4};
@@ -246,19 +314,13 @@ body_read_callback(nghttp2_session*     session,
         return 0;
     }
 
-    size_t offset = 0;
-    void*  offset_ptr = csilk_get(c, "_h2_body_offset");
-    if (offset_ptr) {
-        offset = (size_t)(uintptr_t)offset_ptr;
-    }
-
+    size_t offset = c->h2_body_offset;
     size_t remaining = body_len - offset;
     size_t to_copy = remaining < length ? remaining : length;
 
     memcpy(buf, body + offset, to_copy);
     offset += to_copy;
-
-    csilk_set(c, "_h2_body_offset", (void*)(uintptr_t)offset);
+    c->h2_body_offset = offset;
 
     if (offset >= body_len) {
         *data_flags |= NGHTTP2_DATA_FLAG_EOF;

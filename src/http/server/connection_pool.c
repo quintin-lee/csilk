@@ -171,6 +171,8 @@ reset_hot_state(csilk_client_t* client)
     client->in_read_execute = 0;
     client->msg_active = 0;
     client->pipeline_draining = 0;
+    client->h2_in_recv = 0;
+    client->tls_defer_flush = 0;
     client->protocol = CSILK_PROTO_HTTP1;
     client->total_header_size = 0;
     client->header_count = 0;

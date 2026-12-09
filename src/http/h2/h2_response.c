@@ -78,7 +78,14 @@ csilk_h2_send_response(csilk_ctx_t* c)
         free(nva);
     }
 
-    nghttp2_session_send(client->h2_session);
+    if (!client->h2_in_recv) {
+        client->tls_defer_flush = 1;
+        nghttp2_session_send(client->h2_session);
+        client->tls_defer_flush = 0;
+        if (client->ssl) {
+            flush_tls_write(client);
+        }
+    }
 
     _csilk_trigger_hooks(client->server, c, CSILK_HOOK_REQUEST_END);
     _csilk_stream_unref(c);

@@ -328,6 +328,7 @@ typedef struct csilk_stream_scope_s {
     uint8_t              request_cancelled;
     uint32_t             h2_header_count;
     size_t               h2_header_bytes;
+    size_t               h2_body_offset;
 } csilk_stream_scope_t;
 
 struct csilk_ctx_s {
@@ -423,6 +424,7 @@ struct csilk_ctx_s {
             uint8_t              request_cancelled;
             uint32_t             h2_header_count;
             size_t               h2_header_bytes;
+            size_t               h2_body_offset;
         };
     };
 };

@@ -410,12 +410,20 @@ csilk_h2_init_session(csilk_client_t* client)
 int
 csilk_h2_process_data(csilk_client_t* client, const uint8_t* data, size_t len)
 {
+    client->h2_in_recv = 1;
     ssize_t rv = nghttp2_session_mem_recv(client->h2_session, data, len);
+    client->h2_in_recv = 0;
     if (rv < 0) {
         return -1;
     }
 
-    if (nghttp2_session_send(client->h2_session) != 0) {
+    client->tls_defer_flush = 1;
+    int send_rv = nghttp2_session_send(client->h2_session);
+    client->tls_defer_flush = 0;
+    if (client->ssl) {
+        flush_tls_write(client);
+    }
+    if (send_rv != 0) {
         return -1;
     }
 

@@ -249,7 +249,35 @@ process_tls_read(csilk_client_t* client)
 void
 flush_tls_write(csilk_client_t* client)
 {
-    char buf[4096];
+    if (!client->primary_write_in_flight) {
+        size_t pending = BIO_ctrl_pending(client->write_bio);
+        if (pending > 0 && pending <= CSILK_PRIMARY_WRITE_BUF_SIZE) {
+            int n = BIO_read(client->write_bio, client->primary_write_buf, (int)pending);
+            if (n > 0) {
+                csilk_io_write_t* req = &client->primary_write_req;
+                req->data = NULL;
+                client->primary_write_in_flight = 1;
+                csilk_io_buf_t uv_buf =
+                    csilk_io_buf_init(client->primary_write_buf, (unsigned int)n);
+                _csilk_client_ref(client);
+                _csilk_client_pending_io_inc(client);
+                client->pending_writes++;
+                int r =
+                    csilk_io_write(req, (csilk_io_stream_t*)&client->handle, &uv_buf, 1, on_write);
+                if (r < 0) {
+                    if (client->pending_writes > 0) {
+                        client->pending_writes--;
+                    }
+                    _csilk_client_pending_io_dec(client);
+                    _csilk_client_unref(client);
+                    client->primary_write_in_flight = 0;
+                    return;
+                }
+            }
+        }
+    }
+
+    char buf[16384];
     int  n;
 
     while ((n = BIO_read(client->write_bio, buf, sizeof(buf))) > 0) {
