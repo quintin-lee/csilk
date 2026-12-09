@@ -3,7 +3,7 @@
 Standalone Web & Protocol extension packages extracted from the `csilk` core repository ahead of SOVERSION 4 (`v2.0`). Each subdirectory is a self-contained CMake project that consumes an installed `csilk` prefix (`find_package(csilk)`).
 
 > [!NOTE]
-> The AI, Vector, Raft, Workflow, and MCP ecosystem packages (`ai`, `vector`, `raft`, `workflow`, `mcp`) have been extracted into the standalone companion repository [**csilk-dev/csilk-ai**](https://github.com/csilk-dev/csilk-ai).
+> The AI, Vector, Raft, Workflow, and MCP ecosystem packages (`ai`, `vector`, `raft`, `workflow`, `mcp`) have been extracted into the standalone companion repository [**csilk-dev/csilk-ai**](https://github.com/csilk-dev/csilk-ai) (`v2.1.0+`, compatible with `csilk >= 2.0.0` / SOVERSION 5).
 
 ## Dependency Graph
 
@@ -31,7 +31,7 @@ In-repo packages under `contrib/` are governed by these maintenance tiers:
 |---|---|---|
 | **Web & Protocol Extensions (Active)** | `http3`, `grpc`, `permission`, `db-drivers` | Core-adjacent HTTP/gateway/DB extensions; actively evolved alongside Web Core & `csilk_db` SPIs. |
 | **Experimental** | `wasm` | Requires WAMR (`WAMR-2.4.4`); opt-in build (`--with-wasm`). |
-| **Extracted (`csilk-dev/csilk-ai`)** | `ai`, `workflow`, `mcp`, `vector`, `raft` | Moved to [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) after v2.0.1 with full git history. |
+| **Extracted (`csilk-dev/csilk-ai`)** | `ai`, `workflow`, `mcp`, `vector`, `raft` | Moved to [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) (`v2.1.0+`: Linux/macOS/Windows support, modular `csilk_workflow::{core,agent,grid}` sub-targets, HNSW tuning) with full git history. |
 | **Removed** | — | `python` (legacy ctypes wrappers for the AI/agent packages) and `csv` have both been removed from the repository; use the top-level [`python/`](../python/) bindings instead. |
 
 ## Package Metadata (enforced)
@@ -58,7 +58,7 @@ The gate fails when the block is missing, the tier is unknown, or `Review-By` is
 | [`db-drivers/`](db-drivers/README.md) | `csilk_db_drivers::db_drivers` | `csilk::db` | Optional `libmysqlclient`, `hiredis`, `libmongoc-1.0` | Active |
 | [`wasm/`](wasm/README.md) | `csilk_wasm::wasm` | `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base` | WAMR (`WAMR-2.4.4`), `Threads` | Experimental |
 
-Extracted packages (now in [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)): `ai`, `vector`, `raft`, `workflow`, `mcp`.
+Extracted packages (now in [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai), `v2.1.0+`): `ai`, `vector`, `raft`, `workflow`, `mcp`.
 
 Removed packages (no longer present in this repository): `python` (use the top-level [`python/`](../python/) bindings instead) and `csv`.
 

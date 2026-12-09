@@ -30,7 +30,7 @@
 - 🔐 **可插拔密码驱动** — 支持 AES-256-GCM、RSA-OAEP 和 RSA-PSS
 - 🗄️ **可插拔数据库驱动** — SQLite、MySQL、PostgreSQL、MongoDB、Redis，配备**原生预编译语句**（`csilk_stmt_prepare`、`csilk_stmt_bind_*`）与**保存点嵌套事务守卫**（`csilk_tx_scope_*`）
 - 🔄 **Flyway 风格数据库版本迁移引擎** (`csilk/drivers/db/migration.h`) — 自动化 `V<num>__<name>.sql` 发现、分布式并发租约锁（`schema_migration_lock`）、CRLF 归一化 SHA-256 防篡改校验、事务级执行与存量数据库自动基准化（全面支持 SQLite 与 PostgreSQL）
-- 🤖 **AI、智能体、向量检索、Raft 与 MCP 独立扩展生态** ([`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)) — 自主 ReAct Agent 循环（`csilk_ai_react_loop_*`）、全链路 AI 追踪、Model Context Protocol (`csilk_mcp_*`) 客户端池、Raft 共识引擎与内嵌 SIMD HNSW 向量索引（`csilk_vector_db_*`）托管于基于 `csilk` SPI 构建的独立伴生仓库 `csilk-ai`。
+- 🤖 **AI、智能体、向量检索、Raft 与 MCP 独立扩展生态** ([`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)，`v2.1.0+`) — 自主 ReAct Agent 循环（`csilk_ai_react_loop_*`，模块化 `csilk_workflow::{core,agent,grid}` 子目标）、全链路 AI 追踪、Model Context Protocol (`csilk_mcp_*`) 客户端池、Raft 共识引擎与可调参数 SIMD HNSW 向量索引（`csilk_vector_db_*`）托管于基于 `csilk` SPI 构建的独立伴生仓库 `csilk-ai`。
 - 🔧 中间件支持（logger、recovery、auth、CORS、CSRF、限流、静态文件）
 
 - 🌐 RESTful API 路由，支持参数处理和路由组
@@ -283,7 +283,7 @@ csilk 由 4 个始终构建的分层 Web Core 库、5 个主仓可选领域模�
 | `csilk::openapi` | `csilk::openapi_shared` | `libcsilk-openapi.a` | `libcsilk-openapi.so` | *（可选 `-DCSILK_ENABLE_OPENAPI`）* 反射引擎、OpenAPI 3.0 文档生成与 Swagger UI（`csilk/openapi/openapi.h`） |
 | `csilk::csilk` | `csilk::shared` | `libcsilk.a` | `libcsilk.so` | 聚合 Web Core 与全部已启用可选模块的伞库目标 |
 
-关于 `grpc`、`permission`、`http3`、`db-drivers` 与 `wasm` 独立子项目，请先安装 `csilk`，再参考 [`contrib/README.md`](contrib/README.md) 中的依赖关系图与构建顺序（`./contrib/build_all.sh <prefix>`）；关于 `ai`、`vector`、`raft`、`workflow` 与 `mcp`，请参阅 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)。
+关于 `grpc`、`permission`、`http3`、`db-drivers` 与 `wasm` 独立子项目，请先安装 `csilk`，再参考 [`contrib/README.md`](contrib/README.md) 中的依赖关系图与构建顺序（`./contrib/build_all.sh <prefix>`）；关于 `ai`、`vector`、`raft`、`workflow` 与 `mcp`，请参阅 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)（`v2.1.0+`，要求 `csilk >= 2.0.0`）。
 
 ### CMake 业务应用链接
 

@@ -11,7 +11,7 @@ option(CSILK_BUILD_FUZZERS "Build csilk_wasm libFuzzer targets (Clang)" OFF)
 
 find_package(csilk 2.0.0 REQUIRED)
 find_package(Threads REQUIRED)
-find_package(csilk_workflow 2.0.0 QUIET)
+find_package(csilk_workflow 2.1.0 QUIET)
 
 # ── WAMR (WebAssembly Micro Runtime) ─────────────────────────────────────
 set(WAMR_BUILD_INTERP 1 CACHE STRING "" FORCE)

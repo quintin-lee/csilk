@@ -30,7 +30,7 @@ A lightweight (~150KB static binary, < 2 MB RSS per 10K keep-alive connections) 
 - 🔐 **Pluggable Cipher Driver** for AES-256-GCM, RSA-OAEP, and RSA-PSS
 - 🗄️ **Pluggable Database Drivers** - SQLite, MySQL, PostgreSQL, MongoDB, Redis with **Native Prepared Statements** (`csilk_stmt_prepare`, `csilk_stmt_bind_*`) and **Nested Transaction Savepoint Guards** (`csilk_tx_scope_*`)
 - 🔄 **Flyway-Style Database Migration Engine** (`csilk/drivers/db/migration.h`) — Automatic `V<num>__<name>.sql` script discovery, distributed lease-lock mutex (`schema_migration_lock`), CRLF-normalized SHA-256 tamper checks, transactional execution, and legacy auto-baseline for SQLite & PostgreSQL
-- 🤖 **AI, Agent, Vector, Raft & MCP Companion Ecosystem** ([`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)) — Autonomous ReAct Agent loop (`csilk_ai_react_loop_*`), end-to-end AI tracing, Model Context Protocol (`csilk_mcp_*`) stdio pool, Raft consensus, and SIMD HNSW vector DB (`csilk_vector_db_*`) live in the standalone `csilk-ai` companion repository built atop `csilk` SPIs.
+- 🤖 **AI, Agent, Vector, Raft & MCP Companion Ecosystem** ([`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai), `v2.1.0+`) — Autonomous ReAct Agent loop (`csilk_ai_react_loop_*`, modular `csilk_workflow::{core,agent,grid}` targets), end-to-end AI tracing, Model Context Protocol (`csilk_mcp_*`) stdio pool, Raft consensus, and tunable SIMD HNSW vector DB (`csilk_vector_db_*`) live in the standalone `csilk-ai` companion repository built atop `csilk` SPIs.
 - 🔧 Middleware support (logger, recovery, auth, CORS, CSRF, rate limiting, static files)
 
 - 🌐 RESTful API routing with parameter handling and route groups
@@ -289,7 +289,7 @@ csilk is decomposed into 4 layered Web Core libraries plus 5 optional domain mod
 | `csilk::openapi` | `csilk::openapi_shared` | `libcsilk-openapi.a` | `libcsilk-openapi.so` | *(Optional `-DCSILK_ENABLE_OPENAPI`)* Reflection engine, OpenAPI 3.0 JSON generator & Swagger UI (`csilk/openapi/openapi.h`) |
 | `csilk::csilk` | `csilk::shared` | `libcsilk.a` | `libcsilk.so` | Umbrella target aggregating Web Core plus all currently enabled optional modules |
 
-For `grpc`, `permission`, `http3`, `db-drivers`, and `wasm` standalone builds (`contrib/`), install `csilk` first and see [`contrib/README.md`](contrib/README.md) for the dependency DAG and build order (`./contrib/build_all.sh <prefix>`). For `ai`, `vector`, `raft`, `workflow`, and `mcp`, see [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai).
+For `grpc`, `permission`, `http3`, `db-drivers`, and `wasm` standalone builds (`contrib/`), install `csilk` first and see [`contrib/README.md`](contrib/README.md) for the dependency DAG and build order (`./contrib/build_all.sh <prefix>`). For `ai`, `vector`, `raft`, `workflow`, and `mcp`, see [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) (`v2.1.0+`, requires `csilk >= 2.0.0`).
 
 ### CMake Integration
 

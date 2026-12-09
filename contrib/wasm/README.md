@@ -13,7 +13,7 @@ Standalone WebAssembly plugin & WASI sandbox runtime backed by Bytecode Alliance
 - **csilk**: `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base` (`>= 2.0.0`)
 - **Runtime**: `wasm-micro-runtime` (`WAMR-2.4.4`, fetched via `FetchContent` or supplied via `-DFETCHCONTENT_SOURCE_DIR_WAMR=...`)
 - **System**: `Threads::Threads`
-- **Optional (test-only)**: `csilk_workflow` from [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) (enables workflow node integration in `test_app_wasm`)
+- **Optional (test-only)**: `csilk_workflow` (`>= 2.1.0`) from [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) (enables workflow node integration in `test_app_wasm`)
 
 ## Build & Test
 
