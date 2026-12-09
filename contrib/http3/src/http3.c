@@ -484,29 +484,25 @@ _h3_del_conn(csilk_h3_transport_t* t, struct csilk_h3_conn_s* c)
 /**
  * @brief Build an ngtcp2_path from a sockaddr_storage.
  */
-static ngtcp2_path_storage
-_h3_make_path(const struct sockaddr_storage* remote,
+static void
+_h3_make_path(ngtcp2_path_storage*           ps,
+              const struct sockaddr_storage* remote,
               socklen_t                      remote_len,
               const struct sockaddr*         local,
               socklen_t                      local_len)
 {
-    ngtcp2_path_storage ps;
-    memset(&ps, 0, sizeof(ps));
+    memset(ps, 0, sizeof(*ps));
 
     if (remote && remote_len > 0) {
-        memcpy(&ps.remote_addrbuf, remote, remote_len);
-        ps.path.remote.addr = (ngtcp2_sockaddr*)&ps.remote_addrbuf;
-        ps.path.remote.addrlen = remote_len;
+        memcpy(&ps->remote_addrbuf, remote, remote_len);
+        ps->path.remote.addr = (ngtcp2_sockaddr*)&ps->remote_addrbuf;
+        ps->path.remote.addrlen = remote_len;
     }
     if (local && local_len > 0) {
-        memcpy(&ps.local_addrbuf, local, local_len);
-        ps.path.local.addr = (ngtcp2_sockaddr*)&ps.local_addrbuf;
-        ps.path.local.addrlen = local_len;
+        memcpy(&ps->local_addrbuf, local, local_len);
+        ps->path.local.addr = (ngtcp2_sockaddr*)&ps->local_addrbuf;
+        ps->path.local.addrlen = local_len;
     }
-    /* The returned storage's addr pointers target its own stack buffers and
-     * are only consumed by ngtcp2 within the caller's frame (never stored). */
-    // NOLINTNEXTLINE(clang-analyzer-core.StackAddressEscape)
-    return ps;
 }
 
 /**
@@ -526,10 +522,12 @@ _h3_send_quic_packets(csilk_h3_transport_t* t, struct csilk_h3_conn_s* conn)
     socklen_t local_len = sizeof(local_addr);
     getsockname(t->udp_fd, (struct sockaddr*)&local_addr, &local_len);
 
-    ngtcp2_path_storage ps = _h3_make_path((const struct sockaddr_storage*)&conn->remote,
-                                           conn->remote_len,
-                                           (const struct sockaddr*)&local_addr,
-                                           local_len);
+    ngtcp2_path_storage ps;
+    _h3_make_path(&ps,
+                  (const struct sockaddr_storage*)&conn->remote,
+                  conn->remote_len,
+                  (const struct sockaddr*)&local_addr,
+                  local_len);
 
     ngtcp2_tstamp ts = csilk_io_hrtime();
 
@@ -727,10 +725,12 @@ _h3_process_datagram(csilk_h3_transport_t*  t,
         socklen_t local_len = sizeof(local_addr);
         getsockname(t->udp_fd, (struct sockaddr*)&local_addr, &local_len);
 
-        ngtcp2_path_storage ps = _h3_make_path((const struct sockaddr_storage*)from,
-                                               fromlen,
-                                               (const struct sockaddr*)&local_addr,
-                                               local_len);
+        ngtcp2_path_storage ps;
+        _h3_make_path(&ps,
+                      (const struct sockaddr_storage*)from,
+                      fromlen,
+                      (const struct sockaddr*)&local_addr,
+                      local_len);
 
         /* Generate a server connection ID. */
         ngtcp2_cid scid;
@@ -818,10 +818,12 @@ _h3_process_datagram(csilk_h3_transport_t*  t,
     socklen_t local_len = sizeof(local_addr);
     getsockname(t->udp_fd, (struct sockaddr*)&local_addr, &local_len);
 
-    ngtcp2_path_storage ps = _h3_make_path((const struct sockaddr_storage*)from,
-                                           fromlen,
-                                           (const struct sockaddr*)&local_addr,
-                                           local_len);
+    ngtcp2_path_storage ps;
+    _h3_make_path(&ps,
+                  (const struct sockaddr_storage*)from,
+                  fromlen,
+                  (const struct sockaddr*)&local_addr,
+                  local_len);
 
     ngtcp2_pkt_info pi;
     memset(&pi, 0, sizeof(pi));

@@ -18,6 +18,7 @@
 - **中间件与加密加固**：为 `csilk_session_free()` 增加幂等恢复与 double-free 保护，修复 session 引用计数与释放后日志 UAF；使用 `OPENSSL_cleanse()` 清零 JWT 签名并移除 `internal.h` 兼容包含。
 - **`io_uring` 生命周期与 MQ 排空**：恢复 `CSILK_USE_URING=ON` 下 per-server `io_uring` 事件循环分配与 MQ 发布同步队列排空逻辑。
 - **Fuzzer、Windows 与 CI 修复**：将 fuzz 目标适配至重命名后的 `csilk_ctx_*` API 与 Windows 内存清零路径；在 benchmark CI 配置中启用 `CSILK_ENABLE_OPENAPI=ON` 以保障示例目标正常构建。
+- **`contrib/http3` 路径存储修复**：修复 `_h3_make_path()` 返回值拷贝导致的栈悬垂指针（stack-use-after-return），改为由调用方传入 `ngtcp2_path_storage*` 输出指针初始化，确保 `ngtcp2_path.local/remote.addr` 在 `ngtcp2_conn_*` 调用期间有效。
 
 ## [2.0.0] - 2026-12-08
 

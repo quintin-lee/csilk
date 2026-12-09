@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Middleware & crypto hardening**: made `csilk_session_free()` idempotent with a double-free guard and repaired the session refcount / post-free log use-after-free; zeroized JWT signatures via `OPENSSL_cleanse()` and dropped the `internal.h` shim include.
 - **`io_uring` lifecycle & MQ drain**: restored per-server `io_uring` loop allocation and synchronous queue drain on MQ publish under `CSILK_USE_URING=ON`.
 - **Fuzzers, Windows & CI**: updated fuzz targets to match the renamed `csilk_ctx_*` API and Windows zeroize helpers; enabled `CSILK_ENABLE_OPENAPI=ON` in benchmark CI configure so example targets build cleanly.
+- **`contrib/http3` path storage**: fixed stack-use-after-return in `_h3_make_path()` by initializing `ngtcp2_path_storage` via caller-supplied out-pointer so `ngtcp2_path.local/remote.addr` remain valid across `ngtcp2_conn_*` calls.
 
 ## [2.0.0] - 2026-12-08
 
