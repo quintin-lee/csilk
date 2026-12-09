@@ -21,12 +21,13 @@
  * @copyright MIT License
  */
 
+#include <stdint.h>
 #include <stdio.h>
-#include <time.h>
 
 #include "csilk/csilk.h"
 #include "csilk/app/app.h"
 #include "csilk/core/middleware.h"
+#include "csilk/core/platform.h"
 
 /**
  * @brief Timing middleware — logs request duration after the handler runs.
@@ -42,8 +43,7 @@ timing_middleware(csilk_ctx_t* c, void* user_data)
 {
     (void)user_data;
 
-    struct timespec t0, t1;
-    clock_gettime(CLOCK_MONOTONIC, &t0);
+    uint64_t t0 = csilk_monotonic_ns();
 
     /* Pass control to the next handler in the chain. */
     csilk_next(c);
@@ -55,8 +55,8 @@ timing_middleware(csilk_ctx_t* c, void* user_data)
         return;
     }
 
-    clock_gettime(CLOCK_MONOTONIC, &t1);
-    double ms = (t1.tv_sec - t0.tv_sec) * 1000.0 + (double)(t1.tv_nsec - t0.tv_nsec) / 1e6;
+    uint64_t t1 = csilk_monotonic_ns();
+    double   ms = (double)(t1 - t0) / 1e6;
 
     CSILK_LOG_I("[timing] %s %s -> %.2f ms", csilk_ctx_get_method(c), csilk_ctx_get_path(c), ms);
 }
