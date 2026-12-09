@@ -212,7 +212,7 @@ endif()
 
 set(_verify_contrib OFF)
 if(DEFINED CSILK_SOURCE_DIR
-   AND EXISTS "${CSILK_SOURCE_DIR}/contrib/raft/CMakeLists.txt")
+   AND EXISTS "${CSILK_SOURCE_DIR}/contrib/permission/CMakeLists.txt")
   set(_verify_contrib ON)
   set(_contrib_cmake_args
       "-DCSILK_BUILD_TESTS=OFF"
@@ -233,7 +233,7 @@ if(DEFINED CSILK_SOURCE_DIR
     list(APPEND _contrib_cmake_args "-DCMAKE_C_FLAGS=-fsanitize=address")
   endif()
 
-  foreach(_contrib_pkg IN ITEMS raft)
+  foreach(_contrib_pkg IN ITEMS permission)
     set(_contrib_bld "${CSILK_TEST_BINARY_DIR}/contrib_${_contrib_pkg}_build")
     execute_process(
         COMMAND "${CMAKE_COMMAND}" -S "${CSILK_SOURCE_DIR}/contrib/${_contrib_pkg}" -B "${_contrib_bld}" ${_contrib_cmake_args}
@@ -442,29 +442,30 @@ if(USE_ASAN)
 endif()
 
 if(CSILK_VERIFY_CONTRIB)
-  find_package(csilk_raft CONFIG REQUIRED)
+  find_package(csilk_permission CONFIG REQUIRED)
 
-  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/ext_raft_smoke.c" [==[
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/ext_permission_smoke.c" [==[
 #include <assert.h>
 #include <stddef.h>
-#include "csilk/messaging/raft.h"
+#include "csilk/permission/perm.h"
 
 int main(void) {
-    csilk_raft_config_t cfg = {
-        .node_id = 1,
-        .cluster_size = 1,
-        .wal_dir = NULL,
-    };
-    csilk_raft_node_t* node = csilk_raft_node_new(&cfg);
-    assert(node != NULL);
-    csilk_raft_node_free(node);
+    csilk_perm_init();
+    csilk_perm_simple_init();
+    if (csilk_perm_get_driver("simple") == NULL) {
+        return 1;
+    }
+    if (csilk_perm_simple_allow("admin", "read", "docs:*") != 0) {
+        return 1;
+    }
+    csilk_perm_simple_clear();
     return 0;
 }
 ]==])
-  add_executable(csilk_ext_raft_smoke "${CMAKE_CURRENT_BINARY_DIR}/ext_raft_smoke.c")
-  target_link_libraries(csilk_ext_raft_smoke PRIVATE csilk_raft::raft)
+  add_executable(csilk_ext_permission_smoke "${CMAKE_CURRENT_BINARY_DIR}/ext_permission_smoke.c")
+  target_link_libraries(csilk_ext_permission_smoke PRIVATE csilk_permission::permission)
   if(USE_ASAN)
-    target_compile_options(csilk_ext_raft_smoke PRIVATE -fsanitize=address)
+    target_compile_options(csilk_ext_permission_smoke PRIVATE -fsanitize=address)
   endif()
 endif()
 ]=])
@@ -532,7 +533,7 @@ if(NOT _spi_consumer_rc EQUAL 0)
 endif()
 
 if(_verify_contrib)
-  foreach(_contrib_smoke IN ITEMS csilk_ext_raft_smoke)
+  foreach(_contrib_smoke IN ITEMS csilk_ext_permission_smoke)
     execute_process(
         COMMAND "${_consumer}/build/${_contrib_smoke}"
         RESULT_VARIABLE _smoke_rc
@@ -543,7 +544,7 @@ if(_verify_contrib)
       message(FATAL_ERROR "out-of-tree ${_contrib_smoke} failed (rc=${_smoke_rc}):\n${_smoke_out}\n${_smoke_err}")
     endif()
   endforeach()
-  message(STATUS "contrib/raft find_package + smoke run passed")
+  message(STATUS "contrib/permission find_package + smoke run passed")
 endif()
 
 message(STATUS "installed csilk package target contract passed")

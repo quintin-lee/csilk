@@ -17,9 +17,6 @@
 #ifdef CSILK_HAS_DB
 #include "csilk/drivers/db.h"
 #endif
-#ifdef CSILK_HAS_AI
-#include "csilk/drivers/ai.h"
-#endif
 
 static int g_custom_collector_calls = 0;
 
@@ -27,6 +24,12 @@ static void
 dummy_handler(csilk_ctx_t* c)
 {
     (void)c;
+}
+
+static void
+status_created_handler(csilk_ctx_t* c)
+{
+    csilk_string(c, 201, "created");
 }
 
 static void
@@ -44,34 +47,6 @@ noop_test_collector(csilk_ctx_t* c, csilk_metrics_emit_fn emit, void* writer)
     (void)emit;
     (void)writer;
 }
-
-#ifdef CSILK_HAS_AI
-static void*
-metrics_mock_ai_init(const char* api_key, const char* base_url)
-{
-    (void)api_key;
-    (void)base_url;
-    return (void*)0x1;
-}
-
-static int
-metrics_mock_ai_chat(void* state, const csilk_ai_chat_request_t* req, csilk_ai_chat_response_t* res)
-{
-    (void)state;
-    (void)req;
-    res->content = strdup("ok");
-    res->prompt_tokens = 3;
-    res->completion_tokens = 4;
-    res->total_tokens = 7;
-    return 0;
-}
-
-static void
-metrics_mock_ai_free(void* state)
-{
-    (void)state;
-}
-#endif
 
 void
 test_metrics()
@@ -98,7 +73,6 @@ test_metrics()
     assert(strstr(body, "csilk_server_active_connections") != nullptr);
     assert(strstr(body, "csilk_security_rate_limit_blocks_total") != nullptr);
     assert(strstr(body, "csilk_db_operations_total") == nullptr);
-    assert(strstr(body, "csilk_ai_requests_total") == nullptr);
     assert(strstr(body, "csilk_mq_messages_total") == nullptr);
 
     csilk_test_ctx_free(c);
@@ -200,24 +174,6 @@ test_metrics_optional_collectors(void)
     csilk_db_pool_free(pool);
 #endif
 
-#ifdef CSILK_HAS_AI
-    static const csilk_ai_driver_t mock_driver = {
-        .name = "metrics_mock",
-        .init = metrics_mock_ai_init,
-        .chat = metrics_mock_ai_chat,
-        .embeddings = nullptr,
-        .free = metrics_mock_ai_free,
-    };
-    csilk_ai_register_driver(&mock_driver);
-    csilk_ai_t* ai = csilk_ai_new("metrics_mock", "k", nullptr);
-    assert(ai != nullptr);
-    csilk_ai_chat_request_t  req = {.model = "m", .user = "hi"};
-    csilk_ai_chat_response_t res = {0};
-    assert(csilk_ai_chat(ai, &req, &res) == 0);
-    csilk_ai_chat_response_free(&res);
-    csilk_ai_free(ai);
-#endif
-
     /* Invalid collector registrations must fail cleanly */
     assert(_csilk_metrics_register_collector(nullptr, custom_test_collector) == -1);
     assert(_csilk_metrics_register_collector("", custom_test_collector) == -1);
@@ -235,9 +191,6 @@ test_metrics_optional_collectors(void)
     assert(strstr(body, "csilk_test_custom_metric 1") != nullptr);
 #ifdef CSILK_HAS_DB
     assert(strstr(body, "csilk_db_operations_total{type=\"exec\"} 1") != nullptr);
-#endif
-#ifdef CSILK_HAS_AI
-    assert(strstr(body, "csilk_ai_requests_total 1") != nullptr);
 #endif
     csilk_test_ctx_free(c);
 
@@ -258,6 +211,7 @@ test_metrics_optional_collectors(void)
 
 static void test_metrics_prometheus_format_lines(void);
 static void test_metrics_counters_under_load(void);
+static void test_metrics_handler_edge_cases(void);
 
 int
 main()
@@ -267,6 +221,7 @@ main()
     test_metrics_optional_collectors();
     test_metrics_prometheus_format_lines();
     test_metrics_counters_under_load();
+    test_metrics_handler_edge_cases();
     return 0;
 }
 
@@ -340,4 +295,41 @@ test_metrics_counters_under_load(void)
     csilk_test_ctx_free(c);
 
     printf("Metrics counters-under-load test passed!\n");
+}
+
+static void
+test_metrics_handler_edge_cases(void)
+{
+    printf("Testing Metrics facade collection, status recording, and scrape headers...\n");
+
+    csilk_metrics_middleware(nullptr, nullptr);
+
+    facade_len = 0;
+    facade_buf[0] = '\0';
+    int calls_before = g_custom_collector_calls;
+    csilk_obs_collect_metrics(nullptr, (csilk_metrics_emit_fn)facade_emit, &facade_len);
+    assert(g_custom_collector_calls > calls_before);
+    assert(facade_len > 0);
+    assert(strstr(facade_buf, "csilk_test_custom_metric") != nullptr);
+
+    csilk_handler_t created_handlers[] = {status_created_handler, nullptr};
+    csilk_ctx_t*    req_ctx = csilk_test_ctx_new();
+    csilk_test_ctx_set_handlers(req_ctx, created_handlers);
+    csilk_metrics_middleware(req_ctx, nullptr);
+    assert(csilk_ctx_get_status(req_ctx) == 201);
+    csilk_test_ctx_free(req_ctx);
+
+    csilk_ctx_t* scrape_ctx = csilk_test_ctx_new();
+    csilk_metrics_handler(scrape_ctx);
+    assert(csilk_ctx_get_status(scrape_ctx) == CSILK_STATUS_OK);
+    const char* ct = csilk_ctx_get_response_header(scrape_ctx, "Content-Type");
+    assert(ct != nullptr && strstr(ct, "text/plain") != nullptr);
+    size_t      body_len = 0;
+    const char* body = csilk_ctx_get_response_body(scrape_ctx, &body_len);
+    assert(body != nullptr && body_len > 0);
+    assert(strstr(body, "csilk_server_active_connections") != nullptr);
+    assert(strstr(body, "http_requests_total_agg") != nullptr);
+    csilk_test_ctx_free(scrape_ctx);
+
+    printf("Metrics handler edge-case tests passed!\n");
 }

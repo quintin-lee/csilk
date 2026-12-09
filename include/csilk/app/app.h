@@ -70,7 +70,7 @@ void csilk_app_free(csilk_app_t* app);
  *
  * Wraps csilk_core_load_plugin() for the app's server instance.  Plugins
  * are loaded after csilk_app_new() returns, allowing the application to
- * selectively enable optional modules (ai, mq, db, workflow, vector, ...).
+ * selectively enable optional modules (mq, db, middleware, ...).
  *
  * @param app Application handle.
  * @param path Filesystem path to the plugin .so (or .dylib).
@@ -80,7 +80,7 @@ int csilk_app_load_plugin(csilk_app_t* app, const char* path);
 /** @brief Load plugins listed in the CSILK_PLUGIN_PATHS environment variable.
  *
  * The environment variable contains colon-separated plugin paths (e.g.
- * "./plugins/csilk_ai.so:./plugins/csilk_mq.so").  Called automatically
+ * "./plugins/csilk_grpc.so:./plugins/csilk_mq.so").  Called automatically
  * by csilk_app_new() if the variable is set.
  *
  * @param app Application handle.
