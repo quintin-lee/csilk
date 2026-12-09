@@ -10,9 +10,23 @@ void
 test_ai_init()
 {
     printf("Testing AI initialization...\n");
-    csilk_ai_t* ai = csilk_ai_new("openai", "mock-key", nullptr);
-    assert(ai != nullptr);
-    csilk_ai_free(ai);
+    static const char* const keyed_drivers[] = {
+        "openai",
+        "openai_responses",
+        "anthropic",
+        "claude",
+        "gemini",
+        "dashscope",
+    };
+    for (size_t i = 0; i < sizeof(keyed_drivers) / sizeof(keyed_drivers[0]); i++) {
+        csilk_ai_t* ai = csilk_ai_new(keyed_drivers[i], "mock-key", nullptr);
+        assert(ai != nullptr);
+        csilk_ai_free(ai);
+    }
+
+    csilk_ai_t* ollama = csilk_ai_new("ollama", nullptr, nullptr);
+    assert(ollama != nullptr);
+    csilk_ai_free(ollama);
     printf("AI initialization passed\n");
 }
 

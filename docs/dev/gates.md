@@ -82,7 +82,7 @@ intentional, reviewed change.
   `errno = ENOTSUP` (or the OS socket errno) and return `-1` / `nullptr`.
 - **No duplicated subsystems**: shared WAL/scan/group-commit →
   `src/modules/mq/mq_wal_async.{h,c}` (MQ/Raft/Workflow); outbound libcurl helpers →
-  `contrib/ai/src/common/curl_common.h`; unified extension registry →
+  `contrib/vector/src/common/curl_common.h` / `contrib/mcp/src/common/curl_common.h` (`contrib/ai` uses `cmodel`); unified extension registry →
   `src/internal/ext_registry.{h,c}` (backing `obs_registry`, `service_locator`,
   `tool_registry`); fixed+sliding rate limiters → `ratelimit.c`; one umbrella header
   `include/csilk/csilk.h` (+ root shim `include/csilk/csilk.h`); WAF rules →

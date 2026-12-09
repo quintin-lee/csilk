@@ -6,11 +6,12 @@ Tier: maintenance
 Review-By: 2027-06-30
 -->
 
-Standalone LLM client drivers (OpenAI, Anthropic, Ollama), AI conversation context manager, AI trace structures, and JSON-Schema tool registry extracted from `csilk`.
+Standalone LLM client drivers (OpenAI Chat, OpenAI Responses, Anthropic, Ollama, Gemini, DashScope) backed by [`cmodel`](https://github.com/quintin-lee/cmod.git), AI conversation context manager, AI trace structures, and JSON-Schema tool registry extracted from `csilk`.
 
 ## Dependencies
 
 - **csilk**: `csilk::http`, `csilk::runtime`, `csilk::base` (`>= 2.0.0`)
+- **cmodel**: `cmodel::cmodel_static` (`quintin-lee/cmod.git`, fetched automatically via CMake `FetchContent` if not already installed on `CMAKE_PREFIX_PATH`)
 - **System**: `libcurl` (`CURL::libcurl`), `libm`, `libdl`
 
 ## Build & Test

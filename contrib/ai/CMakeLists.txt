@@ -12,14 +12,40 @@ find_package(csilk 2.0.0 REQUIRED)
 find_package(CURL REQUIRED)
 find_package(Threads REQUIRED)
 
+find_package(cmodel CONFIG QUIET)
+if(TARGET cmodel::cmodel_static)
+  set(_csilk_ai_cmodel_build_target cmodel::cmodel_static)
+  set(_csilk_ai_cmodel_install_target cmodel::cmodel_static)
+elseif(TARGET cmodel::cmodel)
+  set(_csilk_ai_cmodel_build_target cmodel::cmodel)
+  set(_csilk_ai_cmodel_install_target cmodel::cmodel)
+else()
+  include(FetchContent)
+  set(CMODEL_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+  set(CMODEL_BUILD_STATIC ON CACHE BOOL "" FORCE)
+  set(CMODEL_WITH_LIBUV OFF CACHE BOOL "" FORCE)
+  set(CMODEL_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+  set(CMODEL_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+  set(CMODEL_BUILD_BENCHMARKS OFF CACHE BOOL "" FORCE)
+  set(CMODEL_ENABLE_FUZZ OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(
+      cmodel
+      GIT_REPOSITORY https://github.com/quintin-lee/cmod.git
+      GIT_TAG        v0.1.0
+      GIT_SHALLOW    TRUE
+      GIT_SUBMODULES ""
+  )
+  FetchContent_MakeAvailable(cmodel)
+  set(_csilk_ai_cmodel_build_target cmodel_static)
+  set(_csilk_ai_cmodel_install_target cmodel::cmodel_static)
+endif()
+
 set(CSILK_AI_SOURCES
     src/ai.c
     src/ai_monitor.c
     src/ai_context.c
     src/ai_trace.c
-    src/openai.c
-    src/ollama.c
-    src/anthropic.c
+    src/cmodel_driver.c
     src/tool_registry.c
 )
 
@@ -37,11 +63,15 @@ target_include_directories(csilk_ai PUBLIC
     PRIVATE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
 )
-target_link_libraries(csilk_ai PUBLIC
+target_link_libraries(csilk_ai
+    PUBLIC
     csilk::http
     csilk::runtime
     csilk::base
     CURL::libcurl
+    PRIVATE
+    $<BUILD_INTERFACE:${_csilk_ai_cmodel_build_target}>
+    $<INSTALL_INTERFACE:${_csilk_ai_cmodel_install_target}>
 )
 if(UNIX AND NOT APPLE)
   target_link_libraries(csilk_ai PUBLIC m ${CMAKE_DL_LIBS})
@@ -65,11 +95,14 @@ if(CSILK_BUILD_SHARED)
       PRIVATE
       $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
   )
-  target_link_libraries(csilk_ai_shared PUBLIC
+  target_link_libraries(csilk_ai_shared
+      PUBLIC
       csilk::http
       csilk::runtime
       csilk::base
       CURL::libcurl
+      PRIVATE
+      $<BUILD_INTERFACE:${_csilk_ai_cmodel_build_target}>
   )
   if(UNIX AND NOT APPLE)
     target_link_libraries(csilk_ai_shared PUBLIC m ${CMAKE_DL_LIBS})

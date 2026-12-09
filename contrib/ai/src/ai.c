@@ -39,9 +39,7 @@ static const csilk_ai_driver_t* g_drivers[MAX_DRIVERS];
 static size_t                   g_driver_count = 0;
 
 /* Forward declarations for default drivers */
-extern void _csilk_ai_openai_init_driver(void);
-extern void _csilk_ai_ollama_init_driver(void);
-extern void _csilk_ai_anthropic_init_driver(void);
+/* Registered via _csilk_ai_cmodel_init_drivers() in ai_internal.h */
 
 /** @brief Global registry of AI driver implementations.
  *  Populated once during the first csilk_ai_new() call via lazy init of
@@ -68,10 +66,8 @@ ai_ensure_default_drivers(void)
     }
     in_init = 1;
     _csilk_ai_register_observability();
-    CSILK_LOG_D("Lazy-initializing default AI drivers (OpenAI, Ollama, Anthropic)...");
-    _csilk_ai_openai_init_driver();
-    _csilk_ai_ollama_init_driver();
-    _csilk_ai_anthropic_init_driver();
+    CSILK_LOG_D("Lazy-initializing default cmodel AI drivers...");
+    _csilk_ai_cmodel_init_drivers();
     in_init = 0;
     initialized = 1;
 }
@@ -204,7 +200,7 @@ csilk_ai_chat(csilk_ai_t* ai, const csilk_ai_chat_request_t* req, csilk_ai_chat_
                 req->tool_count);
 
     int retries = 0;
-    int max_retries = 2;
+    int max_retries = _csilk_ai_is_cmodel_driver(ai->driver) ? 0 : 2;
     int status = -1;
 
     while (retries <= max_retries) {

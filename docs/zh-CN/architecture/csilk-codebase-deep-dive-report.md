@@ -432,7 +432,7 @@ graph TD
 ```
 
 ### 5.1 原生 C 语言 AI LLM 驱动体系
-- **源文件位置**：[`contrib/ai/src/ai.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/ai/ai.c), [`contrib/ai/src/openai.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/ai/openai.c), [`contrib/ai/src/ollama.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/ai/ollama.c)
+- **源文件位置**：[`contrib/ai/src/ai.c`](file:///data/home/quintin/workspace/source/c/csilk/contrib/ai/src/ai.c), [`contrib/ai/src/cmodel_driver.c`](file:///data/home/quintin/workspace/source/c/csilk/contrib/ai/src/cmodel_driver.c)
 - **统一模型操作接口**：
   - 抽象 `csilk_ai_chat_complete`、`csilk_ai_embed` 与 `csilk_ai_tool_call`；
   - 消除不同 LLM 提供商间的接口差异。

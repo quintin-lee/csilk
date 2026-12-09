@@ -72,7 +72,10 @@ src/middleware/xdp_waf.c | src/app/middleware/waf.c
 # MCP transport helpers folded into the server / stdio pool
 src/protocols/mcp/mcp_sse.c | contrib/mcp/src/mcp_server.c
 src/protocols/mcp/mcp_stdio.c | contrib/mcp/src/mcp_stdio_pool.c
-src/modules/common/curl_common.h | contrib/ai/src/common/curl_common.h
+src/modules/common/curl_common.h | contrib/vector/src/common/curl_common.h
+contrib/ai/src/openai.c | contrib/ai/src/cmodel_driver.c
+contrib/ai/src/ollama.c | contrib/ai/src/cmodel_driver.c
+contrib/ai/src/anthropic.c | contrib/ai/src/cmodel_driver.c
 src/modules/common/wal.c | src/modules/mq/mq_wal_async.c
 src/modules/common/wal.h | src/modules/mq/mq_wal_async.h
 src/modules/common/wal_common.c | src/modules/mq/mq_wal_async.c

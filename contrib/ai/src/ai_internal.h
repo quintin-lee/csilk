@@ -7,7 +7,10 @@
 
 #include <stdint.h>
 #include "csilk/core/types.h"
+#include "csilk/drivers/ai.h"
 
+CSILK_INTERNAL void _csilk_ai_cmodel_init_drivers(void);
+CSILK_INTERNAL bool _csilk_ai_is_cmodel_driver(const csilk_ai_driver_t* driver);
 CSILK_INTERNAL void _csilk_ai_register_observability(void);
 CSILK_INTERNAL void _csilk_ai_metrics_inc_requests(void);
 CSILK_INTERNAL void _csilk_ai_metrics_record_result(

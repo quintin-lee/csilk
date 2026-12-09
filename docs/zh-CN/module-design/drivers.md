@@ -461,8 +461,7 @@ sequenceDiagram
 | `contrib/ai/src/ai.c` | AI 驱动注册表 + 工厂 + `chat`/`embeddings` 封装 |
 | `src/modules/db/db.c` | DB 驱动注册表 + 连接池核心 + 结果转换 |
 | `contrib/permission/src/perm.c` | Perm 驱动注册表 + 简单 RBAC 实现 |
-| `contrib/ai/src/openai.c` | OpenAI 驱动实现 (libcurl) |
-| `contrib/ai/src/ollama.c` | Ollama 驱动实现 (libcurl) |
+| `contrib/ai/src/cmodel_driver.c` | 统一 AI 驱动适配器 (基于 `cmodel`：OpenAI/Anthropic/Ollama/Gemini/DashScope) |
 | `contrib/workflow/include/csilk/drivers/ai/skill.h` | Agent Skill 抽象（`csilk_ai_skill_t` / `csilk_skill_meta_t` / `csilk_skill_exec_cfg_t`） |
 | `contrib/workflow/src/agent/skill.c` | Skill 注册表 + L1/L2/L3 分发 + 有界本地 L3 执行器（fork/execvpe） |
 | `src/modules/db/sqlite.c` | SQLite 驱动实现 |
