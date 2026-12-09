@@ -370,6 +370,19 @@ while IFS= read -r file; do
     DOC_COUNT=$((DOC_COUNT + 1))
 done < <(grep -rl "v${OLD_VERSION} 标准" --include="*.md" docs/ 2>/dev/null || true)
 
+# Pattern 9: Backticked current-version metadata (e.g. ROADMAP.md: > **Current version**: `X.Y.Z`)
+while IFS= read -r file; do
+    run_or_print "sed -i 's/\*\*Current version\*\*: \x60${OLD_VERSION}\x60/**Current version**: \x60${VERSION}\x60/g' '$file'"
+    run_or_print "sed -i 's/\*\*当前版本\*\*: \x60${OLD_VERSION}\x60/**当前版本**: \x60${VERSION}\x60/g' '$file'"
+    DOC_COUNT=$((DOC_COUNT + 1))
+done < <(grep -rlE '\*\*(Current version|当前版本)\*\*: `'"${OLD_VERSION}"'`' --include="*.md" docs/ 2>/dev/null || true)
+
+# Pattern 10: Conan CLI version examples in READMEs & docs (conan create . --version X.Y.Z)
+while IFS= read -r file; do
+    run_or_print "sed -i 's/conan create \. --version ${OLD_VERSION}/conan create . --version ${VERSION}/g' '$file'"
+    DOC_COUNT=$((DOC_COUNT + 1))
+done < <(grep -rl "conan create \. --version ${OLD_VERSION}" README.md README.zh-CN.md docs/ 2>/dev/null || true)
+
 ok "Updated ${DOC_COUNT} documentation files"
 
 # ── Step 5: Update CHANGELOGs (Promote Unreleased → Version) ─────────────────
@@ -416,10 +429,12 @@ if ! $NO_COMMIT; then
     info "Committing changes ..."
     if ! $DRY_RUN; then
         git add -A
-        git commit -m "chore(release): 🚀 v${VERSION}"
+        # .githooks/pre-commit runs check_version_sync.sh against the latest tag,
+        # which still points to OLD_VERSION until git tag runs below.
+        SKIP="version sync" git commit -m "chore(release): 🚀 v${VERSION}"
         ok "Committed: chore(release): 🚀 v${VERSION}"
     else
-        warn "[dry-run] Would execute: git commit -m \"chore(release): 🚀 v${VERSION}\""
+        warn "[dry-run] Would execute: SKIP=\"version sync\" git commit -m \"chore(release): 🚀 v${VERSION}\""
     fi
 else
     warn "Skipping git commit (--no-commit specified)."
