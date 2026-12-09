@@ -61,6 +61,7 @@ def detect_compiler(build_dir: Path) -> str:
 
 
 def run_bin(build_dir: Path, name: str) -> str:
+    build_dir = build_dir.resolve()
     exe = build_dir / name
     if not exe.exists():
         raise FileNotFoundError(f"Benchmark binary not found: {exe}")
@@ -86,6 +87,31 @@ def parse_e2e(text: str) -> list[dict]:
                 "p50_ns": int(m.group(7)),
                 "p95_ns": int(m.group(8)),
                 "p99_ns": int(m.group(9)),
+            }
+        )
+    return rows
+
+
+def parse_h2_e2e(text: str) -> list[dict]:
+    rows = []
+    pat = re.compile(
+        r"HTTP2_E2E workers=(\d+) clients=(\d+) streams_per_conn=(\d+) rounds=(\d+) "
+        r"requests=(\d+) qps=([\d.]+) qps_ci95=\+/-([\d.]+) "
+        r"p50_ns=(\d+) p95_ns=(\d+) p99_ns=(\d+)"
+    )
+    for m in pat.finditer(text):
+        rows.append(
+            {
+                "workers": int(m.group(1)),
+                "clients": int(m.group(2)),
+                "streams_per_conn": int(m.group(3)),
+                "rounds": int(m.group(4)),
+                "requests": int(m.group(5)),
+                "qps": float(m.group(6)),
+                "qps_ci95": float(m.group(7)),
+                "p50_ns": int(m.group(8)),
+                "p95_ns": int(m.group(9)),
+                "p99_ns": int(m.group(10)),
             }
         )
     return rows
@@ -233,6 +259,7 @@ def main() -> int:
         },
         "libuv": {
             "http1_e2e": parse_e2e(run_bin(args.uv_build_dir, "test_http1_e2e_bench")),
+            "http2_e2e": parse_h2_e2e(run_bin(args.uv_build_dir, "test_h2_e2e_bench")),
             "http1_pipeline_ns": parse_pipeline(run_bin(args.uv_build_dir, "test_http1_pipeline_bench")),
             "h2_stream": parse_h2(run_bin(args.uv_build_dir, "test_h2_stream_bench")),
             "router_trie": parse_router(run_bin(args.uv_build_dir, "test_router_bench")),

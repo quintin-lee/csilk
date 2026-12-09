@@ -81,7 +81,7 @@ function(add_csilk_test name source)
     set_tests_properties(${name} PROPERTIES TIMEOUT 600)
   elseif(name STREQUAL "test_logger_async_bench")
     set_tests_properties(${name} PROPERTIES TIMEOUT 120)
-  elseif(name STREQUAL "test_http1_e2e_bench")
+  elseif(name STREQUAL "test_http1_e2e_bench" OR name STREQUAL "test_h2_e2e_bench")
     set_tests_properties(${name} PROPERTIES
         TIMEOUT 300
         LABELS "performance")
@@ -268,6 +268,7 @@ set(CSILK_PROTOCOL_TESTS
     test_h2
     test_h2_dispatch_lifecycle
     test_h2_header_bench
+    test_h2_e2e_bench
 )
 
 # -- OpenAPI / Swagger UI module (T2 csilk_openapi) tests --
