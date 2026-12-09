@@ -16,13 +16,13 @@ All T2 candidate extraction groups (`workflow`, `ai`, `vector`, `mcp`, `mq/raft`
 
 | Group | Headers | Exported `csilk_*` Symbols | Previous Tier | SOVERSION 4 Status |
 |---|---|---:|:---:|---|
-| **Workflow & Agent Skills** | `contrib/workflow/include/csilk/workflow/{workflow,dsl,grid,wal}.h`, `contrib/workflow/include/csilk/drivers/ai/skill.h` | **97** | T2 `supported` | Extracted into `contrib/workflow/` |
-| **AI Drivers & Tool Registry** | `contrib/ai/include/csilk/drivers/ai.h`, `contrib/ai/include/csilk/drivers/ai/tool_registry.h` | **40** | T2 `supported` | Extracted into `contrib/ai/` |
-| **MCP Server & Client** | `contrib/mcp/include/csilk/protocols/mcp.h` | **25** | T2 `supported` | Extracted into `contrib/mcp/` |
-| **Raft Consensus & WAL Uring** | `contrib/raft/include/csilk/messaging/{raft,raft_wal,wal_uring}.h` | **42** | T2 `supported` | Extracted from `csilk_mq` into `contrib/raft/` |
-| **Vector Index & Drivers** | `contrib/vector/include/csilk/drivers/vector.h` | **10** | T2 `supported` | Extracted into `contrib/vector/` |
+| **Workflow & Agent Skills** | `csilk-ai/packages/workflow/` | **97** | T2 `supported` | Extracted into `contrib/workflow/`, then moved to [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) |
+| **AI Drivers & Tool Registry** | `csilk-ai/packages/ai/` | **40** | T2 `supported` | Extracted into `contrib/ai/`, then moved to [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) |
+| **MCP Server & Client** | `csilk-ai/packages/mcp/` | **25** | T2 `supported` | Extracted into `contrib/mcp/`, then moved to [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) |
+| **Raft Consensus & WAL Uring** | `csilk-ai/packages/raft/` | **42** | T2 `supported` | Extracted into `contrib/raft/`, then moved to [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) |
+| **Vector Index & Drivers** | `csilk-ai/packages/vector/` | **10** | T2 `supported` | Extracted into `contrib/vector/`, then moved to [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) |
 | **CSV Utility** | `csilk/util/csv.h` *(retired)* | **4** | T2 `supported` | Extracted into `contrib/csv/`, then retired and removed |
-| **OTLP AI Trace Helpers** | `include/csilk/observability/otlp_trace.h` (`csilk_otlp_*_ai_trace`) | **3** | T2 `supported` | Removed in SOVERSION 4 (`contrib/ai` uses `csilk_set(ctx, "ai_trace", ...)`) |
+| **OTLP AI Trace Helpers** | `include/csilk/observability/otlp_trace.h` (`csilk_otlp_*_ai_trace`) | **3** | T2 `supported` | Removed in SOVERSION 4 (`ai` uses `csilk_ctx_set(ctx, "ai_trace", ...)`) |
 | **HTTP/3 (QUIC)** | `contrib/http3/include/csilk/protocols/h3.h` | **23** *(declared)* | T3 `experimental` | Extracted into `contrib/http3/` via zero-ABI `CSILK_CAP_H3_TRANSPORT_SPI` (`h3_spi.h`) |
 | **gRPC Codec & Gateway** | `contrib/grpc/include/csilk/protocols/grpc.h` | **12** | T2 `supported` | Extracted into `contrib/grpc/` |
 | **RBAC Permission Engine** | `contrib/permission/include/csilk/permission/perm.h` | **10** | T2 `supported` | Extracted into `contrib/permission/` (legacy `contrib/python` ctypes wrapper removed) |
@@ -36,7 +36,7 @@ All T2 candidate extraction groups (`workflow`, `ai`, `vector`, `mcp`, `mq/raft`
 
 Previously, `cmake/libcsilk.map` exported every symbol matching `csilk_*`, which accidentally leaked **46** internal symbols that were never declared in `include/**/*.h` into `cmake/abi_baseline_symbols.txt` (`880` symbols). All 46 have been privatized (`static` or `_csilk_*` with `CSILK_INTERNAL`), reducing the frozen `SOVERSION 3` baseline from `880` to `834` symbols and enforced by `scripts/check_abi_compatibility.sh`:
 
-- **Vector internals (14)**: `_csilk_aligned_alloc`, `_csilk_aligned_free`, `_csilk_hnsw_index_new`, `_csilk_hnsw_index_free`, `_csilk_hnsw_insert`, `_csilk_hnsw_load`, `_csilk_hnsw_mmap_open`, `_csilk_hnsw_save`, `_csilk_hnsw_search`, `_csilk_simd_cosine_distance`, `_csilk_simd_dot_product`, `_csilk_simd_l2_distance`, `_csilk_vector_milvus_init`, `_csilk_vector_qdrant_init` *(note: `csilk_simd_has_avx2` remains public in `contrib/vector/include/csilk/drivers/vector.h`)*.
+- **Vector internals (14)**: `_csilk_aligned_alloc`, `_csilk_aligned_free`, `_csilk_hnsw_index_new`, `_csilk_hnsw_index_free`, `_csilk_hnsw_insert`, `_csilk_hnsw_load`, `_csilk_hnsw_mmap_open`, `_csilk_hnsw_save`, `_csilk_hnsw_search`, `_csilk_simd_cosine_distance`, `_csilk_simd_dot_product`, `_csilk_simd_l2_distance`, `_csilk_vector_milvus_init`, `_csilk_vector_qdrant_init` *(note: `csilk_simd_has_avx2` moved with the `vector` package into `csilk-ai/packages/vector/`)*.
 - **Core / Server / HTTP / Router internals (19)**: `static csilk_json_marshal_response`, `_csilk_h2_register_callbacks`, `_csilk_arena_flush_free_list`, `_csilk_arena_init`, `_csilk_client_read_start`, `_csilk_client_read_stop`, `_csilk_client_ref`, `_csilk_client_unref`, `_csilk_client_write`, `_csilk_common_prefix_len_fast`, `_csilk_conn_get_state`, `_csilk_conn_is_valid_transition`, `_csilk_conn_set_state`, `_csilk_conn_state_str`, `_csilk_get_work_req`, `_csilk_memcmp_fast`, `_csilk_openapi_cache_invalidate`, `_csilk_simd_find_char`, `_csilk_spawn_workers`.
 - **MCP internals (5)**: `_csilk_mcp_msg_create_error`, `_csilk_mcp_msg_create_response`, `_csilk_mcp_msg_destroy`, `_csilk_mcp_msg_parse`, `_csilk_mcp_msg_serialize`.
 - **AI driver init hooks (3)**: `_csilk_ai_anthropic_init_driver`, `_csilk_ai_ollama_init_driver`, `_csilk_ai_openai_init_driver`.

@@ -13,7 +13,7 @@ examples/
 └── advanced/           # Advanced features (TLS, hot-reload, custom drivers)
 ```
 
-> AI and Workflow examples now live alongside their standalone packages under `contrib/ai/examples/` and `contrib/workflow/examples/`.
+> AI and Workflow examples now live alongside their extracted packages in [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) under `packages/ai/examples/` and `packages/workflow/examples/`.
 
 ## Quick Start
 

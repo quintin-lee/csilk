@@ -1,68 +1,9 @@
-# Model Context Protocol (MCP) Deep Dive
+# Model Context Protocol (MCP) Integration (Moved to `csilk-dev/csilk-ai`)
 
-> **Version**: 2.0.1 | **Last updated**: 2026-12-09
+> [!NOTE]
+> The **MCP** package (`csilk_mcp`), along with **AI**, **Vector**, **Raft**, and **Workflow**, has been extracted out of the core `csilk` repository into [**csilk-dev/csilk-ai**](https://github.com/csilk-dev/csilk-ai).
 
-csilk provides first-class support for the Model Context Protocol (MCP), allowing AI agents and LLMs to interact with application tools and context over standard JSON-RPC 2.0 transports.
-
----
-
-## 1. Protocol Architecture
-
-```mermaid
-graph TB
-    subgraph client["MCP Client"]
-        PYTHON["Python / AI Agents"]
-        CSILK["csilk MCP Server"]
-    end
-    
-    subgraph transport["Transport Layer"]
-        STDIO["STDIO<br/>Standard I/O Streams"]
-        SSE["SSE<br/>Server-Sent Events"]
-        HTTP["HTTP<br/>REST / POST Endpoints"]
-    end
-    
-    subgraph server["MCP Server Engine"]
-        JSONRPC["JSON-RPC 2.0 Engine"]
-        TOOLS["Tool Registry"]
-        CONTEXT["Context Store"]
-    end
-    
-    client --> transport
-    transport --> server
-```
-
----
-
-## 2. Transports & JSON-RPC 2.0
-
-csilk supports dual MCP transports:
-- **STDIO Transport**: Pipe-based communication for local CLI subagents and spawned processes.
-- **SSE Transport**: Asynchronous streaming over HTTP Server-Sent Events for networked web clients and remote agents.
-
----
-
-## 3. Tool Registration & Execution
-
-```c
-typedef struct csilk_mcp_tool_s {
-    char* name;                    // Tool name
-    char* description;             // Tool description
-    cJSON* input_schema;           // JSON Schema definition for arguments
-    int (*execute)(csilk_mcp_session_t* session,
-                   csilk_mcp_tool_call_t* call,
-                   cJSON** result);
-    void* user_data;
-    void (*free)(void* data);
-} csilk_mcp_tool_t;
-```
-
----
-
-## 4. Source Files
-
-| File | Purpose |
-|------|---------|
-| `contrib/mcp/src/mcp_client.c` | MCP client implementation |
-| `contrib/mcp/src/mcp_server.c` | MCP server implementation |
-| `contrib/mcp/src/mcp_server.c` | Tool registry and schema validation |
-| `examples/mcp/example_mcp.c` | Working MCP server example |
+See the up-to-date MCP documentation in `csilk-ai`:
+- [MCP Protocol Design (English)](https://github.com/csilk-dev/csilk-ai/blob/master/docs/en/mcp-protocol.md)
+- [MCP Protocol Design (中文)](https://github.com/csilk-dev/csilk-ai/blob/master/docs/zh-CN/mcp-protocol.md)
+- Source package: `csilk-ai/packages/mcp/`

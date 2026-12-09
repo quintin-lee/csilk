@@ -30,14 +30,14 @@ TCP/SSL accept → worker loop receives event (libuv)
 | `csilk_router_t` | `include/csilk/core/router.h` + opaque impl | Segment-prefix trie with RCU/swappable readers |
 | `csilk_app_t` | `include/csilk/app/app.h` | High-level app builder (hooks, groups, middleware registration) |
 | `csilk_mq_t` | `include/csilk/messaging/mq.h` | Asynchronous thread-safe message queue with PubSub and WAL |
-| `csilk_vector_db_t` | `contrib/vector/include/csilk/drivers/vector.h` | HNSW skip-graph vector index engine |
+| `csilk_vector_db_t` | `csilk-ai/packages/vector/` (`csilk-dev/csilk-ai`) | HNSW skip-graph vector index engine *(extracted post-2.0.1)* |
 | `csilk_db_stmt_t` | `include/csilk/drivers/db.h` | Native prepared statement with typed parameter bindings |
 | `csilk_migration_t` | `include/csilk/drivers/db/migration.h` | Flyway-style database migration engine with distributed locks |
-| `csilk_ai_trace_t` | `contrib/ai/include/csilk/drivers/ai.h` | End-to-end AI latency, token throughput, and tool span tracing |
-| `csilk_ai_react_loop_t` | `contrib/workflow/include/csilk/workflow/workflow.h` | Multi-step tool-calling ReAct agent execution loop |
-| `csilk_ai_skill_t` | `contrib/workflow/include/csilk/drivers/ai/skill.h` | Agent Skill abstraction (L1/L2/L3 progressive disclosure); LOCAL via bounded fork/execvpe, REMOTE via `csilk_mq` |
-| `csilk_tool_registry_t` | `contrib/ai/include/csilk/drivers/ai/tool_registry.h` | Centralized tool definition, schema generation & dispatch |
-| `csilk_mcp_stdio_pool_t` | `contrib/mcp/include/csilk/protocols/mcp.h` | Reusable Model Context Protocol stdio client process pool |
+| `csilk_ai_trace_t` | `csilk-ai/packages/ai/` (`csilk-dev/csilk-ai`) | End-to-end AI latency, token throughput, and tool span tracing *(extracted post-2.0.1)* |
+| `csilk_ai_react_loop_t` | `csilk-ai/packages/workflow/` (`csilk-dev/csilk-ai`) | Multi-step tool-calling ReAct agent execution loop *(extracted post-2.0.1)* |
+| `csilk_ai_skill_t` | `csilk-ai/packages/workflow/` (`csilk-dev/csilk-ai`) | Agent Skill abstraction (L1/L2/L3 progressive disclosure) *(extracted post-2.0.1)* |
+| `csilk_tool_registry_t` | `csilk-ai/packages/ai/` (`csilk-dev/csilk-ai`) | Centralized tool definition, schema generation & dispatch *(extracted post-2.0.1)* |
+| `csilk_mcp_stdio_pool_t` | `csilk-ai/packages/mcp/` (`csilk-dev/csilk-ai`) | Reusable Model Context Protocol stdio client process pool *(extracted post-2.0.1)* |
 | `csilk_secret_provider_t` | `(removed)` | Tiered cloud-native secret provider with circuit breakers |
 
 ## Concurrency model
@@ -119,16 +119,14 @@ db             ──→ { http, runtime, base, sqlite3, optional pq/mysql/hired
 umbrella       ──→ { Web Core + all enabled CSILK_ENABLE_* modules }
 
 # Standalone contrib/ packages (built against an installed csilk + plugin_spi.h / h3_spi.h)
-vector        ──→ { csilk::base, csilk::runtime, curl, m }
-raft          ──→ { csilk::base, csilk::runtime, threads, m }
 grpc          ──→ { csilk::base, csilk::runtime, csilk::http }
 permission    ──→ { csilk::base, csilk::runtime, csilk::http }
 http3         ──→ { csilk::base, csilk::runtime, csilk::http, ngtcp2, nghttp3, openssl }
-ai            ──→ { csilk::base, csilk::runtime, csilk::http, curl }
-workflow      ──→ { csilk::http, csilk::app, csilk_ai, csilk_vector, csilk_raft, yaml }
-mcp           ──→ { csilk::http, csilk::app, csilk_ai, csilk_workflow, curl }
 wasm          ──→ { csilk::base, csilk::runtime, csilk::app, optional WAMR }
 db-drivers    ──→ bundled optional DB driver package (see contrib/db-drivers/README.md)
+
+# Companion csilk-dev/csilk-ai repository (extracted post-2.0.1)
+ai, vector, raft, workflow, mcp ──→ see https://github.com/csilk-dev/csilk-ai
 ```
 
 ### Module manifest (single source of truth)

@@ -79,8 +79,7 @@ intentional, reviewed change.
   HTTP/3 via `CSILK_HAS_NGTCP2`/`nghttp3`, optional MySQL/PG/Redis/Mongo drivers) set
   `errno = ENOTSUP` (or the OS socket errno) and return `-1` / `nullptr`.
 - **No duplicated subsystems**: shared WAL/scan/group-commit →
-  `src/modules/mq/mq_wal_async.{h,c}` (MQ/Raft/Workflow); outbound libcurl helpers →
-  `contrib/vector/src/common/curl_common.h` / `contrib/mcp/src/common/curl_common.h` (`contrib/ai` uses `cmodel`); unified extension registry →
+  `src/modules/mq/mq_wal_async.{h,c}` (used by MQ and extracted `csilk-ai` Raft/Workflow); unified extension registry →
   `src/internal/ext_registry.{h,c}` (backing `obs_registry`, `service_locator`,
   `tool_registry`); fixed+sliding rate limiters → `ratelimit.c`; one umbrella header
   `include/csilk/csilk.h` (+ root shim `include/csilk/csilk.h`); WAF rules →
@@ -172,16 +171,16 @@ Built with `-DCSILK_BUILD_STABLE=ON -DUSE_COVERAGE=ON -DENABLE_OOM_TEST=OFF` und
 Detailed execution design (per-candidate API shapes, budget targets, gate-safe
 ordering, exit checklist): [sv5-consolidation.md](sv5-consolidation.md).
 
-**C1–C7 shipped in `v2.0.0` (SOVERSION 5), and the custom `src/runtime/uring/` backend was removed post-2.0.1 (0 ABI impact; converged on `libuv`).** Only the remaining **C8** items (T2 `db`/`mq` extraction and `contrib/` Maintenance split) remain deferred for evaluation ahead of the next major SOVERSION bump; nothing under C8 may break the frozen SOVERSION 5 ABI while `SOVERSION` is 5.
+**C1–C7 shipped in `v2.0.0` (SOVERSION 5); post-2.0.1 executed C8 convergence removed `src/runtime/uring/` (0 ABI impact; converged on `libuv`) and extracted the 5 Maintenance `contrib/` packages (`ai`, `vector`, `raft`, `workflow`, `mcp`) into [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai).** Only the remaining **C8** evaluation (T2 `db`/`mq` extraction) stays deferred ahead of the next major SOVERSION bump; nothing under C8 may break the frozen SOVERSION 5 ABI while `SOVERSION` is 5.
 
 ### Executed in `v2.0.0` / SOVERSION 5 (C1–C7 summary)
 
 | Symbol | Replacement | Status |
 |---|---|---|
-| `csilk_respond_jsonrpc_result` / `csilk_respond_jsonrpc_error` (in `libcsilk-http`) | `csilk_mcp_jsonrpc_*` helpers (contrib/mcp), or `csilk_json_*` + `csilk_respond_ok` | `@deprecated` marker in `include/csilk/core/ctx/response.h`; zero in-tree callers in `src/` |
+| `csilk_respond_jsonrpc_result` / `csilk_respond_jsonrpc_error` (in `libcsilk-http`) | `csilk_mcp_jsonrpc_*` helpers (`csilk-ai`), or `csilk_json_*` + `csilk_respond_ok` | `@deprecated` marker in `include/csilk/core/ctx/response.h`; zero in-tree callers in `src/` |
 | Root shim (top-level one-line `csilk.h` forwarder, removed at sv5 C1) | include the umbrella `include/csilk/csilk.h` directly | shim removed; all in-tree callers use the umbrella |
 | `csilk_totp_*` (6 exports, `(removed)`, 306 LOC) | move out of T1 Web Core to T2/contrib or drop | `@deprecated` marker in `(removed)`; zero non-test callers |
-| `csilk_secret_*` + `csilk_env_get` (9 exports, `(removed)`, 545 LOC) | `getenv()` or external config provider | `@deprecated` marker in `(removed)`; zero non-test callers after `contrib/mcp` decoupling |
+| `csilk_secret_*` + `csilk_env_get` (9 exports, `(removed)`, 545 LOC) | `getenv()` or external config provider | `@deprecated` marker in `(removed)`; zero non-test callers after `mcp` decoupling |
 | `csilk_bcrypt_*` (2 exports, `src/base/crypto/bcrypt.c`, 441 LOC) | move to T2 `middleware` or `contrib/` | `@deprecated` marker in `(removed)`; zero business callers (only `crypto.c`/`ctx_crypto.c` dispatch wrappers) |
 | `csilk_cipher_driver_t` + `csilk_crypto_driver_t` VFTs & 4 setters (`csilk_{server,ctx}_set_{cipher,crypto}_driver`) | direct OpenSSL path (C4 Option B) | `@deprecated` markers in `drivers/cipher.h`, `crypto/crypto.h`, `server.h`, `context.h`; zero external driver consumers |
 | `reflection` (11 exports: `csilk_reflect_*`, `csilk_json_{marshal,unmarshal}*`, `csilk_struct_free_reflect`, `csilk_{bind,json}_reflect`, 1,014 LOC) | move out of T1 Web Core into T2 alongside `openapi` | `@deprecated` markers in `reflection/reflect.h`, `context.h`, `response.h`; `logger.c` decoupled in SOVERSION 4 |
@@ -208,9 +207,9 @@ ordering, exit checklist): [sv5-consolidation.md](sv5-consolidation.md).
 | Unify ctx accessor prefixes in `libcsilk-http` | ~63 accessor exports mixing `ctx_get/set_*`, `get_*`, `set_*`, `server_*` | single `csilk_ctx_*` prefix (server-lifecycle accessors stay `server_*`) → 181 → ~120 |
 | Pick one crypto surface | both `csilk_cipher_driver_t` and `csilk_crypto_driver_t` VFTs (4 setter exports; `cipher_dispatch.c` 613 LOC) have **zero** external driver consumers; `csilk_rsa_*`/`csilk_symmetric_*` (7 exports) have zero in-tree business callers; `jwt.c` is the sole internal consumer | recommend **Option B**: drop both unused VFTs + 4 setters (−4 exports) and consolidate on direct OpenSSL |
 | Split T1 middleware boundaries (`src/app/middleware/`) | `jwt.c` (860 LOC, 13 exports) and `metrics.c` (633 LOC, 6 exports) sit in T1 `app` rather than T2 `middleware` / `observability`; `metrics.c` is already decoupled via `obs_registry` | move `jwt.c` → T2 `middleware` and `metrics.c` → T2 `observability` (T1 −19 exports, −1,493 LOC) |
-| Extract heavy T2 modules (`db`, `mq`) | `db` (5,708 LOC, 64 budget / 69 frozen) and `mq` (2,120 LOC, 15 budget / 20 frozen; decoupled via `CSILK_CAP_MQ_RUNTIME_OPS`, primary callers in `contrib/workflow`) | merge `db` + `contrib/db-drivers` → `contrib/db`; extract `mq` → `contrib/mq`; main repo T2 keeps `middleware`, `observability`, `openapi` |
+| Extract heavy T2 modules (`db`, `mq`) | `db` (5,708 LOC, 64 budget / 69 frozen) and `mq` (2,120 LOC, 15 budget / 20 frozen; decoupled via `CSILK_CAP_MQ_RUNTIME_OPS`, primary callers in extracted `workflow`) | merge `db` + `contrib/db-drivers` → `contrib/db`; extract `mq` → `contrib/mq`; main repo T2 keeps `middleware`, `observability`, `openapi` |
 | Drop `uring` dual-backend (`src/runtime/uring/`) | 11 files (3.8k LOC), 0 exports; measured 2026-12-06: default `libuv` beats native `CSILK_USE_URING=ON` across 1/2/4/8-worker E2E and `wrk -c128` (4w: 73.0k vs 46.7k RPS, P99 8.68 ms vs 11.98 ms; 8w: 58.2k vs 56.7k RPS, P99 11.67 ms vs 14.74 ms) | **Completed** — removed `src/runtime/uring/` and converged on single-backend `libuv` (`UV_USE_IO_URING=1` on Linux) |
-| Split `contrib/` Maintenance packages out of repo | `workflow` (16.1k), `ai` (8.0k), `raft` (7.8k), `vector` (5.1k), `mcp` (5.0k) = ~42.0k LOC (~42k vs ~37.9k T1 core) | move 5 Maintenance packages to an external ecosystem repo; keep Active Web extensions (`http3`, `grpc`, `permission`, `db-drivers`) |
+| Split `contrib/` Maintenance packages out of repo | `workflow` (16.1k), `ai` (8.0k), `raft` (7.8k), `vector` (5.1k), `mcp` (5.0k) = ~42.0k LOC (~42k vs ~37.9k T1 core) | **Completed** — moved 5 Maintenance packages to [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai); kept Active Web extensions (`http3`, `grpc`, `permission`, `db-drivers`) |
 | `csilk_json_s`-style struct-tag typedef exposure | `include/csilk/core/json/json.h` exports the opaque tag | keep — required for opaque-pointer users |
 
 ### New-API rule (ratchet input)

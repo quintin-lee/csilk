@@ -16,13 +16,13 @@
 
 | 候选组 | 头文件 | 导出 `csilk_*` 符号数 | 原分层 | SOVERSION 4 状态 |
 |---|---|---:|:---:|---|
-| **Workflow 与 Agent Skills** | `contrib/workflow/include/csilk/workflow/{workflow,dsl,grid,wal}.h`、`contrib/workflow/include/csilk/drivers/ai/skill.h` | **97** | T2 `supported` | 已外移至 `contrib/workflow/` |
-| **AI 驱动与工具注册表** | `contrib/ai/include/csilk/drivers/ai.h`、`contrib/ai/include/csilk/drivers/ai/tool_registry.h` | **40** | T2 `supported` | 已外移至 `contrib/ai/` |
-| **MCP 服务端与客户端** | `contrib/mcp/include/csilk/protocols/mcp.h` | **25** | T2 `supported` | 已外移至 `contrib/mcp/` |
-| **Raft 共识与 WAL Uring** | `contrib/raft/include/csilk/messaging/{raft,raft_wal,wal_uring}.h` | **42** | T2 `supported` | 已从 `csilk_mq` 拆出并外移至 `contrib/raft/` |
-| **Vector 向量索引与驱动** | `contrib/vector/include/csilk/drivers/vector.h` | **10** | T2 `supported` | 已外移至 `contrib/vector/` |
+| **Workflow 与 Agent Skills** | `csilk-ai/packages/workflow/` | **97** | T2 `supported` | 曾外移至 `contrib/workflow/`，现已迁至 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) |
+| **AI 驱动与工具注册表** | `csilk-ai/packages/ai/` | **40** | T2 `supported` | 曾外移至 `contrib/ai/`，现已迁至 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) |
+| **MCP 服务端与客户端** | `csilk-ai/packages/mcp/` | **25** | T2 `supported` | 曾外移至 `contrib/mcp/`，现已迁至 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) |
+| **Raft 共识与 WAL Uring** | `csilk-ai/packages/raft/` | **42** | T2 `supported` | 曾从 `csilk_mq` 拆出至 `contrib/raft/`，现已迁至 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) |
+| **Vector 向量索引与驱动** | `csilk-ai/packages/vector/` | **10** | T2 `supported` | 曾外移至 `contrib/vector/`，现已迁至 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) |
 | **CSV 工具模块** | `csilk/util/csv.h` *（已下线）* | **4** | T2 `supported` | 曾外移至 `contrib/csv/`，现已退役移除 |
-| **OTLP AI 追踪辅助** | `include/csilk/observability/otlp_trace.h`（`csilk_otlp_*_ai_trace`） | **3** | T2 `supported` | 已于 SOVERSION 4 移除（`contrib/ai` 改用 `csilk_set(ctx, "ai_trace", ...)`） |
+| **OTLP AI 追踪辅助** | `include/csilk/observability/otlp_trace.h`（`csilk_otlp_*_ai_trace`） | **3** | T2 `supported` | 已于 SOVERSION 4 移除（`ai` 改用 `csilk_ctx_set(ctx, "ai_trace", ...)`） |
 | **HTTP/3 (QUIC)** | `contrib/http3/include/csilk/protocols/h3.h` | **23** *（头声明）* | T3 `experimental` | 已通过零 ABI 扩展点 `CSILK_CAP_H3_TRANSPORT_SPI`（`h3_spi.h`）外移至 `contrib/http3/` |
 | **gRPC 帧与网关** | `contrib/grpc/include/csilk/protocols/grpc.h` | **12** | T2 `supported` | 已外移至 `contrib/grpc/` |
 | **RBAC 权限引擎** | `contrib/permission/include/csilk/permission/perm.h` | **10** | T2 `supported` | 已外移至 `contrib/permission/`（旧的 `contrib/python` ctypes 封装已移除） |
@@ -36,7 +36,7 @@
 
 此前 `cmake/libcsilk.map` 按 `csilk_*` 前缀放行导出，意外将 **46** 个未在任何 `include/**/*.h` 公开头中声明的内部符号纳入了 `cmake/abi_baseline_symbols.txt`（共 880 个）。现已全部私有化（改为 `static` 或 `CSILK_INTERNAL _csilk_*`），冻结基线由 `880` 收敛至 `834` 个符号，并由 `scripts/check_abi_compatibility.sh` 自动门禁校验：
 
-- **Vector 内部符号（14 个）**：`_csilk_aligned_alloc`、`_csilk_aligned_free`、`_csilk_hnsw_index_new`、`_csilk_hnsw_index_free`、`_csilk_hnsw_insert`、`_csilk_hnsw_load`、`_csilk_hnsw_mmap_open`、`_csilk_hnsw_save`、`_csilk_hnsw_search`、`_csilk_simd_cosine_distance`、`_csilk_simd_dot_product`、`_csilk_simd_l2_distance`、`_csilk_vector_milvus_init`、`_csilk_vector_qdrant_init` *（注：`csilk_simd_has_avx2` 在 `contrib/vector/include/csilk/drivers/vector.h` 中公开声明，继续保留）*。
+- **Vector 内部符号（14 个）**：`_csilk_aligned_alloc`、`_csilk_aligned_free`、`_csilk_hnsw_index_new`、`_csilk_hnsw_index_free`、`_csilk_hnsw_insert`、`_csilk_hnsw_load`、`_csilk_hnsw_mmap_open`、`_csilk_hnsw_save`、`_csilk_hnsw_search`、`_csilk_simd_cosine_distance`、`_csilk_simd_dot_product`、`_csilk_simd_l2_distance`、`_csilk_vector_milvus_init`、`_csilk_vector_qdrant_init` *（注：`csilk_simd_has_avx2` 已随 `vector` 包迁至 `csilk-ai/packages/vector/`）*。
 - **Core / Server / HTTP / Router 内部符号（19 个）**：`static csilk_json_marshal_response`、`_csilk_h2_register_callbacks`、`_csilk_arena_flush_free_list`、`_csilk_arena_init`、`_csilk_client_read_start`、`_csilk_client_read_stop`、`_csilk_client_ref`、`_csilk_client_unref`、`_csilk_client_write`、`_csilk_common_prefix_len_fast`、`_csilk_conn_get_state`、`_csilk_conn_is_valid_transition`、`_csilk_conn_set_state`、`_csilk_conn_state_str`、`_csilk_get_work_req`、`_csilk_memcmp_fast`、`_csilk_openapi_cache_invalidate`、`_csilk_simd_find_char`、`_csilk_spawn_workers`。
 - **MCP 内部符号（5 个）**：`_csilk_mcp_msg_create_error`、`_csilk_mcp_msg_create_response`、`_csilk_mcp_msg_destroy`、`_csilk_mcp_msg_parse`、`_csilk_mcp_msg_serialize`。
 - **AI 驱动初始化钩子（3 个）**：`_csilk_ai_anthropic_init_driver`、`_csilk_ai_ollama_init_driver`、`_csilk_ai_openai_init_driver`。

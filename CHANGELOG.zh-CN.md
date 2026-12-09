@@ -13,6 +13,7 @@
 
 ### 移除
 
+- **将 5 个维护态 `contrib/` 扩展包拆分至独立仓库 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)**：在保留完整提交历史迁出至 `csilk-dev/csilk-ai` 且将仓外包构建冒烟测试切换为 `contrib/permission` 后，从主仓移除 `contrib/{ai,vector,raft,workflow,mcp}`、`share/csilk/workflow_ui.html` 与 `scripts/export_csilk_ai.sh`；主仓 `contrib/` 现聚焦于 Active Web/协议扩展（`grpc`、`permission`、`http3`、`db-drivers`）与 Experimental `wasm`，对 `libcsilk` SOVERSION 5 ABI 零影响。
 - **自研 `io_uring` 后端（`src/runtime/uring/`）**：移除 `src/runtime/uring/`（11 个文件）、`include/csilk/core/uring/uring_buf.h`、`CSILK_USE_URING` CMake 选项（含 Conan `with_uring`）、8 个 uring 专项测试与 `scripts/check_uring_equivalence.sh`，全面收敛至单后端 `libuv`。本次移除对 SOVERSION 5 ABI 零影响（592 个稳定导出符号不变；`csilk_server_config_t.enable_uring_sqpoll` 保留为占位保留字段），Linux 用户仍可在运行时设置 `UV_USE_IO_URING=1` 由 `libuv` 调度 io_uring。
 
 ## [2.0.1] - 2026-12-09

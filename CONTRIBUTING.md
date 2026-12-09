@@ -391,9 +391,9 @@ cmake --build build --target fuzz_test fuzz_yaml fuzz_url fuzz_headers fuzz_h2 f
 
 `fuzz_sql_rewrite` additionally requires `-DCSILK_BUILD_STABLE=ON` (or
 `CSILK_ENABLE_DB`), and `fuzz_waf`, `fuzz_jwt`, and `fuzz_session` require
-`-DCSILK_BUILD_STABLE=ON` (or `CSILK_ENABLE_MIDDLEWARE`). `fuzz_raft_rpc`,
-`fuzz_mcp`, `fuzz_h3`, and `fuzz_wasm` live
-under their `contrib/` packages. Seed corpora live in `fuzz/corpus/<name>/`
+`-DCSILK_BUILD_STABLE=ON` (or `CSILK_ENABLE_MIDDLEWARE`). `fuzz_h3` and `fuzz_wasm`
+live under their `contrib/` packages (`fuzz_raft_rpc` and `fuzz_mcp` moved to
+[`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)). Seed corpora live in `fuzz/corpus/<name>/`
 (core) and `contrib/<pkg>/fuzz/corpus/` (contrib). The CI contrib job builds,
 tests, lints (clang-tidy), and smoke-runs the contrib fuzzers via
 `bash ./contrib/build_all.sh --tidy --fuzzers [PREFIX]` (add

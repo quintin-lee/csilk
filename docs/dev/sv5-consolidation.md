@@ -4,7 +4,7 @@ Execution plan for the SOVERSION 4 → 5 major convergence. Inputs: the SOVERSIO
 removal list in [gates.md](gates.md). Target: public export count 616 → ~500, T2
 budgets re-measured, one canonical naming per API concept.
 
-**Status: C1–C7 executed and shipped in `v2.0.0` / `SOVERSION 5` (C4 Option A selected: zero export changes, VFTs kept; C6d moved `reflection` into T2 `openapi` — `openapi` budget 4 → 15 and floor 0.90 → 0.60; C7a/C7b moved `metrics` → `observability` and `jwt` → `middleware`). C8 `src/runtime/uring/` removal executed post-2.0.1 (0 ABI impact; converged on `libuv`). Only C8 T2 `db`/`mq` extraction and `contrib/` Maintenance split remain deferred for future major evaluation.**
+**Status: C1–C7 executed and shipped in `v2.0.0` / `SOVERSION 5` (C4 Option A selected: zero export changes, VFTs kept; C6d moved `reflection` into T2 `openapi` — `openapi` budget 4 → 15 and floor 0.90 → 0.60; C7a/C7b moved `metrics` → `observability` and `jwt` → `middleware`). Post-2.0.1 C8 convergence removed `src/runtime/uring/` (0 ABI impact; converged on `libuv`) and extracted the 5 Maintenance `contrib/` packages into [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai). Only C8 T2 `db`/`mq` extraction remains deferred for future major evaluation.**
 
 ## 1. Branch & cycle strategy
 
@@ -40,7 +40,7 @@ The frozen T2 gate is bidirectional, so the order is mandatory:
 
 - `csilk_respond_jsonrpc_result` / `csilk_respond_jsonrpc_error`
   (`include/csilk/core/ctx/response.h`, impl `src/http/ctx/response.c`).
-  Migration path: `csilk_mcp_jsonrpc_*` (contrib/mcp) or `csilk_json_*` +
+  Migration path: `csilk_mcp_jsonrpc_*` (`csilk-ai`) or `csilk_json_*` +
   `csilk_respond_ok`. Update `tests/core/test_response_envelope.c` and
   `tests/app/test_jsonrpc_frames.c` to the mcp helper (or a local JSON-RPC
   fixture in the test) so the behavior is still covered by tests even after
@@ -132,7 +132,7 @@ minimal or zero core Web usage (all marked `@deprecated SOVERSION 5` in headers)
   callers anywhere in-tree (`src/`, `contrib/`, `python/`, `examples/`). Move
   to T2/contrib or drop.
 - **`secret` (`(removed)`, 545 LOC, −9 exports):** 8
-  `csilk_secret_*` + `csilk_env_get`. The sole non-test caller (`contrib/mcp/src/mcp_stdio_pool.c`)
+  `csilk_secret_*` + `csilk_env_get`. The sole non-test caller (`mcp_stdio_pool.c`)
   was decoupled onto `getenv()` in SOVERSION 4; zero non-test callers remain.
 - **`bcrypt` (`src/base/crypto/bcrypt.c`, 441 LOC, −2 exports):** zero business
   callers in-tree (only wrapped by `crypto.c`/`ctx_crypto.c`). Move to T2
@@ -158,7 +158,7 @@ their matching T2 domain modules:
 - **T2 `db` (5,708 LOC, 64 `api_budget` / 69 frozen) & `mq` (2,120 LOC, 15 `api_budget` / 20 frozen):**
   evaluate merging `db` with `contrib/db-drivers` into `contrib/db` (eliminating
   `sqlite3`/`libpq` from the main repo entirely) and moving `mq` (already
-  decoupled via `CSILK_CAP_MQ_RUNTIME_OPS`, primary callers in `contrib/workflow`)
+  decoupled via `CSILK_CAP_MQ_RUNTIME_OPS`, primary callers in extracted `workflow`)
   to `contrib/mq`. Main-repo T2 would retain only HTTP-adjacent `middleware`,
   `observability`, and `openapi`.
 - **`uring` backend (`src/runtime/uring/`, 10 files, 3,527 LOC, 0 exports):**
@@ -174,10 +174,11 @@ their matching T2 domain modules:
     - 4 workers: `libuv` 73.0k RPS / P99 8.68 ms vs `UV_USE_IO_URING=1` 70.3k / 8.69 ms vs native `io_uring` 46.7k (−36%) / 11.98 ms (+38%).
     - 8 workers: `libuv` 58.2k RPS / P99 11.67 ms vs `UV_USE_IO_URING=1` 52.0k / 11.57 ms vs native `io_uring` 56.7k / 14.74 ms (+26%).
   - **Status (executed post-2.0.1):** removed `src/runtime/uring/`, `CSILK_USE_URING`, `uring_buf.h` (removed), 8 uring-only tests, and `check_uring_equivalence.sh` (0 ABI impact; `csilk_server_config_t.enable_uring_sqpoll` retained as a reserved no-op field for SOVERSION 5 struct layout parity). Converged onto single-backend `libuv` (`UV_USE_IO_URING=1` remains available on Linux).
-- **`contrib/` Maintenance split (~42,014 LOC):** move the 5 Maintenance packages
+- **`contrib/` Maintenance split (~42,014 LOC, executed post-2.0.1):** moved the 5 Maintenance packages
   (`workflow` 16,123 + `ai` 8,016 + `raft` 7,773 + `vector` 5,134 + `mcp` 4,968)
-  to a separate repository, leaving only Active Web extensions (`http3`, `grpc`,
-  `permission`, `db-drivers`) in-repo.
+  with full git history into [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai),
+  leaving only Active Web extensions (`http3`, `grpc`, `permission`, `db-drivers`)
+  and Experimental `wasm` in-repo.
 
 ## 4. Budget targets (manifest, tightened in step 4)
 

@@ -20,7 +20,7 @@ A lightweight (~150KB static binary, < 2 MB RSS per 10K keep-alive connections) 
 - **Hot Reload** — Swap router at runtime without restart
 - 📬 **Internal Event Bus** - Asynchronous, thread-safe Message Queue with middleware and subscriber support
 - 📈 **Native Prometheus Metrics** - Built-in observability for QPS, latency, and status codes
-- 🖥️ **Unified Admin Dashboard** - Web-based real-time monitoring of HTTP, AI Workflows, MQ, and CPU flame graphs
+- 🖥️ **Unified Admin Dashboard** - Web-based real-time monitoring of HTTP, MQ, and CPU flame graphs
 - 🛡️ **Native HTTPS/TLS support** via OpenSSL integration (TLS 1.3 **MUST** be used in production)
 - 🌐 **HTTP/2 support** via nghttp2 (ALPN negotiation, multiplexing, HPACK, Server Push, zero-copy `map_set_view` header materialization, and 4.47M ops/s stream recycling pool)
 - ⏳ **Managed AsyncOp Lifecycle** (`csilk_async_op_t`) — Generation tag and request sequence validation against ABA, and asynchronous timer cleanup on event loop
@@ -30,9 +30,7 @@ A lightweight (~150KB static binary, < 2 MB RSS per 10K keep-alive connections) 
 - 🔐 **Pluggable Cipher Driver** for AES-256-GCM, RSA-OAEP, and RSA-PSS
 - 🗄️ **Pluggable Database Drivers** - SQLite, MySQL, PostgreSQL, MongoDB, Redis with **Native Prepared Statements** (`csilk_stmt_prepare`, `csilk_stmt_bind_*`) and **Nested Transaction Savepoint Guards** (`csilk_tx_scope_*`)
 - 🔄 **Flyway-Style Database Migration Engine** (`csilk/drivers/db/migration.h`) — Automatic `V<num>__<name>.sql` script discovery, distributed lease-lock mutex (`schema_migration_lock`), CRLF-normalized SHA-256 tamper checks, transactional execution, and legacy auto-baseline for SQLite & PostgreSQL
-- 🤖 **Autonomous AI ReAct Agent Loop & Tool Registry** (`csilk/app/workflow.h`, `csilk/drivers/ai/tool_registry.h`) — Native multi-step tool-calling ReAct loop (`csilk_ai_react_loop_*`) with budget controls and dynamic JSON-schema generation
-- 📊 **End-to-End AI Tracing & Observability** (`csilk/drivers/ai.h`) — Unified trace container (`csilk_ai_trace_t`) tracking prompt/completion tokens, latency, tokens/sec throughput, and nested tool execution spans
-- 🔌 **Model Context Protocol (MCP) Stdio Client Pool** (`csilk/protocols/mcp.h`) — Reusable process pool (`csilk_mcp_stdio_pool_*`) for MCP tools with TTL reclamation
+- 🤖 **AI, Agent, Vector, Raft & MCP Companion Ecosystem** ([`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)) — Autonomous ReAct Agent loop (`csilk_ai_react_loop_*`), end-to-end AI tracing, Model Context Protocol (`csilk_mcp_*`) stdio pool, Raft consensus, and SIMD HNSW vector DB (`csilk_vector_db_*`) live in the standalone `csilk-ai` companion repository built atop `csilk` SPIs.
 - 🔧 Middleware support (logger, recovery, auth, CORS, CSRF, rate limiting, static files)
 
 - 🌐 RESTful API routing with parameter handling and route groups
@@ -59,13 +57,12 @@ A lightweight (~150KB static binary, < 2 MB RSS per 10K keep-alive connections) 
 - 🚀 **SWAR/SIMD Parallel Prefix Matching** — 64-bit parallel SWAR comparison (`_csilk_common_prefix_len_fast`) and 64-byte cache-line aligned Arena memory pool
 - 🐍 **Python CFFI/ctypes Bindings** — Native Python wrappers (`CircuitBreaker`, `SlidingLimiter`, `trace_middleware`), plus native `async def` coroutine routing support
 - **WAF (Web Application Firewall)** middleware
-- 🧬 **Embedded SIMD Vector Index Engine** — Native 32-byte aligned AVX2 SIMD vector distance kernels (`csilk_simd_vector_cosine`, `csilk_simd_vector_l2`, `csilk_simd_vector_dot`) and multi-layer HNSW skip-graph index (`csilk_hnsw_index_t`) supporting $O(\log N)$ ANN vector similarity search (`csilk_vector_db_new_embedded`).
-- 🛡️ **Dynamic Rule WAF Filter & OTLP APM Dashboard** — Dynamic regex & CIDR IP WAF filtering (`csilk_waf_filter_*`) and lock-free 2048-span W3C trace context ring buffer (`csilk_otlp_tracer_start_span`) with single-page embedded Web APM Dashboard (`/admin/apm`).
+- 🛡️ **Dynamic Rule WAF Filter & OTLP APM Dashboard** — Dynamic regex & CIDR IP WAF filtering (`csilk_waf_filter_*`) and lock-free 2048-span W3C trace context ring buffer (`csilk_otlp_tracer_start_span`) with single-page embedded Web APM Dashboard (`/admin/apm`)
 
 ### 📐 ABI Stability & Modularity (v2.0 / SOVERSION 5 — Web Core + Optional Modules + `contrib/`)
 
 - 🔒 **Opaque ABI & SOVERSION 5** — Clean Core vs Optional Module boundaries with `libcsilk.map` (`csilk_*` whitelist) and automated bidirectional ABI symbol checks (`check_abi_compatibility.sh`).
-- 🧩 **Standalone `contrib/` Ecosystem** — Higher-level and specialized extensions (`vector`, `raft`, `grpc`, `permission`, `http3`, `db-drivers`, `ai`, `workflow`, `mcp`, `wasm`) are factored out into independently buildable CMake packages under [`contrib/`](contrib/README.md) built via [`plugin_spi.h`](include/csilk/core/plugin_spi.h) and [`h3_spi.h`](include/csilk/core/h3_spi.h).
+- 🧩 **Standalone `contrib/` & Companion `csilk-ai` Ecosystem** — Active Web & Protocol extensions (`grpc`, `permission`, `http3`, `db-drivers`, and experimental `wasm`) are built as standalone CMake packages under [`contrib/`](contrib/README.md) via [`plugin_spi.h`](include/csilk/core/plugin_spi.h) and [`h3_spi.h`](include/csilk/core/h3_spi.h). AI/Agent/Consensus packages (`ai`, `vector`, `raft`, `workflow`, `mcp`) live in the companion [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) repository.
 - 📦 **Global Package Management & Distribution** — Verified `vcpkg` ports (`cmake/ports/csilk`), modern `Conan 2.0+` recipes (`conanfile.py`), Homebrew Formula (`Formula/csilk.rb`), and GitHub Actions OIDC Trusted Publishing for PyPI (`wheels.yml`).
 - 📊 **Industrial-Grade Performance Benchmarks** — 100,000 Keep-Alive connections with **~3.8 MB RSS**, P99 latency **< 2ms**, and up to **228K QPS** (see `benchmarks/COMPARATIVE_BENCHMARK_WHITEPAPER.md`).
 
@@ -122,7 +119,6 @@ graph TB
         WS["fa:fa-plug WebSocket"]
         MQ["fa:fa-envelope Message Queue"]
         DB["fa:fa-database DB Abstraction Layer"]
-        AI["fa:fa-robot AI Unified Engine"]
     end
 
     subgraph infra["fa:fa-hdd Infrastructure"]
@@ -131,7 +127,6 @@ graph TB
         CJ["fa:fa-file-code yyjson"]
         YM["fa:fa-file-text libyaml"]
         ZL["fa:fa-archive zlib"]
-        CL["fa:fa-download libcurl"]
         SQL["fa:fa-database SQLite3"]
     end
 
@@ -150,8 +145,6 @@ graph TB
     SRV --> YM
     SRV --> ZL
     DB --> SQL
-    AI --> CL
-    AI --> CJ
 ```
 
 ## Framework Comparison
@@ -174,7 +167,7 @@ graph TB
 - [zlib](https://www.zlib.net/) - Gzip compression
 - [sqlite3](https://www.sqlite.org/) - Embedded SQL database *(optional: DB module only)*
 
-yyjson (and llhttp/nghttp2 when not installed on the system) are automatically fetched during build via CMake's FetchContent. Web Core requires only libuv, libyaml, OpenSSL, zlib, llhttp, and nghttp2; sqlite3 is only required when enabling `-DCSILK_BUILD_STABLE=ON` or `-DCSILK_ENABLE_DB=ON` (standalone packages under [`contrib/`](contrib/README.md) such as `ai`, `vector`, and `mcp` require `libcurl`).
+yyjson (and llhttp/nghttp2 when not installed on the system) are automatically fetched during build via CMake's FetchContent. Web Core requires only libuv, libyaml, OpenSSL, zlib, llhttp, and nghttp2; sqlite3 is only required when enabling `-DCSILK_BUILD_STABLE=ON` or `-DCSILK_ENABLE_DB=ON` (AI/Vector/MCP extensions in the companion [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) repo require `libcurl`).
 
 For global package management support, `csilk` has been integrated with major C/C++ dependency managers:
 
@@ -189,9 +182,6 @@ sudo apt install libyaml-dev libssl-dev zlib1g-dev libuv1-dev
 
 # Additional packages for -DCSILK_BUILD_STABLE=ON (DB)
 sudo apt install libsqlite3-dev
-
-# Optional: needed if building contrib/ packages (ai, vector, mcp)
-sudo apt install libcurl4-openssl-dev
 ```
 
 ## Supported Platforms
@@ -282,7 +272,7 @@ gcovr -r build_cov --filter src/  # 74% line coverage gate
 
 ## Modular Sub-Libraries & Integration
 
-> **Core vs Optional Module Architecture**: By default (`-DCSILK_BUILD_STABLE=OFF`), csilk builds only the **T1 Web Core** — 4 layered libraries (`base`, `runtime`, `http`, `app`) — with zero `sqlite3` / `libcurl` dependencies. SOVERSION 5 keeps the 4 Web Core layers plus 5 in-repo optional modules declared in `cmake/modules.manifest` (`db`, `mq`, `observability`, `middleware`, `openapi`), while extracting `vector`, `raft`, `grpc`, `permission`, `http3`, `db-drivers`, `ai`, `workflow`, `mcp`, and `wasm` into standalone [`contrib/`](contrib/README.md) packages.
+> **Core vs Optional Module Architecture**: By default (`-DCSILK_BUILD_STABLE=OFF`), csilk builds only the **T1 Web Core** — 4 layered libraries (`base`, `runtime`, `http`, `app`) — with zero `sqlite3` / `libcurl` dependencies. SOVERSION 5 keeps the 4 Web Core layers plus 5 in-repo optional modules declared in `cmake/modules.manifest` (`db`, `mq`, `observability`, `middleware`, `openapi`), while extracting Web/Protocol extensions (`grpc`, `permission`, `http3`, `db-drivers`, `wasm`) into standalone [`contrib/`](contrib/README.md) packages and AI/Agent/Consensus packages (`ai`, `vector`, `raft`, `workflow`, `mcp`) into [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai).
 
 csilk is decomposed into 4 layered Web Core libraries plus 5 optional domain modules (alongside the `csilk::csilk` umbrella), available as static (`.a`) and shared (`.so`) libraries:
 
@@ -299,7 +289,7 @@ csilk is decomposed into 4 layered Web Core libraries plus 5 optional domain mod
 | `csilk::openapi` | `csilk::openapi_shared` | `libcsilk-openapi.a` | `libcsilk-openapi.so` | *(Optional `-DCSILK_ENABLE_OPENAPI`)* Reflection engine, OpenAPI 3.0 JSON generator & Swagger UI (`csilk/openapi/openapi.h`) |
 | `csilk::csilk` | `csilk::shared` | `libcsilk.a` | `libcsilk.so` | Umbrella target aggregating Web Core plus all currently enabled optional modules |
 
-For `vector`, `raft`, `grpc`, `permission`, `http3`, `ai`, `workflow`, `mcp`, and `wasm` standalone builds (`contrib/`), install `csilk` first and see [`contrib/README.md`](contrib/README.md) for the dependency DAG and build order (`./contrib/build_all.sh <prefix>`).
+For `grpc`, `permission`, `http3`, `db-drivers`, and `wasm` standalone builds (`contrib/`), install `csilk` first and see [`contrib/README.md`](contrib/README.md) for the dependency DAG and build order (`./contrib/build_all.sh <prefix>`). For `ai`, `vector`, `raft`, `workflow`, and `mcp`, see [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai).
 
 ### CMake Integration
 
@@ -372,7 +362,7 @@ Deep-dive architectural documentation for each core subsystem is available under
 | Drivers | [drivers.md](docs/en/module-design/drivers.md) | AI/Cipher/DB/Perm/Vector DB pluggable driver lifecycle |
 | Metrics | [metrics.md](docs/en/module-design/metrics.md) | Prometheus, lock-free counters, latency histograms |
 | AI Engine | [ai.md](docs/en/module-design/ai.md) | Unified chat/embeddings, tool calls, streaming |
-| Workflow | [workflow.md](docs/en/module-design/workflow.md) | DAG scheduler, hot reload, WAL resume, interactive nodes |
+| Workflow *(moved)* | [workflow.md](docs/en/module-design/workflow.md) | Pointer to `csilk-dev/csilk-ai` (DAG scheduler, WAL resume, ReAct loop) |
 | Reflection | [reflection.md](docs/en/module-design/reflection.md) | Runtime type introspection, JSON binding |
 | Crypto | [crypto.md](docs/en/module-design/crypto.md) | SHA-256, HMAC, UUID, random |
 | Hooks | [hooks.md](docs/en/module-design/hooks.md) | Server/Connection/Request lifecycle hooks |
@@ -508,32 +498,27 @@ int main() {
 
 ```
 src/
-   ├── core/           # Kernel (libuv TCP, Router, Arena, Logger, Config)
-   ├── crypto/         # base64, sha1, url, uuid, crypto primitives, bcrypt
-   ├── app/            # Application Layer (app, admin dashboard, workflow engine)
-   ├── drivers/        # Driver implementations
-   │   ├── ai/         # Optional AI engine (OpenAI/Ollama/Anthropic backends)
-   │   ├── cipher/     # Cipher driver (OpenSSL)
-   │   ├── perm/       # Optional permission driver (RBAC manager)
-   │   ├── db/         # Optional database abstraction (SQLite, MySQL, PG, Mongo, Redis)
-   │   └── vector/     # Optional HNSW SIMD vector DB + Qdrant/Milvus drivers
-   ├── messaging/      # Optional internal event bus (Message Queue + Raft consensus)
-   ├── reflection/     # Reflection Engine implementation
-   ├── protocols/      # WebSocket, Swagger/OpenAPI + optional HTTP/3, MCP
-   ├── workflow/       # Optional Workflow DAG scheduler, ReAct agent loop, Agent Skill sandbox
-   └── middleware/     # Built-in HTTP middleware modules (WAF filter, RateLimit + Sliding Window, etc.)
+   ├── base/           # T1 Base primitives (arena, header map, KV, URL/SSRF, JSON, crypto)
+   ├── runtime/        # T1 Runtime (YAML config, router trie & SIMD, server RCU, plugin loader)
+   ├── http/           # T1 HTTP (libuv lifecycle, H3 SPI, ctx, HTTP/1.1, HTTP/2, TLS, WebSocket)
+   ├── app/            # T1 App (csilk_app_t builder, groups, core middleware)
+   └── modules/        # Optional T2 domain modules (db, mq, observability, middleware, openapi)
 
-include/csilk/        # Public Hierarchical Headers
-  ├── core/           # Core internal definitions
-  ├── app/            # App API, Admin, Workflow, WAL
-  ├── drivers/        # Driver interfaces (AI, Cipher, DB, Perm)
-  ├── reflection/     # Reflection engine API
-  ├── test/           # OOM simulation test framework
-  └── csilk.h         # Main entry point (includes all modules)
+contrib/               # Standalone Web/Protocol packages (grpc, permission, http3, db-drivers, wasm)
+                       # Companion AI/Agent/Consensus packages live in https://github.com/csilk-dev/csilk-ai
 
-scripts/                # Developer tools (csilkskel scaffold generator, benchmarks, packaging)
-tests/                  # 271 comprehensive unit + integration tests
-examples/               # Functional usage examples (Server, App, AI, WS/TLS/MQ, etc.)
+include/csilk/         # Public Hierarchical Headers
+  ├── core/            # Core API & Plugin SPIs
+  ├── app/             # App API
+  ├── drivers/         # Cipher & DB driver interfaces
+  ├── middleware/      # T2 middleware umbrella header
+  ├── observability/   # Metrics, OTLP tracing, Admin Dashboard
+  ├── openapi/         # Reflection & OpenAPI generator
+  └── csilk.h          # Umbrella entry point
+
+scripts/               # Developer tools (csilkskel scaffold generator, benchmarks, gates)
+tests/                 # Unit + integration tests
+examples/              # Functional usage examples (Server, App, DB, WS/TLS/MQ, etc.)
 ```
 
 ## Testing
@@ -584,7 +569,7 @@ The project includes a comprehensive test suite. After building, run individual 
 ## Python Bindings
 
 `csilk` provides high-performance, developer-friendly Python bindings out of the box (using the standard library `ctypes` module).
-All core features — including app routing, middlewares, session management, SSE event streams, DB pooling, and AI workflow pipelines — are fully supported in Python.
+All core features — including app routing, middlewares, session management, SSE event streams, and DB pooling — are supported in Python (AI workflow extensions live in [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)).
 
 ### Quick Start
 

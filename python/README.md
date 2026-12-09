@@ -1,10 +1,10 @@
 # csilk Python Bindings
 
-Python bindings for the `csilk` C web framework and AI workflow orchestrator.
+Python bindings for the `csilk` C web framework.
 
 ## Overview
 
-The `csilk` Python package provides high-level, developer-friendly wrappers around the csilk C library. It leverages Python's `ctypes` module to interface with the native library, exposing all core framework features including routing, middleware, sessions, SSE, database pooling, and AI workflow pipelines.
+The `csilk` Python package provides high-level, developer-friendly wrappers around the csilk C library. It leverages Python's `ctypes` module to interface with the native library, exposing core framework features including routing, middleware, sessions, SSE, and database pooling (AI workflow pipelines live in [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)).
 
 ## Prerequisites
 

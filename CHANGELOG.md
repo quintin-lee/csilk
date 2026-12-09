@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- **Extracted 5 Maintenance `contrib/` packages into [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)**: removed `contrib/{ai,vector,raft,workflow,mcp}`, `share/csilk/workflow_ui.html`, and `scripts/export_csilk_ai.sh` from the core repository after preserving full git history in `csilk-dev/csilk-ai` and switching the out-of-tree package smoke test to `contrib/permission`; `contrib/` now focuses on Active Web & Protocol extensions (`grpc`, `permission`, `http3`, `db-drivers`) and Experimental `wasm` with zero `libcsilk` SOVERSION 5 ABI impact.
 - **Custom `io_uring` backend (`src/runtime/uring/`)**: removed `src/runtime/uring/` (11 files), `include/csilk/core/uring/uring_buf.h`, the `CSILK_USE_URING` CMake option (plus Conan `with_uring`), 8 uring-only tests, and `scripts/check_uring_equivalence.sh`, converging onto single-backend `libuv` with zero SOVERSION 5 ABI impact (`592` stable exports unchanged; `csilk_server_config_t.enable_uring_sqpoll` retained as a reserved no-op field). Linux users can continue using `UV_USE_IO_URING=1` via `libuv`.
 
 ## [2.0.1] - 2026-12-09

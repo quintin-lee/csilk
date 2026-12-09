@@ -37,9 +37,9 @@ typedef struct csilk_app_s        csilk_app_t;        // include/csilk/app/app.h
 typedef struct csilk_group_s      csilk_group_t;      // include/csilk/core/group.h
 typedef struct csilk_mq_s         csilk_mq_t;         // include/csilk/messaging/mq.h
 typedef struct csilk_mq_ctx_s     csilk_mq_ctx_t;     // include/csilk/messaging/mq.h
-typedef struct csilk_raft_s       csilk_raft_t;       // contrib/raft/include/csilk/messaging/raft.h
-typedef struct csilk_wf_s         csilk_wf_t;         // contrib/workflow/include/csilk/workflow/workflow.h
-typedef struct csilk_mcp_server_s csilk_mcp_server_t; // contrib/mcp/include/csilk/protocols/mcp.h
+typedef struct csilk_raft_s       csilk_raft_t;       // csilk-ai/packages/raft/
+typedef struct csilk_wf_s         csilk_wf_t;         // csilk-ai/packages/workflow/
+typedef struct csilk_mcp_server_s csilk_mcp_server_t; // csilk-ai/packages/mcp/
 typedef struct csilk_db_pool_s    csilk_db_pool_t;    // include/csilk/drivers/db.h
 ```
 
@@ -49,9 +49,9 @@ src/internal/ctx_internal.h           — csilk_ctx_s, arena, header_map, reques
 src/internal/srv_internal.h     — csilk_server_s, worker 线程池, 连接池管理
 src/runtime/router/router_internal.h — csilk_router_s, trie 节点, SIMD 查找表
 src/modules/mq/mq_internal.h           — csilk_mq_s, csilk_mq_ctx_s 环形缓冲区与 WAL
-contrib/raft/src/raft_internal.h         — csilk_raft_s 共识状态机与通道
-contrib/workflow/src/workflow_internal.h            — csilk_wf_s DAG 图执行引擎
-contrib/mcp/src/mcp_internal.h      — csilk_mcp_server_s 工具与 JSON-RPC 分发器
+csilk-ai/packages/raft/                — csilk_raft_s (已迁至 csilk-dev/csilk-ai)
+csilk-ai/packages/workflow/            — csilk_wf_s (已迁至 csilk-dev/csilk-ai)
+csilk-ai/packages/mcp/                 — csilk_mcp_server_s (已迁至 csilk-dev/csilk-ai)
 src/modules/db/db_internal.h          — csilk_db_pool_s 驱动句柄与连接池
 ```
 

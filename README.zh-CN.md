@@ -20,7 +20,7 @@
 - **热重载** — 运行时替换路由，无需重启
 - 📬 **内部事件总线** — 异步、线程安全的消息队列，支持中间件和订阅者
 - 📈 **原生 Prometheus 指标** — 内置 QPS、延迟和状态码可观测性
-- 🖥️ **统一管理后台** — 基于 Web 的 HTTP、AI 工作流、MQ 和 CPU 火焰图实时监控
+- 🖥️ **统一管理后台** — 基于 Web 的 HTTP、MQ 和 CPU 火焰图实时监控
 - 🛡️ **原生 HTTPS/TLS 支持** — 通过 OpenSSL 集成（生产环境 **MUST** 使用 TLS 1.3）
 - 🌐 **HTTP/2 支持** — 通过 nghttp2（ALPN 协商、多路复用、HPACK、Server Push、`map_set_view` 零拷贝头部物化与 4.47M ops/s 流池复用）
 - ⏳ **受管异步操作生命周期** (`csilk_async_op_t`) — 代际标记（Generation Tag）与请求序号校验防 ABA 竞态，事件循环安全关闭定时器
@@ -30,9 +30,7 @@
 - 🔐 **可插拔密码驱动** — 支持 AES-256-GCM、RSA-OAEP 和 RSA-PSS
 - 🗄️ **可插拔数据库驱动** — SQLite、MySQL、PostgreSQL、MongoDB、Redis，配备**原生预编译语句**（`csilk_stmt_prepare`、`csilk_stmt_bind_*`）与**保存点嵌套事务守卫**（`csilk_tx_scope_*`）
 - 🔄 **Flyway 风格数据库版本迁移引擎** (`csilk/drivers/db/migration.h`) — 自动化 `V<num>__<name>.sql` 发现、分布式并发租约锁（`schema_migration_lock`）、CRLF 归一化 SHA-256 防篡改校验、事务级执行与存量数据库自动基准化（全面支持 SQLite 与 PostgreSQL）
-- 🤖 **自主 AI ReAct Agent 运行循环与工具注册中心** (`csilk/app/workflow.h`, `csilk/drivers/ai/tool_registry.h`) — 原生多步工具调用 ReAct 循环（`csilk_ai_react_loop_*`），配备严格的迭代/超时/Token 预算控制与动态 JSON-Schema 生成
-- 📊 **全链路 AI 追踪与可观测性容器** (`csilk/drivers/ai.h`) — 统一追踪容器（`csilk_ai_trace_t`），记录端到端耗时、Token 吞吐率（tokens/sec）、成本核算与嵌套工具跨度
-- 🔌 **Model Context Protocol (MCP) Stdio 客户端池** (`csilk/protocols/mcp.h`) — 可复用的外部 MCP 服务进程池（`csilk_mcp_stdio_pool_*`），具备请求流水线与空闲 TTL 优雅回收
+- 🤖 **AI、智能体、向量检索、Raft 与 MCP 独立扩展生态** ([`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)) — 自主 ReAct Agent 循环（`csilk_ai_react_loop_*`）、全链路 AI 追踪、Model Context Protocol (`csilk_mcp_*`) 客户端池、Raft 共识引擎与内嵌 SIMD HNSW 向量索引（`csilk_vector_db_*`）托管于基于 `csilk` SPI 构建的独立伴生仓库 `csilk-ai`。
 - 🔧 中间件支持（logger、recovery、auth、CORS、CSRF、限流、静态文件）
 
 - 🌐 RESTful API 路由，支持参数处理和路由组
@@ -59,13 +57,12 @@
 - 🚀 **SWAR/SIMD 向量化公共前缀匹配** — 64 位并行比较 (`_csilk_common_prefix_len_fast`) 与 64-Byte Cache-Line 对齐 Arena 内存池
 - 🐍 **Python CFFI/ctypes 绑定封装** — 原生 Python 封装类 (`CircuitBreaker`, `SlidingLimiter`, `trace_middleware`)，支持原生 `async def` 协程路由
 - **WAF（Web 应用防火墙）** 中间件
-- 🧬 **原生内嵌式 SIMD 向量检索索引引擎** — 32 字节内存对齐 AVX2 SIMD 距离算子（Cosine / L2 / 向量点积）与多层 HNSW 跳表图索引 (`csilk_hnsw_index_t`)，实现 $O(\log N)$ ANN 近似最近邻向量检索与全零依赖内嵌驱动 (`csilk_vector_db_new_embedded`)
 - 🛡️ **动态规则 WAF 过滤器与 OTLP 全链路追踪 Web 仪表盘** — 动态正则与 CIDR IP 过滤引擎 (`csilk_waf_filter_*`) 与 2048-Span W3C 链路追踪无锁环形缓冲区 (`csilk_otlp_tracer_start_span`)，搭配单页嵌入式 Web APM Dashboard (`/admin/apm`)
 
 ### 📐 ABI 稳定性与模块化架构 (v2.0 / SOVERSION 5 — Web Core + 可选域模块 + `contrib/`)
 
 - 🔒 **不透明 ABI 与 SOVERSION 5** — Web Core 与可选领域模块解耦，配合 `cmake/libcsilk.map`（`csilk_*` 符号白名单）与自动化双向 ABI 兼容检查 (`check_abi_compatibility.sh`)。
-- 🧩 **独立 `contrib/` 子项目生态** — 高层与专用扩展域（`vector`、`raft`、`grpc`、`permission`、`http3`、`db-drivers`、`ai`、`workflow`、`mcp`、`wasm`）已外移至 [`contrib/`](contrib/README.md)，通过 [`plugin_spi.h`](include/csilk/core/plugin_spi.h) 与 [`h3_spi.h`](include/csilk/core/h3_spi.h) 对接宿主并可按依赖顺序独立编译安装。
+- 🧩 **独立 `contrib/` 与 `csilk-ai` 伴生生态** — 活跃 Web/协议扩展（`grpc`、`permission`、`http3`、`db-drivers` 及实验性 `wasm`）通过 [`plugin_spi.h`](include/csilk/core/plugin_spi.h) 与 [`h3_spi.h`](include/csilk/core/h3_spi.h) 在 [`contrib/`](contrib/README.md) 中独立编译；AI/Agent/共识包（`ai`、`vector`、`raft`、`workflow`、`mcp`）已迁移至独立仓库 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)。
 - 📦 **多语言全局包管理生态** — 提供 `vcpkg` 官方端口 (`cmake/ports/csilk`)、`Conan 2.0+` 配方 (`conanfile.py`)、Homebrew 公式 (`Formula/csilk.rb`) 以及基于 OIDC 的 PyPI 自动发布管线。
 - 📊 **工业级性能基准白皮书** — 官方对比 Nginx / Drogon / Actix-web / Go `net/http` 的极限 QPS、确定性尾部延迟 (P99) 及 100,000 长连接内存底噪 (< 4 MB RSS)，详见 `benchmarks/COMPARATIVE_BENCHMARK_WHITEPAPER.md`。
 
@@ -122,7 +119,6 @@ graph TB
         WS["fa:fa-plug WebSocket"]
         MQ["fa:fa-envelope Message Queue"]
         DB["fa:fa-database DB Abstraction Layer"]
-        AI["fa:fa-robot AI Unified Engine"]
     end
 
     subgraph infra["fa:fa-hdd Infrastructure"]
@@ -131,7 +127,6 @@ graph TB
         CJ["fa:fa-file-code yyjson"]
         YM["fa:fa-file-text libyaml"]
         ZL["fa:fa-archive zlib"]
-        CL["fa:fa-download libcurl"]
         SQL["fa:fa-database SQLite3"]
     end
 
@@ -150,8 +145,6 @@ graph TB
     SRV --> YM
     SRV --> ZL
     DB --> SQL
-    AI --> CL
-    AI --> CJ
 ```
 
 ## 框架对比
@@ -174,7 +167,7 @@ graph TB
 - [zlib](https://www.zlib.net/) — Gzip 压缩
 - [sqlite3](https://www.sqlite.org/) — 嵌入式 SQL 数据库 *（仅可选 DB 模块需要）*
 
-yyjson（以及系统未安装时的 llhttp/nghttp2）会在构建时通过 CMake 的 FetchContent 自动获取。Web Core 默认构建仅需 libuv、libyaml、OpenSSL、zlib、llhttp 与 nghttp2；仅在开启 `-DCSILK_BUILD_STABLE=ON` 或 `-DCSILK_ENABLE_DB=ON` 时才需要 sqlite3（如需编译 [`contrib/`](contrib/README.md) 中的 `ai`/`vector`/`mcp` 扩展包，再按需安装 `libcurl`）。
+yyjson（以及系统未安装时的 llhttp/nghttp2）会在构建时通过 CMake 的 FetchContent 自动获取。Web Core 默认构建仅需 libuv、libyaml、OpenSSL、zlib、llhttp 与 nghttp2；仅在开启 `-DCSILK_BUILD_STABLE=ON` 或 `-DCSILK_ENABLE_DB=ON` 时才需要 sqlite3（独立伴生仓库 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai) 中的 AI/Vector/MCP 扩展需要 `libcurl`）。
 
 在 C/C++ 依赖管理中，`csilk` 已提供主流的全球包管理生态支持：
 
@@ -189,9 +182,6 @@ sudo apt install libyaml-dev libssl-dev zlib1g-dev libuv1-dev
 
 # 如需 -DCSILK_BUILD_STABLE=ON（DB）可额外安装：
 sudo apt install libsqlite3-dev
-
-# 可选：如构建 contrib/ 独立扩展包（ai / vector / mcp）请安装：
-sudo apt install libcurl4-openssl-dev
 ```
 
 ## 支持的平台
@@ -276,7 +266,7 @@ ctest --output-on-failure
 
 ## 模块化子库与集成方式
 
-> **Web Core 与可选模块分层边界**：默认配置（`-DCSILK_BUILD_STABLE=OFF`）仅构建轻量 **T1 Web Core** —— 4 个分层核心库（`base`、`runtime`、`http`、`app`），对 `sqlite3` 与 `libcurl` 零依赖。SOVERSION 5 主仓保留 4 个 Web Core 分层与 `cmake/modules.manifest` 中声明的 5 个可选领域模块（`db`、`mq`、`observability`、`middleware`、`openapi`）；`vector`、`raft`、`grpc`、`permission`、`http3`、`db-drivers`、`ai`、`workflow`、`mcp`、`wasm` 已外移为 [`contrib/`](contrib/README.md) 下可独立编译的扩展包。
+> **Web Core 与可选模块分层边界**：默认配置（`-DCSILK_BUILD_STABLE=OFF`）仅构建轻量 **T1 Web Core** —— 4 个分层核心库（`base`、`runtime`、`http`、`app`），对 `sqlite3` 与 `libcurl` 零依赖。SOVERSION 5 主仓保留 4 个 Web Core 分层与 `cmake/modules.manifest` 中声明的 5 个可选领域模块（`db`、`mq`、`observability`、`middleware`、`openapi`）；Web/协议扩展（`grpc`、`permission`、`http3`、`db-drivers`、`wasm`）保留在 [`contrib/`](contrib/README.md) 中独立编译，而 AI/智能体/共识扩展（`ai`、`vector`、`raft`、`workflow`、`mcp`）已迁移至 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)。
 
 csilk 由 4 个始终构建的分层 Web Core 库、5 个主仓可选领域模块及 `csilk::csilk` 伞库组成，同时提供静态库（`.a`）与动态共享库（`.so`）：
 
@@ -293,7 +283,7 @@ csilk 由 4 个始终构建的分层 Web Core 库、5 个主仓可选领域模�
 | `csilk::openapi` | `csilk::openapi_shared` | `libcsilk-openapi.a` | `libcsilk-openapi.so` | *（可选 `-DCSILK_ENABLE_OPENAPI`）* 反射引擎、OpenAPI 3.0 文档生成与 Swagger UI（`csilk/openapi/openapi.h`） |
 | `csilk::csilk` | `csilk::shared` | `libcsilk.a` | `libcsilk.so` | 聚合 Web Core 与全部已启用可选模块的伞库目标 |
 
-关于已外移的 `vector`、`raft`、`grpc`、`permission`、`http3`、`ai`、`workflow`、`mcp`、`wasm` 独立子项目，请先安装 `csilk`，再参考 [`contrib/README.md`](contrib/README.md) 中的依赖关系图与构建顺序（`./contrib/build_all.sh <prefix>`）。
+关于 `grpc`、`permission`、`http3`、`db-drivers` 与 `wasm` 独立子项目，请先安装 `csilk`，再参考 [`contrib/README.md`](contrib/README.md) 中的依赖关系图与构建顺序（`./contrib/build_all.sh <prefix>`）；关于 `ai`、`vector`、`raft`、`workflow` 与 `mcp`，请参阅 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)。
 
 ### CMake 业务应用链接
 
@@ -328,32 +318,27 @@ docker run -p 8080:8080 -v $(pwd)/custom_config.yaml:/etc/csilk/config.yaml csil
 
 ```
 src/
-   ├── core/           # 内核（libuv TCP、Router、Arena、Logger、Config）
-   ├── crypto/         # base64、sha1、url、uuid、加密原语、bcrypt
-   ├── app/            # 应用层（app、admin dashboard、workflow engine）
-   ├── drivers/        # 驱动实现
-   │   ├── ai/         # （可选）AI 引擎（OpenAI/Ollama/Anthropic 后端）
-   │   ├── cipher/     # 密码驱动（OpenSSL）
-   │   ├── perm/       # （可选）权限驱动（RBAC 管理器）
-   │   ├── db/         # （可选）数据库抽象（SQLite、MySQL、PG、Mongo、Redis）
-   │   └── vector/     # （可选）内嵌 HNSW SIMD 向量库 + Qdrant/Milvus 驱动
-   ├── messaging/      # （可选）内部事件总线（消息队列 + Raft 共识）
-   ├── reflection/     # 反射引擎实现
-   ├── protocols/      # WebSocket、Swagger/OpenAPI 与可选 HTTP/3、MCP
-   ├── workflow/       # （可选）Workflow DAG 调度器、ReAct Agent 循环、Agent Skill 沙箱
-   └── middleware/     # 内置 HTTP 中间件模块（WAF 过滤器、限流 + 滑动窗口限流等）
+   ├── base/           # T1 基础原语（Arena、HeaderMap、KV、URL/SSRF、JSON、Crypto）
+   ├── runtime/        # T1 运行时（YAML 配置、Router Trie & SIMD、Server RCU、插件加载器）
+   ├── http/           # T1 HTTP（libuv 生命周期、H3 SPI、Context、HTTP/1.1、HTTP/2、TLS、WebSocket）
+   ├── app/            # T1 应用层（csilk_app_t 构建器、路由组、核心中间件）
+   └── modules/        # 可选 T2 领域模块（db、mq、observability、middleware、openapi）
 
-include/csilk/        # 公共分层头文件
-  ├── core/           # 核心内部定义
-  ├── app/            # App API、Admin、Workflow、WAL
-  ├── drivers/        # 驱动接口（AI、Cipher、DB、Perm）
-  ├── reflection/     # 反射引擎 API
-  ├── test/           # OOM 模拟测试框架
-  └── csilk.h         # 主入口（包含所有模块）
+contrib/               # 独立 Web/协议扩展包（grpc、permission、http3、db-drivers、wasm）
+                       # AI/Agent/共识伴生包托管于 https://github.com/csilk-dev/csilk-ai
 
-scripts/                # 开发者工具（csilkskel 脚手架生成器、基准测试、打包脚本）
-tests/                  # 271 个全面的单元与集成测试
-examples/               # 功能示例（Server、App、AI、WS/TLS/MQ 等）
+include/csilk/         # 公共分层头文件
+  ├── core/            # 核心 API 与插件 SPI
+  ├── app/             # App API
+  ├── drivers/         # Cipher 与 DB 驱动接口
+  ├── middleware/      # T2 中间件聚合头
+  ├── observability/   # 指标、OTLP 追踪与 Admin 管理后台
+  ├── openapi/         # 反射与 OpenAPI 生成器
+  └── csilk.h          # 伞型总入口
+
+scripts/               # 开发者工具（csilkskel 脚手架生成器、基准测试、质量门禁）
+tests/                 # 单元与集成测试套件
+examples/              # 功能示例（Server、App、DB、WS/TLS/MQ 等）
 ```
 
 ### 模块设计文档
@@ -376,7 +361,7 @@ examples/               # 功能示例（Server、App、AI、WS/TLS/MQ 等）
 | 驱动架构 | [drivers.md](docs/zh-CN/module-design/drivers.md) | AI/Cipher/DB/Perm/Vector DB 可插拔驱动生命周期 |
 | 监控指标 | [metrics.md](docs/zh-CN/module-design/metrics.md) | Prometheus 指标、无锁计数器、延迟直方图 |
 | AI 引擎 | [ai.md](docs/zh-CN/module-design/ai.md) | 统一对话/嵌入、工具调用、SSE 流式输出 |
-| 任务流工作流 | [workflow.md](docs/zh-CN/module-design/workflow.md) | DAG 调度器、热重载、WAL 断点续传、交互节点 |
+| 任务流工作流 *(已迁移)* | [workflow.md](docs/zh-CN/module-design/workflow.md) | 迁至 `csilk-dev/csilk-ai` 入口（DAG 调度器、WAL 续传、ReAct 循环） |
 | 反射引擎 | [reflection.md](docs/zh-CN/module-design/reflection.md) | 运行时类型自省、JSON 结构体自动绑定 |
 | 加密原语 | [crypto.md](docs/zh-CN/module-design/crypto.md) | SHA-256、HMAC、UUID、随机数、AES/RSA 加密驱动 |
 | 生命周期钩子 | [hooks.md](docs/zh-CN/module-design/hooks.md) | Server/Connection/Request 级生命周期钩子 |
@@ -429,7 +414,7 @@ examples/               # 功能示例（Server、App、AI、WS/TLS/MQ 等）
 ## Python 绑定
 
 `csilk` 提供开箱即用的高性能、开发者友好的 Python 绑定（使用标准库 `ctypes` 模块）。
-所有核心功能 — 包括 app 路由、中间件、会话管理、SSE 事件流、DB 连接池和 AI 工作流管道 — 在 Python 中均完全支持。
+所有核心功能 — 包括 app 路由、中间件、会话管理、SSE 事件流和 DB 连接池 — 在 Python 中均完全支持（AI 工作流扩展请参阅 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)）。
 
 ### 快速开始
 

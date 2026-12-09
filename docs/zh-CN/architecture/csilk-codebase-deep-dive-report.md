@@ -357,7 +357,7 @@ graph TD
 ---
 
 ### 4.2 SIMD 加速向量检索与嵌入式 HNSW 图索引
-- **源文件位置**：[`contrib/vector/src/vector_hnsw.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/vector/vector_hnsw.c), [`contrib/vector/src/vector_simd.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/vector/vector_simd.c), [`contrib/vector/src/qdrant.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/vector/qdrant.c), [`contrib/vector/src/milvus.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/vector/milvus.c)
+- **源文件位置**：`csilk-ai/packages/vector/`（已迁至 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)）
 - **纯 C 原生 HNSW 引擎**：
   - 完全由纯 C23 实现，内存布局紧凑，支持在多层图结构中快速进行启发式贪心最近邻搜索（ANN）；
   - 零外部依赖，极适合边缘端或嵌入式微服务环境。
@@ -380,7 +380,7 @@ graph TD
 ---
 
 ### 4.4 WAL 预写日志与 Raft 分布式一致性引擎
-- **源文件位置**：[`src/modules/mq/mq_wal.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/mq_wal.c), [`contrib/raft/src/raft_wal.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/raft/raft_wal.c), [`contrib/raft/src/raft_consensus.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/raft/raft_consensus.c), [`contrib/raft/src/raft_rpc.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/raft/raft_rpc.c), [`contrib/raft/src/raft_snapshot.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/raft/raft_snapshot.c)
+- **源文件位置**：[`src/modules/mq/mq_wal.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mq/mq_wal.c)；Raft 实现已迁至 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)（`csilk-ai/packages/raft/`）
 - **WAL 引擎核心机制**：
   - 顺序追加写（Append-Only Segment File），保障机械硬盘或 SSD 的极限顺序写入带宽；
   - 帧结构包含 `Magic (4B) | Term (8B) | Index (8B) | Type (4B) | DataLen (4B) | Payload (N B) | CRC32 (4B)`；
@@ -432,7 +432,7 @@ graph TD
 ```
 
 ### 5.1 原生 C 语言 AI LLM 驱动体系
-- **源文件位置**：[`contrib/ai/src/ai.c`](file:///data/home/quintin/workspace/source/c/csilk/contrib/ai/src/ai.c), [`contrib/ai/src/cmodel_driver.c`](file:///data/home/quintin/workspace/source/c/csilk/contrib/ai/src/cmodel_driver.c)
+- **源文件位置**：`csilk-ai/packages/ai/`（已迁至 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)）
 - **统一模型操作接口**：
   - 抽象 `csilk_ai_chat_complete`、`csilk_ai_embed` 与 `csilk_ai_tool_call`；
   - 消除不同 LLM 提供商间的接口差异。
@@ -444,7 +444,7 @@ graph TD
 ---
 
 ### 5.2 MCP (Model Context Protocol) 协议栈实现
-- **源文件位置**：[`contrib/mcp/src/mcp_server.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mcp/mcp_server.c), [`contrib/mcp/src/mcp_client.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mcp/mcp_client.c), [`contrib/mcp/src/mcp_jsonrpc.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/mcp/mcp_jsonrpc.c)
+- **源文件位置**：`csilk-ai/packages/mcp/`（已迁至 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)）
 - **JSON-RPC 2.0 异步双向传输**：
   - 支持通过标准输入输出（StdIO）或 HTTP/SSE 作为通信信道；
   - 封装请求、响应、通知与错误码的标准映射。
@@ -455,7 +455,7 @@ graph TD
 ---
 
 ### 5.3 Workflow DAG 拓扑图与调度引擎
-- **源文件位置**：[`contrib/workflow/src/dag/wf_graph.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/dag/wf_graph.c), [`contrib/workflow/src/dag/wf_node.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/dag/wf_node.c), [`contrib/workflow/src/dag/wf_run.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/dag/wf_run.c), [`contrib/workflow/src/agent/wf_tools.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/agent/wf_tools.c)
+- **源文件位置**：`csilk-ai/packages/workflow/`（已迁至 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)）
 - **图构建与 Kahn 拓扑排序**：
   - 在加载期计算各节点的入度（In-degree）并进行拓扑排序，严格检测是否存在循环引用；
   - 校验失败时快速返回清晰的语法与结构错误。
@@ -470,7 +470,7 @@ graph TD
 ---
 
 ### 5.4 声明式 DSL 解析与崩溃断点恢复机制
-- **源文件位置**：[`contrib/workflow/src/dag/workflow_dsl.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/dag/workflow_dsl.c), [`contrib/workflow/src/dag/workflow_loader.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/dag/workflow_loader.c), [`contrib/workflow/src/policy/workflow_wal.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/policy/workflow_wal.c), [`contrib/workflow/src/dag/wf_resume.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/modules/workflow/dag/wf_resume.c)
+- **源文件位置**：`csilk-ai/packages/workflow/`（已迁至 [`csilk-dev/csilk-ai`](https://github.com/csilk-dev/csilk-ai)）
 - **声明式 DSL**：
   - 允许开发者通过结构清晰的 JSON/YAML 配置定义节点输入输出依赖、超时重试策略与回滚机制。
 - **节点级 WAL Checkpoint**：
