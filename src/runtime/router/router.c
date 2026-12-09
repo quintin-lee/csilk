@@ -8,6 +8,7 @@
  * @copyright MIT License
  */
 
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -207,38 +208,48 @@ csilk_router_new()
 /**
  * @brief Recursively compile handler chains on all method handlers under a trie node.
  */
-static void
+static int
 node_compile_handlers(csilk_router_node_t*   node,
                       const csilk_handler_t* global_mws,
                       size_t                 global_count)
 {
     if (!node) {
-        return;
+        return 0;
     }
     csilk_method_handler_t* mh = node->handlers;
     while (mh) {
+        if (global_count > SIZE_MAX - mh->raw_handler_count ||
+            global_count + mh->raw_handler_count > (SIZE_MAX / sizeof(csilk_handler_t)) - 1) {
+            CSILK_LOG_E("Router: compiled handler chain size overflow");
+            return -1;
+        }
         size_t           total = global_count + mh->raw_handler_count;
         csilk_handler_t* compiled = malloc(sizeof(csilk_handler_t) * (total + 1));
-        if (compiled) {
-            if (global_count > 0 && global_mws) {
-                memcpy(compiled, global_mws, sizeof(csilk_handler_t) * global_count);
-            }
-            if (mh->raw_handler_count > 0 && mh->raw_handlers) {
-                memcpy(compiled + global_count,
-                       mh->raw_handlers,
-                       sizeof(csilk_handler_t) * mh->raw_handler_count);
-            }
-            compiled[total] = NULL;
-            free(mh->handlers);
-            mh->handlers = compiled;
-            mh->handler_count = total;
+        if (!compiled) {
+            CSILK_LOG_E("Router: failed to allocate compiled handler chain (count=%zu)", total);
+            return -1;
         }
+        if (global_count > 0 && global_mws) {
+            memcpy(compiled, global_mws, sizeof(csilk_handler_t) * global_count);
+        }
+        if (mh->raw_handler_count > 0 && mh->raw_handlers) {
+            memcpy(compiled + global_count,
+                   mh->raw_handlers,
+                   sizeof(csilk_handler_t) * mh->raw_handler_count);
+        }
+        compiled[total] = NULL;
+        free(mh->handlers);
+        mh->handlers = compiled;
+        mh->handler_count = total;
         mh = mh->next;
     }
     csilk_router_node_t** children = node_children(node);
     for (int i = 0; i < node->children_count; i++) {
-        node_compile_handlers(children[i], global_mws, global_count);
+        if (node_compile_handlers(children[i], global_mws, global_count) != 0) {
+            return -1;
+        }
     }
+    return 0;
 }
 
 /**
@@ -248,17 +259,38 @@ node_compile_handlers(csilk_router_node_t*   node,
 int
 csilk_router_compile(csilk_router_t* r, const csilk_handler_t* global_mws, size_t count)
 {
-    if (!r) {
+    if (!r || (count > 0 && !global_mws)) {
+        CSILK_LOG_E("Router: invalid arguments to csilk_router_compile (r=%p, global_mws=%p, "
+                    "count=%zu)",
+                    (void*)r,
+                    (const void*)global_mws,
+                    count);
         return -1;
     }
-    if (count > 32) {
-        count = 32;
+    if (count > (SIZE_MAX / sizeof(csilk_handler_t)) - 1) {
+        CSILK_LOG_E("Router: global middleware count overflow (%zu)", count);
+        return -1;
     }
-    if (global_mws && count > 0) {
-        memcpy(r->global_middlewares, global_mws, sizeof(csilk_handler_t) * count);
+
+    csilk_handler_t* new_mws = NULL;
+    if (count > 0) {
+        new_mws = malloc(sizeof(csilk_handler_t) * count);
+        if (!new_mws) {
+            CSILK_LOG_E("Router: failed to allocate global middleware array (count=%zu)", count);
+            return -1;
+        }
+        memcpy(new_mws, global_mws, sizeof(csilk_handler_t) * count);
     }
+
+    if (node_compile_handlers(r->root, new_mws, count) != 0) {
+        free(new_mws);
+        return -1;
+    }
+
+    free(r->global_middlewares);
+    r->global_middlewares = new_mws;
     r->global_middleware_count = count;
-    node_compile_handlers(r->root, r->global_middlewares, r->global_middleware_count);
+    r->global_middleware_cap = count;
     return 0;
 }
 
@@ -278,6 +310,7 @@ csilk_router_free(csilk_router_t* r)
         ops->invalidate_cache(r);
     }
     node_free(r->root);
+    free(r->global_middlewares);
     free(r);
 }
 
@@ -478,6 +511,15 @@ router_add_full(csilk_router_t*  r,
         mh->raw_handler_count = handler_count;
 
         /* 2. Compile immutable handler chain (prepending any cached global middlewares) */
+        if (r->global_middleware_count > SIZE_MAX - handler_count ||
+            r->global_middleware_count + handler_count > (SIZE_MAX / sizeof(csilk_handler_t)) - 1) {
+            CSILK_LOG_E(
+                "Router: compiled handler chain size overflow for route: %s %s", method, path);
+            free(mh->raw_handlers);
+            free(mh->method);
+            free(mh);
+            return -1;
+        }
         size_t total_count = r->global_middleware_count + handler_count;
         mh->handlers = malloc(sizeof(csilk_handler_t) * (total_count + 1));
         if (!mh->handlers) {
@@ -488,14 +530,16 @@ router_add_full(csilk_router_t*  r,
             free(mh);
             return -1;
         }
-        if (r->global_middleware_count > 0) {
+        if (r->global_middleware_count > 0 && r->global_middlewares) {
             memcpy(mh->handlers,
                    r->global_middlewares,
                    sizeof(csilk_handler_t) * r->global_middleware_count);
         }
-        memcpy(mh->handlers + r->global_middleware_count,
-               handlers,
-               sizeof(csilk_handler_t) * handler_count);
+        if (handler_count > 0) {
+            memcpy(mh->handlers + r->global_middleware_count,
+                   handlers,
+                   sizeof(csilk_handler_t) * handler_count);
+        }
         mh->handlers[total_count] = NULL;
         mh->handler_count = total_count;
 

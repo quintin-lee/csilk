@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "csilk/csilk.h"
+#include "csilk/test/test.h"
 #include "internal/internal.h"
 
 void
@@ -72,11 +73,99 @@ test_router_many_static_children(void)
     csilk_router_free(router);
 }
 
+static int g_over32_mw_calls = 0;
+static int g_over32_sec_sentinel = 0;
+static int g_over32_target_calls = 0;
+
+static void
+mw_over32_pass(csilk_ctx_t* c)
+{
+    g_over32_mw_calls++;
+    csilk_next(c);
+}
+
+static void
+mw_over32_security_sentinel(csilk_ctx_t* c)
+{
+    g_over32_sec_sentinel++;
+    csilk_next(c);
+}
+
+static void
+handler_over32_target(csilk_ctx_t* c)
+{
+    (void)c;
+    g_over32_target_calls++;
+}
+
+static void
+test_router_compile_over_32_middlewares(void)
+{
+    printf("Testing csilk_router_compile with >32 global middlewares...\n");
+    csilk_router_t* r = csilk_router_new();
+    assert(r != nullptr);
+
+    csilk_handler_t target[] = {handler_over32_target};
+    assert(csilk_router_add(r, "GET", "/sec", target, 1) == 0);
+
+    csilk_handler_t mws[40];
+    for (int i = 0; i < 39; i++) {
+        mws[i] = mw_over32_pass;
+    }
+    mws[39] = mw_over32_security_sentinel;
+
+    assert(csilk_router_compile(r, mws, 40) == 0);
+
+    csilk_ctx_t* ctx = csilk_test_ctx_new();
+    assert(ctx != nullptr);
+    csilk_test_ctx_set_request(ctx, "GET", "/sec");
+    assert(csilk_router_match_ctx(r, ctx) == 1);
+
+    g_over32_mw_calls = 0;
+    g_over32_sec_sentinel = 0;
+    g_over32_target_calls = 0;
+    csilk_next(ctx);
+    assert(g_over32_mw_calls == 39);
+    assert(g_over32_sec_sentinel == 1);
+    assert(g_over32_target_calls == 1);
+    csilk_test_ctx_free(ctx);
+
+    /* Routes added after compile must also inherit all 40 global middlewares. */
+    assert(csilk_router_add(r, "GET", "/sec_after", target, 1) == 0);
+    ctx = csilk_test_ctx_new();
+    assert(ctx != nullptr);
+    csilk_test_ctx_set_request(ctx, "GET", "/sec_after");
+    assert(csilk_router_match_ctx(r, ctx) == 1);
+
+    g_over32_mw_calls = 0;
+    g_over32_sec_sentinel = 0;
+    g_over32_target_calls = 0;
+    csilk_next(ctx);
+    assert(g_over32_mw_calls == 39);
+    assert(g_over32_sec_sentinel == 1);
+    assert(g_over32_target_calls == 1);
+    csilk_test_ctx_free(ctx);
+
+    /* Invalid NULL array with non-zero count must fail and preserve existing middlewares. */
+    assert(csilk_router_compile(r, nullptr, 5) == -1);
+    csilk_handler_t* preserved = csilk_router_match(r, "GET", "/sec");
+    assert(preserved != nullptr && preserved[39] == mw_over32_security_sentinel);
+
+    /* Explicit count=0 clears global middlewares. */
+    assert(csilk_router_compile(r, nullptr, 0) == 0);
+    csilk_handler_t* cleared = csilk_router_match(r, "GET", "/sec");
+    assert(cleared != nullptr && cleared[0] == handler_over32_target && cleared[1] == nullptr);
+
+    csilk_router_free(r);
+    printf("test_router_compile_over_32_middlewares passed!\n");
+}
+
 int
 main()
 {
     test_router_many_static_children();
     test_router_simd();
+    test_router_compile_over_32_middlewares();
     csilk_router_t* r = csilk_router_new();
     assert(r != nullptr);
 

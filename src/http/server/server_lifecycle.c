@@ -380,8 +380,11 @@ csilk_server_use(csilk_server_t* server, csilk_handler_t handler)
     server->middlewares[server->middleware_count++] = handler;
     int             count = server->middleware_count;
     csilk_router_t* router = atomic_load_explicit(&server->router, memory_order_acquire);
-    if (router) {
-        csilk_router_compile(router, server->middlewares, (size_t)count);
+    if (router && csilk_router_compile(router, server->middlewares, (size_t)count) != 0) {
+        server->middleware_count--;
+        csilk_mutex_unlock(&server->config_mutex);
+        CSILK_LOG_E("Server: failed to compile router with %d global middlewares", count);
+        return -1;
     }
     csilk_mutex_unlock(&server->config_mutex);
     CSILK_LOG_D("Server: registered global middleware %p (count: %d)", (void*)handler, count);
@@ -762,8 +765,13 @@ csilk_server_run(csilk_server_t* server, int port)
 
     csilk_mutex_lock(&server->config_mutex);
     csilk_router_t* run_router = atomic_load_explicit(&server->router, memory_order_acquire);
-    if (run_router && server->middleware_count > 0) {
-        csilk_router_compile(run_router, server->middlewares, (size_t)server->middleware_count);
+    if (run_router && server->middleware_count > 0 &&
+        csilk_router_compile(run_router, server->middlewares, (size_t)server->middleware_count) !=
+            0) {
+        csilk_mutex_unlock(&server->config_mutex);
+        CSILK_LOG_E("Server: failed to compile router before run (middlewares=%d)",
+                    server->middleware_count);
+        return -1;
     }
     char* spa_root_to_warm = NULL;
     if (server->spa_doc_root && !server->spa_index_buf) {
