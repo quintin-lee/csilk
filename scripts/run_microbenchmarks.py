@@ -190,27 +190,6 @@ def parse_dispatch(text: str) -> list[dict]:
     return rows
 
 
-def parse_uring_recv(text: str) -> list[dict]:
-    rows = []
-    for m in re.finditer(
-        r"^\s+(.+?)\s+\|\s+(\d+) reqs \(\s*(\d+) conn\) \|\s+([\d.]+) req/s \| p50:\s+([\d.]+) us \| p95:\s+([\d.]+) us \| p99:\s+([\d.]+) us",
-        text,
-        re.M,
-    ):
-        rows.append(
-            {
-                "scenario": m.group(1).strip(),
-                "requests": int(m.group(2)),
-                "connections": int(m.group(3)),
-                "req_per_sec": float(m.group(4)),
-                "p50_us": float(m.group(5)),
-                "p95_us": float(m.group(6)),
-                "p99_us": float(m.group(7)),
-            }
-        )
-    return rows
-
-
 def parse_json_accessor(text: str) -> dict:
     vo = re.search(r"Value Object.*?:\s+([\d.]+) ns/lookup\s+\(\s*([\d.]+) M ops/sec\)", text)
     pv = re.search(r"Pointer View.*?:\s+([\d.]+) ns/lookup\s+\(\s*([\d.]+) M ops/sec\)", text)
@@ -234,7 +213,6 @@ def parse_server_stats(text: str) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--uv-build-dir", required=True, type=Path, help="Release build dir using libuv")
-    ap.add_argument("--uring-build-dir", type=Path, default=None, help="Optional Release build dir using CSILK_USE_URING=ON")
     ap.add_argument("--output", required=True, type=Path, help="Output JSON path")
     args = ap.parse_args()
 
@@ -265,13 +243,6 @@ def main() -> int:
             "server_stats": parse_server_stats(run_bin(args.uv_build_dir, "test_server_stats_bench")),
         },
     }
-
-    if args.uring_build_dir is not None:
-        payload["io_uring"] = {
-            "http1_e2e": parse_e2e(run_bin(args.uring_build_dir, "test_http1_e2e_bench")),
-            "uring_recv": parse_uring_recv(run_bin(args.uring_build_dir, "test_uring_recv_bench")),
-            "dispatch": parse_dispatch(run_bin(args.uring_build_dir, "test_dispatch_bench")),
-        }
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")

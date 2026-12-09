@@ -18,8 +18,8 @@
 #   --coverage-xml PATH        Cobertura XML from gcovr --xml (enables coverage gates)
 #   --exclude-live-db-drivers  Exclude postgres/mysql/redis/mongodb.c (for local runs without DB containers)
 #   --build-dir PATH           CMake build directory (uses nm on built module archives for exact ABI symbol counts)
-#   --max-sys-io-lines N       Max lines in include/csilk/core/sys_io.h (default: 711)
-#   --max-sys-io-inline N      Max static inline definitions in sys_io.h (default: 20)
+#   --max-sys-io-lines N       Max lines in include/csilk/core/sys_io.h (default: 40)
+#   --max-sys-io-inline N      Max static inline definitions in sys_io.h (default: 2)
 #   --max-db-c-lines N         Max lines in src/modules/db/db.c (default: 294)
 #   --max-core-c-lines N       Max lines for any single T1 Core .c file (default: 933)
 #   --max-t2-c-lines N         Max lines for any single T2 supported .c file (default: 1094)
@@ -52,8 +52,8 @@ MIN_T2_TESTS=2
 MIN_GLOBAL=74
 MIN_CORE=75
 MIN_T2_COV=70
-MAX_SYS_IO_LINES=711
-MAX_SYS_IO_INLINE=20
+MAX_SYS_IO_LINES=40
+MAX_SYS_IO_INLINE=2
 MAX_DB_C_LINES=294
 MAX_CORE_C_LINES=933
 MAX_T2_C_LINES=1094

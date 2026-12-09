@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
 #
-# verify_variants.sh — Three-variant build/test/equivalence gate for csilk.
+# verify_variants.sh — Two-variant build/test gate for csilk.
 #
-# Any change touching src/, include/, or cmake/ must pass on ALL of:
-#   1. build_full  (libuv, T2 stable modules)
-#   2. build_core  (libuv, Core-Only)
-#   3. build_uring (io_uring backend)
-# plus the behavioral equivalence check (check_uring_equivalence.sh)
-# between the libuv and io_uring builds.
+# Any change touching src/, include/, or cmake/ must pass on BOTH:
+#   1. build_full (libuv, T2 stable modules)
+#   2. build_core (libuv, Core-Only)
 #
 # All ctest runs go through scripts/run_tests.sh so they execute inside a
 # memory-capped cgroup slice (isolation + RAM limit, OOM verdict).
@@ -17,7 +14,7 @@
 #
 #   --mem SIZE        per-variant ctest RAM cap (default: 8G, run_tests.sh default)
 #   --cpu PCT         per-variant CPU quota (default: none)
-#   --variants L      comma list, default "build_full,build_core,build_uring"
+#   --variants L      comma list, default "build_full,build_core"
 #   --unit-only       add -E test_integration (fast; skip the integration family)
 #   --skip-build      reuse already-built artifacts (build dirs must exist)
 #   --jobs N          ctest parallelism (default: min(nproc,16))
@@ -32,7 +29,7 @@ set -euo pipefail
 
 MEM="8G"
 CPU=""
-VARIANTS="build_full,build_core,build_uring"
+VARIANTS="build_full,build_core"
 UNIT_ONLY=0
 SKIP_BUILD=0
 JOBS=""
@@ -91,27 +88,6 @@ for bd in "${VLIST[@]}"; do
     || { echo "CTEST FAILED ($bd): tail of $WORK/ctest.$bd.log" >&2; tail -15 "$WORK/ctest.$bd.log" >&2; FAILED=1; break; }
   grep -E "tests passed|FAILED" "$WORK/ctest.$bd.log" | tail -2
 done
-
-if [ "$FAILED" -eq 0 ]; then
-  # Equivalence gate: needs the libuv + uring variants both present.
-  have_uv=0; have_ur=0
-  for bd in "${VLIST[@]}"; do
-    case "$bd" in
-      build_full|build_core) have_uv=1 ;;
-      build_uring)          have_ur=1 ;;
-    esac
-  done
-  if [ "$have_uv" -eq 1 ] && [ "$have_ur" -eq 1 ]; then
-    uv_bin="build_full"
-    [ -x "build_full/test_io_equivalence" ] || uv_bin="build_core"
-    echo "=== equivalence: $uv_bin vs build_uring ==="
-    bash scripts/check_uring_equivalence.sh \
-      --uv-bin "$uv_bin/test_io_equivalence" \
-      --uring-bin "build_uring/test_io_equivalence" \
-      > "$WORK/equivalence.log" 2>&1 \
-      || { echo "EQUIVALENCE FAILED: tail of $WORK/equivalence.log" >&2; tail -15 "$WORK/equivalence.log" >&2; FAILED=1; }
-  fi
-fi
 
 if [ "$FAILED" -eq 0 ]; then
   echo "verify_variants: ✅ all gates green ($VARIANTS, cap $MEM)"

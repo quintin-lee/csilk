@@ -492,32 +492,6 @@ jobs:
         ASAN_OPTIONS: detect_leaks=1:symbolize=1:abort_on_error=1
         LSAN_OPTIONS: suppressions=${{ github.workspace }}/cmake/.lsan-suppressions
 
-    - name: Configure (native CSILK_USE_URING=ON + ASAN)
-      run: >
-        cmake -B build_uring -S .
-        -DCMAKE_BUILD_TYPE=Debug
-        -DCMAKE_C_COMPILER=clang
-        -DCSILK_BUILD_STABLE=ON
-        -DUSE_ASAN=ON
-        -DCSILK_BUILD_SHARED=ON
-        -DENABLE_OOM_TEST=ON
-        -DCSILK_USE_URING=ON
-
-    - name: Build (native CSILK_USE_URING=ON)
-      run: cmake --build build_uring -j$(nproc)
-
-    - name: Run tests with native CSILK_USE_URING=ON
-      run: ctest --test-dir build_uring --timeout 120 --output-on-failure
-      env:
-        ASAN_OPTIONS: detect_leaks=1:symbolize=1:abort_on_error=1
-        LSAN_OPTIONS: suppressions=${{ github.workspace }}/cmake/.lsan-suppressions
-
-    - name: Verify libuv vs io_uring behavioral equivalence
-      run: bash ./scripts/check_uring_equivalence.sh --uv-bin build/test_io_equivalence --uring-bin build_uring/test_io_equivalence
-      env:
-        ASAN_OPTIONS: detect_leaks=1:symbolize=1:abort_on_error=1
-        LSAN_OPTIONS: suppressions=${{ github.workspace }}/cmake/.lsan-suppressions
-
 
   tsan:
     name: ThreadSanitizer
