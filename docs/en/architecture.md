@@ -365,7 +365,7 @@ To improve ownership safety and lifetime guarantees, csilk introduces an explici
 
 * **Owner binding**: every submitted operation records its owner and generation; completions reject stale callbacks before user code runs.
 * **Cancel safety**: cancellation is state-validated, so stop/close paths can retire operations without races.
-* **Backend adoption**: currently adopted in `src/runtime/uring/uring_run.c`, `src/runtime/uring/uring_stream.c`, and `src/runtime/uring/uring_handle.c`; public callers still use the existing `csilk_io_timer_start()` / `csilk_io_timer_stop()` / `csilk_io_read_start()` / `csilk_io_read_stop()` / `csilk_io_close()` APIs.
+* **Backend adoption**: currently adopted in `(removed)`, `(removed)`, and `(removed)`; public callers still use the existing `csilk_io_timer_start()` / `csilk_io_timer_stop()` / `csilk_io_read_start()` / `csilk_io_read_stop()` / `csilk_io_close()` APIs.
 
 ### 2.9 Timer and Stream Lifetime Ownership
 
@@ -381,9 +381,9 @@ The I/O backend selection is centralized under `csilk::io`, an interface target 
 The current refactor track introduces explicit runtime boundaries without breaking existing behavior:
 
 1. `include/csilk/core/sys_io.h` now defines `csilk_io_op_t` and lifecycle helpers.
-2. `src/runtime/uring/uring_run.c` submits timer work through the op model and routes completions/cancels through typed callbacks.
-3. `src/runtime/uring/uring_stream.c` wraps read start in `csilk_io_read_op_t`, preserving the legacy `csilk_io_read_start()` API.
-4. `src/runtime/uring/uring_handle.c` wraps close completion/cancel/retire in `csilk_io_close_op_t`.
+2. `(removed)` submits timer work through the op model and routes completions/cancels through typed callbacks.
+3. `(removed)` wraps read start in `csilk_io_read_op_t`, preserving the legacy `csilk_io_read_start()` API.
+4. `(removed)` wraps close completion/cancel/retire in `csilk_io_close_op_t`.
 5. `src/http/h2/h2_session.c` sets `csilk_ctx_t::h2_stream_owner` on stream creation and rejects removal from non-owners.
 6. `src/http/server/timer_lifetime.c` centralizes client timer shutdown in `_csilk_client_stop_timers()`.
 7. `cmake/targets.cmake` introduces `csilk::io` to centralize backend selection.

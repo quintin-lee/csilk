@@ -23,7 +23,6 @@ function(csilk_compile_setup TARGET)
   target_compile_definitions(${TARGET} PUBLIC
       "$<$<NOT:$<BOOL:${WIN32}>>:_GNU_SOURCE>"
       "$<$<BOOL:${CSILK_HAS_POSTGRES}>:HAS_POSTGRES>"
-      "$<$<BOOL:${CSILK_USE_URING_ONLY}>:CSILK_USE_URING>"
       "$<$<BOOL:${CSILK_ENABLE_DB}>:CSILK_HAS_DB=1>"
       "$<$<BOOL:${CSILK_ENABLE_MQ}>:CSILK_HAS_MQ=1>"
       "$<$<BOOL:${CSILK_ENABLE_OBSERVABILITY}>:CSILK_HAS_OBSERVABILITY=1>"
@@ -140,8 +139,7 @@ function(csilk_object_setup TARGET)
   if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.12)
     foreach(_ext_dep
         Threads::Threads
-        csilk::libuv
-        uring)
+        csilk::libuv)
       if(TARGET ${_ext_dep})
         target_link_libraries(${TARGET} PRIVATE ${_ext_dep})
       endif()
@@ -273,11 +271,7 @@ if(CSILK_ENABLE_MIDDLEWARE)
 endif()
 
 # ── Static module dependencies ────────────────────────────────────────────
-if(CSILK_USE_URING)
-  csilk_link_module(csilk_base yyjson OpenSSL::Crypto Threads::Threads uring)
-else()
-  csilk_link_module(csilk_base yyjson OpenSSL::Crypto Threads::Threads csilk::libuv)
-endif()
+csilk_link_module(csilk_base yyjson OpenSSL::Crypto Threads::Threads csilk::libuv)
 if(WIN32)
   csilk_link_module(csilk_base ws2_32 iphlpapi psapi userenv advapi32 bcrypt)
 elseif(NOT APPLE)
@@ -296,14 +290,10 @@ csilk_link_module(csilk_runtime
 if(TARGET csilk::yaml)
   csilk_link_module(csilk_runtime csilk::yaml)
 endif()
-if(CSILK_USE_URING)
-  csilk_link_module(csilk_runtime uring)
-else()
-  csilk_link_module(csilk_runtime csilk::libuv)
-  target_compile_definitions(csilk_runtime PUBLIC CSILK_USE_LIBUV)
-  if(TARGET csilk_runtime_shared)
-    target_compile_definitions(csilk_runtime_shared PUBLIC CSILK_USE_LIBUV)
-  endif()
+csilk_link_module(csilk_runtime csilk::libuv)
+target_compile_definitions(csilk_runtime PUBLIC CSILK_USE_LIBUV)
+if(TARGET csilk_runtime_shared)
+  target_compile_definitions(csilk_runtime_shared PUBLIC CSILK_USE_LIBUV)
 endif()
 if(NOT APPLE AND NOT WIN32)
   target_link_libraries(csilk_runtime PRIVATE m)
@@ -407,9 +397,6 @@ endif()
 if(CSILK_ENABLE_MIDDLEWARE)
   list(APPEND CSILK_ENABLED_MODULES csilk_middleware)
 endif()
-if(CSILK_USE_URING AND TARGET uring)
-  list(APPEND CSILK_ENABLED_MODULES uring)
-endif()
 
 # The Web Core layers are strictly acyclic (base <- runtime <- http <- app);
 # a linker group still lets consumers list CSILK_ENABLED_MODULES in any order.
@@ -445,14 +432,8 @@ else()
 endif()
 # Transitive INTERFACE libraries referenced only through a LINK_GROUP genex
 # are dropped by CMake releases before 4.x. Link external INTERFACE deps explicitly.
-if(CSILK_USE_URING)
-  if(TARGET uring)
-    target_link_libraries(csilk INTERFACE uring)
-  endif()
-else()
-  if(TARGET csilk::libuv)
-    target_link_libraries(csilk INTERFACE csilk::libuv)
-  endif()
+if(TARGET csilk::libuv)
+  target_link_libraries(csilk INTERFACE csilk::libuv)
 endif()
 target_include_directories(csilk INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -494,12 +475,8 @@ if(CSILK_BUILD_SHARED)
   if(TARGET csilk::llhttp)
     target_link_libraries(csilk_shared PRIVATE csilk::llhttp)
   endif()
-  if(CSILK_USE_URING)
-    target_link_libraries(csilk_shared PUBLIC uring Threads::Threads)
-  else()
-    target_link_libraries(csilk_shared PUBLIC csilk::libuv Threads::Threads)
-    target_compile_definitions(csilk_shared PUBLIC CSILK_USE_LIBUV)
-  endif()
+  target_link_libraries(csilk_shared PUBLIC csilk::libuv Threads::Threads)
+  target_compile_definitions(csilk_shared PUBLIC CSILK_USE_LIBUV)
   if(WIN32)
     target_link_libraries(csilk_shared PUBLIC ws2_32 iphlpapi psapi userenv advapi32 bcrypt)
   elseif(NOT APPLE)

@@ -42,8 +42,6 @@ function(add_csilk_test name source)
     endif()
   elseif(TARGET csilk::libuv)
     target_link_libraries(${name} csilk_test_support csilk Threads::Threads csilk::libuv)
-  elseif(TARGET uring)
-    target_link_libraries(${name} csilk_test_support csilk Threads::Threads uring)
   else()
     target_link_libraries(${name} csilk_test_support csilk Threads::Threads)
   endif()
@@ -87,7 +85,7 @@ function(add_csilk_test name source)
     set_tests_properties(${name} PROPERTIES
         TIMEOUT 300
         LABELS "performance")
-  elseif(name MATCHES "^(test_rcu_lifecycle_stress|test_hot_reload_stress|test_hot_reload_10k_stress|test_core_concurrency_stress|test_lfqueue_stress|test_uring_stale_stress)$")
+  elseif(name MATCHES "^(test_rcu_lifecycle_stress|test_hot_reload_stress|test_hot_reload_10k_stress|test_core_concurrency_stress|test_lfqueue_stress)$")
     # Stress family: 512-thread / 10k-iteration suites exceed the 30s default
     # under parallel ctest load; 60s budget (per-test, takes precedence over
     # a global `ctest --timeout`).
@@ -164,7 +162,6 @@ set(CSILK_CORE_TESTS
     test_swar_http
     test_http1_zerocopy
     test_ctx_json
-    test_io_op_model
     test_h2_stream_bench
     test_performance_model
     test_http1_pipeline_bench
@@ -197,17 +194,6 @@ if(NOT WIN32)
       # 512-thread RCU stress test: MinGW's default 1 MB thread stack and slow
       # pthread spawn make it time out on Windows; run it on POSIX only.
       test_rcu_lifecycle_stress
-  )
-endif()
-if(CSILK_USE_URING)
-  list(APPEND CSILK_CORE_TESTS
-      test_uring_recv_bench
-      test_uring_stale_stress
-      test_uring_buf
-      test_uring_sqpoll
-      test_uring_vector
-      test_uring_io
-      test_uring_fs
   )
 endif()
 if(CSILK_ENABLE_MQ)
@@ -405,8 +391,7 @@ endforeach()
 # <uv.h> on the libuv backend. These dlopen test plugins are the only targets
 # with no library dependencies, so they must inherit csilk::libuv's include
 # directories (e.g. Homebrew's /opt/homebrew/include on macOS, where uv.h is
-# not on the default include path). In native io_uring builds csilk::libuv is
-# not defined at all and sys_io.h does not include <uv.h>, so guard on TARGET.
+# not on the default include path).
 add_library(csilk_test_plugin SHARED tests/core/test_plugin_mod.c)
 set_target_properties(csilk_test_plugin PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/plugins"

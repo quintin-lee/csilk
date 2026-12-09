@@ -2,7 +2,7 @@
 /**
  * @file sys_io_backend.h
  * @brief libuv backend implementation for the portable I/O API.
- * Included only from sys_io.h when CSILK_USE_URING is NOT defined.
+ * Included only from sys_io.h.
  * @copyright MIT License
  */
 

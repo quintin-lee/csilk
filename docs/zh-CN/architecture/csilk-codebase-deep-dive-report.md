@@ -185,7 +185,7 @@ graph LR
 ---
 
 ### 2.3 双后端 I/O 抽象与并发单线程约束 (Confinement)
-- **源文件位置**：[`include/csilk/core/sys_io.h`](file:///home/quintin/Data/source/c_cpp/server-c/include/csilk/core/sys_io.h), [`src/runtime/uring/uring_run.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/runtime/uring/uring_run.c), [`src/http/server/server_worker.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/server/server_worker.c)
+- **源文件位置**：[`include/csilk/core/sys_io.h`](file:///home/quintin/Data/source/c_cpp/server-c/include/csilk/core/sys_io.h), [`(removed)`](file:///home/quintin/Data/source/c_cpp/server-c/src/runtime/uring/uring_run.c), [`src/http/server/server_worker.c`](file:///home/quintin/Data/source/c_cpp/server-c/src/http/server/server_worker.c)
 - **统一 I/O 抽象层**：
   - 抽象出 `csilk_io_loop_t`、`csilk_io_tcp_t`、`csilk_io_timer_t` 等对象；
   - 跨平台默认编译基于 `libuv` 的事件循环；在 Linux 上开启 `-DCSILK_USE_URING=ON` 时，透明切换至纯 `io_uring` 实现。

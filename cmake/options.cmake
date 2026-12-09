@@ -24,8 +24,6 @@ endif()
 
 enable_testing()
 
-option(CSILK_USE_URING "Use io_uring backend instead of libuv" OFF)
-
 option(USE_ASAN "Enable AddressSanitizer for memory leak detection" OFF)
 if(USE_ASAN)
     message(STATUS "AddressSanitizer enabled")

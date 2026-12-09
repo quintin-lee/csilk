@@ -238,7 +238,7 @@ typedef struct uring_thread_pool_s {
 
 | 文件 | 大小 | 作用 |
 |------|------|------|
-| `src/runtime/uring/uring_run.c` | 17KB | 主事件循环 |
-| `src/runtime/uring/uring_internal.h` | 9KB | 内部数据结构 |
-| `src/runtime/uring/uring_thread_pool.c` | 13KB | 线程池实现 |
-| `src/runtime/uring/uring_tcp.c` | 5KB | TCP 操作 |
+| `(removed)` | 17KB | 主事件循环 |
+| `(removed)` | 9KB | 内部数据结构 |
+| `(removed)` | 13KB | 线程池实现 |
+| `(removed)` | 5KB | TCP 操作 |

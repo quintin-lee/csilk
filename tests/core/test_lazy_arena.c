@@ -120,9 +120,6 @@ test_lazy_arena_lifecycle(void)
 
     pool_put(wp, client);
     free_mock_server(server);
-#if defined(CSILK_USE_URING) && CSILK_USE_URING
-    csilk_io_loop_close(csilk_io_default_loop());
-#endif
     printf("  Lazy arena lifecycle passed!\n");
 }
 

@@ -177,9 +177,8 @@ _spi_worker_udp_active(void* wp_arg)
     return (wp && wp->h3_udp_active) ? 1 : 0;
 }
 
-/** Unified datagram delivery callback (single body for both I/O backends;
- *  io_uring calls it directly, libuv routes through _spi_on_h3_udp_uv_bridge).
- *  `handle->data` is the worker_pool_t token wired up by _spi_worker_udp_start. */
+/** Unified datagram delivery callback (`handle->data` is the worker_pool_t
+ *  token wired up by _spi_worker_udp_start). */
 static void
 _spi_on_h3_udp_recv(csilk_io_udp_t*        handle,
                     size_t                 nread,
@@ -197,7 +196,7 @@ _spi_on_h3_udp_recv(csilk_io_udp_t*        handle,
         (addr->sa_family == AF_INET6) ? sizeof(struct sockaddr_in6) : sizeof(struct sockaddr_in);
     cb(handle->data, (const uint8_t*)buf->base, nread, addr, addrlen);
 }
-#ifndef CSILK_USE_URING
+
 static void
 _spi_on_h3_uv_alloc(csilk_io_handle_t* handle, size_t suggested_size, csilk_io_buf_t* buf)
 {
@@ -207,9 +206,6 @@ _spi_on_h3_uv_alloc(csilk_io_handle_t* handle, size_t suggested_size, csilk_io_b
     buf->len = sizeof(g_h3_spi_recv_buf);
 }
 
-/* libuv-only adapter: uv_udp_recv_cb → unified csilk_io_udp_recv_cb.
- * The uv alloc/recv callback pair is a libuv backend seam; io_uring drives
- * datagrams through its provided-buffer ring instead. */
 static void
 _spi_on_h3_udp_uv_bridge(csilk_io_udp_t*        handle,
                          ssize_t                nread,
@@ -220,7 +216,6 @@ _spi_on_h3_udp_uv_bridge(csilk_io_udp_t*        handle,
     (void)flags;
     _spi_on_h3_udp_recv(handle, (nread > 0) ? (size_t)nread : 0, buf, addr);
 }
-#endif
 
 static int
 _spi_worker_udp_start(void* wp_arg, csilk_io_loop_t* loop, int fd, csilk_h3_datagram_fn on_dgram)
@@ -233,14 +228,7 @@ _spi_worker_udp_start(void* wp_arg, csilk_io_loop_t* loop, int fd, csilk_h3_data
     csilk_io_udp_init(loop, &wp->h3_udp_handle);
     wp->h3_udp_handle.data = wp;
     csilk_io_udp_open(&wp->h3_udp_handle, (csilk_io_os_sock_t)fd);
-    /* Last remaining UDP seam: the libuv backend has no unified
-     * csilk_io_udp_recv_start(handle, cb) — its alloc model requires the raw
-     * uv callback pair; io_uring exposes the unified call. */
-#ifndef CSILK_USE_URING
     csilk_io_udp_recv_start_raw(&wp->h3_udp_handle, _spi_on_h3_uv_alloc, _spi_on_h3_udp_uv_bridge);
-#else
-    csilk_io_udp_recv_start(&wp->h3_udp_handle, _spi_on_h3_udp_recv);
-#endif
     wp->h3_udp_active = true;
     return 0;
 }

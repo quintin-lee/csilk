@@ -68,21 +68,6 @@ set(CSILK_SERVER_SOURCES
     src/http/server/server_worker.c
 )
 
-if(CSILK_USE_URING)
-    list(APPEND CSILK_RUNTIME_SOURCES
-        src/runtime/uring/uring_buf.c
-        src/runtime/uring/uring_sqpoll.c
-        src/runtime/uring/uring_thread_pool.c
-        src/runtime/uring/uring_fs.c
-        src/runtime/uring/uring_loop.c
-        src/runtime/uring/uring_handle.c
-        src/runtime/uring/uring_tcp.c
-        src/runtime/uring/uring_stream.c
-        src/runtime/uring/uring_udp.c
-        src/runtime/uring/uring_run.c
-    )
-endif()
-
 # Test helpers are linked only by test executables.
 set(CSILK_TEST_SUPPORT_SOURCES
     src/testing/test_utils.c

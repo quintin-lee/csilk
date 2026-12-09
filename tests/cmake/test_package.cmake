@@ -33,10 +33,6 @@ if(CSILK_ENABLE_OPENAPI)
   list(APPEND _install_targets csilk_openapi)
 endif()
 
-if(CSILK_USE_URING)
-  list(APPEND _install_targets uring)
-endif()
-
 if(CSILK_BUILD_SHARED)
   list(APPEND _install_targets
       csilk_shared
@@ -193,7 +189,7 @@ foreach(_pc_file IN LISTS _installed_csilk_pcs)
 endforeach()
 
 find_program(_pkg_config_exe pkg-config)
-if(_pkg_config_exe AND NOT CSILK_USE_URING)
+if(_pkg_config_exe)
   execute_process(
       COMMAND "${CMAKE_COMMAND}" -E env "PKG_CONFIG_PATH=${_pc_dir}" "${_pkg_config_exe}" --cflags --libs csilk
       RESULT_VARIABLE _pc_res
@@ -279,7 +275,6 @@ find_package(csilk CONFIG REQUIRED)
 
 foreach(_cfg_flag IN ITEMS
     CSILK_BUILD_SHARED
-    CSILK_USE_URING
     CSILK_ENABLE_DB
     CSILK_ENABLE_MQ
     CSILK_ENABLE_OBSERVABILITY)
@@ -346,17 +341,11 @@ endforeach()
 if(CSILK_BUILD_SHARED)
   get_target_property(_shared_iface_libs csilk::csilk_shared INTERFACE_LINK_LIBRARIES)
   get_target_property(_shared_iface_defs csilk::csilk_shared INTERFACE_COMPILE_DEFINITIONS)
-  if(CSILK_USE_URING)
-    if(NOT _shared_iface_libs MATCHES "(^|;)(csilk::)?uring($|;)")
-      message(FATAL_ERROR "csilk::shared missing PUBLIC uring in INTERFACE_LINK_LIBRARIES: ${_shared_iface_libs}")
-    endif()
-  else()
-    if(NOT _shared_iface_libs MATCHES "(^|;)csilk::libuv($|;)")
-      message(FATAL_ERROR "csilk::shared missing PUBLIC csilk::libuv in INTERFACE_LINK_LIBRARIES: ${_shared_iface_libs}")
-    endif()
-    if(NOT _shared_iface_defs MATCHES "(^|;)CSILK_USE_LIBUV($|;)")
-      message(FATAL_ERROR "csilk::shared missing PUBLIC CSILK_USE_LIBUV in INTERFACE_COMPILE_DEFINITIONS: ${_shared_iface_defs}")
-    endif()
+  if(NOT _shared_iface_libs MATCHES "(^|;)csilk::libuv($|;)")
+    message(FATAL_ERROR "csilk::shared missing PUBLIC csilk::libuv in INTERFACE_LINK_LIBRARIES: ${_shared_iface_libs}")
+  endif()
+  if(NOT _shared_iface_defs MATCHES "(^|;)CSILK_USE_LIBUV($|;)")
+    message(FATAL_ERROR "csilk::shared missing PUBLIC CSILK_USE_LIBUV in INTERFACE_COMPILE_DEFINITIONS: ${_shared_iface_defs}")
   endif()
 endif()
 
@@ -502,7 +491,6 @@ if(DEFINED USE_ASAN AND USE_ASAN)
 endif()
 foreach(_flag IN ITEMS
     CSILK_BUILD_SHARED
-    CSILK_USE_URING
     CSILK_ENABLE_DB
     CSILK_ENABLE_MQ
     CSILK_ENABLE_OBSERVABILITY

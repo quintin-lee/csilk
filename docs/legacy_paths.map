@@ -25,7 +25,8 @@ include/csilk/core/server.h | include/csilk/core/server/server.h
 include/csilk/drivers/db/vector.h | contrib/vector/include/csilk/drivers/vector.h
 include/csilk/drivers/perm.h | contrib/permission/include/csilk/permission/perm.h
 include/csilk/http/h2.h | include/csilk/core/http/h2.h
-include/csilk/io/uring.h | include/csilk/core/uring/uring_buf.h
+include/csilk/io/uring.h | REMOVED
+include/csilk/core/uring/uring_buf.h | REMOVED
 include/csilk/mq.h | include/csilk/messaging/mq.h
 include/csilk/permission/perm.h | contrib/permission/include/csilk/permission/perm.h
 include/csilk/protocols/grpc.h | contrib/grpc/include/csilk/protocols/grpc.h
@@ -53,10 +54,21 @@ src/core/config/logger.c | src/base/logger.c
 src/middleware/logger.c | src/app/middleware/logger.c
 src/core/server.c | src/http/server/server_lifecycle.c
 src/core/server/connection.c | src/runtime/server/connection_state.c
-src/core/uring/uring_close.c | src/runtime/uring/uring_handle.c
-src/core/uring/uring_io.c | src/runtime/uring/uring_run.c
-src/core/uring/uring_timer.c | src/runtime/uring/uring_run.c
-src/io/uring.c | src/runtime/uring/uring_run.c
+src/core/uring/uring_close.c | REMOVED
+src/core/uring/uring_io.c | REMOVED
+src/core/uring/uring_timer.c | REMOVED
+src/io/uring.c | REMOVED
+src/runtime/uring/uring_buf.c | REMOVED
+src/runtime/uring/uring_fs.c | REMOVED
+src/runtime/uring/uring_handle.c | REMOVED
+src/runtime/uring/uring_internal.h | REMOVED
+src/runtime/uring/uring_loop.c | REMOVED
+src/runtime/uring/uring_run.c | REMOVED
+src/runtime/uring/uring_sqpoll.c | REMOVED
+src/runtime/uring/uring_stream.c | REMOVED
+src/runtime/uring/uring_tcp.c | REMOVED
+src/runtime/uring/uring_thread_pool.c | REMOVED
+src/runtime/uring/uring_udp.c | REMOVED
 src/messaging/mq.c | src/modules/mq/mq_core.c
 src/workflow/wf_wal.c | contrib/workflow/src/policy/workflow_wal.c
 

@@ -703,11 +703,7 @@ main(int argc, char** argv)
         }
     }
 
-#ifdef CSILK_USE_URING
-    g_rep.backend = "io_uring";
-#else
     g_rep.backend = "libuv";
-#endif
 
     printf("=== Running libuv vs io_uring Equivalence Suite (%s) ===\n", g_rep.backend);
     test_timer_equivalence();

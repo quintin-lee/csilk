@@ -2,7 +2,7 @@
 
 > Date: 2026-06-05 | Version: 0.5.2 | Status: **Implemented (Unified single-track csilk_io abstraction)**
 
-> **Update (2026-08)**: A pure cross-backend I/O abstraction (`csilk_io_*`, `csilk_thread_*`, `csilk_barrier_*`) is implemented in `<csilk/core/sys_io.h>` and `<csilk/core/sync.h>`. The unified server core (`src/core/server/`) drives both `libuv` (default) and native `io_uring` (`src/runtime/uring/uring_run.c`, `uring_thread_pool.c`, `uring_fs.c`) without duplicate server state machines. Build with `-DCSILK_USE_URING=ON` (Linux-only). For current usage, see the [build guide](../contributing/how-to-build.md) and [architecture whitepaper](../architecture.md).
+> **Update (2026-08)**: A pure cross-backend I/O abstraction (`csilk_io_*`, `csilk_thread_*`, `csilk_barrier_*`) is implemented in `<csilk/core/sys_io.h>` and `<csilk/core/sync.h>`. The unified server core (`src/core/server/`) drives both `libuv` (default) and native `io_uring` (`(removed)`, `uring_thread_pool.c`, `uring_fs.c`) without duplicate server state machines. Build with `-DCSILK_USE_URING=ON` (Linux-only). For current usage, see the [build guide](../contributing/how-to-build.md) and [architecture whitepaper](../architecture.md).
 
 
 ## 1. Problem Statement
@@ -84,7 +84,7 @@ export UV_USE_IO_URING=1
 
 ## 4. Implementation Scope (Option B)
 
-### Core io_uring Wrapper (`src/runtime/uring/uring_run.c` / `include/csilk/core/uring/uring_buf.h`)
+### Core io_uring Wrapper (`(removed)` / `(removed)`)
 
 ```c
 typedef struct {
@@ -160,9 +160,9 @@ void csilk_uring_close(csilk_uring_t* ring);
 ## 7. Recommendation & Current Implementation
 
 **Native io_uring backend is fully implemented and consolidated** in `src/core/uring/`:
-- `src/runtime/uring/uring_run.c` — Unified `csilk_io_*` handle lifecycle, SQE preparation, SQ/CQ event loop dispatch, and targeted `io_uring_prep_cancel64` cancellation
-- `src/runtime/uring/uring_thread_pool.c` — Worker thread pool with `csilk_mutex_t`/`csilk_cond_t` task queues for offloading async work
-- `src/runtime/uring/uring_fs.c` — Synchronous POSIX file descriptor and zero-copy `sendfile` shims
+- `(removed)` — Unified `csilk_io_*` handle lifecycle, SQE preparation, SQ/CQ event loop dispatch, and targeted `io_uring_prep_cancel64` cancellation
+- `(removed)` — Worker thread pool with `csilk_mutex_t`/`csilk_cond_t` task queues for offloading async work
+- `(removed)` — Synchronous POSIX file descriptor and zero-copy `sendfile` shims
 - `include/csilk/core/sys_io.h` — Clean compile-time backend dispatch (`csilk_io_*`, `csilk_thread_*`, `csilk_barrier_*`) between libuv and io_uring
 
 All **170/170 tests pass** across both libuv and io_uring backends. The libuv fallback remains fully functional and verified when `CSILK_USE_URING=OFF` — **zero regression or performance impact** on macOS and non-uring environments.

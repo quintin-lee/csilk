@@ -704,5 +704,5 @@ typedef struct {
 | `src/http/h2/h2_session.c` | HTTP/2 会话、nghttp2 回调、流管理、服务器推送 |
 | `src/runtime/config/hooks.c` | 生命周期钩子注册与触发 |
 | `src/base/arena.c` | Arena 分配器（连接级 bump 分配器与多级 TLS 缓存） |
-| `src/runtime/uring/uring_run.c` | io_uring 后端统一 I/O 驱动实现 |
+| `(removed)` | io_uring 后端统一 I/O 驱动实现 |
 

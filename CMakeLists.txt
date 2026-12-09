@@ -112,9 +112,6 @@ endif()
 
 # ── Modular includes ─────────────────────────────────────────────────────
 include(cmake/options.cmake)
-if(WIN32 AND CSILK_USE_URING)
-  message(FATAL_ERROR "CSILK_USE_URING is Linux-only; set -DCSILK_USE_URING=OFF on Windows.")
-endif()
 include(cmake/dependencies.cmake)
 
 # Source files — organized per module in cmake/sources.cmake
@@ -260,7 +257,6 @@ if(CSILK_BUILD_TESTS AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
           -DCSILK_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
           -DCSILK_BUILD_DIR=${CMAKE_BINARY_DIR}
           -DCSILK_BUILD_SHARED=${CSILK_BUILD_SHARED}
-          -DCSILK_USE_URING=${CSILK_USE_URING}
           -DCSILK_ENABLE_DB=${CSILK_ENABLE_DB}
           -DCSILK_ENABLE_MQ=${CSILK_ENABLE_MQ}
           -DCSILK_ENABLE_OBSERVABILITY=${CSILK_ENABLE_OBSERVABILITY}
