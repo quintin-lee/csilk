@@ -13,6 +13,7 @@ function(csilk_compile_setup TARGET)
       "$<$<BOOL:${USE_COVERAGE}>:--coverage;-O0;-g>"
       "$<$<BOOL:${USE_ASAN}>:${CSILK_ASAN_FLAGS}>"
       "$<$<BOOL:${USE_TSAN}>:${CSILK_TSAN_FLAGS}>"
+      "$<$<BOOL:${USE_FUZZER}>:${CSILK_FUZZER_FLAGS}>"
   )
   target_compile_definitions(${TARGET} PRIVATE
       CSILK_SWAGGER_UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/share/swagger-ui"
@@ -58,6 +59,7 @@ function(csilk_target_setup TARGET VISIBILITY TYPE)
       "$<$<BOOL:${USE_COVERAGE}>:--coverage>"
       "$<$<BOOL:${USE_ASAN}>:${CSILK_ASAN_FLAGS}>"
       "$<$<BOOL:${USE_TSAN}>:${CSILK_TSAN_FLAGS}>"
+      "$<$<BOOL:${USE_FUZZER}>:${CSILK_FUZZER_FLAGS}>"
   )
 
   if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT APPLE AND NOT WIN32)

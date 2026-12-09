@@ -1,0 +1,5 @@
+a=1; csilk_session=bad\r\nSet-Cookie: evil=1
+UA1
+UA2
+k;v
+val\r\n

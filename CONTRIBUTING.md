@@ -385,12 +385,14 @@ provides backtrace sampling (excluded from coverage by `.gcovr`);
 ```bash
 cmake -B build -S . -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-19 \
   -DUSE_ASAN=ON -DUSE_FUZZER=ON
-cmake --build build --target fuzz_test fuzz_yaml fuzz_url fuzz_headers fuzz_h2 fuzz_websocket
+cmake --build build --target fuzz_test fuzz_yaml fuzz_url fuzz_headers fuzz_h2 fuzz_websocket fuzz_multipart
 ./fuzz_test -max_total_time=120 -dict=fuzz/fuzz.dict fuzz/corpus/fuzz_test
 ```
 
 `fuzz_sql_rewrite` additionally requires `-DCSILK_BUILD_STABLE=ON` (or
-`CSILK_ENABLE_DB`). `fuzz_raft_rpc`, `fuzz_mcp`, `fuzz_h3`, and `fuzz_wasm` live
+`CSILK_ENABLE_DB`), and `fuzz_waf`, `fuzz_jwt`, and `fuzz_session` require
+`-DCSILK_BUILD_STABLE=ON` (or `CSILK_ENABLE_MIDDLEWARE`). `fuzz_raft_rpc`,
+`fuzz_mcp`, `fuzz_h3`, and `fuzz_wasm` live
 under their `contrib/` packages. Seed corpora live in `fuzz/corpus/<name>/`
 (core) and `contrib/<pkg>/fuzz/corpus/` (contrib). The CI contrib job builds,
 tests, lints (clang-tidy), and smoke-runs the contrib fuzzers via
@@ -463,7 +465,7 @@ The workflows live in `.github/workflows/ci.yml` (plus `coverage.yml`). Jobs:
 
 - **test**: ubuntu-24.04 + macos × Debug + Release (`-DCSILK_BUILD_STABLE=ON`); ASAN on Linux Debug; Python bindings on Release/Linux Debug.
 - **lint**: `check-format`, `check_version_sync.sh`, `check_sync_primitives.sh`, `check_abi_compatibility.sh` (SOVERSION 5, bidirectional), `check-layer-deps`, `check_module_manifest.sh`, `check_tier_gates.sh`, `check_docs_paths.py`, `check_mermaid.py`, `tidy`.
-- **fuzz**: clang + ASAN + libFuzzer (`-DCSILK_BUILD_STABLE=ON`); core harnesses + `fuzz_sql_rewrite` with corpus replay.
+- **fuzz**: clang + ASAN + libFuzzer (`-DCSILK_BUILD_STABLE=ON`); 7 core harnesses + 4 T2 harnesses (`fuzz_sql_rewrite`, `fuzz_waf`, `fuzz_jwt`, `fuzz_session`) with corpus replay.
 - **arm64**: cross-compile via `aarch64-linux-gnu-gcc` (`-DCSILK_BUILD_STABLE=ON`).
 - **io_uring**: libuv + `UV_USE_IO_URING=1`.
 - **tsan**: dedicated TSAN job with `halt_on_error=1`.

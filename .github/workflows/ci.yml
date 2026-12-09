@@ -396,7 +396,7 @@ jobs:
       run: cmake -B build -S . -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang -DCSILK_BUILD_STABLE=ON -DUSE_ASAN=ON -DUSE_FUZZER=ON
 
     - name: Build Fuzzers
-      run: cmake --build build --target fuzz_test fuzz_yaml fuzz_url fuzz_headers fuzz_h2 fuzz_websocket fuzz_sql_rewrite -j$(nproc)
+      run: cmake --build build --target fuzz_test fuzz_yaml fuzz_url fuzz_headers fuzz_h2 fuzz_websocket fuzz_multipart fuzz_sql_rewrite fuzz_waf fuzz_jwt fuzz_session -j$(nproc)
 
     - name: Fuzz — fuzz_test (HTTP routing + query parsing)
       run: cd build && ./fuzz_test -max_total_time=120 -dict=${{ github.workspace }}/fuzz/fuzz.dict ${{ github.workspace }}/fuzz/corpus/fuzz_test
@@ -418,6 +418,18 @@ jobs:
 
     - name: Fuzz — fuzz_sql_rewrite (SQL placeholder rewriting)
       run: cd build && ./fuzz_sql_rewrite -max_total_time=60 -dict=${{ github.workspace }}/fuzz/fuzz.dict ${{ github.workspace }}/fuzz/corpus/fuzz_sql_rewrite
+
+    - name: Fuzz — fuzz_multipart (multipart/form-data body & boundary parsing)
+      run: cd build && ./fuzz_multipart -max_total_time=60 -dict=${{ github.workspace }}/fuzz/fuzz.dict ${{ github.workspace }}/fuzz/corpus/fuzz_multipart
+
+    - name: Fuzz — fuzz_waf (WAF inspection & CIDR/pattern filtering)
+      run: cd build && ./fuzz_waf -max_total_time=60 -dict=${{ github.workspace }}/fuzz/fuzz.dict ${{ github.workspace }}/fuzz/corpus/fuzz_waf
+
+    - name: Fuzz — fuzz_jwt (JWT parsing, signature & claim validation)
+      run: cd build && ./fuzz_jwt -max_total_time=60 -dict=${{ github.workspace }}/fuzz/fuzz.dict ${{ github.workspace }}/fuzz/corpus/fuzz_jwt
+
+    - name: Fuzz — fuzz_session (Cookie parsing, session lifecycle & store)
+      run: cd build && ./fuzz_session -max_total_time=60 -dict=${{ github.workspace }}/fuzz/fuzz.dict ${{ github.workspace }}/fuzz/corpus/fuzz_session
 
   arm64:
     name: ARM64 Cross-Compile

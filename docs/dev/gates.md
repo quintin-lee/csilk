@@ -157,7 +157,7 @@ CI gates and their exact invocations are catalogued under
 | Integration | `-R test_integration` | 30s | Live HTTP fixture; also SSE, session, middleware-chain, OpenAPI, admin |
 | Stress | `test_*_stress` | 30s–60s | Multi-worker, RCU reader storm, hot-reload ramp |
 | Package smoke | `-R test_cmake_package_target_split` | 180s | Installs to a temp prefix and compiles an external `find_package(csilk)` consumer |
-| Fuzz | `fuzz_*` | Manual (CI 30–120s) | 6 Core harnesses + `fuzz_sql_rewrite`; `contrib/` fuzzers live with their packages |
+| Fuzz | `fuzz_*` | Manual (CI 30–120s) | 7 Core harnesses + 4 T2 harnesses (`fuzz_sql_rewrite`, `fuzz_waf`, `fuzz_jwt`, `fuzz_session`); `contrib/` fuzzers live with their packages |
 
 ### Coverage
 

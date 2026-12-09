@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+### 新增
+
+- **补齐 4 个高危模块 libFuzzer 测试目标**：新增 `fuzz_multipart`（T1 Web Core）与 `fuzz_waf`、`fuzz_jwt`、`fuzz_session`（T2 `CSILK_ENABLE_MIDDLEWARE`），配套 `fuzz/corpus/fuzz_{multipart,waf,jwt,session}/` 种子语料、扩充 `fuzz/fuzz.dict` 字典词条并接入 CI `fuzz` 任务。
+
 ### 移除
 
 - **自研 `io_uring` 后端（`src/runtime/uring/`）**：移除 `src/runtime/uring/`（11 个文件）、`include/csilk/core/uring/uring_buf.h`、`CSILK_USE_URING` CMake 选项（含 Conan `with_uring`）、8 个 uring 专项测试与 `scripts/check_uring_equivalence.sh`，全面收敛至单后端 `libuv`。本次移除对 SOVERSION 5 ABI 零影响（592 个稳定导出符号不变；`csilk_server_config_t.enable_uring_sqpoll` 保留为占位保留字段），Linux 用户仍可在运行时设置 `UV_USE_IO_URING=1` 由 `libuv` 调度 io_uring。

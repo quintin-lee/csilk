@@ -1,0 +1,2 @@
+192.168.1.0/24
+/search?q=1+UNION+SELECT+password+FROM+users

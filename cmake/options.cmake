@@ -44,6 +44,12 @@ if(USE_COVERAGE)
     message(STATUS "Code coverage enabled")
 endif()
 
+option(USE_FUZZER "Enable libFuzzer" OFF)
+if(USE_FUZZER)
+    message(STATUS "libFuzzer instrumentation enabled")
+    set(CSILK_FUZZER_FLAGS "-fsanitize=fuzzer-no-link")
+endif()
+
 option(ENABLE_OOM_TEST "Enable OOM (Out Of Memory) testing" OFF)
 option(DEBUG_ARENA "Enable arena redzone guards for buffer overflow detection" OFF)
 option(CSILK_BUILD_SHARED "Build shared library (in addition to static)" ON)

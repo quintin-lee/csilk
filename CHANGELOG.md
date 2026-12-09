@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **4 high-risk libFuzzer harnesses**: added `fuzz_multipart` (T1 Web Core) and `fuzz_waf`, `fuzz_jwt`, `fuzz_session` (T2 `CSILK_ENABLE_MIDDLEWARE`), along with seed corpora under `fuzz/corpus/fuzz_{multipart,waf,jwt,session}/`, enriched `fuzz/fuzz.dict` tokens, and CI `fuzz` job coverage.
+
 ### Removed
 
 - **Custom `io_uring` backend (`src/runtime/uring/`)**: removed `src/runtime/uring/` (11 files), `include/csilk/core/uring/uring_buf.h`, the `CSILK_USE_URING` CMake option (plus Conan `with_uring`), 8 uring-only tests, and `scripts/check_uring_equivalence.sh`, converging onto single-backend `libuv` with zero SOVERSION 5 ABI impact (`592` stable exports unchanged; `csilk_server_config_t.enable_uring_sqpoll` retained as a reserved no-op field). Linux users can continue using `UV_USE_IO_URING=1` via `libuv`.

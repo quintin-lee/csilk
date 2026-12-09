@@ -1,0 +1,9 @@
+------FuzzBoundary
+Content-Disposition: form-data; name="username"
+
+alice
+------FuzzBoundary
+Content-Disposition: form-data; name="role"
+
+admin
+------FuzzBoundary--
