@@ -464,7 +464,7 @@ if ! $DRY_RUN && ! $NO_COMMIT && ! $NO_TAG; then
     echo "  2. Push release tag to trigger CI/CD & wheel builds:"
     echo "     ${CYAN}git push origin ${TAG}${NC}"
     echo "  3. Create GitHub Release at:"
-    echo "     ${CYAN}https://github.com/quintin-lee/csilk/releases/new?tag=${TAG}${NC}"
+    echo "     ${CYAN}https://github.com/csilk-dev/csilk/releases/new?tag=${TAG}${NC}"
 else
     echo "  Dry-run or local-only mode finished. No git tags or remote changes pushed."
 fi

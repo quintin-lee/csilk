@@ -1,9 +1,9 @@
 class Csilk < Formula
   desc "Lightweight HTTP web framework written in C23 for high-concurrency microservices"
-  homepage "https://github.com/quintin-lee/csilk"
-  url "https://github.com/quintin-lee/csilk/archive/refs/tags/v1.5.0.tar.gz"
+  homepage "https://github.com/csilk-dev/csilk"
+  url "https://github.com/csilk-dev/csilk/archive/refs/tags/v1.5.0.tar.gz"
   license "MIT"
-  head "https://github.com/quintin-lee/csilk.git", branch: "master"
+  head "https://github.com/csilk-dev/csilk.git", branch: "master"
 
   option "with-full", "Build all optional domain modules (requires curl and sqlite)"
   option "with-db", "Build database module (requires sqlite)"

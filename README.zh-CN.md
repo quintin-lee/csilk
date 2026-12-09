@@ -2,9 +2,9 @@
 
 [English](README.md) | [中文](README.zh-CN.md)
 
-![License](https://img.shields.io/github/license/quintin-lee/csilk)
-![CI](https://github.com/quintin-lee/csilk/actions/workflows/ci.yml/badge.svg)
-![Release](https://github.com/quintin-lee/csilk/actions/workflows/release.yml/badge.svg)
+![License](https://img.shields.io/github/license/csilk-dev/csilk)
+![CI](https://github.com/csilk-dev/csilk/actions/workflows/ci.yml/badge.svg)
+![Release](https://github.com/csilk-dev/csilk/actions/workflows/release.yml/badge.svg)
 
 一个轻量级（静态二进制文件约 150KB，10K 长连接时 RSS 小于 2 MB）的 HTTP Web 框架，用 C23 语言编写，在普通硬件上 **10K QPS 下 P99 延迟 ≤ 5ms**。灵感来自 Gin（Golang），构建于 **libuv（Linux 下支持 `UV_USE_IO_URING=1`）**、llhttp、nghttp2 和 yyjson 之上。
 

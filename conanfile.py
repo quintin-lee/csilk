@@ -8,7 +8,7 @@ class CsilkConan(ConanFile):
     version = "2.0.1"
     license = "MIT"
     author = "quintin-lee"
-    url = "https://github.com/quintin-lee/csilk"
+    url = "https://github.com/csilk-dev/csilk"
     description = "A lightweight HTTP web framework written in C23, delivering P99 latency <= 5ms under 10K QPS on commodity hardware."
     topics = ("http", "web", "server", "c23", "libuv", "rest", "api-gateway")
     settings = "os", "compiler", "build_type", "arch"

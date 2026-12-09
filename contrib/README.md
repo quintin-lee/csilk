@@ -70,7 +70,7 @@ The gate fails when the block is missing, the tier is unknown, or `Review-By` is
 | [`permission/`](permission/README.md) | `csilk_permission::permission` | `csilk::http`, `csilk::runtime`, `csilk::base` | None | None | Contrib |
 | [`http3/`](http3/README.md) | `csilk_http3::http3` | `csilk::http`, `csilk::runtime`, `csilk::base` (`h3_spi.h`) | None | `ngtcp2`, `nghttp3`, `OpenSSL` | Contrib |
 | [`db-drivers/`](db-drivers/README.md) | `csilk_db_drivers::db_drivers` | `csilk::db` | None | Optional `libmysqlclient`, `hiredis`, `libmongoc-1.0` | Active |
-| [`ai/`](ai/README.md) | `csilk_ai::ai` | `csilk::http`, `csilk::runtime`, `csilk::base` | None | `cmodel` (`quintin-lee/cmod.git`), `CURL::libcurl`, `libm`, `libdl` | Contrib |
+| [`ai/`](ai/README.md) | `csilk_ai::ai` | `csilk::http`, `csilk::runtime`, `csilk::base` | None | `cmodel` (`csilk-dev/cmod.git`), `CURL::libcurl`, `libm`, `libdl` | Contrib |
 | [`wasm/`](wasm/README.md) | `csilk_wasm::wasm` | `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base` | Optional: `csilk_workflow` (tests only) | WAMR (`WAMR-2.4.4`), `Threads` | Experimental |
 | [`workflow/`](workflow/README.md) | `csilk_workflow::workflow` | `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base`, `csilk::mq` | `csilk_ai`, `csilk_vector`, `csilk_raft` | `libyaml`, `Threads`, `libm` | Contrib |
 | [`mcp/`](mcp/README.md) | `csilk_mcp::mcp` | `csilk::app`, `csilk::http`, `csilk::runtime`, `csilk::base` | `csilk_ai`, `csilk_workflow` | `CURL::libcurl`, `Threads` | Contrib |

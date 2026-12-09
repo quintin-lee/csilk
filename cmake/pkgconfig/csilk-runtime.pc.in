@@ -6,7 +6,7 @@ includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
 Name: csilk-runtime
 Description: Csilk runtime context, router, server, and I/O backend
 Version: @CSILK_VERSION@
-URL: https://github.com/quintin-lee/csilk
+URL: https://github.com/csilk-dev/csilk
 Requires: @CSILK_RUNTIME_PC_REQUIRES@
 Requires.private: @CSILK_RUNTIME_PC_REQUIRES_PRIVATE@
 Libs: -L${libdir} -lcsilk-runtime

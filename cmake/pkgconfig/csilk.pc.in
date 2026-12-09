@@ -6,7 +6,7 @@ includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
 Name: csilk
 Description: High-performance, lightweight C HTTP server and microservices framework
 Version: @CSILK_VERSION@
-URL: https://github.com/quintin-lee/csilk
+URL: https://github.com/csilk-dev/csilk
 Requires: @CSILK_PC_REQUIRES@
 Libs: -L${libdir} -lcsilk
 Libs.private: @CSILK_PC_LIBS_PRIVATE@

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Export csilk's 5 Maintenance contrib packages (vector, raft, ai, workflow, mcp)
-# into a standalone quintin-lee/csilk-ai repository while preserving commit history
+# into a standalone csilk-dev/csilk-ai repository while preserving commit history
 # via `git filter-repo`.
 #
 # Usage:
@@ -20,7 +20,7 @@ usage() {
   cat <<'EOF'
 Usage: export_csilk_ai.sh [OPTIONS] [TARGET_DIR]
 
-Export contrib/{vector,raft,ai,workflow,mcp} into a standalone quintin-lee/csilk-ai
+Export contrib/{vector,raft,ai,workflow,mcp} into a standalone csilk-dev/csilk-ai
 Git repository with preserved history (via `git filter-repo`).
 
 Arguments:
@@ -149,9 +149,9 @@ EOF
 cat >"$TARGET_DIR/README.md" <<'EOF'
 # csilk-ai
 
-Standalone AI, Agent Workflow, Vector Index, Consensus (Raft), and MCP extension suite for the [csilk](https://github.com/quintin-lee/csilk) C23 web framework.
+Standalone AI, Agent Workflow, Vector Index, Consensus (Raft), and MCP extension suite for the [csilk](https://github.com/csilk-dev/csilk) C23 web framework.
 
-Extracted from `quintin-lee/csilk` (`contrib/`) with full git history preserved.
+Extracted from `csilk-dev/csilk` (`contrib/`) with full git history preserved.
 
 ## Compatibility
 
@@ -328,7 +328,7 @@ jobs:
       - name: Checkout csilk
         uses: actions/checkout@v5
         with:
-          repository: quintin-lee/csilk
+          repository: csilk-dev/csilk
           ref: \${{ github.event_name == 'schedule' && 'master' || '${CSILK_REF}' }}
           path: _csilk
 
@@ -354,14 +354,14 @@ EOF
 
 if [ "$NO_COMMIT" -eq 0 ]; then
   git -C "$TARGET_DIR" add .gitignore README.md packages/workflow/CMakeLists.txt scripts/build_all.sh .github/workflows/ci.yml
-  git -C "$TARGET_DIR" commit -m "chore(repo): 🧹 bootstrap standalone quintin-lee/csilk-ai repository"
+  git -C "$TARGET_DIR" commit -m "chore(repo): 🧹 bootstrap standalone csilk-dev/csilk-ai repository"
 fi
 
 cat <<EOF
 
 ✅ Standalone csilk-ai repository prepared at: $TARGET_DIR
-Next steps once git@github.com:quintin-lee/csilk-ai.git is created:
-  git -C "$TARGET_DIR" remote add origin git@github.com:quintin-lee/csilk-ai.git
+Next steps once git@github.com:csilk-dev/csilk-ai.git is created:
+  git -C "$TARGET_DIR" remote add origin git@github.com:csilk-dev/csilk-ai.git
   git -C "$TARGET_DIR" branch -M master
   git -C "$TARGET_DIR" push -u origin master
   git -C "$TARGET_DIR" tag -a v2.0.0 -m "Release v2.0.0"

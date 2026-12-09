@@ -2,9 +2,9 @@
 
 [English](README.md) | [中文](README.zh-CN.md)
 
-![License](https://img.shields.io/github/license/quintin-lee/csilk)
-![CI](https://github.com/quintin-lee/csilk/actions/workflows/ci.yml/badge.svg)
-![Release](https://github.com/quintin-lee/csilk/actions/workflows/release.yml/badge.svg)
+![License](https://img.shields.io/github/license/csilk-dev/csilk)
+![CI](https://github.com/csilk-dev/csilk/actions/workflows/ci.yml/badge.svg)
+![Release](https://github.com/csilk-dev/csilk/actions/workflows/release.yml/badge.svg)
 
 A lightweight (~150KB static binary, < 2 MB RSS per 10K keep-alive connections) HTTP web framework written in C23, delivering **P99 latency ≤ 5ms under 10K QPS** on commodity hardware. Inspired by Gin (Golang) and built on top of **libuv (with Linux `UV_USE_IO_URING=1` support)**, llhttp, nghttp2, and yyjson.
 
@@ -342,7 +342,7 @@ python3 scripts/csilkskel -n my-service
 
 API documentation is written using **Doxygen** comments throughout the codebase. All public API functions, types, enums, and macros in the headers (`include/csilk/csilk.h`, `include/csilk/app/app.h`, `src/internal/internal.h`, `include/csilk/openapi/reflect.h`) are fully documented with `@brief`, `@param`, and `@return` tags. Implementation files in `src/` subdirectories also carry complete Doxygen documentation with consistent `@copyright` and license annotations.
 
-Online documentation is available at: **[https://quintin-lee.github.io/csilk/](https://quintin-lee.github.io/csilk/)**
+Online documentation is available at: **[https://csilk-dev.github.io/csilk/](https://csilk-dev.github.io/csilk/)**
 
 To generate HTML documentation locally:
 

@@ -6,7 +6,7 @@ includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
 Name: csilk-middleware
 Description: Csilk optional middleware suite: sessions, rate limiting, WAF, CSRF, token auth, circuit breaker
 Version: @CSILK_VERSION@
-URL: https://github.com/quintin-lee/csilk
+URL: https://github.com/csilk-dev/csilk
 Requires: @CSILK_MIDDLEWARE_PC_REQUIRES@
 Requires.private: @CSILK_MIDDLEWARE_PC_REQUIRES_PRIVATE@
 Libs: -L${libdir} -lcsilk-middleware

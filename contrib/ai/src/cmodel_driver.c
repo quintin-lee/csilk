@@ -3,7 +3,7 @@
  * @brief Unified cmodel-backed AI driver adapter for csilk_ai.
  *
  * Bridges csilk_ai's pluggable driver vtable (`csilk_ai_driver_t`) to the
- * `cmodel` multi-model SDK (`quintin-lee/cmod`), supporting OpenAI Chat,
+ * `cmodel` multi-model SDK (`csilk-dev/cmod`), supporting OpenAI Chat,
  * OpenAI Responses, Anthropic (Claude), Gemini, DashScope, and Ollama.
  *
  * @copyright MIT License

@@ -30,7 +30,7 @@ else()
   set(CMODEL_ENABLE_FUZZ OFF CACHE BOOL "" FORCE)
   FetchContent_Declare(
       cmodel
-      GIT_REPOSITORY https://github.com/quintin-lee/cmod.git
+      GIT_REPOSITORY https://github.com/csilk-dev/cmod.git
       GIT_TAG        v0.1.0
       GIT_SHALLOW    TRUE
       GIT_SUBMODULES ""

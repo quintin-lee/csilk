@@ -40,7 +40,7 @@
 | **v1.4.0** | **架构收敛发布**：SOVERSION 3 ABI 冻结（834 个稳定符号）、模块清单分层、分层覆盖率门禁、T2 DB 测试加固，以及 MCP SSE 栈 UAF、HTTP/3 OpenSSL 兼容性与 MySQL 8.0 事务修复 |
 | **v1.5.0** | **SOVERSION 3 收口与护栏发布**：公开插件 SPI（`plugin_spi.h`，+11 符号至 845）、外移候选模块与 `wasm` 实现 `src/internal/` 零引用、仓外独立编译验证（`vector`/`ai`/`raft`/`workflow`/`mcp`）、v2.0 弃用公告、T1/T2 超大单文件拆分与自动化门禁（`<= 845` ABI 上限/LOC/allowlist），以及 macOS `@rpath` 与 `csilk::shared` 打包修复 |
 | **v1.6.0** | **Web Core 收敛与模块治理收口**：`contrib/csv` 退役与 `contrib/` 元数据门禁、T2 模块 API 冻结（`cmake/abi_t2/` 基线 + `--t2-frozen-check` 双向校验）、T2 `csilk_middleware` 与 `csilk_openapi` 提取、OTLP API 收敛至 `csilk_observability`、数据库驱动收敛至 `contrib/db-drivers`、`WAL SPI` 提升为公开能力、T1 核心符号 505→457，全局基线 613 冻结 |
-| **v2.0.0** | **SOVERSION 5 API 大收敛（C1–C7）与 Windows 全平台支持**：移除 `totp`/`secret`/JSON-RPC 弃用接口、合并 `csilk_session_*` 并统一 50 个 `csilk_ctx_get/set_*` 访问器、`reflection`→`openapi`、`metrics`→`observability`、`jwt`→`middleware`（ABI 611 → **592**）、启用完整 Windows 单 Worker CI（`MSYS2 UCRT64` + `clang-cl`）、`verify_variants.sh`、cgroup v2 测试隔离，并将 `contrib/ai` 驱动迁至 `quintin-lee/cmod` |
+| **v2.0.0** | **SOVERSION 5 API 大收敛（C1–C7）与 Windows 全平台支持**：移除 `totp`/`secret`/JSON-RPC 弃用接口、合并 `csilk_session_*` 并统一 50 个 `csilk_ctx_get/set_*` 访问器、`reflection`→`openapi`、`metrics`→`observability`、`jwt`→`middleware`（ABI 611 → **592**）、启用完整 Windows 单 Worker CI（`MSYS2 UCRT64` + `clang-cl`）、`verify_variants.sh`、cgroup v2 测试隔离，并将 `contrib/ai` 驱动迁至 `csilk-dev/cmod` |
 
 ### v1.4.0 架构收敛（已发布）
 
