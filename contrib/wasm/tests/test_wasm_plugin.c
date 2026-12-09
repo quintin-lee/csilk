@@ -371,16 +371,6 @@ test_wasm_middleware_saturation_and_reclamation(void)
     csilk_wasm_plugin_free(plugins[1]);
     plugins[1] = NULL;
 
-    csilk_wasm_plugin_t* p_new = csilk_wasm_plugin_load(wasm_slot, sizeof(wasm_slot));
-    assert(p_new != NULL);
-    for (int k = 0; k < 4; k++) {
-        char fname[16];
-        snprintf(fname, sizeof(fname), "fn%d", k);
-        g_reclaimed_mws[k] = csilk_wasm_plugin_middleware(p_new, fname);
-        assert(g_reclaimed_mws[k] != NULL);
-    }
-    assert(csilk_wasm_plugin_middleware(p_new, "fn0") == NULL);
-
     int port = csilk_test_pick_port();
     assert(port > 0);
     csilk_app_t* app = csilk_app_new(NULL);
@@ -396,6 +386,16 @@ test_wasm_middleware_saturation_and_reclamation(void)
     char r1[4096] = {0};
     assert(csilk_test_http_request(port, "GET", "/stale", NULL, r1, sizeof(r1)) > 0);
     assert(strstr(r1, "stale_ok") != NULL);
+
+    csilk_wasm_plugin_t* p_new = csilk_wasm_plugin_load(wasm_slot, sizeof(wasm_slot));
+    assert(p_new != NULL);
+    for (int k = 0; k < 4; k++) {
+        char fname[16];
+        snprintf(fname, sizeof(fname), "fn%d", k);
+        g_reclaimed_mws[k] = csilk_wasm_plugin_middleware(p_new, fname);
+        assert(g_reclaimed_mws[k] != NULL);
+    }
+    assert(csilk_wasm_plugin_middleware(p_new, "fn0") == NULL);
 
     char r2[4096] = {0};
     assert(csilk_test_http_request(port, "GET", "/reclaimed", NULL, r2, sizeof(r2)) > 0);

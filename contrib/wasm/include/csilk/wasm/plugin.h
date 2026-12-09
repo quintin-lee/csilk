@@ -10,6 +10,7 @@
 #define CSILK_CORE_WASM_PLUGIN_H
 
 #include "csilk/csilk.h"
+#include "csilk/app/app.h"
 #include "csilk/wasm/wasm.h"
 #include <stddef.h>
 #include <stdint.h>
@@ -67,6 +68,15 @@ int csilk_wasm_plugin_execute(csilk_wasm_plugin_t* plugin, csilk_ctx_t* ctx, con
  * @return 1 if valid, 0 otherwise.
  */
 int csilk_wasm_plugin_is_valid(const csilk_wasm_plugin_t* plugin);
+
+/**
+ * @brief Get a read-only pointer to the raw WASM bytecode buffer stored in a plugin.
+ *
+ * @param plugin Loaded WASM plugin handle.
+ * @param[out] out_size Optional pointer receiving bytecode size in bytes.
+ * @return Pointer to raw WASM bytecode bytes, or NULL if plugin is invalid.
+ */
+const void* csilk_wasm_plugin_get_raw_bytes(const csilk_wasm_plugin_t* plugin, size_t* out_size);
 
 /* --- WASM Host C-ABI Context API --- */
 
@@ -149,6 +159,16 @@ void csilk_wasm_host_log(int level, const char* msg);
  */
 void (*csilk_wasm_plugin_middleware(csilk_wasm_plugin_t* plugin,
                                     const char*          func_name))(csilk_ctx_t*);
+
+/**
+ * @brief Register a WebAssembly plugin exported function as application middleware.
+ *
+ * @param app Application handle.
+ * @param plugin Loaded WASM plugin handle.
+ * @param func_name Exported function name (e.g. "on_request").
+ * @return 0 on success, -1 on failure or exhausted middleware slots.
+ */
+int csilk_app_use_wasm(csilk_app_t* app, csilk_wasm_plugin_t* plugin, const char* func_name);
 
 /**
  * @brief Map shared linear memory buffer between Host and WASM plugin sandbox.

@@ -24,8 +24,9 @@ typedef struct {
         void* plugin, const char* func_name, const char* json_input, char* err_buf, size_t err_len);
 } wasm_runtime_ops_t;
 
-static csilk_once_t s_wamr_init_once = CSILK_ONCE_INIT;
-static bool         s_wamr_init_ok = false;
+static csilk_once_t       s_wamr_init_once = CSILK_ONCE_INIT;
+static bool               s_wamr_init_ok = false;
+static _Thread_local bool s_wamr_thread_env_ready = false;
 
 static void*
 _wasm_ops_load_file(const char* filepath, const void* config)
@@ -81,6 +82,7 @@ _csilk_wasm_runtime_init_once(void)
 {
     s_wamr_init_ok = wasm_runtime_init();
     if (s_wamr_init_ok) {
+        s_wamr_thread_env_ready = true;
         atexit(_csilk_wasm_runtime_atexit);
     }
 }
@@ -275,9 +277,28 @@ csilk_wasm_plugin_exec(csilk_wasm_plugin_t* plugin,
             }
             return NULL;
         }
+        /* WAMR 2.4.4's wasm_runtime_thread_env_inited() gates os_thread_signal_inited()
+         * behind WASM_ENABLE_AOT != 0, so interpreter-only builds return true even on
+         * non-init worker threads. Track the init thread via TLS and bracket child
+         * calls with init/destroy_thread_env() to avoid signal-stack faults or leaks. */
+        bool thread_env_local = false;
+        if (!s_wamr_thread_env_ready) {
+            thread_env_local = wasm_runtime_init_thread_env();
+            if (!thread_env_local) {
+                csilk_mutex_unlock(&plugin->mutex);
+                if (err_buf && err_len > 0) {
+                    snprintf(
+                        err_buf, err_len, "CSILK_WASM_TRAP_EXECUTION_ERR: thread env init failed");
+                }
+                return NULL;
+            }
+        }
         /* Create an exec env with the configured stack size */
         wasm_exec_env_t env = wasm_runtime_create_exec_env(inst, 16 * 1024);
         if (!env) {
+            if (thread_env_local) {
+                wasm_runtime_destroy_thread_env();
+            }
             csilk_mutex_unlock(&plugin->mutex);
             if (err_buf && err_len > 0) {
                 snprintf(err_buf, err_len, "CSILK_WASM_TRAP_EXECUTION_ERR: env alloc failed");
@@ -295,7 +316,6 @@ csilk_wasm_plugin_exec(csilk_wasm_plugin_t* plugin,
         int      rc = wasm_runtime_call_wasm(env, func, 0, argv);
         wasm_runtime_destroy_exec_env(env);
         if (!rc) {
-            csilk_mutex_unlock(&plugin->mutex);
             if (err_buf && err_len > 0) {
                 const char* exc = wasm_runtime_get_exception(inst);
                 if (exc && strstr(exc, "instruction limit") != NULL) {
@@ -307,6 +327,10 @@ csilk_wasm_plugin_exec(csilk_wasm_plugin_t* plugin,
                              exc ? exc : "unknown");
                 }
             }
+            if (thread_env_local) {
+                wasm_runtime_destroy_thread_env();
+            }
+            csilk_mutex_unlock(&plugin->mutex);
             return NULL;
         }
         /* Extract the return value while holding plugin->mutex so the instance's
@@ -344,6 +368,9 @@ csilk_wasm_plugin_exec(csilk_wasm_plugin_t* plugin,
                         mem_base,
                         (unsigned long long)mem_size);
             }
+        }
+        if (thread_env_local) {
+            wasm_runtime_destroy_thread_env();
         }
         csilk_mutex_unlock(&plugin->mutex);
         if (!res) {

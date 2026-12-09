@@ -207,6 +207,21 @@ csilk_wasm_plugin_is_valid(const csilk_wasm_plugin_t* plugin)
     return (plugin && plugin->bytecode && plugin->bytecode_size >= 8) ? 1 : 0;
 }
 
+const void*
+csilk_wasm_plugin_get_raw_bytes(const csilk_wasm_plugin_t* plugin, size_t* out_size)
+{
+    if (!plugin || !plugin->bytecode || plugin->bytecode_size == 0) {
+        if (out_size) {
+            *out_size = 0;
+        }
+        return NULL;
+    }
+    if (out_size) {
+        *out_size = plugin->bytecode_size;
+    }
+    return plugin->bytecode;
+}
+
 /**
  * @brief Execute a WASM plugin function within a request context.
  * @param[in] plugin    Validated plugin to execute.
