@@ -72,7 +72,7 @@ typedef struct {
     csilk_log_config_t config;       /**< Logger configuration. */
     FILE*              fp;           /**< Output file pointer. */
     size_t             current_size; /**< Current log file size (updated by consumer). */
-    int                initialized;  /**< Local initialization flag. */
+    _Atomic(int)       initialized;  /**< Local initialization flag (acquire/release). */
 
     /* Lock-free MPSC queue & Node Pool */
     csilk_lfqueue_t queue;
@@ -423,7 +423,7 @@ logger_consumer_loop(void* arg)
 int
 csilk_log_init(csilk_log_config_t config)
 {
-    if (g_logger.initialized) {
+    if (atomic_load_explicit(&g_logger.initialized, memory_order_acquire)) {
         csilk_log_close();
     }
 
@@ -490,7 +490,7 @@ csilk_log_init(csilk_log_config_t config)
 
     atomic_store_explicit(&g_csilk_log_level_val, (int)config.level, memory_order_release);
     atomic_store_explicit(&g_csilk_log_is_init, 1, memory_order_release);
-    g_logger.initialized = 1;
+    atomic_store_explicit(&g_logger.initialized, 1, memory_order_release);
 
     return 0;
 }
@@ -498,7 +498,7 @@ csilk_log_init(csilk_log_config_t config)
 void
 csilk_log_flush(void)
 {
-    if (!g_logger.initialized) {
+    if (!atomic_load_explicit(&g_logger.initialized, memory_order_acquire)) {
         return;
     }
 
@@ -519,7 +519,7 @@ csilk_log_flush(void)
 void
 csilk_log_close(void)
 {
-    if (!g_logger.initialized) {
+    if (!atomic_load_explicit(&g_logger.initialized, memory_order_acquire)) {
         return;
     }
 
@@ -545,7 +545,7 @@ csilk_log_close(void)
     csilk_cond_destroy(&g_logger.wake_cond);
     csilk_mutex_destroy(&g_logger.fallback_mutex);
 
-    g_logger.initialized = 0;
+    atomic_store_explicit(&g_logger.initialized, 0, memory_order_release);
 }
 
 /* --- Internal Log Emission --- */
@@ -559,7 +559,8 @@ emit_log_payload(csilk_log_level_t lv,
                  const char*       msg,
                  int               msg_len)
 {
-    if (!g_logger.initialized || !atomic_load_explicit(&g_logger.running, memory_order_acquire)) {
+    if (!atomic_load_explicit(&g_logger.initialized, memory_order_acquire) ||
+        !atomic_load_explicit(&g_logger.running, memory_order_acquire)) {
         if (extra) {
             csilk_json_free(extra);
         }
@@ -696,7 +697,8 @@ _csilk_log_structured(csilk_log_level_t lv,
 int
 csilk_log_is_json(void)
 {
-    return g_logger.initialized && g_logger.config.json_format;
+    return atomic_load_explicit(&g_logger.initialized, memory_order_acquire) &&
+           g_logger.config.json_format;
 }
 
 void
