@@ -55,6 +55,7 @@ set(CSILK_SERVER_SOURCES
     src/http/ctx/query.c
     src/http/ctx/response.c
     src/http/ctx/response_stream.c
+    src/http/ctx/body_stream.c
     src/http/ctx/ctx_storage.c
     src/http/server/connection_pool.c
     src/http/server/timer_lifetime.c

@@ -554,4 +554,16 @@ CSILK_INTERNAL int _csilk_h2_body_read_ext(void*        session,
                                            uint32_t*    data_flags,
                                            ssize_t*     out_ret);
 
+/** @brief Return non-zero if @p server has registered streaming body route prefixes. */
+CSILK_INTERNAL int _csilk_body_stream_has_routes(csilk_server_t* server);
+
+/** @brief Match registered streaming body routes against parsed request method/path.
+ *  Returns 1 if attached, 0 otherwise. */
+CSILK_INTERNAL int _csilk_body_stream_try_attach(csilk_server_t* server, csilk_ctx_t* c);
+
+/** @brief Deliver an incoming body chunk to an active streaming request callback.
+ *  Returns 0 on success, -1 if callback aborted or invalid state. */
+CSILK_INTERNAL int
+_csilk_body_stream_feed(csilk_ctx_t* c, const uint8_t* data, size_t len, int is_last);
+
 #endif /* CSILK_SERVER_INTERNAL_H */

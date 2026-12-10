@@ -99,6 +99,7 @@ set(CSILK_CORE_TESTS
     test_arena_bench
     test_arena_overflow
     test_body_pool
+    test_body_stream
     test_config
     test_config_comprehensive
     test_config_validate

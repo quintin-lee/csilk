@@ -300,6 +300,11 @@ csilk_ctx_cleanup(csilk_ctx_t* c)
     c->handler_count = 0;
     c->current_handler = NULL;
     c->on_ws_message = NULL;
+    c->body_stream_cb = NULL;
+    c->body_stream_udata = NULL;
+    c->body_stream_active = 0;
+    c->body_stream_finalized = 0;
+    c->request_finalized = 0;
 
     /* 10. Request id — clear only if one was issued this request. */
     if (c->request_id[0]) {

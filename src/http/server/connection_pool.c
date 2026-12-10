@@ -212,6 +212,11 @@ reset_hot_state(csilk_client_t* client)
     atomic_store_explicit(&client->ctx.conn_closed, 0, memory_order_relaxed);
     client->ctx.on_ws_message = NULL;
     client->ctx.on_ws_send = NULL;
+    client->ctx.body_stream_cb = NULL;
+    client->ctx.body_stream_udata = NULL;
+    client->ctx.body_stream_active = 0;
+    client->ctx.body_stream_finalized = 0;
+    client->ctx.request_finalized = 0;
     client->ctx.read_buffers = client->ctx.read_buffers_embedded;
     client->ctx.read_buffers_count = 0;
     client->ctx.read_buffers_capacity = CSILK_READ_BUF_EMBEDDED;

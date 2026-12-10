@@ -35,6 +35,9 @@ extern "C" {
 /** @brief Standard capability key published by csilk_http (csilk_h2_stream_ops_t). */
 #define CSILK_CAP_H2_STREAM_OPS "csilk.h2.stream_ops"
 
+/** @brief Standard capability key published by csilk_http (csilk_body_stream_ops_t). */
+#define CSILK_CAP_BODY_STREAM_OPS "csilk.http.body_stream_ops"
+
 #ifndef CSILK_SERVER_TEARDOWN_FN_DEFINED
 #define CSILK_SERVER_TEARDOWN_FN_DEFINED
 /** @brief Server shutdown teardown callback invoked LIFO during csilk_server_free(). */
@@ -138,6 +141,33 @@ typedef struct {
     int (*stream_begin)(csilk_ctx_t* c, int status);
     int (*stream_write)(csilk_ctx_t* c, const uint8_t* data, size_t len, int is_last);
 } csilk_h2_stream_ops_t;
+#endif
+
+#ifndef CSILK_BODY_STREAM_OPS_DEFINED
+#define CSILK_BODY_STREAM_OPS_DEFINED
+/**
+ * @brief Streaming request body chunk callback invoked incrementally as body bytes arrive.
+ * @return 0 to continue receiving, negative value to abort the stream/connection.
+ */
+typedef int (*csilk_body_chunk_cb)(
+    csilk_ctx_t* c, const uint8_t* data, size_t len, int is_last, void* user_data);
+
+/**
+ * @brief Streaming request body consumption and backpressure operations table
+ *        registered via CSILK_CAP_BODY_STREAM_OPS.
+ */
+typedef struct {
+    int (*set_handler)(csilk_ctx_t* c, csilk_body_chunk_cb on_chunk, void* user_data);
+    int (*register_route_prefix)(csilk_server_t*     server,
+                                 const char*         method,
+                                 const char*         prefix,
+                                 csilk_body_chunk_cb on_chunk,
+                                 void*               user_data);
+    int (*unregister_route_prefix)(csilk_server_t* server, const char* method, const char* prefix);
+    int (*pause)(csilk_ctx_t* c);
+    int (*resume)(csilk_ctx_t* c);
+    int (*is_streaming)(const csilk_ctx_t* c);
+} csilk_body_stream_ops_t;
 #endif
 
 /**

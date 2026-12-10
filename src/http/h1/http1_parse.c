@@ -22,6 +22,10 @@
 #include "http/h1/http1_internal.h"
 #include "internal/srv_impl.h"
 
+/* --- Internal helpers --- */
+
+static void finalize_request(csilk_client_t* client, llhttp_t* p);
+
 /* --- Zero-copy header persistence --- */
 
 /** @brief Persist a zero-copy header field+value pair into the request header map.
@@ -65,6 +69,7 @@ on_message_begin(llhttp_t* p)
     client->current_header_field.len = 0;
     client->current_header_value.data = NULL;
     client->current_header_value.len = 0;
+    client->ctx.request_finalized = 0;
 
     if (!client->ctx.arena && client->owner_pool) {
         extern csilk_arena_t* pool_get_arena(worker_pool_t * wp);
@@ -306,6 +311,11 @@ on_headers_complete(llhttp_t* p)
         client->current_header_value.data = NULL;
         client->current_header_value.len = 0;
     }
+    if (_csilk_body_stream_has_routes(client->server)) {
+        finalize_request(client, p);
+        client->ctx.request_finalized = 1;
+        _csilk_body_stream_try_attach(client->server, &client->ctx);
+    }
     return 0;
 }
 
@@ -323,7 +333,13 @@ int
 on_body(llhttp_t* p, const char* at, size_t length)
 {
     csilk_client_t* client = (csilk_client_t*)p->data;
-    size_t          max_body = _csilk_server_get_max_body_size(client->server);
+    if (client->ctx.body_stream_active) {
+        if (_csilk_body_stream_feed(&client->ctx, (const uint8_t*)at, length, 0) != 0) {
+            return HPE_USER;
+        }
+        return 0;
+    }
+    size_t max_body = _csilk_server_get_max_body_size(client->server);
     if (client->ctx.request.body_len + length > max_body) {
         return HPE_USER;
     }
@@ -505,7 +521,15 @@ on_message_complete(llhttp_t* p)
 {
     csilk_client_t* client = (csilk_client_t*)p->data;
 
-    finalize_request(client, p);
+    if (!client->ctx.request_finalized) {
+        finalize_request(client, p);
+    }
+    client->ctx.request_finalized = 0;
+    if (client->ctx.body_stream_active) {
+        if (_csilk_body_stream_feed(&client->ctx, (const uint8_t*)"", 0, 1) != 0) {
+            return HPE_USER;
+        }
+    }
     llhttp_pause(p);
     _csilk_dispatch_request(&client->ctx);
 

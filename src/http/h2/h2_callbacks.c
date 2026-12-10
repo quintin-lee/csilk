@@ -195,12 +195,28 @@ on_frame_recv_callback(nghttp2_session* session, const nghttp2_frame* frame, voi
         return 0;
     }
 
+    /* Attach streaming body route on initial HEADERS frame completion. */
+    if (frame->hd.type == NGHTTP2_HEADERS && frame->headers.cat == NGHTTP2_HCAT_REQUEST &&
+        _csilk_body_stream_has_routes(client->server)) {
+        csilk_ctx_t* c_hdr = csilk_h2_get_stream(client, frame->hd.stream_id);
+        if (c_hdr && !c_hdr->request_cancelled && !c_hdr->stream_closed) {
+            _csilk_body_stream_try_attach(client->server, c_hdr);
+        }
+    }
+
     /* Check if frame has END_STREAM flag */
     if ((frame->hd.type == NGHTTP2_HEADERS || frame->hd.type == NGHTTP2_DATA) &&
         (frame->hd.flags & NGHTTP2_FLAG_END_STREAM)) {
         csilk_ctx_t* c = csilk_h2_get_stream(client, frame->hd.stream_id);
         if (c) {
             c->end_stream_received = 1;
+            if (c->body_stream_active && !c->body_stream_finalized && !c->request_cancelled &&
+                !c->stream_closed) {
+                if (_csilk_body_stream_feed(c, (const uint8_t*)"", 0, 1) != 0) {
+                    c->request_cancelled = 1;
+                    return NGHTTP2_ERR_CALLBACK_FAILURE;
+                }
+            }
             /* Exactly-once application dispatch guard */
             if (!c->request_dispatched && !c->request_cancelled && !c->stream_closed) {
                 c->request_dispatched = 1;
@@ -232,6 +248,14 @@ on_data_chunk_recv_callback(nghttp2_session* session,
     csilk_client_t* client = (csilk_client_t*)user_data;
     csilk_ctx_t*    c = csilk_h2_get_stream(client, stream_id);
     if (!c || c->stream_closed || c->request_cancelled) {
+        return 0;
+    }
+
+    if (c->body_stream_active) {
+        if (_csilk_body_stream_feed(c, data, len, 0) != 0) {
+            c->request_cancelled = 1;
+            return NGHTTP2_ERR_CALLBACK_FAILURE;
+        }
         return 0;
     }
 

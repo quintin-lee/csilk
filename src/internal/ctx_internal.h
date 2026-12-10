@@ -267,6 +267,11 @@ typedef struct csilk_request_scope_s {
     void*                   async_ops_head;
     _Atomic uint32_t        async_ops_count;
     _Atomic uint8_t         async_ops_lock;
+    void*                   body_stream_cb;
+    void*                   body_stream_udata;
+    uint8_t                 body_stream_active;
+    uint8_t                 body_stream_finalized;
+    uint8_t                 request_finalized;
 } csilk_request_scope_t;
 
 /**
@@ -377,6 +382,11 @@ struct csilk_ctx_s {
             void*                   async_ops_head;
             _Atomic uint32_t        async_ops_count;
             _Atomic uint8_t         async_ops_lock;
+            void*                   body_stream_cb;
+            void*                   body_stream_udata;
+            uint8_t                 body_stream_active;
+            uint8_t                 body_stream_finalized;
+            uint8_t                 request_finalized;
         };
     };
 
