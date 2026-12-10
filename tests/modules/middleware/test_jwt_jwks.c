@@ -4,25 +4,22 @@
  * @copyright MIT License
  */
 
-#include <arpa/inet.h>
 #include <assert.h>
 #include <errno.h>
-#include <netinet/in.h>
 #include <openssl/bn.h>
 #include <openssl/core_names.h>
 #include <openssl/evp.h>
 #include <openssl/pem.h>
-#include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
 #include <time.h>
-#include <unistd.h>
 
+#include "../../test_compat.h"
 #include "csilk/core/plugin_spi.h"
 #include "csilk/core/primitives/codec.h"
+#include "csilk/core/sync.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
 
@@ -34,12 +31,12 @@ typedef struct {
 } test_jwk_pair_t;
 
 typedef struct {
-    int             listen_fd;
-    int             port;
-    _Atomic int     stop;
-    _Atomic int     fetch_count;
-    pthread_mutex_t mu;
-    char*           active_jwks_json;
+    csilk_socket_t listen_fd;
+    int            port;
+    _Atomic int    stop;
+    _Atomic int    fetch_count;
+    csilk_mutex_t  mu;
+    char*          active_jwks_json;
 } mock_jwks_srv_t;
 
 static char*
@@ -207,25 +204,27 @@ sign_jwt_with_kid(csilk_ctx_t*           c,
     return tok;
 }
 
-static void*
+static void
 mock_jwks_srv_thread(void* arg)
 {
     mock_jwks_srv_t* srv = (mock_jwks_srv_t*)arg;
     while (!atomic_load_explicit(&srv->stop, memory_order_acquire)) {
         struct sockaddr_in cli = {0};
         socklen_t          clen = sizeof(cli);
-        int                cfd = accept(srv->listen_fd, (struct sockaddr*)&cli, &clen);
-        if (cfd < 0) {
+        csilk_socket_t     cfd = accept(srv->listen_fd, (struct sockaddr*)&cli, &clen);
+        if (cfd == CSILK_INVALID_SOCKET) {
+#ifndef _WIN32
             if (errno == EINTR) {
                 continue;
             }
+#endif
             break;
         }
-        char    req[2048];
-        ssize_t n = recv(cfd, req, sizeof(req) - 1, 0);
+        char      req[2048];
+        ptrdiff_t n = csilk_test_recv(cfd, req, sizeof(req) - 1, 0);
         if (n > 0) {
             atomic_fetch_add(&srv->fetch_count, 1);
-            pthread_mutex_lock(&srv->mu);
+            csilk_mutex_lock(&srv->mu);
             const char* body = srv->active_jwks_json ? srv->active_jwks_json : "{\"keys\":[]}";
             size_t      blen = strlen(body);
             size_t      rcap = blen + 256;
@@ -239,13 +238,12 @@ mock_jwks_srv_thread(void* arg)
                                 "Connection: close\r\n\r\n%s",
                                 blen,
                                 body);
-            pthread_mutex_unlock(&srv->mu);
-            (void)send(cfd, resp, (size_t)rlen, 0);
+            csilk_mutex_unlock(&srv->mu);
+            (void)csilk_test_send(cfd, resp, (size_t)rlen, 0);
             free(resp);
         }
-        close(cfd);
+        csilk_close_socket(cfd);
     }
-    return nullptr;
 }
 
 static void
@@ -332,13 +330,12 @@ test_jwks_live_rotation_and_ssrf(const csilk_jwt_jwks_ops_t* ops)
     snprintf(jwks_v1, cap1, "{\"keys\":[%s]}", k1.jwk_json);
     snprintf(jwks_v2, cap2, "{\"keys\":[%s]}", k2.jwk_json);
 
-    mock_jwks_srv_t srv = {0};
-    pthread_mutex_init(&srv.mu, nullptr);
+    mock_jwks_srv_t srv = {.listen_fd = CSILK_INVALID_SOCKET};
+    assert(csilk_mutex_init(&srv.mu) == 0);
     srv.active_jwks_json = jwks_v1;
     srv.listen_fd = socket(AF_INET, SOCK_STREAM, 0);
-    assert(srv.listen_fd >= 0);
-    int yes = 1;
-    setsockopt(srv.listen_fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+    assert(srv.listen_fd != CSILK_INVALID_SOCKET);
+    (void)csilk_test_set_sock_reuseaddr(srv.listen_fd);
 
     struct sockaddr_in addr = {0};
     addr.sin_family = AF_INET;
@@ -350,8 +347,8 @@ test_jwks_live_rotation_and_ssrf(const csilk_jwt_jwks_ops_t* ops)
     srv.port = ntohs(addr.sin_port);
     assert(listen(srv.listen_fd, 4) == 0);
 
-    pthread_t tid;
-    assert(pthread_create(&tid, nullptr, mock_jwks_srv_thread, &srv) == 0);
+    csilk_thread_t tid;
+    assert(csilk_thread_create(&tid, mock_jwks_srv_thread, &srv) == 0);
 
     char url[128];
     snprintf(url, sizeof(url), "http://127.0.0.1:%d/.well-known/jwks.json", srv.port);
@@ -376,9 +373,9 @@ test_jwks_live_rotation_and_ssrf(const csilk_jwt_jwks_ops_t* ops)
     csilk_json_free(p1);
 
     /* Rotate server JWKS to v2 (ec rot-k2). Unknown kid triggers automatic refresh! */
-    pthread_mutex_lock(&srv.mu);
+    csilk_mutex_lock(&srv.mu);
     srv.active_jwks_json = jwks_v2;
-    pthread_mutex_unlock(&srv.mu);
+    csilk_mutex_unlock(&srv.mu);
 
     char*         tok_v2 = sign_jwt_with_kid(c, &k2, CSILK_JWT_ES256, "rot-k2", "user-v2", 300);
     csilk_json_t* p2 = ops->verify_token(store, c, tok_v2);
@@ -390,10 +387,10 @@ test_jwks_live_rotation_and_ssrf(const csilk_jwt_jwks_ops_t* ops)
     assert(ops->verify_token(store, c, tok_v1) == nullptr);
 
     atomic_store(&srv.stop, 1);
-    shutdown(srv.listen_fd, SHUT_RDWR);
-    close(srv.listen_fd);
-    pthread_join(tid, nullptr);
-    pthread_mutex_destroy(&srv.mu);
+    shutdown(srv.listen_fd, CSILK_SHUT_RDWR);
+    csilk_close_socket(srv.listen_fd);
+    csilk_thread_join(&tid);
+    csilk_mutex_destroy(&srv.mu);
 
     free(tok_v1);
     free(tok_v2);
@@ -429,6 +426,7 @@ test_jwks_invalid_args(const csilk_jwt_jwks_ops_t* ops)
 int
 main(void)
 {
+    (void)csilk_winsock_init();
     assert(csilk_jwt_verify_ex(nullptr, nullptr, nullptr, 0, CSILK_JWT_RS256) == nullptr);
     const csilk_jwt_jwks_ops_t* ops =
         (const csilk_jwt_jwks_ops_t*)csilk_plugin_get_capability(CSILK_CAP_JWT_JWKS_OPS);

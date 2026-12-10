@@ -4,30 +4,27 @@
  * @copyright MIT License
  */
 
-#include <arpa/inet.h>
 #include <assert.h>
+#include <ctype.h>
 #include <errno.h>
-#include <netinet/in.h>
-#include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
 #include "../test_compat.h"
 #include "csilk/core/plugin_spi.h"
+#include "csilk/core/sync.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
 #include "internal/internal.h"
 
 typedef struct {
-    int         listen_fd;
-    int         port;
-    _Atomic int accept_count;
-    _Atomic int request_count;
-    _Atomic int stop;
+    csilk_socket_t listen_fd;
+    int            port;
+    _Atomic int    accept_count;
+    _Atomic int    request_count;
+    _Atomic int    stop;
 } mock_keepalive_srv_t;
 
 typedef struct {
@@ -52,25 +49,47 @@ find_hdr_val(const csilk_http_client_resp_t* r, const char* name)
     return nullptr;
 }
 
-static void*
+static const char*
+_hc_test_find_ci(const char* hay, const char* needle)
+{
+    size_t nlen = strlen(needle);
+    if (nlen == 0) {
+        return hay;
+    }
+    for (const char* p = hay; *p != '\0'; p++) {
+        size_t i = 0;
+        while (i < nlen && p[i] != '\0' &&
+               tolower((unsigned char)p[i]) == tolower((unsigned char)needle[i])) {
+            i++;
+        }
+        if (i == nlen) {
+            return p;
+        }
+    }
+    return nullptr;
+}
+
+static void
 mock_keepalive_thread(void* arg)
 {
     mock_keepalive_srv_t* m = (mock_keepalive_srv_t*)arg;
     while (!atomic_load_explicit(&m->stop, memory_order_acquire)) {
         struct sockaddr_in cli = {0};
         socklen_t          clen = sizeof(cli);
-        int                cfd = accept(m->listen_fd, (struct sockaddr*)&cli, &clen);
-        if (cfd < 0) {
+        csilk_socket_t     cfd = accept(m->listen_fd, (struct sockaddr*)&cli, &clen);
+        if (cfd == CSILK_INVALID_SOCKET) {
+#ifndef _WIN32
             if (errno == EINTR) {
                 continue;
             }
+#endif
             break;
         }
         atomic_fetch_add_explicit(&m->accept_count, 1, memory_order_relaxed);
 
         char buf[4096];
         for (;;) {
-            ssize_t n = recv(cfd, buf, sizeof(buf) - 1, 0);
+            ptrdiff_t n = csilk_test_recv(cfd, buf, sizeof(buf) - 1, 0);
             if (n <= 0) {
                 break;
             }
@@ -97,16 +116,15 @@ mock_keepalive_thread(void* arg)
             size_t rlen = strlen(resp);
             size_t sent = 0;
             while (sent < rlen) {
-                ssize_t w = send(cfd, resp + sent, rlen - sent, 0);
+                ptrdiff_t w = csilk_test_send(cfd, resp + sent, rlen - sent, 0);
                 if (w <= 0) {
                     break;
                 }
                 sent += (size_t)w;
             }
         }
-        close(cfd);
+        csilk_close_socket(cfd);
     }
-    return nullptr;
 }
 
 static void
@@ -156,11 +174,10 @@ test_keepalive_reuse_and_chunked(const csilk_http_client_ops_t* ops)
 {
     printf("Testing HTTP/1.1 Keep-Alive connection pool reuse and chunked decoding...\n");
 
-    mock_keepalive_srv_t mock = {0};
+    mock_keepalive_srv_t mock = {.listen_fd = CSILK_INVALID_SOCKET};
     mock.listen_fd = socket(AF_INET, SOCK_STREAM, 0);
-    assert(mock.listen_fd >= 0);
-    int yes = 1;
-    setsockopt(mock.listen_fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+    assert(mock.listen_fd != CSILK_INVALID_SOCKET);
+    (void)csilk_test_set_sock_reuseaddr(mock.listen_fd);
 
     struct sockaddr_in addr = {0};
     addr.sin_family = AF_INET;
@@ -172,8 +189,8 @@ test_keepalive_reuse_and_chunked(const csilk_http_client_ops_t* ops)
     mock.port = ntohs(addr.sin_port);
     assert(listen(mock.listen_fd, 4) == 0);
 
-    pthread_t tid;
-    assert(pthread_create(&tid, nullptr, mock_keepalive_thread, &mock) == 0);
+    csilk_thread_t tid;
+    assert(csilk_thread_create(&tid, mock_keepalive_thread, &mock) == 0);
 
     csilk_http_client_t* hc = ops->create(8, 10000);
     assert(hc != nullptr);
@@ -207,29 +224,31 @@ test_keepalive_reuse_and_chunked(const csilk_http_client_ops_t* ops)
 
     ops->destroy(hc);
     atomic_store(&mock.stop, 1);
-    shutdown(mock.listen_fd, SHUT_RDWR);
-    close(mock.listen_fd);
-    pthread_join(tid, nullptr);
+    shutdown(mock.listen_fd, CSILK_SHUT_RDWR);
+    csilk_close_socket(mock.listen_fd);
+    csilk_thread_join(&tid);
 }
 
 typedef struct {
-    int         listen_fd;
-    int         port;
-    _Atomic int stop;
+    csilk_socket_t listen_fd;
+    int            port;
+    _Atomic int    stop;
 } mock_upstream_srv_t;
 
-static void*
+static void
 mock_upstream_thread(void* arg)
 {
     mock_upstream_srv_t* u = (mock_upstream_srv_t*)arg;
     while (!atomic_load_explicit(&u->stop, memory_order_acquire)) {
         struct sockaddr_in cli = {0};
         socklen_t          clen = sizeof(cli);
-        int                cfd = accept(u->listen_fd, (struct sockaddr*)&cli, &clen);
-        if (cfd < 0) {
+        csilk_socket_t     cfd = accept(u->listen_fd, (struct sockaddr*)&cli, &clen);
+        if (cfd == CSILK_INVALID_SOCKET) {
+#ifndef _WIN32
             if (errno == EINTR) {
                 continue;
             }
+#endif
             break;
         }
         char        req[4096];
@@ -237,7 +256,7 @@ mock_upstream_thread(void* arg)
         const char* body_start = nullptr;
         size_t      content_len = 0;
         while (total + 1 < sizeof(req)) {
-            ssize_t n = recv(cfd, req + total, sizeof(req) - 1 - total, 0);
+            ptrdiff_t n = csilk_test_recv(cfd, req + total, sizeof(req) - 1 - total, 0);
             if (n <= 0) {
                 break;
             }
@@ -246,7 +265,7 @@ mock_upstream_thread(void* arg)
             if (!body_start) {
                 body_start = strstr(req, "\r\n\r\n");
                 if (body_start) {
-                    const char* cl = strcasestr(req, "Content-Length:");
+                    const char* cl = _hc_test_find_ci(req, "Content-Length:");
                     if (cl && cl < body_start) {
                         content_len = (size_t)strtoul(cl + 15, nullptr, 10);
                     }
@@ -286,11 +305,10 @@ mock_upstream_thread(void* arg)
                                  "Connection: close\r\n\r\n%s",
                                 plen,
                                 payload);
-            (void)send(cfd, resp, (size_t)rlen, 0);
+            (void)csilk_test_send(cfd, resp, (size_t)rlen, 0);
         }
-        close(cfd);
+        csilk_close_socket(cfd);
     }
-    return nullptr;
 }
 
 static void
@@ -316,12 +334,11 @@ on_px_start(csilk_server_t* s)
     }
 }
 
-static void*
+static void
 srv_thread_fn(void* arg)
 {
     server_thread_arg_t* a = (server_thread_arg_t*)arg;
     csilk_server_run(a->srv, a->port);
-    return nullptr;
 }
 
 static void
@@ -329,11 +346,10 @@ test_live_reverse_proxy(const csilk_http_client_ops_t* ops)
 {
     printf("Testing live reverse_proxy() forwarding and 502 error handling...\n");
 
-    mock_upstream_srv_t up = {0};
+    mock_upstream_srv_t up = {.listen_fd = CSILK_INVALID_SOCKET};
     up.listen_fd = socket(AF_INET, SOCK_STREAM, 0);
-    assert(up.listen_fd >= 0);
-    int yes = 1;
-    setsockopt(up.listen_fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+    assert(up.listen_fd != CSILK_INVALID_SOCKET);
+    (void)csilk_test_set_sock_reuseaddr(up.listen_fd);
     struct sockaddr_in uaddr = {0};
     uaddr.sin_family = AF_INET;
     uaddr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
@@ -344,8 +360,8 @@ test_live_reverse_proxy(const csilk_http_client_ops_t* ops)
     up.port = ntohs(uaddr.sin_port);
     assert(listen(up.listen_fd, 4) == 0);
 
-    pthread_t t_up;
-    assert(pthread_create(&t_up, nullptr, mock_upstream_thread, &up) == 0);
+    csilk_thread_t t_up;
+    assert(csilk_thread_create(&t_up, mock_upstream_thread, &up) == 0);
 
     int px_port = csilk_test_pick_localhost_port();
     int dead_port = csilk_test_pick_localhost_port();
@@ -374,8 +390,8 @@ test_live_reverse_proxy(const csilk_http_client_ops_t* ops)
     g_ready_px = &px_arg;
     csilk_server_add_hook(px_s, CSILK_HOOK_SERVER_START, on_px_start);
 
-    pthread_t t_px;
-    assert(pthread_create(&t_px, nullptr, srv_thread_fn, &px_arg) == 0);
+    csilk_thread_t t_px;
+    assert(csilk_thread_create(&t_px, srv_thread_fn, &px_arg) == 0);
     for (int i = 0; i < 200 && !atomic_load(&px_arg.ready); i++) {
         csilk_sleep_ms(10);
     }
@@ -422,13 +438,13 @@ test_live_reverse_proxy(const csilk_http_client_ops_t* ops)
 
     ops->destroy(cli);
     csilk_server_stop(px_s);
-    pthread_join(t_px, nullptr);
+    csilk_thread_join(&t_px);
     ops->destroy(g_proxy_client);
     g_proxy_client = nullptr;
     atomic_store(&up.stop, 1);
-    shutdown(up.listen_fd, SHUT_RDWR);
-    close(up.listen_fd);
-    pthread_join(t_up, nullptr);
+    shutdown(up.listen_fd, CSILK_SHUT_RDWR);
+    csilk_close_socket(up.listen_fd);
+    csilk_thread_join(&t_up);
     csilk_server_free(px_s);
     csilk_router_free(px_r);
 }
@@ -436,6 +452,7 @@ test_live_reverse_proxy(const csilk_http_client_ops_t* ops)
 int
 main(void)
 {
+    (void)csilk_winsock_init();
     g_hc_ops =
         (const csilk_http_client_ops_t*)csilk_plugin_get_capability(CSILK_CAP_HTTP_CLIENT_OPS);
     assert(g_hc_ops != nullptr);

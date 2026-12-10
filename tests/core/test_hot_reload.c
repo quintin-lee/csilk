@@ -4,16 +4,16 @@
  * @copyright MIT License
  */
 
-#include "csilk/csilk.h"
+#include "../test_compat.h"
 #include "csilk/core/plugin_spi.h"
 #include "csilk/core/server/hot_reload.h"
+#include "csilk/csilk.h"
 #include "internal/srv_internal.h"
 
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
 static int tests_run = 0;
 static int tests_passed = 0;
@@ -244,8 +244,8 @@ test_unified_config_reload_spi(void)
     assert(csilk_log_level_enabled(CSILK_LOG_DEBUG));
 
     /* Test reload_from_file + listener unregister. */
-    char tmp_path[128];
-    snprintf(tmp_path, sizeof(tmp_path), "/tmp/csilk_cfg_reload_%d.yaml", (int)getpid());
+    char tmp_path[256];
+    snprintf(tmp_path, sizeof(tmp_path), "%s/csilk_cfg_reload_test.yaml", csilk_test_tmpdir());
     FILE* f = fopen(tmp_path, "w");
     assert(f != nullptr);
     fputs("port: 8080\n"

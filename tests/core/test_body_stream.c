@@ -7,7 +7,6 @@
 #include <assert.h>
 #include <errno.h>
 #include <nghttp2/nghttp2.h>
-#include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -16,6 +15,7 @@
 
 #include "../test_compat.h"
 #include "csilk/core/plugin_spi.h"
+#include "csilk/core/sync.h"
 #include "csilk/csilk.h"
 #include "csilk/test/test.h"
 #include "internal/ctx_internal.h"
@@ -234,12 +234,11 @@ on_server_start(csilk_server_t* s)
     atomic_store_explicit(&g_server_ready, 1, memory_order_release);
 }
 
-static void*
+static void
 run_server_thread(void* arg)
 {
     csilk_server_t* s = (csilk_server_t*)arg;
     csilk_server_run(s, g_port);
-    return nullptr;
 }
 
 static csilk_socket_t
@@ -568,6 +567,7 @@ test_set_handler_and_unregister(const csilk_body_stream_ops_t* ops)
 int
 main(void)
 {
+    (void)csilk_winsock_init();
     const csilk_body_stream_ops_t* ops =
         (const csilk_body_stream_ops_t*)csilk_plugin_get_capability(CSILK_CAP_BODY_STREAM_OPS);
     assert(ops != nullptr);
@@ -609,8 +609,8 @@ main(void)
                g_server, "POST", "/stream/pause", on_pause_chunk, &g_pause_state) == 0);
     csilk_server_add_hook(g_server, CSILK_HOOK_SERVER_START, on_server_start);
 
-    pthread_t tid;
-    assert(pthread_create(&tid, nullptr, run_server_thread, g_server) == 0);
+    csilk_thread_t tid;
+    assert(csilk_thread_create(&tid, run_server_thread, g_server) == 0);
     for (int i = 0; i < 200 && atomic_load_explicit(&g_server_ready, memory_order_acquire) == 0;
          i++) {
         csilk_sleep_ms(10);
@@ -622,7 +622,7 @@ main(void)
     test_h1_pause_resume_backpressure(ops);
 
     csilk_server_stop(g_server);
-    pthread_join(tid, nullptr);
+    csilk_thread_join(&tid);
     csilk_server_free(g_server);
     csilk_router_free(router);
 

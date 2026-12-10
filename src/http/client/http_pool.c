@@ -7,10 +7,10 @@
 #include "http/client/http_client_internal.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #ifndef _WIN32
 #include <arpa/inet.h>
@@ -20,13 +20,43 @@
 #include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
-#else
-#include <winsock2.h>
-#include <ws2tcpip.h>
 #endif
 
+static int _hc_last_sock_err(void);
+static int _hc_is_wouldblock(int err);
+static int _hc_is_inprogress(int err);
 static int _hc_conn_is_alive(const hc_conn_t* conn);
 static int _hc_wait_fd(csilk_socket_t fd, short events, uint64_t deadline_ms);
+
+static int
+_hc_last_sock_err(void)
+{
+#ifdef _WIN32
+    return WSAGetLastError();
+#else
+    return errno;
+#endif
+}
+
+static int
+_hc_is_wouldblock(int err)
+{
+#ifdef _WIN32
+    return err == WSAEWOULDBLOCK || err == WSAEINPROGRESS;
+#else
+    return err == EAGAIN || err == EWOULDBLOCK || err == EINTR;
+#endif
+}
+
+static int
+_hc_is_inprogress(int err)
+{
+#ifdef _WIN32
+    return err == WSAEWOULDBLOCK || err == WSAEINPROGRESS;
+#else
+    return err == EINPROGRESS;
+#endif
+}
 
 static int
 _hc_conn_is_alive(const hc_conn_t* conn)
@@ -34,7 +64,23 @@ _hc_conn_is_alive(const hc_conn_t* conn)
     if (!conn || conn->fd == CSILK_INVALID_SOCKET) {
         return 0;
     }
-#ifndef _WIN32
+#ifdef _WIN32
+    WSAPOLLFD pfd = {.fd = conn->fd, .events = POLLIN, .revents = 0};
+    int       rc = WSAPoll(&pfd, 1, 0);
+    if (rc < 0) {
+        return 0;
+    }
+    if (rc > 0) {
+        if (pfd.revents & (POLLHUP | POLLERR | POLLNVAL)) {
+            return 0;
+        }
+        char b = 0;
+        int  r = recv(conn->fd, &b, 1, MSG_PEEK);
+        if (r <= 0) {
+            return 0;
+        }
+    }
+#else
     char    b = 0;
     ssize_t r = recv(conn->fd, &b, 1, MSG_PEEK | MSG_DONTWAIT);
     if (r == 0) {
@@ -50,28 +96,46 @@ _hc_conn_is_alive(const hc_conn_t* conn)
 static int
 _hc_wait_fd(csilk_socket_t fd, short events, uint64_t deadline_ms)
 {
-    uint64_t now = _csilk_hc_now_ms();
-    if (now >= deadline_ms) {
-        return -ETIMEDOUT;
+    for (;;) {
+        uint64_t now = _csilk_hc_now_ms();
+        if (now >= deadline_ms) {
+            return -ETIMEDOUT;
+        }
+        int rem = (int)(deadline_ms - now);
+        if (rem <= 0) {
+            rem = 1;
+        }
+#ifdef _WIN32
+        WSAPOLLFD pfd = {.fd = fd, .events = events, .revents = 0};
+        int       rc = WSAPoll(&pfd, 1, rem);
+        if (rc == 0) {
+            return -ETIMEDOUT;
+        }
+        if (rc < 0) {
+            return -EIO;
+        }
+        return 0;
+#else
+        struct pollfd pfd = {.fd = fd, .events = events, .revents = 0};
+        int           rc = poll(&pfd, 1, rem);
+        if (rc == 0) {
+            return -ETIMEDOUT;
+        }
+        if (rc < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            return -errno;
+        }
+        return 0;
+#endif
     }
-    int           rem = (int)(deadline_ms - now);
-    struct pollfd pfd = {.fd = fd, .events = events, .revents = 0};
-    int           rc = poll(&pfd, 1, rem > 0 ? rem : 1);
-    if (rc == 0) {
-        return -ETIMEDOUT;
-    }
-    if (rc < 0) {
-        return -errno;
-    }
-    return 0;
 }
 
 CSILK_INTERNAL uint64_t
 _csilk_hc_now_ms(void)
 {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000ULL + (uint64_t)(ts.tv_nsec / 1000000L);
+    return csilk_monotonic_ns() / 1000000ULL;
 }
 
 CSILK_INTERNAL void
@@ -171,6 +235,8 @@ _csilk_hc_pool_put(csilk_http_client_t* client, hc_conn_t* conn)
 CSILK_INTERNAL int
 _csilk_hc_connect_ip(const char* ip, int port, uint64_t deadline_ms, hc_conn_t* out)
 {
+    (void)csilk_winsock_init();
+
     struct sockaddr_storage ss;
     socklen_t               ss_len = 0;
     memset(&ss, 0, sizeof(ss));
@@ -181,11 +247,11 @@ _csilk_hc_connect_ip(const char* ip, int port, uint64_t deadline_ms, hc_conn_t* 
     if (inet_pton(AF_INET, ip, &sin->sin_addr) == 1) {
         sin->sin_family = AF_INET;
         sin->sin_port = htons((uint16_t)port);
-        ss_len = sizeof(*sin);
+        ss_len = (socklen_t)sizeof(*sin);
     } else if (inet_pton(AF_INET6, ip, &sin6->sin6_addr) == 1) {
         sin6->sin6_family = AF_INET6;
         sin6->sin6_port = htons((uint16_t)port);
-        ss_len = sizeof(*sin6);
+        ss_len = (socklen_t)sizeof(*sin6);
         family = AF_INET6;
     } else {
         return -EINVAL;
@@ -193,33 +259,54 @@ _csilk_hc_connect_ip(const char* ip, int port, uint64_t deadline_ms, hc_conn_t* 
 
     csilk_socket_t fd = socket(family, SOCK_STREAM, 0);
     if (fd == CSILK_INVALID_SOCKET) {
+#ifdef _WIN32
+        return -EIO;
+#else
         return -errno;
+#endif
     }
 
+#ifdef _WIN32
+    u_long nb = 1;
+    (void)ioctlsocket(fd, FIONBIO, &nb);
+#else
     int flags = fcntl(fd, F_GETFL, 0);
     if (flags >= 0) {
         (void)fcntl(fd, F_SETFL, flags | O_NONBLOCK);
     }
+#endif
     int one = 1;
-    (void)setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+    (void)setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, (const char*)&one, sizeof(one));
 
+#ifdef _WIN32
+    int cr = connect(fd, (struct sockaddr*)&ss, (int)ss_len);
+#else
     int cr = connect(fd, (struct sockaddr*)&ss, ss_len);
-    if (cr < 0 && errno != EINPROGRESS) {
-        int err = -errno;
-        csilk_close_socket(fd);
-        return err;
-    }
+#endif
     if (cr < 0) {
+        int err = _hc_last_sock_err();
+        if (!_hc_is_inprogress(err)) {
+            csilk_close_socket(fd);
+#ifdef _WIN32
+            return -ECONNREFUSED;
+#else
+            return -err;
+#endif
+        }
         int wr = _hc_wait_fd(fd, POLLOUT, deadline_ms);
         if (wr < 0) {
             csilk_close_socket(fd);
             return wr;
         }
         int       so_err = 0;
-        socklen_t so_len = sizeof(so_err);
-        if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &so_err, &so_len) < 0 || so_err != 0) {
+        socklen_t so_len = (socklen_t)sizeof(so_err);
+        if (getsockopt(fd, SOL_SOCKET, SO_ERROR, (char*)&so_err, &so_len) < 0 || so_err != 0) {
             csilk_close_socket(fd);
+#ifdef _WIN32
+            return -ECONNREFUSED;
+#else
             return -(so_err != 0 ? so_err : ECONNREFUSED);
+#endif
         }
     }
 
@@ -316,16 +403,34 @@ _csilk_hc_send_all(hc_conn_t* conn, const uint8_t* data, size_t len, uint64_t de
                 return -EIO;
             }
         } else {
-            n = send(conn->fd, (const char*)(data + sent), len - sent, MSG_NOSIGNAL);
+#ifdef MSG_NOSIGNAL
+            int send_flags = MSG_NOSIGNAL;
+#else
+            int send_flags = 0;
+#endif
+#ifdef _WIN32
+            size_t chunk = len - sent;
+            if (chunk > (size_t)INT_MAX) {
+                chunk = (size_t)INT_MAX;
+            }
+            n = (ssize_t)send(conn->fd, (const char*)(data + sent), (int)chunk, send_flags);
+#else
+            n = send(conn->fd, (const char*)(data + sent), len - sent, send_flags);
+#endif
             if (n < 0) {
-                if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                int err = _hc_last_sock_err();
+                if (_hc_is_wouldblock(err)) {
                     int wr = _hc_wait_fd(conn->fd, POLLOUT, deadline_ms);
                     if (wr < 0) {
                         return wr;
                     }
                     continue;
                 }
-                return -errno;
+#ifdef _WIN32
+                return -EIO;
+#else
+                return -err;
+#endif
             }
             if (n == 0) {
                 return -ECONNRESET;
@@ -365,11 +470,27 @@ _csilk_hc_read_some(hc_conn_t* conn, char* buf, size_t cap, uint64_t deadline_ms
             }
             return -EIO;
         }
+#ifdef _WIN32
+        size_t chunk = cap > (size_t)INT_MAX ? (size_t)INT_MAX : cap;
+        int    r = recv(conn->fd, buf, (int)chunk, 0);
+        if (r >= 0) {
+            return r;
+        }
+        int err = _hc_last_sock_err();
+        if (_hc_is_wouldblock(err)) {
+            int wr = _hc_wait_fd(conn->fd, POLLIN, deadline_ms);
+            if (wr < 0) {
+                return wr;
+            }
+            continue;
+        }
+        return -EIO;
+#else
         ssize_t n = recv(conn->fd, buf, cap, 0);
         if (n >= 0) {
             return (int)n;
         }
-        if (errno == EAGAIN || errno == EWOULDBLOCK) {
+        if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {
             int wr = _hc_wait_fd(conn->fd, POLLIN, deadline_ms);
             if (wr < 0) {
                 return wr;
@@ -377,6 +498,7 @@ _csilk_hc_read_some(hc_conn_t* conn, char* buf, size_t cap, uint64_t deadline_ms
             continue;
         }
         return -errno;
+#endif
     }
 }
 

@@ -93,9 +93,7 @@ static const csilk_jwt_jwks_ops_t g_jwks_ops = {
 static uint64_t
 _jwks_now_ms(void)
 {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000ULL + (uint64_t)(ts.tv_nsec / 1000000L);
+    return csilk_monotonic_ns() / 1000000ULL;
 }
 
 static void

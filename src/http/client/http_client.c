@@ -560,6 +560,7 @@ _hc_request(csilk_http_client_t*           client,
     if (!req || !req->method || !req->url || !resp_out) {
         return -EINVAL;
     }
+    (void)csilk_winsock_init();
     memset(resp_out, 0, sizeof(*resp_out));
     if (_hc_has_crlf(req->method, strlen(req->method))) {
         return -EINVAL;
