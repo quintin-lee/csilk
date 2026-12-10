@@ -298,6 +298,11 @@ typedef struct csilk_conn_scope_s {
     uint8_t*                ws_buf;
     size_t                  ws_buf_len;
     size_t                  ws_buf_cap;
+    size_t                  ws_buf_off;
+    uint8_t*                ws_frag_buf;
+    size_t                  ws_frag_len;
+    size_t                  ws_frag_cap;
+    uint8_t                 ws_frag_opcode;
 } csilk_conn_scope_t;
 
 /**
@@ -405,6 +410,11 @@ struct csilk_ctx_s {
             uint8_t*                ws_buf;
             size_t                  ws_buf_len;
             size_t                  ws_buf_cap;
+            size_t                  ws_buf_off;
+            uint8_t*                ws_frag_buf;
+            size_t                  ws_frag_len;
+            size_t                  ws_frag_cap;
+            uint8_t                 ws_frag_opcode;
         };
     };
 

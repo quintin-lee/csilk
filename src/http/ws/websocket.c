@@ -45,6 +45,19 @@
  */
 #define WS_MAX_KEY_LEN 128
 
+/** @brief Maximum WebSocket message/frame payload size (64 MiB). */
+enum { CSILK_WS_MAX_FRAME_PAYLOAD = 64 * 1024 * 1024 };
+/** @brief Stack unmask buffer threshold for small frames. */
+enum { CSILK_WS_STACK_PAYLOAD = 4096 };
+/** @brief Maximum retained fragmentation buffer capacity across messages. */
+enum { CSILK_WS_RETAIN_FRAG_CAP = 65536 };
+
+static int  ws_utf8_valid(const uint8_t* s, size_t len);
+static void ws_reset_frag(csilk_ctx_t* c);
+static void ws_teardown_stream(csilk_ctx_t* c);
+static void ws_protocol_fail(csilk_ctx_t* c, uint16_t close_code);
+static int  ws_append_frag(csilk_ctx_t* c, const uint8_t* payload, size_t len);
+
 /** @brief Perform the WebSocket upgrade handshake per RFC 6455.
  *
  * Validates the presence of the Sec-WebSocket-Key header, computes the
@@ -284,21 +297,126 @@ csilk_ws_close(csilk_ctx_t* c, uint16_t status_code, const char* reason)
     _csilk_send_data_owned(c, (char*)frame, frame_len);
 }
 
-/** @brief Parse and dispatch an incoming WebSocket frame per RFC 6455 §5.2.
- *
- * Parses the frame header (FIN, opcode, mask, payload length), extracts
- * the payload, applies client-to-server masking if present, and dispatches
- * based on opcode:
- * - Opcode 0x08 (close): auto-responds with a close frame and closes the
- *   TCP connection.
- * - Other data opcodes: invokes the on_ws_message callback if set.
- *
- * @param c     The request context.
- * @param buf   Raw frame data received from the socket.
- * @param nread Number of bytes available in @p buf.
- * @note Only complete frames should be passed. Partial frames will be
- *       silently ignored (insufficient data check returns early).
- * @note The payload is heap-allocated, unmasked, and freed after dispatch. */
+static int
+ws_utf8_valid(const uint8_t* s, size_t len)
+{
+    size_t i = 0;
+    while (i < len) {
+        uint8_t b0 = s[i];
+        if (b0 <= 0x7F) {
+            i++;
+        } else if (b0 >= 0xC2 && b0 <= 0xDF) {
+            if (i + 1 >= len || (s[i + 1] & 0xC0) != 0x80) {
+                return 0;
+            }
+            i += 2;
+        } else if (b0 >= 0xE0 && b0 <= 0xEF) {
+            if (i + 2 >= len) {
+                return 0;
+            }
+            uint8_t b1 = s[i + 1];
+            uint8_t b2 = s[i + 2];
+            if ((b1 & 0xC0) != 0x80 || (b2 & 0xC0) != 0x80) {
+                return 0;
+            }
+            if ((b0 == 0xE0 && b1 < 0xA0) || (b0 == 0xED && b1 > 0x9F)) {
+                return 0;
+            }
+            i += 3;
+        } else if (b0 >= 0xF0 && b0 <= 0xF4) {
+            if (i + 3 >= len) {
+                return 0;
+            }
+            uint8_t b1 = s[i + 1];
+            uint8_t b2 = s[i + 2];
+            uint8_t b3 = s[i + 3];
+            if ((b1 & 0xC0) != 0x80 || (b2 & 0xC0) != 0x80 || (b3 & 0xC0) != 0x80) {
+                return 0;
+            }
+            if ((b0 == 0xF0 && b1 < 0x90) || (b0 == 0xF4 && b1 > 0x8F)) {
+                return 0;
+            }
+            i += 4;
+        } else {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void
+ws_reset_frag(csilk_ctx_t* c)
+{
+    if (c->ws_frag_buf) {
+        free(c->ws_frag_buf);
+        c->ws_frag_buf = NULL;
+    }
+    c->ws_frag_len = 0;
+    c->ws_frag_cap = 0;
+    c->ws_frag_opcode = 0;
+}
+
+static void
+ws_teardown_stream(csilk_ctx_t* c)
+{
+    void* internal_client = _csilk_get_internal_client(c);
+    if (!internal_client) {
+        return;
+    }
+    csilk_client_t*    cl = (csilk_client_t*)internal_client;
+    csilk_conn_state_t st = _csilk_conn_get_state(cl);
+    if (st != CSILK_CONN_CLOSING && st != CSILK_CONN_CLOSED) {
+        _csilk_conn_set_state(cl, CSILK_CONN_CLOSING);
+    }
+    csilk_io_stream_t* stream = (csilk_io_stream_t*)&cl->handle;
+    if (!csilk_io_is_closing((csilk_io_handle_t*)stream)) {
+        csilk_io_close((csilk_io_handle_t*)stream, on_close);
+    }
+}
+
+static void
+ws_protocol_fail(csilk_ctx_t* c, uint16_t close_code)
+{
+    csilk_ws_close(c, close_code, NULL);
+    ws_teardown_stream(c);
+    c->ws_buf_off = 0;
+    c->ws_buf_len = 0;
+    ws_reset_frag(c);
+}
+
+static int
+ws_append_frag(csilk_ctx_t* c, const uint8_t* payload, size_t len)
+{
+    if (len > (size_t)CSILK_WS_MAX_FRAME_PAYLOAD - c->ws_frag_len) {
+        return -1;
+    }
+    size_t needed = c->ws_frag_len + len + 1;
+    if (needed > c->ws_frag_cap) {
+        size_t new_cap = c->ws_frag_cap ? c->ws_frag_cap : 4096;
+        size_t max_cap = (size_t)CSILK_WS_MAX_FRAME_PAYLOAD + 1;
+        while (new_cap < needed) {
+            if (new_cap > max_cap / 2) {
+                new_cap = max_cap;
+                break;
+            }
+            new_cap *= 2;
+        }
+        uint8_t* nb = realloc(c->ws_frag_buf, new_cap);
+        if (!nb) {
+            return -2;
+        }
+        c->ws_frag_buf = nb;
+        c->ws_frag_cap = new_cap;
+    }
+    if (len > 0) {
+        memcpy(c->ws_frag_buf + c->ws_frag_len, payload, len);
+        c->ws_frag_len += len;
+    }
+    c->ws_frag_buf[c->ws_frag_len] = '\0';
+    return 0;
+}
+
+/** @brief Parse and dispatch incoming WebSocket frames per RFC 6455 §5.2. */
 void
 csilk_ws_parse_frame(csilk_ctx_t* c, const uint8_t* buf, size_t nread)
 {
@@ -308,50 +426,79 @@ csilk_ws_parse_frame(csilk_ctx_t* c, const uint8_t* buf, size_t nread)
 
     if (buf && nread > 0) {
         enum { CSILK_WS_MAX_BUF = (64 * 1024 * 1024) + 16 };
-        if (nread > CSILK_WS_MAX_BUF || c->ws_buf_len > CSILK_WS_MAX_BUF - nread) {
+        size_t unread = c->ws_buf_len - c->ws_buf_off;
+        if (unread == 0) {
+            c->ws_buf_off = 0;
+            c->ws_buf_len = 0;
+        }
+        if (nread > CSILK_WS_MAX_BUF || unread > CSILK_WS_MAX_BUF - nread) {
             CSILK_LOG_W("WebSocket: receive buffer overflow (%zu + %zu > %zu)",
-                        c->ws_buf_len,
+                        unread,
                         nread,
                         (size_t)CSILK_WS_MAX_BUF);
+            c->ws_buf_off = 0;
             c->ws_buf_len = 0;
             return;
         }
-        size_t needed = c->ws_buf_len + nread;
-        if (needed > c->ws_buf_cap) {
-            size_t new_cap = c->ws_buf_cap ? c->ws_buf_cap : 4096;
-            while (new_cap < needed) {
-                if (new_cap > (size_t)CSILK_WS_MAX_BUF / 2) {
-                    new_cap = CSILK_WS_MAX_BUF;
-                    break;
+        if (c->ws_buf_len + nread > c->ws_buf_cap) {
+            if (c->ws_buf_off > 0 && unread > 0) {
+                memmove(c->ws_buf, c->ws_buf + c->ws_buf_off, unread);
+                c->ws_buf_off = 0;
+                c->ws_buf_len = unread;
+            }
+            size_t needed = c->ws_buf_len + nread;
+            if (needed > c->ws_buf_cap) {
+                size_t new_cap = c->ws_buf_cap ? c->ws_buf_cap : 4096;
+                while (new_cap < needed) {
+                    if (new_cap > (size_t)CSILK_WS_MAX_BUF / 2) {
+                        new_cap = CSILK_WS_MAX_BUF;
+                        break;
+                    }
+                    new_cap *= 2;
                 }
-                new_cap *= 2;
+                uint8_t* new_buf = realloc(c->ws_buf, new_cap);
+                if (!new_buf) {
+                    return;
+                }
+                c->ws_buf = new_buf;
+                c->ws_buf_cap = new_cap;
             }
-            uint8_t* new_buf = realloc(c->ws_buf, new_cap);
-            if (!new_buf) {
-                return;
-            }
-            c->ws_buf = new_buf;
-            c->ws_buf_cap = new_cap;
         }
         memcpy(c->ws_buf + c->ws_buf_len, buf, nread);
         c->ws_buf_len += nread;
     }
 
-    while (c->ws_buf_len >= 2) {
-        uint8_t* cur = c->ws_buf;
+    while (c->ws_buf_len - c->ws_buf_off >= 2) {
+        size_t   avail = c->ws_buf_len - c->ws_buf_off;
+        uint8_t* cur = c->ws_buf + c->ws_buf_off;
+        uint8_t  fin = (cur[0] >> 7) & 0x01;
+        uint8_t  rsv = (cur[0] >> 4) & 0x07;
         uint8_t  opcode = cur[0] & 0x0F;
         uint8_t  masked = (cur[1] >> 7) & 0x01;
         uint64_t payload_len = cur[1] & 0x7F;
 
+        if (rsv != 0) {
+            ws_protocol_fail(c, 1002);
+            return;
+        }
+        if ((opcode >= 0x03 && opcode <= 0x07) || opcode >= 0x0B) {
+            ws_protocol_fail(c, 1002);
+            return;
+        }
+        if (opcode >= 0x08 && (!fin || payload_len > 125)) {
+            ws_protocol_fail(c, 1002);
+            return;
+        }
+
         size_t offset = 2;
         if (payload_len == 126) {
-            if (c->ws_buf_len < 4) {
+            if (avail < 4) {
                 break;
             }
             payload_len = ((uint64_t)cur[2] << 8) | cur[3];
             offset = 4;
         } else if (payload_len == 127) {
-            if (c->ws_buf_len < 10) {
+            if (avail < 10) {
                 break;
             }
             payload_len = 0;
@@ -363,7 +510,7 @@ csilk_ws_parse_frame(csilk_ctx_t* c, const uint8_t* buf, size_t nread)
 
         uint8_t mask[4] = {0};
         if (masked) {
-            if (c->ws_buf_len < offset + 4) {
+            if (avail < offset + 4) {
                 break;
             }
             memcpy(mask, cur + offset, 4);
@@ -371,24 +518,31 @@ csilk_ws_parse_frame(csilk_ctx_t* c, const uint8_t* buf, size_t nread)
         }
 
         /* Check against integer overflow and enforce maximum frame payload size limit (CWE-190, CWE-122) */
-        enum { CSILK_WS_MAX_FRAME_PAYLOAD = 64 * 1024 * 1024 };
         if (payload_len > CSILK_WS_MAX_FRAME_PAYLOAD || payload_len > SIZE_MAX - offset - 1) {
             CSILK_LOG_W("WebSocket: Frame payload length (%llu) exceeds maximum limit",
                         (unsigned long long)payload_len);
-            c->ws_buf_len = 0;
+            ws_protocol_fail(c, 1009);
             return;
         }
 
         size_t total_frame_len = offset + (size_t)payload_len;
-        if (c->ws_buf_len < total_frame_len) {
+        if (avail < total_frame_len) {
             break;
         }
 
-        uint8_t* payload = malloc((size_t)payload_len + 1);
-        if (!payload) {
-            return;
+        uint8_t  stack_payload[CSILK_WS_STACK_PAYLOAD + 1];
+        uint8_t* heap_payload = NULL;
+        uint8_t* payload = stack_payload;
+        if (payload_len > CSILK_WS_STACK_PAYLOAD) {
+            heap_payload = malloc((size_t)payload_len + 1);
+            if (!heap_payload) {
+                return;
+            }
+            payload = heap_payload;
         }
-        memcpy(payload, cur + offset, (size_t)payload_len);
+        if (payload_len > 0) {
+            memcpy(payload, cur + offset, (size_t)payload_len);
+        }
 
         if (masked) {
             for (uint64_t i = 0; i < payload_len; i++) {
@@ -397,50 +551,34 @@ csilk_ws_parse_frame(csilk_ctx_t* c, const uint8_t* buf, size_t nread)
         }
         payload[payload_len] = '\0';
 
-        size_t remaining = c->ws_buf_len - total_frame_len;
-        if (remaining > 0) {
-            memmove(c->ws_buf, c->ws_buf + total_frame_len, remaining);
+        c->ws_buf_off += total_frame_len;
+        if (c->ws_buf_off == c->ws_buf_len) {
+            c->ws_buf_off = 0;
+            c->ws_buf_len = 0;
         }
-        c->ws_buf_len = remaining;
 
         if (opcode == 0x08) {
             uint16_t close_code = 1005;
-            if (payload_len >= 2) {
+            if (payload_len == 1) {
+                close_code = 1002;
+            } else if (payload_len >= 2) {
                 close_code = (uint16_t)(((uint16_t)payload[0] << 8) | payload[1]);
             }
             csilk_ws_close(c, close_code, NULL);
-            void* close_client = _csilk_get_internal_client(c);
-            if (close_client) {
-                csilk_client_t*    cl = (csilk_client_t*)close_client;
-                csilk_io_stream_t* stream = (csilk_io_stream_t*)&cl->handle;
-                if (!csilk_io_is_closing((csilk_io_handle_t*)stream)) {
-                    csilk_io_close((csilk_io_handle_t*)stream, on_close);
-                }
-            }
-            free(payload);
+            ws_teardown_stream(c);
+            free(heap_payload);
+            c->ws_buf_off = 0;
             c->ws_buf_len = 0;
+            ws_reset_frag(c);
             return;
         } else if (opcode == 0x09) {
-            /* Echo a Pong. If the reply cannot be queued (error) the
-             * connection is unusable — tear it down the same way a Close
-             * frame does. Backpressure (0) is benign: the frame is queued
-             * and flushed once the write queue drains. */
             int pong_rc = csilk_ws_send(c, payload, (size_t)payload_len, 0x0A);
-            if (pong_rc < 0) {
-                void* ping_client = _csilk_get_internal_client(c);
-                if (ping_client) {
-                    csilk_client_t*    pcl = (csilk_client_t*)ping_client;
-                    csilk_conn_state_t pst = _csilk_conn_get_state(pcl);
-                    if (pst != CSILK_CONN_CLOSING && pst != CSILK_CONN_CLOSED) {
-                        _csilk_conn_set_state(pcl, CSILK_CONN_CLOSING);
-                        csilk_io_stream_t* pstream = (csilk_io_stream_t*)&pcl->handle;
-                        if (!csilk_io_is_closing((csilk_io_handle_t*)pstream)) {
-                            csilk_io_close((csilk_io_handle_t*)pstream, on_close);
-                        }
-                    }
-                }
-                free(payload);
+            if (pong_rc < 0 && _csilk_get_internal_client(c) != NULL) {
+                ws_teardown_stream(c);
+                free(heap_payload);
+                c->ws_buf_off = 0;
                 c->ws_buf_len = 0;
+                ws_reset_frag(c);
                 return;
             }
         } else if (opcode == 0x0A) {
@@ -448,11 +586,76 @@ csilk_ws_parse_frame(csilk_ctx_t* c, const uint8_t* buf, size_t nread)
         } else {
             void (*on_ws_msg)(csilk_ctx_t*, const uint8_t*, size_t, int) =
                 csilk_ctx_get_on_ws_message(c);
+
+            if (opcode == 0x00) {
+                if (c->ws_frag_opcode == 0) {
+                    free(heap_payload);
+                    ws_protocol_fail(c, 1002);
+                    return;
+                }
+                int app_rc = ws_append_frag(c, payload, (size_t)payload_len);
+                free(heap_payload);
+                if (app_rc != 0) {
+                    ws_protocol_fail(c, (app_rc == -1) ? 1009 : 1011);
+                    return;
+                }
+                if (fin) {
+                    uint8_t  msg_op = c->ws_frag_opcode;
+                    uint8_t* msg_buf = c->ws_frag_buf;
+                    size_t   msg_len = c->ws_frag_len;
+                    size_t   msg_cap = c->ws_frag_cap;
+                    c->ws_frag_buf = NULL;
+                    c->ws_frag_len = 0;
+                    c->ws_frag_cap = 0;
+                    c->ws_frag_opcode = 0;
+
+                    if (msg_op == 0x01 && !ws_utf8_valid(msg_buf, msg_len)) {
+                        free(msg_buf);
+                        ws_protocol_fail(c, 1007);
+                        return;
+                    }
+                    if (on_ws_msg) {
+                        on_ws_msg(c, msg_buf, msg_len, msg_op);
+                    }
+                    if (!c->ws_frag_buf && msg_cap <= CSILK_WS_RETAIN_FRAG_CAP) {
+                        c->ws_frag_buf = msg_buf;
+                        c->ws_frag_cap = msg_cap;
+                    } else {
+                        free(msg_buf);
+                    }
+                }
+                continue;
+            }
+
+            /* Data opcode 0x01 (text) or 0x02 (binary) */
+            if (c->ws_frag_opcode != 0) {
+                free(heap_payload);
+                ws_protocol_fail(c, 1002);
+                return;
+            }
+
+            if (!fin) {
+                c->ws_frag_opcode = opcode;
+                c->ws_frag_len = 0;
+                int app_rc = ws_append_frag(c, payload, (size_t)payload_len);
+                free(heap_payload);
+                if (app_rc != 0) {
+                    ws_protocol_fail(c, (app_rc == -1) ? 1009 : 1011);
+                    return;
+                }
+                continue;
+            }
+
+            if (opcode == 0x01 && !ws_utf8_valid(payload, (size_t)payload_len)) {
+                free(heap_payload);
+                ws_protocol_fail(c, 1007);
+                return;
+            }
             if (on_ws_msg) {
                 on_ws_msg(c, payload, (size_t)payload_len, opcode);
             }
         }
 
-        free(payload);
+        free(heap_payload);
     }
 }

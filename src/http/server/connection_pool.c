@@ -222,6 +222,14 @@ reset_hot_state(csilk_client_t* client)
     }
     client->ctx.ws_buf_len = 0;
     client->ctx.ws_buf_cap = 0;
+    client->ctx.ws_buf_off = 0;
+    if (client->ctx.ws_frag_buf) {
+        free(client->ctx.ws_frag_buf);
+        client->ctx.ws_frag_buf = NULL;
+    }
+    client->ctx.ws_frag_len = 0;
+    client->ctx.ws_frag_cap = 0;
+    client->ctx.ws_frag_opcode = 0;
     memset(client->ctx.request_id, 0, sizeof(client->ctx.request_id));
 }
 

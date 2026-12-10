@@ -20,12 +20,21 @@ on_message(csilk_ctx_t* c, const uint8_t* payload, size_t len, int opcode)
     messages_received++;
 }
 
+static char   last_ws_payload[512];
+static size_t last_ws_len = 0;
+static int    last_ws_opcode = 0;
+
 static void
 on_any_message(csilk_ctx_t* c, const uint8_t* payload, size_t len, int opcode)
 {
     (void)c;
-    (void)payload;
-    (void)len;
+    last_ws_opcode = opcode;
+    last_ws_len = len;
+    size_t copy_len = len < sizeof(last_ws_payload) - 1 ? len : sizeof(last_ws_payload) - 1;
+    if (copy_len > 0 && payload) {
+        memcpy(last_ws_payload, payload, copy_len);
+    }
+    last_ws_payload[copy_len] = '\0';
     messages_received++;
 }
 
@@ -141,8 +150,11 @@ test_parse_frame_fragmented()
     csilk_ctx_t* ctx = csilk_test_ctx_new();
     messages_received = 0;
     csilk_ctx_set_on_ws_message(ctx, on_message);
-    uint8_t frame[] = {0x01, 0x85, 0x00, 0x00, 0x00, 0x00, 'h', 'e', 'l', 'l', 'o'};
-    csilk_ws_parse_frame(ctx, frame, sizeof(frame));
+    uint8_t frag1[] = {0x01, 0x83, 0x00, 0x00, 0x00, 0x00, 'h', 'e', 'l'};
+    uint8_t frag2[] = {0x80, 0x82, 0x00, 0x00, 0x00, 0x00, 'l', 'o'};
+    csilk_ws_parse_frame(ctx, frag1, sizeof(frag1));
+    assert(messages_received == 0);
+    csilk_ws_parse_frame(ctx, frag2, sizeof(frag2));
     assert(messages_received == 1);
     messages_received = 0;
     csilk_test_ctx_free(ctx);
@@ -477,6 +489,157 @@ test_parse_coalesced_and_tcp_fragmented(void)
     printf("Coalesced & TCP fragmentation test passed!\n");
 }
 
+static void
+test_ws_rfc6455_fragmentation_and_validation(void)
+{
+    printf("Testing WebSocket RFC 6455 fragmentation, interleaved control, and validation...\n");
+
+    /* 1. 3-part fragmented text message ("foo" + "bar" + "baz") */
+    {
+        csilk_ctx_t* ctx = csilk_test_ctx_new();
+        messages_received = 0;
+        csilk_ctx_set_on_ws_message(ctx, on_any_message);
+        uint8_t f1[] = {0x01, 0x03, 'f', 'o', 'o'};
+        uint8_t f2[] = {0x00, 0x03, 'b', 'a', 'r'};
+        uint8_t f3[] = {0x80, 0x03, 'b', 'a', 'z'};
+        csilk_ws_parse_frame(ctx, f1, sizeof(f1));
+        assert(messages_received == 0);
+        csilk_ws_parse_frame(ctx, f2, sizeof(f2));
+        assert(messages_received == 0);
+        csilk_ws_parse_frame(ctx, f3, sizeof(f3));
+        assert(messages_received == 1);
+        assert(last_ws_opcode == 0x01);
+        assert(last_ws_len == 9);
+        assert(strcmp(last_ws_payload, "foobarbaz") == 0);
+        csilk_test_ctx_free(ctx);
+    }
+
+    /* 2. Fragmented binary message with interleaved Ping & Pong */
+    {
+        csilk_ctx_t* ctx = csilk_test_ctx_new();
+        messages_received = 0;
+        csilk_ctx_set_on_ws_message(ctx, on_any_message);
+        uint8_t stream[] = {
+            0x02,
+            0x02,
+            0xAA,
+            0xBB, /* binary start */
+            0x89,
+            0x02,
+            'p',
+            '1', /* interleaved ping */
+            0x8A,
+            0x02,
+            'p',
+            '2', /* interleaved pong */
+            0x80,
+            0x02,
+            0xCC,
+            0xDD, /* binary final */
+        };
+        csilk_ws_parse_frame(ctx, stream, sizeof(stream));
+        assert(messages_received == 1);
+        assert(last_ws_opcode == 0x02);
+        assert(last_ws_len == 4);
+        assert((uint8_t)last_ws_payload[0] == 0xAA && (uint8_t)last_ws_payload[3] == 0xDD);
+        csilk_test_ctx_free(ctx);
+    }
+
+    /* 3. Coalesced 3-frame batch (cursor advance) */
+    {
+        csilk_ctx_t* ctx = csilk_test_ctx_new();
+        messages_received = 0;
+        csilk_ctx_set_on_ws_message(ctx, on_any_message);
+        uint8_t batch[] = {
+            0x81,
+            0x01,
+            'a',
+            0x81,
+            0x01,
+            'b',
+            0x81,
+            0x01,
+            'c',
+        };
+        csilk_ws_parse_frame(ctx, batch, sizeof(batch));
+        assert(messages_received == 3);
+        assert(strcmp(last_ws_payload, "c") == 0);
+        csilk_test_ctx_free(ctx);
+    }
+
+    /* 4. Reject invalid protocol frames & invalid UTF-8 */
+    {
+        /* Non-zero RSV */
+        csilk_ctx_t* ctx = csilk_test_ctx_new();
+        messages_received = 0;
+        csilk_ctx_set_on_ws_message(ctx, on_any_message);
+        uint8_t rsv_bad[] = {0xC1, 0x02, 'o', 'k'};
+        csilk_ws_parse_frame(ctx, rsv_bad, sizeof(rsv_bad));
+        assert(messages_received == 0);
+        csilk_test_ctx_free(ctx);
+
+        /* Unexpected continuation without active fragment */
+        ctx = csilk_test_ctx_new();
+        messages_received = 0;
+        csilk_ctx_set_on_ws_message(ctx, on_any_message);
+        uint8_t cont_bad[] = {0x80, 0x02, 'o', 'k'};
+        csilk_ws_parse_frame(ctx, cont_bad, sizeof(cont_bad));
+        assert(messages_received == 0);
+        csilk_test_ctx_free(ctx);
+
+        /* Nested data frame while fragmenting */
+        ctx = csilk_test_ctx_new();
+        messages_received = 0;
+        csilk_ctx_set_on_ws_message(ctx, on_any_message);
+        uint8_t nested[] = {0x01, 0x01, 'a', 0x81, 0x01, 'b'};
+        csilk_ws_parse_frame(ctx, nested, sizeof(nested));
+        assert(messages_received == 0);
+        csilk_test_ctx_free(ctx);
+
+        /* Fragmented control frame (FIN=0, ping) */
+        ctx = csilk_test_ctx_new();
+        messages_received = 0;
+        csilk_ctx_set_on_ws_message(ctx, on_any_message);
+        uint8_t frag_ctrl[] = {0x09, 0x00, 0x81, 0x01, 'x'};
+        csilk_ws_parse_frame(ctx, frag_ctrl, sizeof(frag_ctrl));
+        assert(messages_received == 0);
+        csilk_test_ctx_free(ctx);
+
+        /* Oversized control frame (len == 126) */
+        ctx = csilk_test_ctx_new();
+        messages_received = 0;
+        csilk_ctx_set_on_ws_message(ctx, on_any_message);
+        uint8_t big_ctrl[130] = {0x89, 126, 0x00, 126};
+        csilk_ws_parse_frame(ctx, big_ctrl, sizeof(big_ctrl));
+        assert(messages_received == 0);
+        csilk_test_ctx_free(ctx);
+
+        /* Invalid UTF-8 in single text frame */
+        ctx = csilk_test_ctx_new();
+        messages_received = 0;
+        csilk_ctx_set_on_ws_message(ctx, on_any_message);
+        uint8_t bad_utf8[] = {0x81, 0x02, 0xFF, 0xFE};
+        csilk_ws_parse_frame(ctx, bad_utf8, sizeof(bad_utf8));
+        assert(messages_received == 0);
+        csilk_test_ctx_free(ctx);
+
+        /* Valid multi-byte UTF-8 split across fragment boundary ("中" = E4 B8 AD) */
+        ctx = csilk_test_ctx_new();
+        messages_received = 0;
+        csilk_ctx_set_on_ws_message(ctx, on_any_message);
+        uint8_t u1[] = {0x01, 0x01, 0xE4};
+        uint8_t u2[] = {0x80, 0x02, 0xB8, 0xAD};
+        csilk_ws_parse_frame(ctx, u1, sizeof(u1));
+        assert(messages_received == 0);
+        csilk_ws_parse_frame(ctx, u2, sizeof(u2));
+        assert(messages_received == 1);
+        assert(last_ws_len == 3);
+        csilk_test_ctx_free(ctx);
+    }
+
+    printf("RFC 6455 fragmentation & validation passed!\n");
+}
+
 int
 main()
 {
@@ -504,6 +667,7 @@ main()
     test_ws_close_no_reason();
     test_ws_close_null();
     test_ws_close_handshake();
+    test_ws_rfc6455_fragmentation_and_validation();
 
     /* Regression: reject oversized receive chunk without integer overflow / OOM. */
     {

@@ -215,6 +215,14 @@ csilk_ctx_cleanup(csilk_ctx_t* c)
     }
     c->ws_buf_len = 0;
     c->ws_buf_cap = 0;
+    c->ws_buf_off = 0;
+    if (c->ws_frag_buf) {
+        free(c->ws_frag_buf);
+        c->ws_frag_buf = NULL;
+    }
+    c->ws_frag_len = 0;
+    c->ws_frag_cap = 0;
+    c->ws_frag_opcode = 0;
 
     /* 4. Request body — released via unified ownership state */
     csilk_request_body_release(c);
