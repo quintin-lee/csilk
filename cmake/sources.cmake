@@ -90,6 +90,8 @@ set(CSILK_HTTP_SOURCES
     src/http/h1/http1_pipeline.c
     src/http/h1/http1_zerocopy.c
     src/http/h1/swar_http.c
+    src/http/client/http_pool.c
+    src/http/client/http_client.c
 )
 
 # ── TLS Module (OpenSSL TLS engine & cipher drivers) ─────────────────────

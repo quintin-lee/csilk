@@ -163,6 +163,7 @@ set(CSILK_CORE_TESTS
     test_server_stats_bench
     test_swar_http
     test_http1_zerocopy
+    test_http_client
     test_ctx_json
     test_h2_stream_bench
     test_performance_model

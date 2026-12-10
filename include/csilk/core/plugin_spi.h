@@ -38,6 +38,9 @@ extern "C" {
 /** @brief Standard capability key published by csilk_http (csilk_body_stream_ops_t). */
 #define CSILK_CAP_BODY_STREAM_OPS "csilk.http.body_stream_ops"
 
+/** @brief Standard capability key published by csilk_http (csilk_http_client_ops_t). */
+#define CSILK_CAP_HTTP_CLIENT_OPS "csilk.http.client_ops"
+
 #ifndef CSILK_SERVER_TEARDOWN_FN_DEFINED
 #define CSILK_SERVER_TEARDOWN_FN_DEFINED
 /** @brief Server shutdown teardown callback invoked LIFO during csilk_server_free(). */
@@ -168,6 +171,59 @@ typedef struct {
     int (*resume)(csilk_ctx_t* c);
     int (*is_streaming)(const csilk_ctx_t* c);
 } csilk_body_stream_ops_t;
+#endif
+
+#ifndef CSILK_HTTP_CLIENT_OPS_DEFINED
+#define CSILK_HTTP_CLIENT_OPS_DEFINED
+/** @brief Opaque pooled outbound HTTP/1.1 client handle. */
+typedef struct csilk_http_client_s csilk_http_client_t;
+
+/** @brief Header key/value pair used by outbound client requests and responses. */
+typedef struct {
+    const char* key;
+    const char* value;
+} csilk_http_client_header_t;
+
+/** @brief Outbound HTTP/1.1 request descriptor. */
+typedef struct {
+    const char*                       method;
+    const char*                       url;
+    const csilk_http_client_header_t* headers;
+    size_t                            header_count;
+    const void*                       body;
+    size_t                            body_len;
+    unsigned int                      timeout_ms;
+    int                               allow_private_ips;
+    int                               tls_verify_peer;
+    const char*                       tls_ca_file;
+} csilk_http_client_req_t;
+
+/** @brief Outbound HTTP/1.1 response container (free with response_free()). */
+typedef struct {
+    int                         status;
+    csilk_http_client_header_t* headers;
+    size_t                      header_count;
+    char*                       body;
+    size_t                      body_len;
+} csilk_http_client_resp_t;
+
+/**
+ * @brief Pooled SSRF-safe HTTP/1.1 client and reverse proxy operations table
+ *        registered via CSILK_CAP_HTTP_CLIENT_OPS.
+ */
+typedef struct {
+    csilk_http_client_t* (*create)(size_t max_idle_conns, unsigned int idle_timeout_ms);
+    void (*destroy)(csilk_http_client_t* client);
+    int (*request)(csilk_http_client_t*           client,
+                   const csilk_http_client_req_t* req,
+                   csilk_http_client_resp_t*      resp_out);
+    void (*response_free)(csilk_http_client_resp_t* resp);
+    int (*reverse_proxy)(csilk_http_client_t* client,
+                         csilk_ctx_t*         c,
+                         const char*          upstream_base_url,
+                         unsigned int         timeout_ms,
+                         int                  allow_private_ips);
+} csilk_http_client_ops_t;
 #endif
 
 /**
