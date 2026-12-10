@@ -6,7 +6,7 @@
  * Spawns a background thread that captures call stacks every interval
  * and aggregates them. Stacks are captured via backtrace().
  *
- * @version 2.0.2
+ * @version 2.0.3
  * @copyright MIT License
  */
 

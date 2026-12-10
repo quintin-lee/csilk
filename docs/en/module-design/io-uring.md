@@ -1,6 +1,6 @@
 # io_uring Backend Deep Dive
 
-> **Version**: 2.0.2 | **Last updated**: 2026-12-09
+> **Version**: 2.0.3 | **Last updated**: 2026-12-10
 
 The csilk `io_uring` backend is a high-performance Linux-native asynchronous I/O driver designed to deliver sub-microsecond latency and ultra-high throughput under extreme concurrency.
 

@@ -1,6 +1,6 @@
 # Connection Management Deep Dive
 
-> **Version**: 2.0.2 | **Last updated**: 2026-12-09
+> **Version**: 2.0.3 | **Last updated**: 2026-12-10
 
 The csilk connection management subsystem is responsible for TCP connection acceptance, lifecycle state transitions, keep-alive reuse, backpressure flow control, and clean asynchronous teardown.
 

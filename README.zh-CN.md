@@ -172,7 +172,7 @@ yyjson（以及系统未安装时的 llhttp/nghttp2）会在构建时通过 CMak
 在 C/C++ 依赖管理中，`csilk` 已提供主流的全球包管理生态支持：
 
 * **vcpkg (CMake)**: `vcpkg install csilk`
-* **Conan 2.0+**: `conan create . --version 2.0.2`
+* **Conan 2.0+**: `conan create . --version 2.0.3`
 * **Homebrew (macOS)**: `brew install csilk-dev/tap/csilk`
 
 ### 安装（Debian/Ubuntu）

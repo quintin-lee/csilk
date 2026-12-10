@@ -3,7 +3,7 @@
  * @file sse.h
  * @brief Server-Sent Events (SSE) functions for the csilk framework.
  *
- * @version 2.0.2
+ * @version 2.0.3
  * @copyright MIT License
  */
 

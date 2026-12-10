@@ -1,6 +1,6 @@
 # Testing Architecture Deep Dive
 
-> **Version**: 2.0.2 | **Last updated**: 2026-12-09
+> **Version**: 2.0.3 | **Last updated**: 2026-12-10
 
 csilk features a 200+ test suite covering unit tests, integration tests, fuzzing, OOM fault injection, formal lifecycle stress suites, and sanitizer jobs (ASan, TSan, UBSan).
 

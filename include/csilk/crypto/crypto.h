@@ -6,7 +6,7 @@
  * Provides helpers for generating cryptographically secure random bytes
  * and nonces for symmetric encryption modes like AES-256-GCM.
  *
- * @version 2.0.2
+ * @version 2.0.3
  * @copyright MIT License
  */
 

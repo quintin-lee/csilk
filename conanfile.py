@@ -5,7 +5,7 @@ import os
 
 class CsilkConan(ConanFile):
     name = "csilk"
-    version = "2.0.2"
+    version = "2.0.3"
     license = "MIT"
     author = "quintin-lee"
     url = "https://github.com/csilk-dev/csilk"
