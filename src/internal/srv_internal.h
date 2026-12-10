@@ -566,6 +566,9 @@ CSILK_INTERNAL int _csilk_body_stream_try_attach(csilk_server_t* server, csilk_c
 CSILK_INTERNAL int
 _csilk_body_stream_feed(csilk_ctx_t* c, const uint8_t* data, size_t len, int is_last);
 
+/** @brief Ensure CSILK_CAP_BODY_STREAM_OPS is registered and statically linked. */
+CSILK_INTERNAL void _csilk_body_stream_spi_register(void);
+
 /** @brief Ensure CSILK_CAP_HTTP_CLIENT_OPS is registered and statically linked. */
 CSILK_INTERNAL void _csilk_http_client_spi_register(void);
 

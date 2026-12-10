@@ -44,7 +44,8 @@ typedef struct {
     _Atomic size_t      count_atomic;
 } body_stream_mgr_t;
 
-static csilk_once_t g_body_stream_spi_once = CSILK_ONCE_INIT;
+static csilk_once_t   g_body_stream_spi_once = CSILK_ONCE_INIT;
+static _Atomic size_t g_body_stream_total_routes = 0;
 
 static void* _bs_mgr_create(void* arg);
 static void  _bs_mgr_free(csilk_server_t* server);
@@ -99,6 +100,10 @@ _bs_mgr_free(csilk_server_t* server)
         (body_stream_mgr_t*)csilk_server_get_ext(server, CSILK_BODY_STREAM_EXT_KEY);
     if (!mgr) {
         return;
+    }
+    size_t rem = atomic_exchange_explicit(&mgr->count_atomic, 0, memory_order_acq_rel);
+    if (rem > 0) {
+        atomic_fetch_sub_explicit(&g_body_stream_total_routes, rem, memory_order_release);
     }
     csilk_mutex_destroy(&mgr->mutex);
     free(mgr);
@@ -195,6 +200,7 @@ _bs_register_route_prefix(csilk_server_t*     server,
     slot->user_data = user_data;
     mgr->count++;
     atomic_store_explicit(&mgr->count_atomic, mgr->count, memory_order_release);
+    atomic_fetch_add_explicit(&g_body_stream_total_routes, 1, memory_order_release);
     csilk_mutex_unlock(&mgr->mutex);
     return 0;
 }
@@ -227,6 +233,7 @@ _bs_unregister_route_prefix(csilk_server_t* server, const char* method, const ch
             mgr->count--;
             memset(&mgr->routes[mgr->count], 0, sizeof(mgr->routes[0]));
             atomic_store_explicit(&mgr->count_atomic, mgr->count, memory_order_release);
+            atomic_fetch_sub_explicit(&g_body_stream_total_routes, 1, memory_order_release);
             removed = 1;
             break;
         }
@@ -295,10 +302,16 @@ _csilk_body_stream_spi_ctor(void)
 }
 #endif
 
+CSILK_INTERNAL void
+_csilk_body_stream_spi_register(void)
+{
+    _bs_ensure_spi_registered();
+}
+
 CSILK_INTERNAL int
 _csilk_body_stream_has_routes(csilk_server_t* server)
 {
-    if (!server) {
+    if (!server || atomic_load_explicit(&g_body_stream_total_routes, memory_order_acquire) == 0) {
         return 0;
     }
     body_stream_mgr_t* mgr =
@@ -318,7 +331,7 @@ _csilk_body_stream_try_attach(csilk_server_t* server, csilk_ctx_t* c)
     if (c->body_stream_active) {
         return 1;
     }
-    if (!server) {
+    if (!server || atomic_load_explicit(&g_body_stream_total_routes, memory_order_acquire) == 0) {
         return 0;
     }
     body_stream_mgr_t* mgr =
