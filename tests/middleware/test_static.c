@@ -16,15 +16,27 @@ _csilk_send_response(csilk_ctx_t* c)
 }
 
 static void
+write_test_file(const char* path, const char* content)
+{
+    FILE* f = fopen(path, "w");
+    assert(f != nullptr);
+    fputs(content, f);
+    fclose(f);
+}
+
+static void
 setup_test_file()
 {
     csilk_test_mkdir("./test_public");
-    FILE* f = fopen("./test_public/hello.txt", "w");
-    if (!f) {
-        return;
-    }
-    fputs("Hello, Csilk!", f);
-    fclose(f);
+    write_test_file("./test_public/hello.txt", "Hello, Csilk!");
+    write_test_file("./test_public/data.json", "{\"ok\":true}");
+    write_test_file("./test_public/icon.svg", "<svg/>");
+    write_test_file("./test_public/font.woff2", "wOF2");
+    write_test_file("./test_public/mod.wasm", "\x00asm");
+    write_test_file("./test_public/UPPER.HTML", "<h1>Hi</h1>");
+    write_test_file("./test_public/app.js", "console.log(1);");
+    write_test_file("./test_public/app.js.gz", "GZIP_BYTES");
+    write_test_file("./test_public/app.js.br", "BR_BYTES");
 }
 
 void
@@ -180,6 +192,179 @@ test_static_directory_rejected()
     printf("test_static_directory_rejected passed\n");
 }
 
+static void
+test_static_mime_types(void)
+{
+    printf("Testing static expanded MIME types...\n");
+    const struct {
+        const char* path;
+        const char* expected_mime;
+    } cases[] = {
+        {"/static/data.json",  "application/json; charset=utf-8"},
+        {"/static/icon.svg",   "image/svg+xml"                  },
+        {"/static/font.woff2", "font/woff2"                     },
+        {"/static/mod.wasm",   "application/wasm"               },
+        {"/static/UPPER.HTML", "text/html; charset=utf-8"       },
+        {"/static/hello.txt",  "text/plain; charset=utf-8"      },
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        csilk_ctx_t* ctx = csilk_test_ctx_new();
+        csilk_set(ctx, "static_prefix", "/static");
+        csilk_test_ctx_set_request(ctx, "GET", cases[i].path);
+        csilk_static(ctx, "./test_public");
+        assert(csilk_is_async(ctx) == 1);
+        csilk_io_run(csilk_io_default_loop(), CSILK_IO_RUN_DEFAULT);
+        assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_OK);
+        const char* ct = csilk_ctx_get_response_header(ctx, "Content-Type");
+        assert(ct != nullptr && strcmp(ct, cases[i].expected_mime) == 0);
+        csilk_test_ctx_free(ctx);
+    }
+    printf("test_static_mime_types passed\n");
+}
+
+static void
+test_static_etag_and_304(void)
+{
+    printf("Testing static ETag, Last-Modified, and 304 Not Modified...\n");
+    char etag_buf[64] = {0};
+    char lm_buf[64] = {0};
+
+    /* 1. Fetch 200 OK and capture ETag + Last-Modified */
+    {
+        csilk_ctx_t* ctx = csilk_test_ctx_new();
+        csilk_set(ctx, "static_prefix", "/static");
+        csilk_test_ctx_set_request(ctx, "GET", "/static/hello.txt");
+        csilk_static(ctx, "./test_public");
+        assert(csilk_is_async(ctx) == 1);
+        csilk_io_run(csilk_io_default_loop(), CSILK_IO_RUN_DEFAULT);
+        assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_OK);
+        const char* etag = csilk_ctx_get_response_header(ctx, "ETag");
+        const char* lm = csilk_ctx_get_response_header(ctx, "Last-Modified");
+        assert(etag != nullptr && etag[0] == '"');
+        assert(lm != nullptr && strstr(lm, " GMT") != nullptr);
+        snprintf(etag_buf, sizeof(etag_buf), "%s", etag);
+        snprintf(lm_buf, sizeof(lm_buf), "%s", lm);
+        csilk_test_ctx_free(ctx);
+    }
+
+    /* 2. Exact If-None-Match -> 304 */
+    {
+        csilk_ctx_t* ctx = csilk_test_ctx_new();
+        csilk_set(ctx, "static_prefix", "/static");
+        csilk_test_ctx_set_request(ctx, "GET", "/static/hello.txt");
+        csilk_ctx_set_request_header(ctx, "If-None-Match", etag_buf);
+        csilk_static(ctx, "./test_public");
+        csilk_io_run(csilk_io_default_loop(), CSILK_IO_RUN_DEFAULT);
+        assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_NOT_MODIFIED);
+        assert(csilk_ctx_get_file_fd(ctx) == -1);
+        csilk_test_ctx_free(ctx);
+    }
+
+    /* 3. Weak W/ If-None-Match in comma list -> 304 */
+    {
+        char         list_hdr[128];
+        csilk_ctx_t* ctx = csilk_test_ctx_new();
+        snprintf(list_hdr, sizeof(list_hdr), "\"other\", W/%s", etag_buf);
+        csilk_set(ctx, "static_prefix", "/static");
+        csilk_test_ctx_set_request(ctx, "GET", "/static/hello.txt");
+        csilk_ctx_set_request_header(ctx, "If-None-Match", list_hdr);
+        csilk_static(ctx, "./test_public");
+        csilk_io_run(csilk_io_default_loop(), CSILK_IO_RUN_DEFAULT);
+        assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_NOT_MODIFIED);
+        assert(csilk_ctx_get_file_fd(ctx) == -1);
+        csilk_test_ctx_free(ctx);
+    }
+
+    /* 4. If-None-Match mismatch beats matching If-Modified-Since (RFC 9110) -> 200 */
+    {
+        csilk_ctx_t* ctx = csilk_test_ctx_new();
+        csilk_set(ctx, "static_prefix", "/static");
+        csilk_test_ctx_set_request(ctx, "GET", "/static/hello.txt");
+        csilk_ctx_set_request_header(ctx, "If-None-Match", "\"stale-etag\"");
+        csilk_ctx_set_request_header(ctx, "If-Modified-Since", "Tue, 19 Jan 2038 03:14:07 GMT");
+        csilk_static(ctx, "./test_public");
+        csilk_io_run(csilk_io_default_loop(), CSILK_IO_RUN_DEFAULT);
+        assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_OK);
+        assert(csilk_ctx_get_file_fd(ctx) != -1);
+        csilk_test_ctx_free(ctx);
+    }
+
+    /* 5. If-Modified-Since exact/future -> 304; past -> 200 */
+    {
+        csilk_ctx_t* ctx = csilk_test_ctx_new();
+        csilk_set(ctx, "static_prefix", "/static");
+        csilk_test_ctx_set_request(ctx, "GET", "/static/hello.txt");
+        csilk_ctx_set_request_header(ctx, "If-Modified-Since", lm_buf);
+        csilk_static(ctx, "./test_public");
+        csilk_io_run(csilk_io_default_loop(), CSILK_IO_RUN_DEFAULT);
+        assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_NOT_MODIFIED);
+        csilk_test_ctx_free(ctx);
+
+        ctx = csilk_test_ctx_new();
+        csilk_set(ctx, "static_prefix", "/static");
+        csilk_test_ctx_set_request(ctx, "GET", "/static/hello.txt");
+        csilk_ctx_set_request_header(ctx, "If-Modified-Since", "Thu, 01 Jan 1970 00:00:01 GMT");
+        csilk_static(ctx, "./test_public");
+        csilk_io_run(csilk_io_default_loop(), CSILK_IO_RUN_DEFAULT);
+        assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_OK);
+        csilk_test_ctx_free(ctx);
+    }
+    printf("test_static_etag_and_304 passed\n");
+}
+
+static void
+test_static_precompressed_negotiation(void)
+{
+    printf("Testing static pre-compressed .br / .gz negotiation...\n");
+
+    /* 1. Accept-Encoding: gzip, br -> prefers .br while keeping JS Content-Type */
+    {
+        csilk_ctx_t* ctx = csilk_test_ctx_new();
+        csilk_set(ctx, "static_prefix", "/static");
+        csilk_test_ctx_set_request(ctx, "GET", "/static/app.js");
+        csilk_ctx_set_request_header(ctx, "Accept-Encoding", "gzip, br");
+        csilk_static(ctx, "./test_public");
+        csilk_io_run(csilk_io_default_loop(), CSILK_IO_RUN_DEFAULT);
+        assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_OK);
+        const char* ce = csilk_ctx_get_response_header(ctx, "Content-Encoding");
+        const char* ct = csilk_ctx_get_response_header(ctx, "Content-Type");
+        const char* vary = csilk_ctx_get_response_header(ctx, "Vary");
+        assert(ce != nullptr && strcmp(ce, "br") == 0);
+        assert(ct != nullptr && strcmp(ct, "application/javascript; charset=utf-8") == 0);
+        assert(vary != nullptr && strcmp(vary, "Accept-Encoding") == 0);
+        csilk_test_ctx_free(ctx);
+    }
+
+    /* 2. br;q=0, gzip -> falls back to .gz */
+    {
+        csilk_ctx_t* ctx = csilk_test_ctx_new();
+        csilk_set(ctx, "static_prefix", "/static");
+        csilk_test_ctx_set_request(ctx, "GET", "/static/app.js");
+        csilk_ctx_set_request_header(ctx, "Accept-Encoding", "br;q=0, gzip");
+        csilk_static(ctx, "./test_public");
+        csilk_io_run(csilk_io_default_loop(), CSILK_IO_RUN_DEFAULT);
+        assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_OK);
+        const char* ce = csilk_ctx_get_response_header(ctx, "Content-Encoding");
+        assert(ce != nullptr && strcmp(ce, "gzip") == 0);
+        csilk_test_ctx_free(ctx);
+    }
+
+    /* 3. Range request bypasses pre-compressed files and serves original 206 */
+    {
+        csilk_ctx_t* ctx = csilk_test_ctx_new();
+        csilk_set(ctx, "static_prefix", "/static");
+        csilk_test_ctx_set_request(ctx, "GET", "/static/app.js");
+        csilk_ctx_set_request_header(ctx, "Accept-Encoding", "br, gzip");
+        csilk_ctx_set_request_header(ctx, "Range", "bytes=0-6");
+        csilk_static(ctx, "./test_public");
+        csilk_io_run(csilk_io_default_loop(), CSILK_IO_RUN_DEFAULT);
+        assert(csilk_ctx_get_status(ctx) == CSILK_STATUS_PARTIAL_CONTENT);
+        assert(csilk_ctx_get_response_header(ctx, "Content-Encoding") == nullptr);
+        csilk_test_ctx_free(ctx);
+    }
+    printf("test_static_precompressed_negotiation passed\n");
+}
+
 int
 main()
 {
@@ -191,8 +376,19 @@ main()
     test_static_range_invalid();
     test_static_range_suffix();
     test_static_directory_rejected();
+    test_static_mime_types();
+    test_static_etag_and_304();
+    test_static_precompressed_negotiation();
 
     remove("./test_public/hello.txt");
+    remove("./test_public/data.json");
+    remove("./test_public/icon.svg");
+    remove("./test_public/font.woff2");
+    remove("./test_public/mod.wasm");
+    remove("./test_public/UPPER.HTML");
+    remove("./test_public/app.js");
+    remove("./test_public/app.js.gz");
+    remove("./test_public/app.js.br");
     csilk_test_rmdir("./test_public");
     return 0;
 }
