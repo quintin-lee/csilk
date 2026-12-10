@@ -63,6 +63,7 @@ set(CSILK_SERVER_SOURCES
     src/http/server/connection_close.c
     src/http/server/connection_io.c
     src/http/server/h3_transport_spi.c
+    src/http/server/config_reload.c
     src/http/server/server_lifecycle.c
     src/http/server/server_spa.c
     src/http/server/server_shutdown.c
