@@ -778,6 +778,57 @@ test_h2_stream_spi_trailers_and_streaming(void)
     printf("test_h2_stream_spi_trailers_and_streaming: PASS\n");
 }
 
+static void
+test_h2_auto_alt_svc_advertisement(void)
+{
+    printf("Testing automatic Alt-Svc advertisement on H2 when h3_state is configured...\n");
+
+    csilk_router_t* router = csilk_router_new();
+    csilk_handler_t h[] = {_test_handler};
+    csilk_router_add(router, "GET", "/alt", h, 1);
+    csilk_server_t* server = csilk_server_new(router);
+    assert(server != NULL);
+
+    csilk_h3_state_t h3s = {.port = 8443};
+    server->h3_state = &h3s;
+
+    csilk_client_t client;
+    memset(&client, 0, sizeof(client));
+    client.server = server;
+    client.protocol = CSILK_PROTO_HTTP2;
+    client.h2_in_recv = 1;
+
+    nghttp2_session_callbacks* srv_cb = NULL;
+    assert(nghttp2_session_callbacks_new(&srv_cb) == 0);
+    _csilk_h2_register_callbacks(srv_cb);
+    nghttp2_session_callbacks_set_send_callback(srv_cb, test_noop_send_cb);
+    assert(nghttp2_session_server_new(&client.h2_session, srv_cb, &client) == 0);
+    nghttp2_session_callbacks_del(srv_cb);
+
+    csilk_ctx_t* c = csilk_h2_get_or_create_stream(&client, 1);
+    assert(c != NULL);
+    csilk_string(c, CSILK_STATUS_OK, "hi");
+    _csilk_send_response(c);
+    const char* alt_svc = csilk_ctx_get_response_header(c, "Alt-Svc");
+    assert(alt_svc != NULL && strcmp(alt_svc, "h3=\":8443\"; ma=86400") == 0);
+
+    /* Explicit Alt-Svc is preserved */
+    csilk_ctx_t* c2 = csilk_h2_get_or_create_stream(&client, 3);
+    assert(c2 != NULL);
+    csilk_ctx_set_header(c2, "Alt-Svc", "h3=\":9443\"; ma=60");
+    csilk_string(c2, CSILK_STATUS_OK, "hi");
+    _csilk_send_response(c2);
+    alt_svc = csilk_ctx_get_response_header(c2, "Alt-Svc");
+    assert(alt_svc != NULL && strcmp(alt_svc, "h3=\":9443\"; ma=60") == 0);
+
+    server->h3_state = NULL;
+    csilk_h2_free_streams(&client);
+    nghttp2_session_del(client.h2_session);
+    csilk_server_free(server);
+    csilk_router_free(router);
+    printf("test_h2_auto_alt_svc_advertisement: PASS\n");
+}
+
 int
 main(void)
 {
@@ -789,6 +840,7 @@ main(void)
     test_h2_100_concurrent_streams_dispatch();
     test_h2_header_limits();
     test_h2_stream_spi_trailers_and_streaming();
+    test_h2_auto_alt_svc_advertisement();
     printf("=== All HTTP/2 Dispatch Lifecycle Tests Passed! ===\n");
     return 0;
 }

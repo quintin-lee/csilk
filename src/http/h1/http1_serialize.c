@@ -317,6 +317,13 @@ _csilk_send_response(csilk_ctx_t* c)
 
     _csilk_conn_set_state(client, CSILK_CONN_WRITING);
 
+    if (client->protocol != CSILK_PROTO_HTTP3 && client->server && client->server->h3_state &&
+        client->server->h3_state->port > 0 && !csilk_ctx_get_response_header(c, "Alt-Svc")) {
+        char alt_svc[48];
+        snprintf(alt_svc, sizeof(alt_svc), "h3=\":%d\"; ma=86400", client->server->h3_state->port);
+        csilk_ctx_set_header(c, "Alt-Svc", alt_svc);
+    }
+
     if (client->protocol == CSILK_PROTO_HTTP2) {
         csilk_h2_send_response(c);
         return;

@@ -201,6 +201,7 @@ typedef struct {
     ngtcp2_conn*            qconn;
     nghttp3_conn*           h3conn;
     int                     handshake_done;
+    int                     goaway_seen;
     h3_client_resp_t        resps[4];
     size_t                  post_offset;
 } h3_client_t;
@@ -396,6 +397,18 @@ cl_h3_deferred_consume(nghttp3_conn* conn,
 }
 
 static const char g_post_payload[] = "quic-post-body-99";
+
+static int
+cl_h3_shutdown(nghttp3_conn* conn, int64_t id, void* conn_user_data)
+{
+    (void)conn;
+    (void)id;
+    h3_client_t* cl = (h3_client_t*)conn_user_data;
+    if (cl) {
+        cl->goaway_seen = 1;
+    }
+    return 0;
+}
 
 static nghttp3_ssize
 cl_h3_read_post_body(nghttp3_conn* conn,
@@ -698,6 +711,7 @@ test_h3_real_udp_quic_e2e(void)
         .recv_data = cl_h3_recv_data,
         .end_stream = cl_h3_end_stream,
         .deferred_consume = cl_h3_deferred_consume,
+        .shutdown = cl_h3_shutdown,
     };
     nghttp3_settings h3settings;
     nghttp3_settings_default(&h3settings);
@@ -780,6 +794,13 @@ test_h3_real_udp_quic_e2e(void)
     assert(cl.resps[3].done == 1);
     assert(cl.resps[3].status == 404);
 
+    /* Graceful server shutdown must emit an RFC 9114 GOAWAY notice to live peers */
+    csilk_server_stop(srv);
+    for (int i = 0; i < 60 && !cl.goaway_seen; i++) {
+        client_pump_io(&cl, 20);
+    }
+    assert(cl.goaway_seen == 1);
+
     /* Clean teardown */
     nghttp3_conn_del(cl.h3conn);
     ngtcp2_conn_del(cl.qconn);
@@ -789,7 +810,6 @@ test_h3_real_udp_quic_e2e(void)
     SSL_CTX_free(cl.ssl_ctx);
     close(cl.udp_fd);
 
-    csilk_server_stop(srv);
     assert(csilk_thread_join(&srv_th) == 0);
     csilk_server_free(srv);
     csilk_router_free(router);

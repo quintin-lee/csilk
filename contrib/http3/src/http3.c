@@ -1266,6 +1266,11 @@ csilk_h3_conn_close(void* client)
 #ifdef CSILK_HAS_NGTCP2
     struct csilk_h3_conn_s* c = (struct csilk_h3_conn_s*)spi->client_get_h3_conn(client);
     if (c && c->transport) {
+        if (c->nghttp3_conn && c->ngtcp2_conn && c->transport->udp_fd >= 0 && c->remote_len > 0) {
+            (void)nghttp3_conn_submit_shutdown_notice(c->nghttp3_conn);
+            _h3_flush_http3_to_quic(c);
+            (void)_h3_send_quic_packets(c->transport, c);
+        }
         _h3_del_conn(c->transport, c);
     }
 #endif
@@ -1484,10 +1489,25 @@ _h3_worker_stop_cb(void* wp)
     if (!wp || !spi) {
         return;
     }
+    void* wt_raw = spi->worker_get_h3_transport ? spi->worker_get_h3_transport(wp) : NULL;
+#ifdef CSILK_HAS_NGTCP2
+    if (wt_raw) {
+        struct csilk_h3_transport_s* wt = (struct csilk_h3_transport_s*)wt_raw;
+        for (int i = 0; i < wt->conn_count; i++) {
+            struct csilk_h3_conn_s* conn = wt->conns[i];
+            if (conn && conn->nghttp3_conn && conn->ngtcp2_conn) {
+                (void)nghttp3_conn_submit_shutdown_notice(conn->nghttp3_conn);
+                _h3_flush_http3_to_quic(conn);
+                if (wt->udp_fd >= 0) {
+                    (void)_h3_send_quic_packets(wt, conn);
+                }
+            }
+        }
+    }
+#endif
     if (spi->worker_udp_stop) {
         spi->worker_udp_stop(wp);
     }
-    void* wt_raw = spi->worker_get_h3_transport ? spi->worker_get_h3_transport(wp) : NULL;
     if (wt_raw) {
         struct csilk_h3_transport_s* wt = (struct csilk_h3_transport_s*)wt_raw;
         wt->udp_fd = -1; /* Owned & closed by wp UDP handle */
