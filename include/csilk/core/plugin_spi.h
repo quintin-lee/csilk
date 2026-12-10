@@ -14,6 +14,7 @@
 
 #include <stddef.h>
 
+#include "csilk/core/config/config.h"
 #include "csilk/core/json/json.h"
 #include "csilk/core/server/server.h"
 #include "csilk/core/sys_io.h"
@@ -40,6 +41,12 @@ extern "C" {
 
 /** @brief Standard capability key published by csilk_http (csilk_http_client_ops_t). */
 #define CSILK_CAP_HTTP_CLIENT_OPS "csilk.http.client_ops"
+
+/** @brief Standard capability key published by csilk_middleware (csilk_jwt_jwks_ops_t). */
+#define CSILK_CAP_JWT_JWKS_OPS "csilk.jwt.jwks_ops"
+
+/** @brief Standard capability key published by csilk_runtime (csilk_config_reload_ops_t). */
+#define CSILK_CAP_CONFIG_RELOAD_OPS "csilk.config.reload_ops"
 
 #ifndef CSILK_SERVER_TEARDOWN_FN_DEFINED
 #define CSILK_SERVER_TEARDOWN_FN_DEFINED
@@ -224,6 +231,48 @@ typedef struct {
                          unsigned int         timeout_ms,
                          int                  allow_private_ips);
 } csilk_http_client_ops_t;
+#endif
+
+#ifndef CSILK_JWT_JWKS_OPS_DEFINED
+#define CSILK_JWT_JWKS_OPS_DEFINED
+/** @brief Opaque JWKS key-rotation verifier store handle. */
+typedef struct csilk_jwks_store_s csilk_jwks_store_t;
+
+/**
+ * @brief JWKS key-rotation verification operations table registered via
+ *        CSILK_CAP_JWT_JWKS_OPS by csilk_middleware.
+ */
+typedef struct {
+    csilk_jwks_store_t* (*create)(const char*  jwks_url,
+                                  unsigned int refresh_ttl_sec,
+                                  int          allow_private_ips);
+    void (*destroy)(csilk_jwks_store_t* store);
+    int (*load_json)(csilk_jwks_store_t* store, const char* json_str, size_t len);
+    int (*refresh_url)(csilk_jwks_store_t* store, unsigned int timeout_ms);
+    csilk_json_t* (*verify_token)(csilk_jwks_store_t* store, csilk_ctx_t* c, const char* token);
+    size_t (*key_count)(const csilk_jwks_store_t* store);
+} csilk_jwt_jwks_ops_t;
+#endif
+
+#ifndef CSILK_CONFIG_RELOAD_OPS_DEFINED
+#define CSILK_CONFIG_RELOAD_OPS_DEFINED
+/** @brief Listener invoked after a validated runtime config reload commits. */
+typedef void (*csilk_config_reload_cb)(csilk_server_t*       server,
+                                       const csilk_config_t* cfg,
+                                       void*                 user_data);
+
+/**
+ * @brief Unified runtime configuration hot-reload operations table registered
+ *        via CSILK_CAP_CONFIG_RELOAD_OPS by csilk_runtime.
+ */
+typedef struct {
+    int (*apply_config)(csilk_server_t* server, const csilk_config_t* cfg);
+    int (*reload_from_memory)(csilk_server_t* server, const char* yaml, size_t len);
+    int (*reload_from_file)(csilk_server_t* server, const char* path);
+    int (*register_listener)(csilk_server_t* server, csilk_config_reload_cb cb, void* user_data);
+    int (*unregister_listener)(csilk_server_t* server, csilk_config_reload_cb cb, void* user_data);
+    uint64_t (*version)(csilk_server_t* server);
+} csilk_config_reload_ops_t;
 #endif
 
 /**

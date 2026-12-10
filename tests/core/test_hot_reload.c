@@ -5,6 +5,7 @@
  */
 
 #include "csilk/csilk.h"
+#include "csilk/core/plugin_spi.h"
 #include "csilk/core/server/hot_reload.h"
 #include "internal/srv_internal.h"
 
@@ -162,6 +163,123 @@ test_rapid_router_swaps(void)
 }
 
 /* ------------------------------------------------------------------ */
+/* Test 4: Unified Runtime Config Hot-Reload SPI                      */
+/* ------------------------------------------------------------------ */
+
+typedef struct {
+    _Atomic int  calls;
+    size_t       last_max_body;
+    unsigned int last_idle_ms;
+} cfg_listener_state_t;
+
+static void
+on_cfg_reloaded(csilk_server_t* srv, const csilk_config_t* cfg, void* user_data)
+{
+    (void)srv;
+    cfg_listener_state_t* st = (cfg_listener_state_t*)user_data;
+    atomic_fetch_add(&st->calls, 1);
+    st->last_max_body = cfg->server.max_body_size;
+    st->last_idle_ms = cfg->server.idle_timeout_ms;
+}
+
+static void
+test_unified_config_reload_spi(void)
+{
+    printf("Testing CSILK_CAP_CONFIG_RELOAD_OPS unified hot-reload...\n");
+
+    const csilk_config_reload_ops_t* ops =
+        (const csilk_config_reload_ops_t*)csilk_plugin_get_capability(CSILK_CAP_CONFIG_RELOAD_OPS);
+    assert(ops != nullptr);
+    assert(ops->apply_config != nullptr);
+    assert(ops->reload_from_memory != nullptr);
+    assert(ops->reload_from_file != nullptr);
+    assert(ops->register_listener != nullptr);
+    assert(ops->unregister_listener != nullptr);
+    assert(ops->version != nullptr);
+
+    csilk_router_t* r = csilk_router_new();
+    csilk_server_t* s = csilk_server_new(r);
+    assert(s != nullptr);
+    assert(ops->version(s) == 0);
+
+    cfg_listener_state_t lst = {0};
+    assert(ops->register_listener(s, on_cfg_reloaded, &lst) == 0);
+
+    csilk_log_config_t lcfg = {.level = CSILK_LOG_INFO};
+    (void)csilk_log_init(lcfg);
+
+    const char* yaml_v1 = "port: 8080\n"
+                          "server:\n"
+                          "  idle_timeout_ms: 45000\n"
+                          "  max_body_size: 262144\n"
+                          "  max_header_size: 8192\n"
+                          "logger:\n"
+                          "  level: DEBUG\n";
+    assert(ops->reload_from_memory(s, yaml_v1, strlen(yaml_v1)) == 0);
+    assert(ops->version(s) == 1);
+    assert(atomic_load(&lst.calls) == 1);
+    assert(lst.last_max_body == 262144);
+    assert(lst.last_idle_ms == 45000);
+    assert(csilk_log_level_enabled(CSILK_LOG_DEBUG));
+
+    csilk_server_config_t sc = {0};
+    assert(csilk_server_get_config(s, &sc) == 0);
+    assert(sc.max_body_size == 262144);
+    assert(sc.idle_timeout_ms == 45000);
+
+    /* Invalid config (max_body_size: 0) must fail closed and leave prior state intact. */
+    const char* yaml_bad = "port: 8080\n"
+                           "server:\n"
+                           "  idle_timeout_ms: 9999\n"
+                           "  max_body_size: 0\n"
+                           "  max_header_size: 8192\n"
+                           "logger:\n"
+                           "  level: ERROR\n";
+    assert(ops->reload_from_memory(s, yaml_bad, strlen(yaml_bad)) < 0);
+    assert(ops->version(s) == 1);
+    assert(atomic_load(&lst.calls) == 1);
+    assert(csilk_server_get_config(s, &sc) == 0);
+    assert(sc.max_body_size == 262144);
+    assert(sc.idle_timeout_ms == 45000);
+    assert(csilk_log_level_enabled(CSILK_LOG_DEBUG));
+
+    /* Test reload_from_file + listener unregister. */
+    char tmp_path[128];
+    snprintf(tmp_path, sizeof(tmp_path), "/tmp/csilk_cfg_reload_%d.yaml", (int)getpid());
+    FILE* f = fopen(tmp_path, "w");
+    assert(f != nullptr);
+    fputs("port: 8080\n"
+          "server:\n"
+          "  idle_timeout_ms: 12000\n"
+          "  max_body_size: 524288\n"
+          "  max_header_size: 8192\n"
+          "logger:\n"
+          "  level: WARN\n",
+          f);
+    fclose(f);
+
+    assert(ops->reload_from_file(s, tmp_path) == 0);
+    remove(tmp_path);
+    assert(ops->version(s) == 2);
+    assert(atomic_load(&lst.calls) == 2);
+    assert(lst.last_max_body == 524288);
+    assert(csilk_server_get_config(s, &sc) == 0);
+    assert(sc.idle_timeout_ms == 12000);
+    assert(!csilk_log_level_enabled(CSILK_LOG_DEBUG));
+
+    assert(ops->unregister_listener(s, on_cfg_reloaded, &lst) == 0);
+    assert(ops->unregister_listener(s, on_cfg_reloaded, &lst) < 0);
+    assert(ops->reload_from_memory(s, yaml_v1, strlen(yaml_v1)) == 0);
+    assert(ops->version(s) == 3);
+    assert(atomic_load(&lst.calls) == 2);
+
+    csilk_log_close();
+    csilk_server_free(s);
+    csilk_router_free(r);
+    PASS();
+}
+
+/* ------------------------------------------------------------------ */
 /* Main Runner                                                        */
 /* ------------------------------------------------------------------ */
 
@@ -173,6 +291,7 @@ main(void)
     test_rcu_acquire_release();
     test_atomic_router_swap_inflight();
     test_rapid_router_swaps();
+    test_unified_config_reload_spi();
 
     printf("\n=== Results: %d passed, %d failed ===\n", tests_passed, tests_run - tests_passed);
     return (tests_passed == tests_run) ? EXIT_SUCCESS : EXIT_FAILURE;

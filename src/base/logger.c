@@ -48,6 +48,12 @@ csilk_log_level_enabled(csilk_log_level_t lv)
            ((int)lv >= atomic_load_explicit(&g_csilk_log_level_val, memory_order_relaxed));
 }
 
+void
+_csilk_log_set_level(csilk_log_level_t lv)
+{
+    atomic_store_explicit(&g_csilk_log_level_val, (int)lv, memory_order_relaxed);
+}
+
 #define CSILK_LOG_NODE_BUF_SIZE 2048
 #define CSILK_LOG_DEFAULT_QUEUE_CAPACITY 8192
 

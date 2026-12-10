@@ -569,4 +569,7 @@ _csilk_body_stream_feed(csilk_ctx_t* c, const uint8_t* data, size_t len, int is_
 /** @brief Ensure CSILK_CAP_HTTP_CLIENT_OPS is registered and statically linked. */
 CSILK_INTERNAL void _csilk_http_client_spi_register(void);
 
+/** @brief Ensure CSILK_CAP_CONFIG_RELOAD_OPS is registered and statically linked. */
+CSILK_INTERNAL void _csilk_config_reload_spi_register(void);
+
 #endif /* CSILK_SERVER_INTERNAL_H */

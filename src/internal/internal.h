@@ -85,3 +85,4 @@ enum { CSILK_UUID_BUF_SIZE = 37 };
 CSILK_INTERNAL void _csilk_rate_limit_local(csilk_ctx_t* c, const char* ip, int limit);
 CSILK_INTERNAL void _csilk_ratelimit_reset_tables(void);
 CSILK_INTERNAL void _csilk_ratelimit_set_time_offset(time_t offset_secs);
+CSILK_INTERNAL void _csilk_log_set_level(csilk_log_level_t lv);

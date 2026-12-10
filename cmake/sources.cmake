@@ -145,6 +145,7 @@ set(CSILK_MIDDLEWARE_SOURCES
 # ── Optional middleware suite (T2 csilk_middleware) ───────────────────────
 set(CSILK_MIDDLEWARE_MODULE_SOURCES
     src/modules/middleware/jwt.c
+    src/modules/middleware/jwt_jwks.c
     src/modules/middleware/auth.c
     src/modules/middleware/circuit_breaker.c
     src/modules/middleware/csrf.c

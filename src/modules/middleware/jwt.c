@@ -19,6 +19,16 @@
 #include "csilk/drivers/cipher.h"
 #include <openssl/crypto.h>
 
+extern void _csilk_jwks_spi_register(void);
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((constructor(150))) static void
+_csilk_jwt_anchor_ctor(void)
+{
+    _csilk_jwks_spi_register();
+}
+#endif
+
 static void
 _csilk_jwt_json_free(void* value)
 {
@@ -245,6 +255,7 @@ jwt_verify_internal(csilk_ctx_t*               c,
                     size_t                     key_len,
                     const csilk_jwt_options_t* options)
 {
+    _csilk_jwks_spi_register();
     if (!token || !key) {
         CSILK_LOG_E("JWT: Verification failed: invalid arguments");
         return NULL;

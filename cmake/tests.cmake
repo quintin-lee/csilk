@@ -253,6 +253,7 @@ if(CSILK_ENABLE_MIDDLEWARE)
       test_session_store
       test_circuit_breaker
       test_jwt
+      test_jwt_jwks
       test_jwt_security
       test_waf
       test_waf_filter
