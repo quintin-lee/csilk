@@ -17,29 +17,72 @@
 #include "internal/ctx_internal.h"
 #include "internal/gzip_internal.h"
 
-/** @brief Gzip compression chunk size in bytes. */
-enum { CSILK_GZIP_CHUNK = 16384 };
-/** @brief Minimum content length to enable gzip compression. */
+/** @brief Minimum content length to enable gzip/deflate compression. */
 enum { CSILK_GZIP_MIN_LENGTH = 1024 };
 
+static int
+_parse_qvalue(const char* val, const char* val_end)
+{
+    if (!val || val >= val_end) {
+        return -1;
+    }
+    if (*val == '1') {
+        val++;
+        if (val == val_end) {
+            return 1000;
+        }
+        if (*val != '.') {
+            return -1;
+        }
+        val++;
+        for (int i = 0; val < val_end; i++, val++) {
+            if (*val != '0' || i >= 3) {
+                return -1;
+            }
+        }
+        return 1000;
+    }
+    if (*val != '0') {
+        return -1;
+    }
+    val++;
+    if (val == val_end) {
+        return 0;
+    }
+    if (*val != '.') {
+        return -1;
+    }
+    val++;
+    int q = 0;
+    int mult = 100;
+    int digits = 0;
+    while (val < val_end) {
+        if (*val < '0' || *val > '9' || digits >= 3) {
+            return -1;
+        }
+        q += (*val - '0') * mult;
+        mult /= 10;
+        digits++;
+        val++;
+    }
+    return q;
+}
+
 /**
- * @brief Decide whether the client's Accept-Encoding permits gzip.
+ * @brief Negotiate gzip or deflate encoding from Accept-Encoding per RFC 9110.
  *
- * Parses the header as an RFC 9110 list of codings with optional qvalues,
- * honouring an explicit refusal (`gzip;q=0`) and the `*` wildcard.  A bare
- * substring match is wrong here: it would treat `gzip;q=0` (or `x-gzip`)
- * as consent.
+ * Wildcard `*` grants gzip when gzip is not explicitly refused (`gzip;q=0`).
  */
 static int
-_accept_encoding_allows_gzip(const char* header)
+_negotiate_encoding(const char* header, csilk_compress_enc_t* out_enc)
 {
-    if (!header || !*header) {
+    if (!header || !*header || !out_enc) {
         return 0;
     }
 
-    int gzip_ok = 0;
-    int gzip_refused = 0;
-    int wildcard_ok = 0;
+    int gzip_q = -1;
+    int deflate_q = -1;
+    int wildcard_q = -1;
 
     const char* p = header;
     while (*p) {
@@ -59,14 +102,14 @@ _accept_encoding_allows_gzip(const char* header)
             token_len--;
         }
 
-        int q_zero = 0;
+        int qval = 1000;
         if (*p == ';') {
             p++;
             while (*p && *p != ',') {
                 while (*p == ' ' || *p == '\t') {
                     p++;
                 }
-                if (*p == 'q' || *p == 'Q') {
+                if ((*p == 'q' || *p == 'Q')) {
                     const char* q = p + 1;
                     while (*q == ' ' || *q == '\t') {
                         q++;
@@ -76,16 +119,13 @@ _accept_encoding_allows_gzip(const char* header)
                         while (*q == ' ' || *q == '\t') {
                             q++;
                         }
-                        const char* value = q;
-                        int         nonzero = 0;
+                        const char* val = q;
                         while (*q && *q != ',' && *q != ';' && *q != ' ' && *q != '\t') {
-                            if (*q >= '1' && *q <= '9') {
-                                nonzero = 1;
-                            }
                             q++;
                         }
-                        if (q != value && !nonzero) {
-                            q_zero = 1; /* q=0, q=0.000, ... */
+                        int parsed = _parse_qvalue(val, q);
+                        if (parsed >= 0) {
+                            qval = parsed;
                         }
                         p = q;
                         continue;
@@ -98,15 +138,11 @@ _accept_encoding_allows_gzip(const char* header)
         }
 
         if (token_len == 4 && strncasecmp(token, "gzip", 4) == 0) {
-            if (q_zero) {
-                gzip_refused = 1;
-            } else {
-                gzip_ok = 1;
-            }
+            gzip_q = qval;
+        } else if (token_len == 7 && strncasecmp(token, "deflate", 7) == 0) {
+            deflate_q = qval;
         } else if (token_len == 1 && token[0] == '*') {
-            if (!q_zero) {
-                wildcard_ok = 1;
-            }
+            wildcard_q = qval;
         }
 
         if (*p == ',') {
@@ -114,7 +150,100 @@ _accept_encoding_allows_gzip(const char* header)
         }
     }
 
-    return gzip_ok || (wildcard_ok && !gzip_refused);
+    int eff_gzip = (gzip_q >= 0) ? gzip_q : (wildcard_q > 0 ? wildcard_q : 0);
+    int eff_deflate = (deflate_q >= 0) ? deflate_q : 0;
+    if (eff_gzip == 0 && eff_deflate == 0) {
+        return 0;
+    }
+    *out_enc = (eff_deflate > eff_gzip) ? CSILK_COMPRESS_DEFLATE : CSILK_COMPRESS_GZIP;
+    return 1;
+}
+
+static const char*
+_get_resp_or_req_header(csilk_ctx_t* c, const char* name)
+{
+    const char* val = csilk_ctx_get_response_header(c, name);
+    return val ? val : csilk_ctx_get_header(c, name);
+}
+
+static bool
+_is_incompressible_type(const char* content_type)
+{
+    if (!content_type) {
+        return false;
+    }
+    if (strstr(content_type, "image/svg+xml") != NULL) {
+        return false;
+    }
+    return strstr(content_type, "image/") != NULL || strstr(content_type, "video/") != NULL ||
+           strstr(content_type, "audio/") != NULL ||
+           strstr(content_type, "application/pdf") != NULL ||
+           strstr(content_type, "application/zip") != NULL ||
+           strstr(content_type, "application/gzip") != NULL ||
+           strstr(content_type, "application/x-gzip") != NULL ||
+           strstr(content_type, "application/x-bzip2") != NULL ||
+           strstr(content_type, "application/zstd") != NULL ||
+           strstr(content_type, "font/woff") != NULL;
+}
+
+static void
+_append_vary_accept_encoding(csilk_ctx_t* c)
+{
+    const char* vary = _get_resp_or_req_header(c, "Vary");
+    if (!vary || !*vary) {
+        csilk_ctx_set_header(c, "Vary", "Accept-Encoding");
+        return;
+    }
+    const char* p = vary;
+    while (*p) {
+        while (*p == ' ' || *p == '\t' || *p == ',') {
+            p++;
+        }
+        const char* tok = p;
+        while (*p && *p != ',') {
+            p++;
+        }
+        size_t len = (size_t)(p - tok);
+        while (len > 0 && (tok[len - 1] == ' ' || tok[len - 1] == '\t')) {
+            len--;
+        }
+        if ((len == 1 && tok[0] == '*') ||
+            (len == 15 && strncasecmp(tok, "Accept-Encoding", 15) == 0)) {
+            return;
+        }
+        if (*p == ',') {
+            p++;
+        }
+    }
+    char merged[256];
+    if (snprintf(merged, sizeof(merged), "%s, Accept-Encoding", vary) < (int)sizeof(merged)) {
+        csilk_ctx_set_header(c, "Vary", merged);
+    }
+}
+
+static void
+_weaken_etag_if_strong(csilk_ctx_t* c)
+{
+    const char* etag = csilk_ctx_get_response_header(c, "ETag");
+    if (!etag || etag[0] != '"') {
+        return;
+    }
+    char weak[128];
+    if (snprintf(weak, sizeof(weak), "W/%s", etag) < (int)sizeof(weak)) {
+        csilk_ctx_set_header(c, "ETag", weak);
+    }
+}
+
+static int
+_window_bits_for(csilk_compress_enc_t enc)
+{
+    return (enc == CSILK_COMPRESS_DEFLATE) ? 15 : (15 + 16);
+}
+
+static const char*
+_encoding_name(csilk_compress_enc_t enc)
+{
+    return (enc == CSILK_COMPRESS_DEFLATE) ? "deflate" : "gzip";
 }
 
 /**
@@ -152,8 +281,12 @@ _csilk_gzip_work_cb(csilk_io_work_t* req)
 
     CSILK_LOG_T("Gzip: starting deflation of %zu bytes in thread-pool", src_len);
 
-    if (deflateInit2(&strm, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY) !=
-        Z_OK) {
+    if (deflateInit2(&strm,
+                     Z_DEFAULT_COMPRESSION,
+                     Z_DEFLATED,
+                     _window_bits_for(state->encoding),
+                     8,
+                     Z_DEFAULT_STRATEGY) != Z_OK) {
         CSILK_LOG_E("Gzip: deflateInit2 failed");
         state->ret = Z_ERRNO;
         return;
@@ -234,8 +367,9 @@ _csilk_gzip_after_work_cb(csilk_io_work_t* req, int status)
         csilk_ctx_set_response_body(c, (const char*)state->dest, state->compressed_len, 1);
         state->dest = NULL; // Ownership transferred to context
 
-        csilk_ctx_set_header(c, "Content-Encoding", "gzip");
-        csilk_ctx_set_header(c, "Vary", "Accept-Encoding");
+        csilk_ctx_set_header(c, "Content-Encoding", _encoding_name(state->encoding));
+        _append_vary_accept_encoding(c);
+        _weaken_etag_if_strong(c);
     } else {
         CSILK_LOG_W("Gzip: compression failed or state missing (ret: %d), sending original "
                     "response",
@@ -288,6 +422,11 @@ csilk_gzip_middleware(csilk_ctx_t* c)
      This middleware runs AFTER the route handler, not before. */
     csilk_next(c);
 
+    int status = csilk_ctx_get_status(c);
+    if (status > 0 && (status < 200 || status == 204 || status == 304)) {
+        return;
+    }
+
     size_t      body_len = 0;
     const char* body = csilk_ctx_get_response_body(c, &body_len);
     if (!body || body_len == 0) {
@@ -296,7 +435,7 @@ csilk_gzip_middleware(csilk_ctx_t* c)
     }
 
     /* Skip if already encoded */
-    const char* current_encoding = csilk_ctx_get_header(c, "Content-Encoding");
+    const char* current_encoding = _get_resp_or_req_header(c, "Content-Encoding");
     if (current_encoding) {
         CSILK_LOG_D("Gzip: skipping response compression - already encoded as '%s'",
                     current_encoding);
@@ -305,33 +444,22 @@ csilk_gzip_middleware(csilk_ctx_t* c)
 
     /* Skip non-compressible content types — binary formats (images, video,
      audio) and already-compressed archives yield negligible gains. */
-    const char* content_type = csilk_ctx_get_header(c, "Content-Type");
-    if (content_type) {
-        if (strstr(content_type, "image/") || strstr(content_type, "video/") ||
-            strstr(content_type, "audio/") || strstr(content_type, "application/pdf") ||
-            strstr(content_type, "application/zip") || strstr(content_type, "application/x-gzip")) {
-            CSILK_LOG_D("Gzip: skipping response compression - non-compressible "
-                        "Content-Type '%s'",
-                        content_type);
-            return;
-        }
+    const char* content_type = _get_resp_or_req_header(c, "Content-Type");
+    if (_is_incompressible_type(content_type)) {
+        CSILK_LOG_D("Gzip: skipping response compression - non-compressible Content-Type '%s'",
+                    content_type);
+        return;
     }
 
-    /* This representation is negotiable even when we end up skipping
-     * compression (client did not offer gzip, body below the size floor).
-     * Advertise that to shared caches so they never serve a compressed body
-     * to a client that cannot decode it, or vice versa. */
-    const char* vary = csilk_ctx_get_header(c, "Vary");
-    if (!vary || strstr(vary, "Accept-Encoding") == NULL) {
-        csilk_ctx_set_header(c, "Vary", "Accept-Encoding");
-    }
+    /* Advertise representation variance to caches without clobbering existing Vary tokens. */
+    _append_vary_accept_encoding(c);
 
-    /* Client capability check: only compress if the client advertises support
-     for gzip content-encoding. */
-    const char* accept_encoding = csilk_ctx_get_header(c, "Accept-Encoding");
-    if (!_accept_encoding_allows_gzip(accept_encoding)) {
+    /* Client capability check: negotiate gzip or deflate via RFC 9110 qvalues. */
+    const char*          accept_encoding = csilk_ctx_get_header(c, "Accept-Encoding");
+    csilk_compress_enc_t enc = CSILK_COMPRESS_GZIP;
+    if (!_negotiate_encoding(accept_encoding, &enc)) {
         CSILK_LOG_D("Gzip: skipping response compression - client Accept-Encoding '%s' "
-                    "does not allow gzip",
+                    "not eligible",
                     accept_encoding ? accept_encoding : "");
         return;
     }
@@ -349,8 +477,12 @@ csilk_gzip_middleware(csilk_ctx_t* c)
         /* Compress synchronously for small bodies to avoid thread-offloading overhead */
         z_stream strm;
         memset(&strm, 0, sizeof(strm));
-        if (deflateInit2(
-                &strm, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY) == Z_OK) {
+        if (deflateInit2(&strm,
+                         Z_DEFAULT_COMPRESSION,
+                         Z_DEFLATED,
+                         _window_bits_for(enc),
+                         8,
+                         Z_DEFAULT_STRATEGY) == Z_OK) {
             size_t   dest_cap = deflateBound(&strm, (uLong)body_len);
             uint8_t* dest = malloc(dest_cap);
             if (dest) {
@@ -377,8 +509,8 @@ csilk_gzip_middleware(csilk_ctx_t* c)
                                 body_len,
                                 compressed_len);
                     csilk_ctx_set_response_body(c, (const char*)dest, compressed_len, 1);
-                    csilk_ctx_set_header(c, "Content-Encoding", "gzip");
-                    csilk_ctx_set_header(c, "Vary", "Accept-Encoding");
+                    csilk_ctx_set_header(c, "Content-Encoding", _encoding_name(enc));
+                    _weaken_etag_if_strong(c);
                     return;
                 } else {
                     free(dest);
@@ -397,6 +529,7 @@ csilk_gzip_middleware(csilk_ctx_t* c)
         CSILK_LOG_E("Gzip: failed to allocate memory for gzip_async_state_t");
         return;
     }
+    state->encoding = enc;
 
     csilk_set(c, "gzip_state", state);
     csilk_io_work_t* req = _csilk_get_work_req(c);

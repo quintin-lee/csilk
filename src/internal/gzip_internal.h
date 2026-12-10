@@ -19,13 +19,20 @@
 extern "C" {
 #endif
 
-/** @brief State for gzip compression, shared between the work and after-work
+/** @brief Negotiated compression encoding. Zero-init defaults to gzip. */
+typedef enum {
+    CSILK_COMPRESS_GZIP = 0,
+    CSILK_COMPRESS_DEFLATE = 1,
+} csilk_compress_enc_t;
+
+/** @brief State for gzip/deflate compression, shared between the work and after-work
  * callbacks. Owned by the request context via csilk_set("gzip_state", ...). */
 typedef struct {
-    uint8_t* dest;           /**< Compressed output buffer. */
-    size_t   dest_cap;       /**< Capacity of the output buffer. */
-    int      ret;            /**< zlib return status. */
-    size_t   compressed_len; /**< Actual compressed data length. */
+    uint8_t*             dest;           /**< Compressed output buffer. */
+    size_t               dest_cap;       /**< Capacity of the output buffer. */
+    int                  ret;            /**< zlib return status. */
+    size_t               compressed_len; /**< Actual compressed data length. */
+    csilk_compress_enc_t encoding;       /**< Selected compression encoding. */
 } gzip_async_state_t;
 
 /** @brief Work callback: gzip-compress the response body (thread-pool side). */

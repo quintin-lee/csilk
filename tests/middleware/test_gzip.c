@@ -210,8 +210,8 @@ test_gzip_skip_incompressible(void)
 static void
 test_gzip_skip_no_accept_encoding(void)
 {
-    printf("Testing gzip skip missing Accept-Encoding gzip...\n");
-    csilk_ctx_t* c = run_gzip(0, 2000, "deflate", NULL, NULL);
+    printf("Testing gzip skip missing Accept-Encoding gzip/deflate...\n");
+    csilk_ctx_t* c = run_gzip(0, 2000, "br", NULL, NULL);
     assert(csilk_ctx_get_response_header(c, "Content-Encoding") == NULL);
     /* Caches still must key on Accept-Encoding. */
     const char* vary = csilk_ctx_get_response_header(c, "Vary");
@@ -308,6 +308,103 @@ test_gzip_skip_incompressible_payload_sync_and_async(void)
     printf("skip incompressible pseudo-random payload passed!\n");
 }
 
+static void
+assert_valid_deflate(csilk_ctx_t* c, size_t orig_len)
+{
+    size_t      body_len = 0;
+    const char* body = csilk_ctx_get_response_body(c, &body_len);
+    const char* ce = csilk_ctx_get_response_header(c, "Content-Encoding");
+    assert(ce != NULL && strcmp(ce, "deflate") == 0);
+    assert(body_len > 0 && body_len < orig_len);
+
+    z_stream strm;
+    memset(&strm, 0, sizeof(strm));
+    assert(inflateInit2(&strm, 15) == Z_OK);
+    char* out = malloc(orig_len + 1);
+    assert(out != NULL);
+    strm.next_in = (Bytef*)body;
+    strm.avail_in = (uInt)body_len;
+    strm.next_out = (Bytef*)out;
+    strm.avail_out = (uInt)orig_len + 1;
+    assert(inflate(&strm, Z_FINISH) == Z_STREAM_END);
+    assert(strm.total_out == orig_len);
+    inflateEnd(&strm);
+    free(out);
+}
+
+static void
+resp_etag_svg_handler(csilk_ctx_t* c)
+{
+    mock_handler(c);
+    csilk_ctx_set_header(c, "Content-Type", "image/svg+xml");
+    csilk_ctx_set_header(c, "ETag", "\"abc\"");
+    csilk_ctx_set_header(c, "Vary", "Origin");
+}
+
+static void
+resp_204_handler(csilk_ctx_t* c)
+{
+    mock_handler(c);
+    csilk_status(c, CSILK_STATUS_NO_CONTENT);
+}
+
+static void
+test_gzip_deflate_etag_and_vary(void)
+{
+    printf("Testing deflate negotiation, qvalue order, ETag weakening, and Vary merge...\n");
+
+    /* 1. Explicit deflate */
+    csilk_ctx_t* c = run_gzip(0, 2000, "deflate", NULL, NULL);
+    assert_valid_deflate(c, 2000);
+    csilk_test_ctx_free(c);
+
+    /* 2. qvalue ordering: gzip;q=0.5, deflate;q=0.9 -> deflate */
+    c = run_gzip(0, 2000, "gzip;q=0.5, deflate;q=0.9", NULL, NULL);
+    assert_valid_deflate(c, 2000);
+    csilk_test_ctx_free(c);
+
+    /* 3. gzip;q=0, deflate -> deflate */
+    c = run_gzip(0, 2000, "gzip;q=0, deflate", NULL, NULL);
+    assert_valid_deflate(c, 2000);
+    csilk_test_ctx_free(c);
+
+    /* 4. Tie prefers gzip */
+    c = run_gzip(0, 2000, "deflate, gzip", NULL, NULL);
+    assert_valid_gzip(c, 2000);
+    csilk_test_ctx_free(c);
+
+    /* 5. font/woff2 skipped */
+    c = run_gzip(0, 2000, "gzip", NULL, "font/woff2");
+    assert(csilk_ctx_get_response_header(c, "Content-Encoding") == NULL);
+    csilk_test_ctx_free(c);
+
+    /* 6. image/svg+xml compressed, strong ETag weakened, Vary: Origin preserved */
+    g_mock_body_len = 2000;
+    c = csilk_test_ctx_new();
+    csilk_handler_t h_svg[] = {csilk_gzip_middleware, resp_etag_svg_handler, nullptr};
+    csilk_test_ctx_set_handlers(c, h_svg);
+    csilk_ctx_set_request_header(c, "Accept-Encoding", "gzip");
+    csilk_next(c);
+    assert_valid_gzip(c, 2000);
+    const char* etag = csilk_ctx_get_response_header(c, "ETag");
+    assert(etag != NULL && strcmp(etag, "W/\"abc\"") == 0);
+    const char* vary = csilk_ctx_get_response_header(c, "Vary");
+    assert(vary != NULL && strcmp(vary, "Origin, Accept-Encoding") == 0);
+    csilk_test_ctx_free(c);
+
+    /* 7. 204 No Content skipped */
+    g_mock_body_len = 2000;
+    c = csilk_test_ctx_new();
+    csilk_handler_t h_204[] = {csilk_gzip_middleware, resp_204_handler, nullptr};
+    csilk_test_ctx_set_handlers(c, h_204);
+    csilk_ctx_set_request_header(c, "Accept-Encoding", "gzip");
+    csilk_next(c);
+    assert(csilk_ctx_get_response_header(c, "Content-Encoding") == NULL);
+    csilk_test_ctx_free(c);
+
+    printf("deflate, ETag weakening, and Vary merge passed!\n");
+}
+
 int
 main(void)
 {
@@ -322,6 +419,7 @@ main(void)
     test_gzip_skip_below_min_length();
     test_gzip_accept_encoding_negotiation();
     test_gzip_skip_incompressible_payload_sync_and_async();
+    test_gzip_deflate_etag_and_vary();
     printf("test_gzip: ALL PASSED\n");
     return 0;
 }
