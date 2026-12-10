@@ -301,10 +301,13 @@ body_read_callback(nghttp2_session*     session,
                    nghttp2_data_source* source,
                    void*                user_data)
 {
-    (void)session;
-    (void)stream_id;
     (void)user_data;
     csilk_ctx_t* c = (csilk_ctx_t*)source->ptr;
+
+    ssize_t ext_ret = 0;
+    if (_csilk_h2_body_read_ext(session, stream_id, c, buf, length, data_flags, &ext_ret)) {
+        return ext_ret;
+    }
 
     size_t      body_len = c->response.body_len;
     const char* body = (const char*)c->response.body;

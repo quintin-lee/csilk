@@ -134,6 +134,9 @@ typedef void (*csilk_grpc_on_message_cb)(csilk_grpc_stream_t* stream,
                                          size_t               len,
                                          void*                user_data);
 
+/** @brief Transport sink write callback for outbound framed gRPC bytes. */
+typedef int (*csilk_grpc_write_cb)(const uint8_t* data, size_t len, int is_last, void* user_data);
+
 /**
  * @brief Create a gRPC stream of the given type.
  */
@@ -142,16 +145,35 @@ csilk_grpc_stream_t* csilk_grpc_stream_new(csilk_grpc_stream_type_t type,
                                            void*                    user_data);
 
 /**
+ * @brief Attach a custom outbound frame-write callback sink to @p stream.
+ */
+int csilk_grpc_stream_set_sink(csilk_grpc_stream_t* stream,
+                               csilk_grpc_write_cb  write_cb,
+                               void*                user_data);
+
+/**
+ * @brief Bind an HTTP/2 request context to @p stream for H2 streaming + trailers.
+ */
+int csilk_grpc_stream_bind_ctx(csilk_grpc_stream_t* stream, csilk_ctx_t* c);
+
+/**
  * @brief Signal a message send on a stream.
  *
- * The stream object carries no transport sink, so sending a non-empty
- * payload fails closed with errno=ENOTSUP.  Passing payload=NULL and
- * payload_len=0 with is_last=1 only records the end-of-stream transition.
+ * When a transport sink or HTTP/2 context is bound, frames @p payload into the
+ * 5-byte gRPC envelope and writes it to the sink/stream. Unbound or non-H2
+ * contexts fail closed with errno=ENOTSUP for non-empty payloads; passing
+ * payload=NULL and payload_len=0 with is_last=1 records end-of-stream.
  */
 int csilk_grpc_stream_send(csilk_grpc_stream_t* stream,
                            const uint8_t*       payload,
                            size_t               payload_len,
                            int                  is_last);
+
+/**
+ * @brief Finish a gRPC stream by emitting trailing status/message metadata.
+ */
+int
+csilk_grpc_stream_finish(csilk_grpc_stream_t* stream, int grpc_status, const char* grpc_message);
 
 /**
  * @brief Feed received bytes into a stream (for server-side).

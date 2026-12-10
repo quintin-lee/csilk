@@ -287,6 +287,84 @@ test_stream_concurrent(void)
     printf("test_stream_concurrent: PASS\n");
 }
 
+typedef struct {
+    uint8_t buf[256];
+    size_t  len;
+    int     writes;
+    int     last_seen;
+} test_sink_cap_t;
+
+static int
+test_sink_write(const uint8_t* data, size_t len, int is_last, void* user_data)
+{
+    test_sink_cap_t* cap = (test_sink_cap_t*)user_data;
+    if (data && len > 0) {
+        assert(cap->len + len <= sizeof(cap->buf));
+        memcpy(cap->buf + cap->len, data, len);
+        cap->len += len;
+        cap->writes++;
+    }
+    if (is_last) {
+        cap->last_seen = 1;
+    }
+    return 0;
+}
+
+static void
+test_sink_streaming_and_timeout_units(void)
+{
+    printf("Testing gRPC sink streaming, finish, and timeout units...\n");
+
+    /* 1. Server-streaming sink */
+    test_sink_cap_t      cap = {0};
+    csilk_grpc_stream_t* s = csilk_grpc_stream_new(CSILK_GRPC_STREAM_SERVER_STREAMING, NULL, NULL);
+    assert(s != NULL);
+    assert(csilk_grpc_stream_set_sink(s, test_sink_write, &cap) == 0);
+    assert(csilk_grpc_stream_bind_ctx(s, NULL) == -1);
+
+    const uint8_t msg1[] = {'a', 'b'};
+    const uint8_t msg2[] = {'c', 'd', 'e'};
+    assert(csilk_grpc_stream_send(s, msg1, sizeof(msg1), 0) == 0);
+    assert(csilk_grpc_stream_send(s, msg2, sizeof(msg2), 0) == 0);
+    assert(cap.writes == 2);
+    assert(cap.len == (5 + 2) + (5 + 3));
+    assert(cap.last_seen == 0);
+
+    const uint8_t* parsed = NULL;
+    size_t         plen = 0;
+    assert(csilk_grpc_frame_parse(cap.buf, cap.len, &parsed, &plen, NULL) == 0);
+    assert(plen == 2 && memcmp(parsed, msg1, 2) == 0);
+    assert(csilk_grpc_frame_parse(cap.buf + 7, cap.len - 7, &parsed, &plen, NULL) == 0);
+    assert(plen == 3 && memcmp(parsed, msg2, 3) == 0);
+
+    assert(csilk_grpc_stream_finish(s, 0, NULL) == 0);
+    assert(cap.last_seen == 1);
+    assert(csilk_grpc_stream_closed(s) == 1);
+    csilk_grpc_stream_destroy(s);
+
+    /* 2. gRPC over HTTP/2 timeout units (H, M, S, m, u, n) */
+    const struct {
+        const char* hdr;
+        int64_t     ms;
+    } tcases[] = {
+        {"1H",       3600000},
+        {"2M",       120000 },
+        {"3S",       3000   },
+        {"4500u",    4      },
+        {"2500000n", 2      },
+    };
+    for (size_t i = 0; i < sizeof(tcases) / sizeof(tcases[0]); i++) {
+        csilk_kv_t h[] = {
+            {"grpc-timeout", tcases[i].hdr}
+        };
+        int64_t out_ms = -1;
+        assert(csilk_grpc_metadata_parse(h, 1, NULL, &out_ms) == 0);
+        assert(out_ms == tcases[i].ms);
+    }
+
+    printf("test_sink_streaming_and_timeout_units: PASS\n");
+}
+
 int
 main(void)
 {
@@ -300,6 +378,7 @@ main(void)
     test_metadata_parse();
     test_streaming();
     test_stream_concurrent();
+    test_sink_streaming_and_timeout_units();
 
     /* Regression: malformed / boundary gRPC metadata, oversized frames, and nullable out_status */
     {

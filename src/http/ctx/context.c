@@ -231,6 +231,9 @@ csilk_ctx_cleanup(csilk_ctx_t* c)
     csilk_response_body_release(c);
     c->response.status = 0;
 
+    /* 5b. Release lazy HTTP/2 streaming / trailers extension state if present. */
+    _csilk_h2_stream_ext_free(c);
+
     /*
      * request.path is freed here only if it was allocated on the heap (e.g.
      * by test utilities or legacy callers). If it was allocated from the

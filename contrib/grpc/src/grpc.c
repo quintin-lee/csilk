@@ -12,9 +12,12 @@
  */
 
 #include "csilk/protocols/grpc.h"
+#include "csilk/core/ctx/context.h"
+#include "csilk/core/plugin_spi.h"
 
 #include <errno.h>
 #include <limits.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -186,30 +189,37 @@ csilk_grpc_metadata_parse(const csilk_kv_t* headers,
                 buf[vlen] = '\0';
                 char unit = buf[vlen - 1];
                 buf[vlen - 1] = '\0';
+                errno = 0;
                 char*     endptr = NULL;
                 long long value = strtoll(buf, &endptr, 10);
-                if (endptr != buf && *endptr == '\0' && value >= 0) {
+                if (errno != ERANGE && endptr != buf && *endptr == '\0' && value >= 0) {
                     int64_t v64 = (int64_t)value;
                     switch (unit) {
-                    case 'm':
-                        *out_timeout_ms = v64;
-                        break;
-                    case 'M':
-                        *out_timeout_ms =
-                            (v64 > INT64_MAX / 360000000000LL) ? INT64_MAX : v64 * 360000000000LL;
-                        break;
-                    case 's':
-                        *out_timeout_ms = (v64 > INT64_MAX / 1000LL) ? INT64_MAX : v64 * 1000LL;
-                        break;
-                    case 'S':
-                        *out_timeout_ms =
-                            (v64 > INT64_MAX / 360000000000LL) ? INT64_MAX : v64 * 360000000000LL;
-                        break;
                     case 'h':
                     case 'H':
                         *out_timeout_ms =
                             (v64 > INT64_MAX / 3600000LL) ? INT64_MAX : v64 * 3600000LL;
                         break;
+                    case 'M':
+                        *out_timeout_ms = (v64 > INT64_MAX / 60000LL) ? INT64_MAX : v64 * 60000LL;
+                        break;
+                    case 'S':
+                    case 's':
+                        *out_timeout_ms = (v64 > INT64_MAX / 1000LL) ? INT64_MAX : v64 * 1000LL;
+                        break;
+                    case 'm':
+                        *out_timeout_ms = v64;
+                        break;
+                    case 'u': {
+                        int64_t ms = v64 / 1000LL;
+                        *out_timeout_ms = (v64 > 0 && ms == 0) ? 1 : ms;
+                        break;
+                    }
+                    case 'n': {
+                        int64_t ms = v64 / 1000000LL;
+                        *out_timeout_ms = (v64 > 0 && ms == 0) ? 1 : ms;
+                        break;
+                    }
                     default:
                         *out_timeout_ms = v64;
                         break;
@@ -230,6 +240,10 @@ struct csilk_grpc_stream_s {
     csilk_grpc_stream_type_t type;
     csilk_grpc_on_message_cb on_msg;
     void*                    user_data;
+    csilk_grpc_write_cb      write_cb;
+    void*                    sink_user_data;
+    csilk_ctx_t*             ctx;
+    int                      h2_started;
     int                      closed;
     int                      half_closed;
     uint8_t*                 rbuf;
@@ -239,6 +253,20 @@ struct csilk_grpc_stream_s {
     int                      in_header;
     size_t                   header_pos;
 };
+
+static const csilk_h2_stream_ops_t*
+grpc_get_h2_ops(csilk_ctx_t* c)
+{
+    if (!c) {
+        return NULL;
+    }
+    const csilk_h2_stream_ops_t* ops =
+        (const csilk_h2_stream_ops_t*)csilk_plugin_get_capability(CSILK_CAP_H2_STREAM_OPS);
+    if (!ops || !ops->is_h2 || !ops->is_h2(c)) {
+        return NULL;
+    }
+    return ops;
+}
 
 csilk_grpc_stream_t*
 csilk_grpc_stream_new(csilk_grpc_stream_type_t type,
@@ -271,6 +299,31 @@ csilk_grpc_stream_new(csilk_grpc_stream_type_t type,
 }
 
 int
+csilk_grpc_stream_set_sink(csilk_grpc_stream_t* stream,
+                           csilk_grpc_write_cb  write_cb,
+                           void*                user_data)
+{
+    if (!stream || stream->closed) {
+        errno = EINVAL;
+        return -1;
+    }
+    stream->write_cb = write_cb;
+    stream->sink_user_data = user_data;
+    return 0;
+}
+
+int
+csilk_grpc_stream_bind_ctx(csilk_grpc_stream_t* stream, csilk_ctx_t* c)
+{
+    if (!stream || stream->closed || !c) {
+        errno = EINVAL;
+        return -1;
+    }
+    stream->ctx = c;
+    return 0;
+}
+
+int
 csilk_grpc_stream_send(csilk_grpc_stream_t* stream,
                        const uint8_t*       payload,
                        size_t               payload_len,
@@ -280,10 +333,91 @@ csilk_grpc_stream_send(csilk_grpc_stream_t* stream,
         return -1;
     }
 
-    /* This stream object only models the parser/state machine; it owns no
-     * transport sink, so there is nowhere to write a frame.  Report that
-     * honestly instead of silently dropping the payload.  A terminal
-     * zero-length send is still accepted as an end-of-stream signal. */
+    const csilk_h2_stream_ops_t* h2_ops = grpc_get_h2_ops(stream->ctx);
+    if (h2_ops) {
+        if (!stream->h2_started) {
+            csilk_ctx_set_header(stream->ctx, "content-type", "application/grpc");
+            if (h2_ops->stream_begin(stream->ctx, 200) != 0) {
+                return -1;
+            }
+            stream->h2_started = 1;
+        }
+        if (payload != NULL || payload_len > 0) {
+            if (payload_len > CSILK_GRPC_MAX_FRAME_LEN || payload_len > SIZE_MAX - 5) {
+                errno = EINVAL;
+                return -1;
+            }
+            uint8_t  stack_frame[1024];
+            uint8_t* frame = stack_frame;
+            size_t   cap = payload_len + 5;
+            if (cap > sizeof(stack_frame)) {
+                frame = malloc(cap);
+                if (!frame) {
+                    return -1;
+                }
+            }
+            int flen = csilk_grpc_frame_encode_ex(payload, payload_len, 0, frame, cap);
+            int wrc = (flen > 0) ? h2_ops->stream_write(stream->ctx, frame, (size_t)flen, 0) : -1;
+            if (frame != stack_frame) {
+                free(frame);
+            }
+            if (wrc != 0) {
+                return -1;
+            }
+        }
+        if (is_last) {
+            const char* tkeys[1] = {"grpc-status"};
+            const char* tvals[1] = {"0"};
+            if (h2_ops->submit_trailers(stream->ctx, tkeys, tvals, 1) != 0) {
+                return -1;
+            }
+            stream->half_closed = 1;
+            stream->closed = 1;
+        }
+        return 0;
+    }
+
+    if (stream->write_cb) {
+        if (payload != NULL || payload_len > 0) {
+            if (payload_len > CSILK_GRPC_MAX_FRAME_LEN || payload_len > SIZE_MAX - 5) {
+                errno = EINVAL;
+                return -1;
+            }
+            uint8_t  stack_frame[1024];
+            uint8_t* frame = stack_frame;
+            size_t   cap = payload_len + 5;
+            if (cap > sizeof(stack_frame)) {
+                frame = malloc(cap);
+                if (!frame) {
+                    return -1;
+                }
+            }
+            int flen = csilk_grpc_frame_encode_ex(payload, payload_len, 0, frame, cap);
+            int wrc = (flen > 0)
+                          ? stream->write_cb(frame, (size_t)flen, is_last, stream->sink_user_data)
+                          : -1;
+            if (frame != stack_frame) {
+                free(frame);
+            }
+            if (wrc != 0) {
+                return -1;
+            }
+        } else if (is_last) {
+            if (stream->write_cb(NULL, 0, 1, stream->sink_user_data) != 0) {
+                return -1;
+            }
+        }
+        if (is_last) {
+            stream->half_closed = 1;
+            if (stream->type == CSILK_GRPC_STREAM_UNARY ||
+                stream->type == CSILK_GRPC_STREAM_CLIENT_STREAMING) {
+                stream->closed = 1;
+            }
+        }
+        return 0;
+    }
+
+    /* Unbound / non-H2 stream: report fail-closed ENOTSUP on non-empty payloads. */
     if (payload != NULL || payload_len > 0) {
         errno = ENOTSUP;
         return -1;
@@ -297,6 +431,50 @@ csilk_grpc_stream_send(csilk_grpc_stream_t* stream,
         }
     }
 
+    return 0;
+}
+
+int
+csilk_grpc_stream_finish(csilk_grpc_stream_t* stream, int grpc_status, const char* grpc_message)
+{
+    if (!stream || stream->closed) {
+        return -1;
+    }
+    const csilk_h2_stream_ops_t* h2_ops = grpc_get_h2_ops(stream->ctx);
+    if (h2_ops) {
+        if (!stream->h2_started) {
+            csilk_ctx_set_header(stream->ctx, "content-type", "application/grpc");
+            if (h2_ops->stream_begin(stream->ctx, 200) != 0) {
+                return -1;
+            }
+            stream->h2_started = 1;
+        }
+        char status_buf[16];
+        snprintf(status_buf, sizeof(status_buf), "%d", grpc_status);
+        const char* keys[2] = {"grpc-status", "grpc-message"};
+        const char* vals[2] = {status_buf, grpc_message};
+        size_t      count = (grpc_message && grpc_message[0] != '\0') ? 2 : 1;
+        if (h2_ops->submit_trailers(stream->ctx, keys, vals, count) != 0) {
+            return -1;
+        }
+        stream->half_closed = 1;
+        stream->closed = 1;
+        return 0;
+    }
+    if (stream->write_cb) {
+        if (stream->write_cb(NULL, 0, 1, stream->sink_user_data) != 0) {
+            return -1;
+        }
+        stream->half_closed = 1;
+        stream->closed = 1;
+        return 0;
+    }
+    if (stream->ctx) {
+        errno = ENOTSUP;
+        return -1;
+    }
+    stream->half_closed = 1;
+    stream->closed = 1;
     return 0;
 }
 

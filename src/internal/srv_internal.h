@@ -541,4 +541,17 @@ CSILK_INTERNAL void _csilk_register_ctx_async_ref_ops(const csilk_ctx_async_ref_
 /** @brief Retrieve the currently registered HTTP context async-ref & pool ops table (or NULL). */
 CSILK_INTERNAL const csilk_ctx_async_ref_ops_t* _csilk_get_ctx_async_ref_ops(void);
 
+/** @brief Free lazy HTTP/2 streaming/trailers extension state attached to @p c. */
+CSILK_INTERNAL void _csilk_h2_stream_ext_free(csilk_ctx_t* c);
+
+/** @brief Serve HTTP/2 DATA frames and trailers when streaming/trailers extension is active.
+ *  Returns 1 if handled via extension (value written to *out_ret), 0 for default buffered path. */
+CSILK_INTERNAL int _csilk_h2_body_read_ext(void*        session,
+                                           int32_t      stream_id,
+                                           csilk_ctx_t* c,
+                                           uint8_t*     buf,
+                                           size_t       length,
+                                           uint32_t*    data_flags,
+                                           ssize_t*     out_ret);
+
 #endif /* CSILK_SERVER_INTERNAL_H */

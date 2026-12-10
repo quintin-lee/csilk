@@ -32,6 +32,9 @@ extern "C" {
 /** @brief Standard capability key published by csilk_openapi (csilk_openapi_ops_t). */
 #define CSILK_CAP_OPENAPI_OPS "csilk.openapi.ops"
 
+/** @brief Standard capability key published by csilk_http (csilk_h2_stream_ops_t). */
+#define CSILK_CAP_H2_STREAM_OPS "csilk.h2.stream_ops"
+
 #ifndef CSILK_SERVER_TEARDOWN_FN_DEFINED
 #define CSILK_SERVER_TEARDOWN_FN_DEFINED
 /** @brief Server shutdown teardown callback invoked LIFO during csilk_server_free(). */
@@ -118,6 +121,23 @@ typedef struct {
     void (*serve_swagger_ui)(csilk_ctx_t* c);
     void (*invalidate_cache)(const csilk_router_t* r);
 } csilk_openapi_ops_t;
+#endif
+
+#ifndef CSILK_H2_STREAM_OPS_DEFINED
+#define CSILK_H2_STREAM_OPS_DEFINED
+/**
+ * @brief HTTP/2 streaming response and trailing-header operations table
+ *        registered via CSILK_CAP_H2_STREAM_OPS.
+ */
+typedef struct {
+    int (*is_h2)(csilk_ctx_t* c);
+    int (*submit_trailers)(csilk_ctx_t*       c,
+                           const char* const* keys,
+                           const char* const* vals,
+                           size_t             count);
+    int (*stream_begin)(csilk_ctx_t* c, int status);
+    int (*stream_write)(csilk_ctx_t* c, const uint8_t* data, size_t len, int is_last);
+} csilk_h2_stream_ops_t;
 #endif
 
 /**
