@@ -10,14 +10,21 @@
  * consumable by OpenTelemetry Collectors, Jaeger, or Zipkin.
  */
 
+#include "csilk/core/platform.h"
 #include "csilk/csilk.h"
 #include "csilk/core/middleware.h"
 #include "csilk/core/sync.h"
 
+#include <openssl/ssl.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+#include <netdb.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#endif
 #include "otlp_internal.h"
 
 /**
@@ -127,13 +134,29 @@ _csilk_otlp_exporter_export_json(csilk_otlp_exporter_t* exp, char* out_buf, size
         csilk_json_array_append(spans_arr, s);
     }
 
+    csilk_json_t* scope_obj = csilk_json_object();
+    csilk_json_add_string(scope_obj, "name", "csilk");
+    csilk_json_add_string(scope_obj, "version", CSILK_VERSION);
+
     csilk_json_t* scope_span = csilk_json_object();
+    csilk_json_add_object(scope_span, "scope", scope_obj);
     csilk_json_add_object(scope_span, "spans", spans_arr);
 
     csilk_json_t* scope_spans = csilk_json_array();
     csilk_json_array_append(scope_spans, scope_span);
 
+    csilk_json_t* svc_val = csilk_json_object();
+    csilk_json_add_string(svc_val, "stringValue", "csilk");
+    csilk_json_t* svc_attr = csilk_json_object();
+    csilk_json_add_string(svc_attr, "key", "service.name");
+    csilk_json_add_object(svc_attr, "value", svc_val);
+    csilk_json_t* res_attrs = csilk_json_array();
+    csilk_json_array_append(res_attrs, svc_attr);
+    csilk_json_t* res_obj = csilk_json_object();
+    csilk_json_add_object(res_obj, "attributes", res_attrs);
+
     csilk_json_t* res_span = csilk_json_object();
+    csilk_json_add_object(res_span, "resource", res_obj);
     csilk_json_add_object(res_span, "scopeSpans", scope_spans);
 
     csilk_json_t* resource_spans = csilk_json_array();
@@ -334,13 +357,23 @@ otlp_encode_protobuf(csilk_otlp_exporter_t* exp, uint8_t* out_buf, size_t out_ca
         ss_len += pb_put_bytes(ss + ss_len, 2, span_buf, span_len);
     }
 
-    uint8_t* rs = malloc(ss_len + 8);
+    /* Build Resource{attributes=[{key:"service.name", value:{stringValue:"csilk"}}]} */
+    uint8_t any_val[32];
+    size_t  any_len = pb_put_bytes(any_val, 1, "csilk", 5);
+    uint8_t kv[64];
+    size_t  kv_len = pb_put_bytes(kv, 1, "service.name", 12);
+    kv_len += pb_put_bytes(kv + kv_len, 2, any_val, any_len);
+    uint8_t res_msg[80];
+    size_t  res_msg_len = pb_put_bytes(res_msg, 1, kv, kv_len);
+
+    uint8_t* rs = malloc(ss_len + res_msg_len + 16);
     if (!rs) {
         free(ss);
         csilk_mutex_unlock(&exp->mutex);
         return -1;
     }
-    size_t rs_len = pb_put_bytes(rs, 2, ss, ss_len);
+    size_t rs_len = pb_put_bytes(rs, 1, res_msg, res_msg_len);
+    rs_len += pb_put_bytes(rs + rs_len, 2, ss, ss_len);
 
     if (5 + rs_len + 8 > out_cap) {
         free(rs);
@@ -392,13 +425,250 @@ csilk_otlp_exporter_export_grpc(csilk_otlp_exporter_t* exp, uint8_t* out_buf, si
     return payload_len + 5;
 }
 
+typedef struct {
+    bool is_https;
+    char host[128];
+    char port[8];
+    char path[128];
+} otlp_url_t;
+
+static int
+otlp_has_ctl_chars(const char* s)
+{
+    for (; *s; s++) {
+        if ((unsigned char)*s < 0x20 || (unsigned char)*s == 0x7F) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int
+otlp_parse_url(const char* url, otlp_url_t* out)
+{
+    if (!url || !out || otlp_has_ctl_chars(url)) {
+        return -1;
+    }
+    memset(out, 0, sizeof(*out));
+    const char* rest = NULL;
+    if (strncmp(url, "http://", 7) == 0) {
+        out->is_https = false;
+        rest = url + 7;
+    } else if (strncmp(url, "https://", 8) == 0) {
+        out->is_https = true;
+        rest = url + 8;
+    } else {
+        return -1;
+    }
+
+    const char* slash = strchr(rest, '/');
+    const char* auth_end = slash ? slash : (rest + strlen(rest));
+    if (auth_end == rest) {
+        return -1;
+    }
+
+    const char* host_start = rest;
+    const char* host_end = auth_end;
+    const char* port_start = NULL;
+
+    if (*host_start == '[') {
+        const char* rbracket = memchr(host_start, ']', (size_t)(auth_end - host_start));
+        if (!rbracket || rbracket == host_start + 1) {
+            return -1;
+        }
+        host_start++;
+        host_end = rbracket;
+        if (rbracket + 1 < auth_end) {
+            if (rbracket[1] != ':') {
+                return -1;
+            }
+            port_start = rbracket + 2;
+        }
+    } else {
+        const char* colon = memchr(host_start, ':', (size_t)(auth_end - host_start));
+        if (colon) {
+            host_end = colon;
+            port_start = colon + 1;
+        }
+    }
+
+    size_t hlen = (size_t)(host_end - host_start);
+    if (hlen == 0 || hlen >= sizeof(out->host)) {
+        return -1;
+    }
+    memcpy(out->host, host_start, hlen);
+    out->host[hlen] = '\0';
+
+    if (port_start) {
+        size_t plen = (size_t)(auth_end - port_start);
+        if (plen == 0 || plen >= sizeof(out->port)) {
+            return -1;
+        }
+        for (size_t i = 0; i < plen; i++) {
+            if (port_start[i] < '0' || port_start[i] > '9') {
+                return -1;
+            }
+        }
+        memcpy(out->port, port_start, plen);
+        out->port[plen] = '\0';
+    } else {
+        snprintf(out->port, sizeof(out->port), "%s", out->is_https ? "443" : "80");
+    }
+
+    if (slash && slash[0] != '\0') {
+        if (strlen(slash) >= sizeof(out->path)) {
+            return -1;
+        }
+        snprintf(out->path, sizeof(out->path), "%s", slash);
+    } else {
+        snprintf(out->path, sizeof(out->path), "%s", "/v1/traces");
+    }
+    return 0;
+}
+
+static int
+otlp_send_all(csilk_socket_t fd, SSL* ssl, const char* buf, size_t len)
+{
+    size_t off = 0;
+    while (off < len) {
+        ssize_t n;
+        if (ssl) {
+            n = SSL_write(ssl, buf + off, (int)(len - off));
+        } else {
+#ifdef MSG_NOSIGNAL
+            n = send(fd, buf + off, len - off, MSG_NOSIGNAL);
+#else
+            n = send(fd, buf + off, (int)(len - off), 0);
+#endif
+        }
+        if (n <= 0) {
+            return -1;
+        }
+        off += (size_t)n;
+    }
+    return 0;
+}
+
+/** @brief Post serialized OTLP/JSON to endpoint_url via native socket/OpenSSL.
+ *  @return 0 on 2xx response, -2 on invalid URL (permanent), -1 on transport/HTTP error. */
+static int
+otlp_http_post_json(const char* endpoint_url, const char* json_body, size_t body_len)
+{
+    otlp_url_t u;
+    if (otlp_parse_url(endpoint_url, &u) != 0) {
+        return -2;
+    }
+
+    struct addrinfo  hints = {0};
+    struct addrinfo* res = NULL;
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+    if (getaddrinfo(u.host, u.port, &hints, &res) != 0 || !res) {
+        return -1;
+    }
+
+    csilk_socket_t fd = CSILK_INVALID_SOCKET;
+    for (struct addrinfo* p = res; p; p = p->ai_next) {
+        csilk_socket_t s = socket(p->ai_family, p->ai_socktype, p->ai_protocol);
+        if (s == CSILK_INVALID_SOCKET) {
+            continue;
+        }
+#ifdef _WIN32
+        DWORD tv = 2000;
+        setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char*)&tv, sizeof(tv));
+        setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, (const char*)&tv, sizeof(tv));
+#else
+        struct timeval tv = {.tv_sec = 2, .tv_usec = 0};
+        setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+        setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+#endif
+        if (connect(s, p->ai_addr, (socklen_t)p->ai_addrlen) == 0) {
+            fd = s;
+            break;
+        }
+        csilk_close_socket(s);
+    }
+    freeaddrinfo(res);
+    if (fd == CSILK_INVALID_SOCKET) {
+        return -1;
+    }
+
+    SSL_CTX* ssl_ctx = NULL;
+    SSL*     ssl = NULL;
+    if (u.is_https) {
+        ssl_ctx = SSL_CTX_new(TLS_client_method());
+        if (!ssl_ctx) {
+            csilk_close_socket(fd);
+            return -1;
+        }
+        SSL_CTX_set_default_verify_paths(ssl_ctx);
+        SSL_CTX_set_verify(ssl_ctx, SSL_VERIFY_PEER, NULL);
+        ssl = SSL_new(ssl_ctx);
+        if (!ssl) {
+            SSL_CTX_free(ssl_ctx);
+            csilk_close_socket(fd);
+            return -1;
+        }
+        SSL_set_tlsext_host_name(ssl, u.host);
+        SSL_set1_host(ssl, u.host);
+        SSL_set_fd(ssl, (int)fd);
+        if (SSL_connect(ssl) != 1) {
+            SSL_free(ssl);
+            SSL_CTX_free(ssl_ctx);
+            csilk_close_socket(fd);
+            return -1;
+        }
+    }
+
+    char hdr[512];
+    int  hlen = snprintf(hdr,
+                        sizeof(hdr),
+                        "POST %s HTTP/1.1\r\n"
+                         "Host: %s:%s\r\n"
+                         "Content-Type: application/json\r\n"
+                         "Content-Length: %zu\r\n"
+                         "Connection: close\r\n"
+                         "\r\n",
+                        u.path,
+                        u.host,
+                        u.port,
+                        body_len);
+    int  rc = -1;
+    if (hlen > 0 && (size_t)hlen < sizeof(hdr) && otlp_send_all(fd, ssl, hdr, (size_t)hlen) == 0 &&
+        otlp_send_all(fd, ssl, json_body, body_len) == 0) {
+        char    resp[256];
+        ssize_t rlen = ssl ? SSL_read(ssl, resp, (int)(sizeof(resp) - 1))
+                           : recv(fd, resp, sizeof(resp) - 1, 0);
+        if (rlen > 12 && strncmp(resp, "HTTP/1.", 7) == 0) {
+            resp[rlen] = '\0';
+            const char* sp = strchr(resp, ' ');
+            if (sp) {
+                int code = atoi(sp + 1);
+                if (code >= 200 && code < 300) {
+                    rc = 0;
+                }
+            }
+        }
+    }
+
+    if (ssl) {
+        SSL_shutdown(ssl);
+        SSL_free(ssl);
+    }
+    if (ssl_ctx) {
+        SSL_CTX_free(ssl_ctx);
+    }
+    csilk_close_socket(fd);
+    return rc;
+}
+
 static void
 _exporter_worker_fn(void* arg)
 {
     csilk_otlp_exporter_t* exp = (csilk_otlp_exporter_t*)arg;
     char                   batch_buf[65536];
 
-    while (atomic_load(&exp->running)) {
+    for (;;) {
         csilk_mutex_lock(&exp->mutex);
         if (exp->count == 0 && atomic_load(&exp->running)) {
             uint64_t timeout_ns = (uint64_t)exp->interval_ms * 1000000ULL;
@@ -407,15 +677,37 @@ _exporter_worker_fn(void* arg)
         int pending = exp->count;
         void (*cb)(const char* json, void* user_data) = exp->flush_cb;
         void* udata = exp->user_data;
+        bool  still_running = atomic_load(&exp->running);
         csilk_mutex_unlock(&exp->mutex);
 
-        if (!atomic_load(&exp->running) && pending == 0) {
+        if (!still_running && pending == 0) {
             break;
+        }
+        if (pending == 0) {
+            continue;
         }
 
         int exported = _csilk_otlp_exporter_export_json(exp, batch_buf, sizeof(batch_buf));
-        if (exported > 0 && cb) {
-            cb(batch_buf, udata);
+        if (exported > 0) {
+            if (cb) {
+                cb(batch_buf, udata);
+            } else if (exp->endpoint_url[0] != '\0') {
+                size_t jlen = strlen(batch_buf);
+                for (int attempt = 0; attempt < 3; attempt++) {
+                    int prc = otlp_http_post_json(exp->endpoint_url, batch_buf, jlen);
+                    if (prc == 0 || prc == -2) {
+                        break;
+                    }
+                    if (!atomic_load(&exp->running)) {
+                        break;
+                    }
+                    csilk_sleep_ms((uint32_t)(50U << attempt));
+                }
+            }
+        }
+
+        if (!still_running) {
+            break;
         }
     }
 }
