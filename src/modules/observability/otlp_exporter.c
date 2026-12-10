@@ -558,6 +558,7 @@ otlp_http_post_json(const char* endpoint_url, const char* json_body, size_t body
     if (otlp_parse_url(endpoint_url, &u) != 0) {
         return -2;
     }
+    (void)csilk_winsock_init();
 
     struct addrinfo  hints = {0};
     struct addrinfo* res = NULL;
@@ -636,9 +637,14 @@ otlp_http_post_json(const char* endpoint_url, const char* json_body, size_t body
     int  rc = -1;
     if (hlen > 0 && (size_t)hlen < sizeof(hdr) && otlp_send_all(fd, ssl, hdr, (size_t)hlen) == 0 &&
         otlp_send_all(fd, ssl, json_body, body_len) == 0) {
-        char    resp[256];
+        char resp[256];
+#ifdef _WIN32
+        ssize_t rlen = ssl ? (ssize_t)SSL_read(ssl, resp, (int)(sizeof(resp) - 1))
+                           : (ssize_t)recv(fd, resp, (int)(sizeof(resp) - 1), 0);
+#else
         ssize_t rlen = ssl ? SSL_read(ssl, resp, (int)(sizeof(resp) - 1))
                            : recv(fd, resp, sizeof(resp) - 1, 0);
+#endif
         if (rlen > 12 && strncmp(resp, "HTTP/1.", 7) == 0) {
             resp[rlen] = '\0';
             const char* sp = strchr(resp, ' ');

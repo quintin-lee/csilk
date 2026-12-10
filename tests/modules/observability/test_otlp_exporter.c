@@ -3,12 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifndef _WIN32
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#endif
-
+#include "../../test_compat.h"
 #include "csilk/core/platform.h"
 #include "csilk/core/sync.h"
 #include "csilk/csilk.h"
@@ -196,7 +191,8 @@ _mock_otlp_srv_fn(void* arg)
         int    att = atomic_fetch_add(&srv->attempts, 1) + 1;
         size_t total = 0;
         for (int i = 0; i < 8 && total + 1 < sizeof(srv->req_buf); i++) {
-            ssize_t n = recv(cli, srv->req_buf + total, sizeof(srv->req_buf) - 1 - total, 0);
+            ptrdiff_t n =
+                csilk_test_recv(cli, srv->req_buf + total, sizeof(srv->req_buf) - 1 - total, 0);
             if (n <= 0) {
                 break;
             }
@@ -210,12 +206,12 @@ _mock_otlp_srv_fn(void* arg)
         if (att <= srv->fail_first_n) {
             const char* err_resp = "HTTP/1.1 503 Service Unavailable\r\nContent-Length: "
                                    "0\r\nConnection: close\r\n\r\n";
-            (void)send(cli, err_resp, strlen(err_resp), 0);
+            (void)csilk_test_send(cli, err_resp, strlen(err_resp), 0);
             csilk_close_socket(cli);
             continue;
         }
         const char* ok_resp = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}";
-        (void)send(cli, ok_resp, strlen(ok_resp), 0);
+        (void)csilk_test_send(cli, ok_resp, strlen(ok_resp), 0);
         csilk_close_socket(cli);
         atomic_store(&srv->received, 1);
         break;
@@ -354,6 +350,7 @@ test_otlp_exporter_bad_url_safe(void)
 int
 main()
 {
+    (void)csilk_winsock_init();
     test_otlp_exporter_basic();
     test_otlp_exporter_export_grpc();
     test_otlp_exporter_background_worker();

@@ -320,7 +320,8 @@ proxy_handler(csilk_ctx_t* c)
 static void
 proxy_dead_handler(csilk_ctx_t* c)
 {
-    (void)g_hc_ops->reverse_proxy(g_proxy_client, c, g_dead_url, 500, 1);
+    /* Windows loopback TCP connect() to an unbound port retries SYN (~2s) before WSAECONNREFUSED. */
+    (void)g_hc_ops->reverse_proxy(g_proxy_client, c, g_dead_url, 5000, 1);
 }
 
 static server_thread_arg_t* g_ready_px = nullptr;
@@ -429,7 +430,7 @@ test_live_reverse_proxy(const csilk_http_client_ops_t* ops)
     csilk_http_client_req_t dead_req = {
         .method = "GET",
         .url = target,
-        .timeout_ms = 1000,
+        .timeout_ms = 6000,
         .allow_private_ips = 1,
     };
     assert(ops->request(cli, &dead_req, &resp) == 0);

@@ -106,8 +106,22 @@ _hc_wait_fd(csilk_socket_t fd, short events, uint64_t deadline_ms)
             rem = 1;
         }
 #ifdef _WIN32
-        WSAPOLLFD pfd = {.fd = fd, .events = events, .revents = 0};
-        int       rc = WSAPoll(&pfd, 1, rem);
+        fd_set rfds;
+        fd_set wfds;
+        fd_set efds;
+        FD_ZERO(&rfds);
+        FD_ZERO(&wfds);
+        FD_ZERO(&efds);
+        if (events & POLLIN) {
+            FD_SET(fd, &rfds);
+        }
+        if (events & POLLOUT) {
+            FD_SET(fd, &wfds);
+        }
+        FD_SET(fd, &efds);
+        struct timeval tv = {.tv_sec = (long)(rem / 1000), .tv_usec = (long)((rem % 1000) * 1000)};
+        int            rc = select(
+            0, (events & POLLIN) ? &rfds : NULL, (events & POLLOUT) ? &wfds : NULL, &efds, &tv);
         if (rc == 0) {
             return -ETIMEDOUT;
         }

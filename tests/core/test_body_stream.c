@@ -6,7 +6,6 @@
 
 #include <assert.h>
 #include <errno.h>
-#include <nghttp2/nghttp2.h>
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -21,6 +20,7 @@
 #include "internal/ctx_internal.h"
 #include "internal/internal.h"
 #include "internal/srv_internal.h"
+#include <nghttp2/nghttp2.h>
 
 int on_header_callback(nghttp2_session*     session,
                        const nghttp2_frame* frame,
